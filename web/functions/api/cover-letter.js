@@ -36,7 +36,7 @@ export async function loadSnapshot() {
 
 /**
  * The cover letter function. When the org cannot be asked, it writes the template letter at
- * the edge (owner decision P-D64). With no snapshot, or a letter that fails a check, the
+ * the edge (my decision P-D64). With no snapshot, or a letter that fails a check, the
  * browser shows the recorded sample letter instead.
  */
 export function createHandler({ load = loadSnapshot } = {}) {

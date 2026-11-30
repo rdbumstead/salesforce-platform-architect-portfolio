@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* eslint-disable no-console */
 
-// Says whether a pull request's preview build must read production (owner decision P-D60).
+// Says whether a pull request's preview build must read production (my decision P-D60).
 // A preview build uses the fixtures, except when the pull request changes the export, the
 // build or the resume snapshot. Then it still reads production, so the change is tried on
 // real data before it merges.

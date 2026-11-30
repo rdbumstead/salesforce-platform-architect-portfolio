@@ -1,8 +1,8 @@
 /**
  * Marks every resume item that was live before the selection fields arrived as verified, on
- * the owner's approval that the records live on the site today start verified. The objects
+ * my approval that the records live on the site today start verified. The objects
  * are Experience_Highlight__c, Skill__c, Project__c and Certification__c. Resume_Variant__c
- * is new, so none of its records is touched. The owner runs this ONCE against production,
+ * is new, so none of its records is touched. I run this ONCE against production,
  * after the deploy that adds the fields. Nothing here runs by itself.
  *
  * Run it:
@@ -19,9 +19,9 @@
  * Projects count as live only in the three statuses the public pages list, the same list as
  * PAPIProjects.LISTED_STATUS_FILTER and ResumeSnapshotService.LISTED_PROJECT_STATUSES. A
  * project in any other status, or with none, is not on the site, so it is left blank and
- * unverified for the owner to decide.
+ * unverified for me to decide.
  *
- * It does not tick Is_Primary_Role__c on any role. The owner ticks that by hand.
+ * It does not tick Is_Primary_Role__c on any role. I tick that by hand.
  *
  * How to check it worked (read only):
  *   SELECT COUNT() FROM Skill__c WHERE Visibility__c = null

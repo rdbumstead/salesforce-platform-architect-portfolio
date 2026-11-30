@@ -26,7 +26,7 @@ public with sharing class GeminiService implements IAIGenerationService {
   public static final String MODEL = 'gemma-4-31b-it';
 
   /**
-   * Callout timeout when the Gemini config record sets none: 60 s (owner decision
+   * Callout timeout when the Gemini config record sets none: 60 s (my decision
    * 2026-10-21, replacing an earlier 20 s). Gemma 4 always reasons before it answers, and the
    * owner measured 28.7 s for a trivial prompt.
    */

@@ -26,6 +26,6 @@
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >The year the owner started on Salesforce. The hero shows it, and the home career line folds every role that ended before it into one Earlier roles point. Safe from 1999 to 2100.</value>
+    >The year I started on Salesforce. The hero shows it, and the home career line folds every role that ended before it into one Earlier roles point. Safe from 1999 to 2100.</value>
     </values>
 </CustomMetadata>

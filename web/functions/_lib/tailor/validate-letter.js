@@ -8,7 +8,7 @@
  * [VERIFY] marker is an error too, because visitors see nothing unverified. Owner mode is the
  * default.
  *
- * Warnings: in owner mode each [VERIFY] marker, which the owner resolves before export, a spaced
+ * Warnings: in owner mode each [VERIFY] marker, which I resolve before export, a spaced
  * hyphen standing in for a dash, and a selection with fewer than three requirements that have evidence. With
  * fewer than three the letter keeps five paragraphs and the opener and close carry more, so the
  * thin evidence is reported and does not fail the letter.
@@ -385,11 +385,7 @@ export function validateLetter(
       );
     } else {
       warnings.push(
-        issue(
-          "letter.verify",
-          "A [VERIFY] item needs the owner's check",
-          marker
-        )
+        issue("letter.verify", "A [VERIFY] item needs my check", marker)
       );
     }
   });

@@ -4,7 +4,7 @@
  *                      found at run time with Type.forName. No source file names a Nebula type,
  *                      so CI, scratch orgs and any org without Nebula compile and run unchanged,
  *                      and every line then goes to System.debug instead. Nebula is an optional
- *                      dependency the owner installs by hand.
+ *                      dependency I install by hand.
  *                      Callers pass only what may be logged: never a body, a header value or a
  *                      token. A logging failure never reaches the caller.
  * @author            : Ryan Bumstead
@@ -21,7 +21,7 @@ public with sharing class PortfolioLog {
   public static final String NEBULA_NAMESPACE = 'Nebula';
   /** Nebula action that adds an entry and, with saveLog true, saves it. */
   public static final String ACTION_NEW_ENTRY = 'newEntry';
-  /** Tag added to every entry so the owner can filter portfolio lines in Nebula. */
+  /** Tag added to every entry so I can filter portfolio lines in the log viewer. */
   public static final String TAG = 'portfolio';
 
   @TestVisible

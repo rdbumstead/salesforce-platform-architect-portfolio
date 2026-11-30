@@ -137,7 +137,7 @@ global with sharing class PAPIProfile implements QueryDefinitions.Provider {
       Map<String, Object> contactInfo = PAPITransformer.transformContact(
         contacts[0]
       );
-      // The owner's email and phone are never returned (owner decision).
+      // My email and phone are never returned (my decision).
       // PAPITransformer.transformContact reads them, so they stay in the query.
       contactInfo.remove('email');
       contactInfo.remove('phone');

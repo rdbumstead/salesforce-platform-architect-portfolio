@@ -3,7 +3,7 @@
     <fullName>Is_Verified__c</fullName>
     <defaultValue>false</defaultValue>
     <description
-  >True once the owner has confirmed the wording of this certification. A tailored resume or letter that uses an unverified item cannot be exported until the owner ticks it.</description>
+  >True once I have confirmed the wording of this certification. A tailored resume or letter that uses an unverified item cannot be exported until I tick it.</description>
     <inlineHelpText
   >Tick only after you have checked the wording yourself. New items start unticked.</inlineHelpText>
     <label>Verified</label>

@@ -2,7 +2,7 @@
  * @description       : Reads the public roadmap from Jira through the Jira_API Named Credential
  *                      and maps it to DeliveryController.RoadmapItem, the payload DTO of the
  *                      Delivery page. The search is
- *                      POST /rest/api/3/search/jql with the owner's roadmap JQL: only
+ *                      POST /rest/api/3/search/jql with my roadmap JQL: only
  *                      issues labelled portfolio-roadmap in the configured project, SPAP by
  *                      default. Only JiraCacheRefreshJob calls it, as the scheduling admin.
  *                      A failure throws JiraServiceException so the job inserts nothing and

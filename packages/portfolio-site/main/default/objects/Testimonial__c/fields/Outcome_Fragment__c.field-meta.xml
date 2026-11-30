@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Outcome_Fragment__c</fullName>
     <description
-  >Developer name of the Testimonial Fragment chosen for the outcome blank, so the owner can trace a stored sentence back to its fragment after the wording changes.</description>
+  >Developer name of the Testimonial Fragment chosen for the outcome blank, so I can trace a stored sentence back to its fragment after the wording changes.</description>
     <externalId>false</externalId>
     <inlineHelpText
   >Set by the sentence builder. The finished sentence is in Context.</inlineHelpText>

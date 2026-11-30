@@ -1,5 +1,5 @@
 /**
- * The visitor ceiling on the production org's daily API requests (owner decision P-D61).
+ * The visitor ceiling on the production org's daily API requests (my decision P-D61).
  *
  * The org allows a fixed number of API requests a day, and every visitor call to a site action
  * is one of them. CI stops itself when less than the reserve is left (scripts/api-reserve.js),
@@ -25,7 +25,7 @@
  * ceiling that the org's own count and refusal backstop.
  *
  * Settings, all optional, from the function environment:
- *   API_VISITOR_STOP_SHARE   check 2, default 0.95 (5 percent of the cap kept for the owner)
+ *   API_VISITOR_STOP_SHARE   check 2, default 0.95 (5 percent of the cap kept for me)
  *   API_VISITOR_DAILY_SHARE  check 3, default 0.35 (inside the 40 percent reserve)
  *   API_DAILY_MAX            the cap when no reading has come in yet, default 15000
  *   API_BUDGET_PAUSE_MINUTES check 1, default 15

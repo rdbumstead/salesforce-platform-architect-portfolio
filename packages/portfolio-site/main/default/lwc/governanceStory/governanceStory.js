@@ -7,7 +7,7 @@
  *                      other story pages. The evidence list that makes the Outcome is the child
  *                      component c:governanceEvidence, and Alternatives considered and Related
  *                      decisions come from c:storyDecisions under the governance story key. The
- *                      copy lives here and is a draft until the owner approves it.
+ *                      copy lives here and is a draft until I approve it.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com

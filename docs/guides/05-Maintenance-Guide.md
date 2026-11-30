@@ -15,7 +15,7 @@
   - [3.4 Org Persistence](#34-org-persistence)
   - [3.5 Changing an Operational Setting](#35-changing-an-operational-setting)
   - [3.6 Changing a Query Definition](#36-changing-a-query-definition)
-  - [3.7 Site Content the Owner Edits](#37-site-content-the-owner-edits)
+  - [3.7 Site Content I Edit](#37-site-content-i-edit)
   - [3.8 Owner Emails and Testimonial Approvals](#38-owner-emails-and-testimonial-approvals)
   - [3.9 The Postman Collection and the Run in Postman Link](#39-the-postman-collection-and-the-run-in-postman-link)
   - [3.10 Setting the API v1 Dates and Retiring v1](#310-setting-the-api-v1-dates-and-retiring-v1)
@@ -151,7 +151,7 @@ To prevent "Commit Shame" (failing pipelines after pushing), developers must exe
 - **`npm run docs:counts`**: fails when the ADR count in README or STATUS, or an ADR link in the indexes, disagrees with `docs/adr` (`scripts/check-doc-counts.js`).
 - **`npm run refs:check`**: fails when a comment, metadata description or help text under `packages/`, or any text in `docs/`, `README.md` or `STATUS.md`, names a build process code. It scans the same paths as CI, and the pre-commit hook runs it on staged files there. It reads only prose and skips vendored bundles. Exceptions go in `scripts/internal-refs-allowlist.json` with a reason ([Technical Guide §3.1](./04-Technical-Guide.md#31-key-verification-items)).
 - **`npm run ci:local`**: the "before you push" command. It runs on your machine every check the `quality-check` job in `pr.yml` runs, in the same order and with the same arguments (`scripts/ci-local.js`). The checks are the secret scan, Jest, the test group counts, the API docs check, internal references, build status words, smoke routes, the Postman collection, Mermaid diagrams, the Code Analyzer and the long file warning (`scripts/check-file-length.js`, which lists tracked source files over 1,000 lines and never fails). By default it runs only the steps whose files changed against `origin/main` (the merge base, plus staged, unstaged and new files). `npm run ci:local -- --all` runs every step and `npm run ci:local -- --list` prints the steps and which would run. Every selected step runs even after one fails, so one pass shows every failure, and the exit code is 1 if any failed.
-  - _Pre-push hook:_ `.husky/pre-push` runs `node scripts/ci-local.js --changed` and blocks the push when a step fails. The `--no-verify` flag on the push skips it, for an emergency, and that call belongs to the owner.
+  - _Pre-push hook:_ `.husky/pre-push` runs `node scripts/ci-local.js --changed` and blocks the push when a step fails. The `--no-verify` flag on the push skips it, for an emergency, and that call belongs to me.
   - _Skips:_ a few commands need something a machine may lack, so the runner says SKIPPED and lists each skip again in the summary. A skip is not a pass. The Postman check needs the pinned `openapi-to-postmanv2` dev dependency (run `npm install`). The Postman probe needs the network. The Mermaid render needs `MERMAID_CLI_DIR` (the one line install is in `pr.yml`) and a Chrome or Edge, which the runner looks for through `PUPPETEER_EXECUTABLE_PATH` and the usual Windows paths. The Mermaid tests and the alt text check always run.
   - _Drift test:_ `node --test scripts/ci-local.test.js` reads `quality-check` in `pr.yml` and fails when a command there has no step in `ci-local.js`. Add the step in the same change as the workflow edit.
   - _Git worktrees:_ the hooks live in `.husky/_`, which `npx husky` generates and git does not track, so a new worktree has none and git runs no hooks there at all. Run `npx husky` once in each new worktree. In a worktree with no org pinned (no local `sf config set target-org`), the pre-commit hook skips the Salesforce validate step and says so, because the integration deploy and CI validate backend changes. The main checkout validates as before.
@@ -218,7 +218,7 @@ The portfolio's content reads (the SAPI lists, the Process API, the API Lab opti
 3. Run `SAPIQueryDefinitionsTest`, `ApiQueryDefinitionsTest` and `SiteQueryDefinitionsTest`. Their validation tests list every record that fails a check, with the reasons. Their ships equal tests fail for any record that differs from its class, so a deliberate change to a shipped record needs the class's default changed to match, which is a code change.
 4. Commit the change. A full mode deploy writes every record in source, so a change made only in Setup can be put back.
 
-### 3.7 Site Content the Owner Edits
+### 3.7 Site Content I Edit
 
 > [!NOTE]
 > **Per host, as of 2026-11-02.** Everything below shows on the Salesforce site as soon as the page loads. On the static site it shows after the next build, which the site workflow runs after every production deploy and every six hours, and by hand (section 3.12). After a content edit I run the workflow and read the built time the section shows.

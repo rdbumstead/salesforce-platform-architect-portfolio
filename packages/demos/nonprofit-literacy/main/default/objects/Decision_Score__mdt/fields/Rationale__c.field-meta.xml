@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Rationale__c</fullName>
     <description
-  >Why the option earns this score, shown when a visitor opens the cell. Begins PLACEHOLDER: until the owner reviews it.</description>
+  >Why the option earns this score, shown when a visitor opens the cell. Begins PLACEHOLDER: until I review it.</description>
     <fieldManageability>DeveloperControlled</fieldManageability>
     <inlineHelpText
   >One or two plain sentences. Keep client names and rates out.</inlineHelpText>

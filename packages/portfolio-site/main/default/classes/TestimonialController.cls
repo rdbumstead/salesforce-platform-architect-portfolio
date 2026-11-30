@@ -10,7 +10,7 @@
  *                      have fields of their own. SubmissionGuard drops spam silently and applies
  *                      the rate limit. Approved__c is never set here. A saved testimonial is
  *                      handed on through Testimonial_Submission__e to be submitted for the
- *                      owner's approval, which is what sets Approved__c. The wall reads approved
+ *                      my approval, which is what sets Approved__c. The wall reads approved
  *                      rows only, and the Block_Unapproved_Testimonials restriction rule hides
  *                      every other row from the guest as well. getHomeTestimonials serves the
  *                      home page from the same read: nothing while fewer than
@@ -506,7 +506,7 @@ public with sharing class TestimonialController implements QueryDefinitions.Prov
       );
       publishFailed = !published.isSuccess();
     } catch (Exception e) {
-      // Saved and unapproved is the safe state. The owner can submit it from the record.
+      // Saved and unapproved is the safe state. I can submit it from the record.
       publishFailed = true;
     }
   }

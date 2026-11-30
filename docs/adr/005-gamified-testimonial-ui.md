@@ -32,7 +32,7 @@ An earlier version of the form had replaced the sentence with plain labelled fie
 - **Server rules.** `TestimonialController` accepts only a known fragment of the chosen vibe, stores the composed sentence in `Context__c` (so it stays exactly as approved even if a fragment's wording changes later) and keeps the fragment names and the note in fields of their own. `SubmissionGuard` drops spam silently and applies the rate limit of 5 a minute across all visitors. `Approved__c` is never set by the form.
 - **The wall.** Approved testimonials show on `/testimonials` with a "Professional / All" filter that uses the API feed's rule: the Professional vibe from a Manager, Client or Peer.
 
-## Amendment (2026-10-24): each new testimonial goes to the owner for approval
+## Amendment (2026-10-24): each new testimonial goes to me for approval
 
 The site guest who saves a testimonial cannot submit it for approval, so `TestimonialController` publishes one `Testimonial_Submission__e` after the save. `TestimonialSubmissionTrigger` runs as the Automated Process user and `TestimonialApprovalSubmitter` submits the record to the Testimonial Approval process on its owner's behalf. I am the site's default owner for guest records. The process allows only the record owner as submitter and assigns the record owner as approver, so no user is named in metadata.
 

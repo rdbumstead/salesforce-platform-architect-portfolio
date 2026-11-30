@@ -146,7 +146,7 @@ export const PILLARS = Object.freeze(
 );
 
 /**
- * The year the owner started on Salesforce, used until ResumeController.getTimeline returns the
+ * The year I started on Salesforce, used until ResumeController.getTimeline returns the
  * Salesforce_Start_Year setting, so the hero's proof strip paints at once. Keep it equal to
  * that record.
  */
@@ -165,7 +165,7 @@ export function salesforceSince(year) {
 
 /**
  * The home hero's proof strip, in order, with the fallback year. Static, so it paints at once.
- * Each one was checked against the owner's Trailhead profile and his word. The count of active
+ * Each one was checked against my Trailhead profile. The count of active
  * certifications is here once, so every place that shows it agrees.
  */
 export const ACTIVE_CERTIFICATIONS = "7 active Salesforce certifications";

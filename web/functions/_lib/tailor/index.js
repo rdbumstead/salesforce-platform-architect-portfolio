@@ -1,6 +1,6 @@
 /**
  * The tailoring validators: plain code that checks what the selector and the cover letter model
- * return before anything reaches the owner or a visitor. Each returns { ok, errors, warnings },
+ * return before anything reaches me or a visitor. Each returns { ok, errors, warnings },
  * every entry { code, message, offending }.
  */
 

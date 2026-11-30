@@ -3,10 +3,10 @@
     <fullName>Is_Placeholder__c</fullName>
     <defaultValue>true</defaultValue>
     <description
-  >True while the score and rationale are provisional and the owner has not reviewed them. The page shows a banner while any score is a placeholder.</description>
+  >True while the score and rationale are provisional and I have not reviewed them. The page shows a banner while any score is a placeholder.</description>
     <fieldManageability>DeveloperControlled</fieldManageability>
     <inlineHelpText
-  >Clear this once the owner has reviewed the score and rationale.</inlineHelpText>
+  >Clear this once I have reviewed the score and rationale.</inlineHelpText>
     <label>Is Placeholder</label>
     <type>Checkbox</type>
 </CustomField>
