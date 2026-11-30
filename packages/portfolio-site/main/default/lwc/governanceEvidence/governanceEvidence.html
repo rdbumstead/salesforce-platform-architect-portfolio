@@ -129,6 +129,26 @@
                   No checks were recorded for this deploy.
                 </p>
               </template>
+              <template lwc:if={run.hasException}>
+                <div
+                  class="exception"
+                  role="note"
+                  aria-labelledby={run.exceptionHeadingId}
+                  data-id="exception"
+                >
+                  <p class="exception-label" id={run.exceptionHeadingId}>
+                    Exception note, written by me
+                  </p>
+                  <dl class="exception-parts">
+                    <template for:each={run.exception} for:item="part">
+                      <div key={part.key} class="exception-part">
+                        <dt>{part.label}</dt>
+                        <dd data-id={part.key}>{part.text}</dd>
+                      </div>
+                    </template>
+                  </dl>
+                </div>
+              </template>
               <template lwc:if={run.hasRunLink}>
                 <p class="run-link-row">
                   <a

@@ -9,7 +9,8 @@
  *                      and none of them draws a zero. A link is drawn only for a GitHub address,
  *                      a commit that looks like a commit and an approver that looks like a
  *                      GitHub login. The first run link is the tour's anchor for stop F. On the
- *                      static site the list is as of the last build, and the page says so.
+ *                      static site the list is as of the last build, and the page says so. A run
+ *                      I have written an exception note for shows that note under its checks.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -43,6 +44,46 @@ const OUTCOMES = {
     className: "pill outcome outcome-skipped"
   }
 };
+
+/**
+ * My notes on governed deploys that did not go the way the gate intends, keyed by run id. Each
+ * says what I found, what it did to production, how I fixed it and how I retested the fix. The
+ * production record of the run stays as it is.
+ */
+export const EXCEPTION_NOTES = {
+  44860971341: {
+    finding:
+      "This deploy went ahead after its validation failed. One test, which checks a per minute rate limit, failed when its posts crossed a minute boundary. GlassOps 1.0.1 had no rule that tied the permit to the validation result, so it signed a permit and the deploy ran.",
+    impact:
+      "The deploy ran every local test, and 1,651 of 1,651 passed, so production took tested code. The run then ended as a failure, so this record says Failure. It still counts in the total, because its changes reached production.",
+    fix: "I pinned the test's clock in PR 212. GlassOps 1.0.2 added the validate_passed check, which signs a deny when the validation fails. Every deploy from PR 215 on ran with it.",
+    retest:
+      "On November 22, 2026 I ran a drill with a test that fails on purpose. The validation failed, the gate signed a deny and nothing deployed. It is listed under the drills below."
+  }
+};
+
+/**
+ * The exception note for a run as labelled parts, or null when I have written none.
+ * @param {*} runId the run id
+ * @returns {object[]|null} parts of { key, label, text }
+ */
+export function exceptionParts(runId) {
+  const note = Object.prototype.hasOwnProperty.call(
+    EXCEPTION_NOTES,
+    text(runId)
+  )
+    ? EXCEPTION_NOTES[text(runId)]
+    : null;
+  if (!note) {
+    return null;
+  }
+  return [
+    { key: "finding", label: "What I found", text: note.finding },
+    { key: "impact", label: "What it did", text: note.impact },
+    { key: "fix", label: "How I fixed it", text: note.fix },
+    { key: "retest", label: "How I retested it", text: note.retest }
+  ];
+}
 
 const STATUSES = {
   Success: { text: "Success", className: "pill outcome outcome-pass" },
@@ -169,6 +210,7 @@ export function runView(run, index) {
   const url = safeRunUrl(run.runUrl);
   const short = shortSha(sha);
   const failed = checks.filter((check) => check.failed);
+  const exception = exceptionParts(run.runId);
   return {
     key: text(run.runId) || `run-${index + 1}`,
     time: time ? time.text : "Date not recorded",
@@ -194,6 +236,9 @@ export function runView(run, index) {
     runHref: url,
     hasRunLink: url !== null,
     runLabel: `Open the run for commit ${short || "unknown"} on GitHub`,
+    exception: exception || [],
+    hasException: exception !== null,
+    exceptionHeadingId: `exception-${text(run.runId) || index + 1}`,
     tourAnchor: undefined
   };
 }

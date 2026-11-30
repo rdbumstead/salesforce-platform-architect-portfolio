@@ -4,7 +4,8 @@
  *                      deploy row with its commit, permit, approver, checks, tests, coverage and
  *                      run link, a drill row with its deny id and failed check, and the honest
  *                      states for a failed read, an unreadable total and an empty list. They also
- *                      pin the link guards, the tour anchor and the text rules.
+ *                      pin the link guards, the tour anchor, the text rules and the exception
+ *                      note drawn only on the run it is written for.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -22,7 +23,9 @@ import GovernanceEvidence, {
   commitUrl,
   approverUrl,
   checkRows,
-  runView
+  runView,
+  EXCEPTION_NOTES,
+  exceptionParts
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { showMe } from "c/tourShowMe";
@@ -480,6 +483,60 @@ describe("c-governance-evidence", () => {
       document.body.removeChild(element);
       showMe("F");
       expect(scrolled).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("the exception note", () => {
+    const NOTED = "44860971341";
+
+    it("has the four parts in order for the noted run and none for another", () => {
+      const parts = exceptionParts(NOTED);
+      expect(parts.map((part) => part.key)).toEqual([
+        "finding",
+        "impact",
+        "fix",
+        "retest"
+      ]);
+      parts.forEach((part) => expect(part.text.length).toBeGreaterThan(0));
+      expect(exceptionParts("d1")).toBeNull();
+      expect(exceptionParts(undefined)).toBeNull();
+      expect(exceptionParts("toString")).toBeNull();
+    });
+
+    it("is written in the first person with no dash punctuation or semicolon", () => {
+      Object.values(EXCEPTION_NOTES).forEach((note) => {
+        const all = Object.values(note).join(" ");
+        expect(all).not.toMatch(/[–—;]/);
+        expect(all).not.toMatch(/ - /);
+        expect(all).not.toMatch(/owner/i);
+        expect(note.fix).toMatch(/^I /);
+      });
+    });
+
+    it("draws the note under the noted deploy only", async () => {
+      const element = await render({
+        governedTotal: 2,
+        runs: [
+          deploy({ runId: NOTED, status: "Failure" }),
+          deploy({ runId: "d2", completedAt: "2026-11-19T10:00:00.000Z" })
+        ]
+      });
+      const rows = qa(element, '[data-id="deploy"]');
+      expect(rows).toHaveLength(2);
+      const note = rows[0].querySelector('[data-id="exception"]');
+      expect(note).not.toBeNull();
+      expect(note.getAttribute("role")).toBe("note");
+      const label = note.querySelector(".exception-label");
+      expect(text(label)).toBe("Exception note, written by me");
+      expect(note.getAttribute("aria-labelledby")).toBe(label.id);
+      expect(text(note.querySelector('[data-id="finding"]'))).toBe(
+        EXCEPTION_NOTES[NOTED].finding
+      );
+      expect(text(note.querySelector('[data-id="retest"]'))).toBe(
+        EXCEPTION_NOTES[NOTED].retest
+      );
+      expect(rows[1].querySelector('[data-id="exception"]')).toBeNull();
+      expect(text(rows[0].querySelector('[data-id="status"]'))).toBe("Failure");
     });
   });
 
