@@ -17,7 +17,7 @@ Drawing in the browser needs the Mermaid runtime. Its minified bundle is 3.6 MB 
 
 **Draw the diagrams in CI and ship pictures.** `scripts/render-mermaid.js` finds every Mermaid block in `docs/`, renders each to a light and a dark SVG with `@mermaid-js/mermaid-cli`, and writes them to the `Mermaid_Diagrams` static resource folder with a `manifest.json`. A file is named by a hash of the block's source (`diagramHash.js`, the same function the viewer uses), so a drawing can never be shown for text it was not drawn from. A block whose source has no drawing shows its source.
 
-- **CI, not the repository.** The drawings are never committed. Only `placeholder.txt` is, so the resource deploys before any render. The PR check renders every diagram, and the deploy renders them and then deploys the drawings on their own.
+- **CI, not the repository.** The drawings are never committed. Only `placeholder.txt` is, so the resource deploys before any render. The PR check renders every diagram. A governed production deploy renders them after GlassOps deploys and then deploys the drawings on their own, in the same approved job. A docs only merge deploys nothing.
 - **No `package.json` change.** `@mermaid-js/mermaid-cli@12.0.0` and `puppeteer@25.16.0` install under `$RUNNER_TEMP` with `--no-save`, and the workflows run on the runner's Chrome. No lockfile moves.
 - **Both themes.** The dark drawing is rendered with Mermaid's dark theme, and the viewer shows the one for the visitor's theme.
 - **A text alternative for each picture.** `scripts/render-mermaid-alt.json` holds one sentence per block, keyed by hash. `scripts/render-mermaid.test.js` fails when a block has no sentence, so changing a block means re-keying its sentence in the same commit. The source stays in a closed details element under the picture.
@@ -32,6 +32,6 @@ Drawing in the browser needs the Mermaid runtime. Its minified bundle is 3.6 MB 
 
 ## Implications
 
-- Editing a Mermaid block shows its source on the site until the next PR check or deploy renders it. That is the safe failure.
+- Editing a Mermaid block shows its source on the site until the next governed deploy renders and deploys it. That is the safe failure.
 - The render needs a Chrome on the runner. A render that fails fails the PR check. In the deploy it is allowed to fail: the site then shows each diagram's source and the deploy goes on.
 - The drawings are not in the repository, so a local `/docs` check shows sources unless the script has run.

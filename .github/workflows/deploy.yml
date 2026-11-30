@@ -54,8 +54,9 @@ env:
 
 jobs:
   # Pushes and manual delta runs go through GlassOps. The plan needs no login and no
-  # environment, so a push with no metadata change asks for no approval. The full and
-  # destructive modes skip GlassOps and run raw sf in the deploy job.
+  # environment, so a push with no metadata change asks for no approval and changes nothing in
+  # production. The full and destructive modes skip GlassOps and run raw sf in the manual job,
+  # which waits for the same approval.
   plan:
     if: github.event_name == 'push' || inputs.deployment_mode == 'delta'
     runs-on: ubuntu-latest
@@ -269,6 +270,27 @@ jobs:
           echo "Pushing $GLASSOPS_TAG at $(git rev-parse --short "refs/tags/$GLASSOPS_TAG^{commit}")"
           git push --force origin "refs/tags/$GLASSOPS_TAG"
 
+      # Draws the Mermaid blocks into the Mermaid_Diagrams static resource folder, which is never
+      # committed, after GlassOps has deployed, so the plan and validate never see the drawn files.
+      # The drawings deploy here, under this job's approval, and never on their own. A docs only
+      # push deploys nothing, so an edited diagram shows its source until the next governed deploy.
+      # A failed render leaves only the committed placeholder, and the deploy is already done.
+      - name: Render Mermaid Diagrams
+        if: always() && steps.glassops.outputs.deployed == 'true'
+        continue-on-error: true
+        run: |
+          PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0
+          MERMAID_CLI_DIR="$RUNNER_TEMP/mmd" PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)" node scripts/render-mermaid.js
+
+      # A delta carries only files git changed, and the drawings are never committed, so the drawn
+      # resource deploys on its own after each governed deploy. It runs only when the render wrote
+      # its manifest, and a failure warns without failing the run.
+      - name: Deploy Mermaid Drawings
+        if: always() && steps.glassops.outputs.deployed == 'true' && hashFiles('packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams/manifest.json') != ''
+        continue-on-error: true
+        run: |
+          sf project deploy start --target-org portfolio --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30 || { echo "::warning::The Mermaid drawings did not deploy. The site shows each diagram's source until the next governed deploy."; exit 1; }
+
       - name: Keep the Evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -282,15 +304,15 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-  deploy:
-    needs: [plan, glassops]
-    # Runs after GlassOps whatever it did, so a docs only push still deploys the drawings and a
-    # GlassOps failure still publishes a Failure event. It runs raw sf only in full and
-    # destructive mode.
-    if: always() && !cancelled()
+  # The break glass modes, by hand only. They skip the GlassOps plan, gate and PERMIT and run raw
+  # sf, so they wait in the same glassops-deploy environment as a governed deploy. Nothing here
+  # reaches production until I approve the run, and the environment takes runs from main only.
+  manual:
+    if: github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'full' || inputs.deployment_mode == 'destructive')
     runs-on: ubuntu-latest
     # A full mode deploy waits up to 60 minutes inside sf, so the cap sits above that.
     timeout-minutes: 90
+    environment: glassops-deploy
     outputs:
       deployed: ${{ steps.execute.outputs.deployed }}
     steps:
@@ -307,55 +329,28 @@ jobs:
           username: ${{ secrets.SFDX_USERNAME }}
           alias: "portfolio"
 
-      # Draws the Mermaid blocks into the Mermaid_Diagrams static resource folder, which is never
-      # committed. A failed render leaves only the committed placeholder, so the site shows each
-      # diagram's source and the deploy goes on.
+      # Full mode deploys the whole source, the drawings folder included, so the drawings are drawn
+      # first. A failed render leaves only the committed placeholder, and the deploy goes on.
       - name: Render Mermaid Diagrams
-        if: inputs.deployment_mode != 'destructive'
+        if: inputs.deployment_mode == 'full'
         continue-on-error: true
         run: |
           PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0
           MERMAID_CLI_DIR="$RUNNER_TEMP/mmd" PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)" node scripts/render-mermaid.js
 
-      # Writes deployed=true only when metadata was actually deployed, so a skipped deploy
-      # publishes no Success event and runs no tests. On a push or a delta run GlassOps has
-      # already deployed in the glassops job, and this step reads what it did. A failed plan or
-      # glassops job fails this step, so the Failure event below is published.
+      # Writes deployed=true only when metadata was actually deployed, for the deploy job.
       - name: Execute Deployment
         id: execute
         env:
+          MODE: ${{ inputs.deployment_mode }}
           DESTRUCTIVE_DIR: ${{ inputs.destructive_manifest_dir }}
-          PLAN_RESULT: ${{ needs.plan.result }}
-          GLASSOPS_RESULT: ${{ needs.glassops.result }}
-          GLASSOPS_DEPLOYED: ${{ needs.glassops.outputs.deployed }}
         run: |
           echo "deployed=false" >> "$GITHUB_OUTPUT"
 
-          if [ "${{ inputs.deployment_mode }}" != "full" ] && [ "${{ inputs.deployment_mode }}" != "destructive" ]; then
-            [ "$GLASSOPS_DEPLOYED" = "true" ] && echo "deployed=true" >> "$GITHUB_OUTPUT"
-            if [ "$PLAN_RESULT" != "success" ]; then
-              echo "::error::The GlassOps plan job ended $PLAN_RESULT."
-              exit 1
-            fi
-            case "$GLASSOPS_RESULT" in
-              success)
-                if [ "$GLASSOPS_DEPLOYED" = "true" ]; then
-                  echo "GlassOps deployed and verified the change."
-                else
-                  echo "GlassOps found nothing to deploy."
-                fi ;;
-              skipped) echo "No metadata changes detected. Skipping deployment." ;;
-              *)
-                echo "::error::The glassops job ended $GLASSOPS_RESULT. Deployed: ${GLASSOPS_DEPLOYED:-false}. See its log."
-                exit 1 ;;
-            esac
-            exit 0
-          fi
-
-          # 0. Destructive mode, by hand only: removes from production the components a
-          # committed manifest names, for a component deleted in source that no delta will
-          # ever carry. A check only run goes first, so a refused delete changes nothing.
-          if [ "${{ inputs.deployment_mode }}" == "destructive" ]; then
+          # 0. Destructive mode: removes from production the components a committed manifest
+          # names, for a component deleted in source that no delta will ever carry. A check only
+          # run goes first, so a refused delete changes nothing.
+          if [ "$MODE" == "destructive" ]; then
             if ! [[ "$DESTRUCTIVE_DIR" =~ ^manifest/destructive/[A-Za-z0-9_-]+$ ]] \
               || [ ! -s "$DESTRUCTIVE_DIR/package.xml" ] \
               || [ ! -s "$DESTRUCTIVE_DIR/destructiveChanges.xml" ]; then
@@ -374,21 +369,80 @@ jobs:
             exit 0
           fi
 
-          # 1. Full mode, by hand only: deploys the whole source with raw sf, outside GlassOps.
-          # It does not move the deployed tag, so the next GlassOps plan still starts at the last
-          # GlassOps deploy and may carry changes this run already shipped. That is safe.
+          # 1. Full mode: deploys the whole source with raw sf, outside GlassOps, the drawings drawn
+          # above included. It does not move the deployed tag, so the next GlassOps plan still
+          # starts at the last GlassOps deploy and may carry changes this run already shipped.
+          # That is safe.
           echo "Starting FULL deployment..."
           sf project deploy start --source-dir packages --target-org portfolio --wait 60
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
-      # A delta carries only files git changed, and the drawings are never committed, so the drawn
-      # resource is deployed on its own after every run, a docs only push included. It runs only
-      # when the render wrote its manifest, and a failure warns without stopping the tests.
-      - name: Deploy Mermaid Drawings
-        if: inputs.deployment_mode != 'destructive' && hashFiles('packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams/manifest.json') != ''
-        continue-on-error: true
+  # Changes nothing in production by itself. It reads what the glassops or manual job did, then
+  # after a real deploy runs the tests, publishes the site and records the run. A failed or
+  # rejected deploy still publishes a Failure event.
+  deploy:
+    needs: [plan, glassops, manual]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      deployed: ${{ steps.execute.outputs.deployed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Salesforce & Tools
+        uses: rdbumstead/setup-salesforce-action@v2
+        with:
+          node_version: "26"
+          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
+          client_id: ${{ secrets.SFDX_CLIENT_ID }}
+          username: ${{ secrets.SFDX_USERNAME }}
+          alias: "portfolio"
+
+      # Writes deployed=true only when metadata was actually deployed, so a skipped deploy
+      # publishes no Success event and runs no tests. A failed plan, glassops or manual job fails
+      # this step, so the Failure event below is published.
+      - name: Execute Deployment
+        id: execute
+        env:
+          MODE: ${{ inputs.deployment_mode }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          GLASSOPS_RESULT: ${{ needs.glassops.result }}
+          GLASSOPS_DEPLOYED: ${{ needs.glassops.outputs.deployed }}
+          MANUAL_RESULT: ${{ needs.manual.result }}
+          MANUAL_DEPLOYED: ${{ needs.manual.outputs.deployed }}
         run: |
-          sf project deploy start --target-org portfolio --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30 || { echo "::warning::The Mermaid drawings did not deploy. The site shows each diagram's source until the next run."; exit 1; }
+          echo "deployed=false" >> "$GITHUB_OUTPUT"
+
+          if [ "$MODE" = "full" ] || [ "$MODE" = "destructive" ]; then
+            [ "$MANUAL_DEPLOYED" = "true" ] && echo "deployed=true" >> "$GITHUB_OUTPUT"
+            if [ "$MANUAL_RESULT" != "success" ]; then
+              echo "::error::The manual job ended $MANUAL_RESULT. Deployed: ${MANUAL_DEPLOYED:-false}. See its log."
+              exit 1
+            fi
+            echo "The $MODE run deployed after its approval."
+            exit 0
+          fi
+
+          [ "$GLASSOPS_DEPLOYED" = "true" ] && echo "deployed=true" >> "$GITHUB_OUTPUT"
+          if [ "$PLAN_RESULT" != "success" ]; then
+            echo "::error::The GlassOps plan job ended $PLAN_RESULT."
+            exit 1
+          fi
+          case "$GLASSOPS_RESULT" in
+            success)
+              if [ "$GLASSOPS_DEPLOYED" = "true" ]; then
+                echo "GlassOps deployed and verified the change."
+              else
+                echo "GlassOps found nothing to deploy."
+              fi ;;
+            skipped) echo "No metadata changes detected. Skipping deployment." ;;
+            *)
+              echo "::error::The glassops job ended $GLASSOPS_RESULT. Deployed: ${GLASSOPS_DEPLOYED:-false}. See its log."
+              exit 1 ;;
+          esac
 
       # Runs the local tests in production after a real deploy, for the Pillar E card. A
       # failed test is reported here and on the run record, and does not undo the deploy.
