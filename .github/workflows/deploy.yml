@@ -588,15 +588,18 @@ jobs:
             --values "Workflow__c=deploy Status__c=Failure Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --target-org portfolio
 
-  # Checks the live site read only after a deploy that changed production, once the deploy job
-  # has published it. A failure fails this run and writes a smoke Failure row, and undoes
-  # nothing. The same check can be run by hand from the Live Smoke Test workflow.
+  # Checks the live site read only after a deploy that changed production. It waits for the
+  # site job, so on a push it reads the static site built from this deploy, and a new route is
+  # live before it is checked. A failed site build skips it, since the live site is then the
+  # old one and the run is already failed. On a run by hand the site job skips and this one
+  # still runs. A failure fails this run and writes a smoke Failure row, and undoes nothing.
+  # The same check can be run by hand from the Live Smoke Test workflow.
   # A condition without a status check gets an implicit success(), which is false when any job
   # further up, such as a skipped glassops job, did not succeed. always() and !cancelled() leave
   # the decision to this job's own condition.
   smoke:
-    needs: [deploy]
-    if: always() && !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true'
+    needs: [deploy, site]
+    if: always() && !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && needs.site.result != 'failure'
     uses: ./.github/workflows/smoke.yml
     secrets: inherit
 
@@ -760,12 +763,13 @@ jobs:
              exit 1
           fi
 
-  # The static site reads the org after the deploy, the smoke and both cache refreshes, so
-  # its export runs against the Apex, documents and code that just went live. Static Site
-  # (Cloudflare Pages) builds a fixture site until its own secrets are set.
+  # The static site reads the org after the deploy and both cache refreshes, so its export runs
+  # against the Apex, documents and code that just went live. It runs before the live smoke,
+  # which then checks the site it built. Static Site (Cloudflare Pages) builds a fixture site
+  # until its own secrets are set.
   site:
-    needs: [deploy, smoke, docs-cache, code-cache]
-    if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.smoke.result != 'failure' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure'
+    needs: [deploy, docs-cache, code-cache]
+    if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure'
     uses: ./.github/workflows/site.yml
     secrets: inherit
 
