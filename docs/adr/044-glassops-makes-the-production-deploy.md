@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** [Live](../../.github/workflows/deploy.yml). Every production deploy with a metadata change has gone through GlassOps since November 18, 2026, except the diagram files and the manual full and destructive modes. The config is [prod.yaml](../../.github/glassops/prod.yaml).
+- **Build:** [Live](../../.github/workflows/deploy.yml). Every production deploy with a metadata change has gone through GlassOps since November 18, 2026. Two kinds of deploy skip GlassOps and wait for the same approval: the diagram files, which deploy inside the approved GlassOps job, and the manual full and destructive modes. The config is [prod.yaml](../../.github/glassops/prod.yaml).
 
 It supplements [ADR-006](006-jwt-bearer-flow-for-ci-cd.md). The JWT sign in stays as it is.
 
@@ -23,7 +23,7 @@ It supplements [ADR-006](006-jwt-bearer-flow-for-ci-cd.md). The JWT sign in stay
 4. **Deploy and verify.** Deploy is a quick deploy of the validation when Salesforce allows it. Verify checks that production holds what the plan says. It also fails on any other real deploy to production inside the deploy window, because the `deploy-production` queue serialises production deploys.
 5. **The deployed tag.** GlassOps moves the git tag `glassops/deployed/prod` to the deployed commit after a deploy, and the workflow pushes it, including after a deploy that verify then fails, because production changed. The next plan starts at the tag. When the tag is missing, it starts where `main` stood before the push.
 6. **The image is pinned by digest.** The first GlassOps deploy ran on `v1.0.0-rc.3`, and the pin is now `v1.0.2`, which adds the `validate_passed` gate check: a failed validate of the plan for production is a signed deny. A new release is a deliberate change to the workflow. The pull request's check only validation against production runs on the same image (`pr.yml`).
-7. **What stays outside GlassOps.** The Mermaid drawings deploy, the Apex and Jest runs, the site publish, the Governance events, the smoke test, the docs cache and the static site stay plain workflow steps after the GlassOps job. The hand run `full` and `destructive` modes stay on raw `sf` as a break glass path and do not move the tag.
+7. **What stays outside GlassOps.** The Mermaid drawings deploy is a plain step inside the approved GlassOps job, after GlassOps deploys. The Apex and Jest runs, the site publish, the Governance events, the smoke test, the docs cache and the static site stay plain workflow steps after the GlassOps job. The hand run `full` and `destructive` modes stay on raw `sf` as a break glass path, in a `manual` job that waits in the same `glassops-deploy` environment, and do not move the tag.
 8. **The shadow gate workflow is deleted.**
 
 ## Alternatives considered
