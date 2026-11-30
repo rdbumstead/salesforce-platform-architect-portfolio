@@ -158,6 +158,46 @@
   color: var(--pf-warn-text);
 }
 
+/*
+ * An exception note sits inside its run card with an accent rule on the left, so it reads as a
+ * note on that run and not as another run. Its label says who wrote it.
+ */
+.exception {
+  margin: var(--pf-space-3) 0 0;
+  padding: var(--pf-space-3);
+  border-left: 3px solid var(--pf-accent);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-surface);
+  min-width: 0;
+}
+
+.exception-label {
+  margin: 0 0 var(--pf-space-2);
+  font-weight: 700;
+  color: var(--pf-text);
+}
+
+.exception-parts {
+  margin: 0;
+}
+
+.exception-part + .exception-part {
+  margin-top: var(--pf-space-2);
+}
+
+.exception-part dt {
+  margin: 0;
+  font-size: var(--pf-font-caption, 14px);
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+.exception-part dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--pf-body);
+}
+
 .run-link-row {
   margin: var(--pf-space-3) 0 0;
 }

@@ -61,7 +61,7 @@ export const CONTROLS = Object.freeze([
   {
     key: "gate",
     title: "A signed decision from the gate",
-    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation, test coverage of at least 75 percent and the environment approval.",
+    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation and the environment approval, and test coverage of at least 75 percent when the change includes Apex.",
     audit:
       "Check that each deploy in the list shows a permit id and, since November 21, 2026, its checks with none failed. Then check the drills, where the gate signed a deny and the rule that failed is named.",
     proofs: [
