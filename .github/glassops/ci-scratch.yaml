@@ -1,7 +1,8 @@
 # GlassOps config for the Apex test run in pr.yml's scratch-org-test job. The job creates the
-# scratch org with sf and deploys to it, then hands GlassOps the org's Id and auth URL. GlassOps
-# runs every local test and fails the step on a failed test or org wide coverage under 90%.
-# The ephemeral tier makes the guard refuse any org that is not a scratch org.
+# scratch org with sf and deploys to it, then hands GlassOps the org's Id, username and
+# instance URL. GlassOps logs in by JWT with the Dev Hub's connected app, which its scratch
+# orgs trust, runs every local test, and fails the step on a failed test or org wide coverage
+# under 90%. The ephemeral tier makes the guard refuse any org that is not a scratch org.
 # Values are $VAR names only. GlassOps reads them from the environment of the container.
 version: 1
 provider: salesforce
@@ -10,8 +11,12 @@ targets:
     id: $CI_ORG_ID
     tier: ephemeral
     auth:
-      method: sfdx-url
-      url: $CI_ORG_AUTH_URL
+      method: jwt
+      username: $CI_ORG_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+      # The scratch org's own host. The default login.salesforce.com cannot log in to it.
+      instance_url: $CI_ORG_INSTANCE_URL
 test:
   coverage:
     org_min: 90

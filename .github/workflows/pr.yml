@@ -187,6 +187,9 @@ jobs:
 
       - name: Deploy & Test (Scratch Mode - FULL)
         if: env.ORG_TYPE == 'scratch'
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
         run: |
           # An org from the AI definition creates its own sfdc_aiplanner_service_permset at signup,
           # which source tracking reports as a conflict with ours. The org is thrown away after this
@@ -203,24 +206,24 @@ jobs:
           fi
           sf org assign permset --name Portfolio_Guest --on-behalf-of "$GUEST_USERNAME" --target-org ci-org --json | jq '{status, successes: .result.successes, failures: .result.failures}'
 
-          # Every local test runs through glassops test. The org is a GlassOps target that logs in
-          # by auth URL (.github/glassops/ci-scratch.yaml), and its ephemeral tier makes the guard
-          # refuse any org that is not a scratch org. GlassOps fails the step on any failed test,
-          # on org wide coverage under 90%, or when coverage is not reported. The auth URL is
-          # masked before anything can print it.
-          ORG_JSON=$(sf org display --target-org ci-org --verbose --json)
+          # Every local test runs through glassops test. The org is a GlassOps target
+          # (.github/glassops/ci-scratch.yaml) that logs in by JWT with the Dev Hub's connected
+          # app, the same way sf logged in to it after the create. Its ephemeral tier makes the
+          # guard refuse any org that is not a scratch org. GlassOps fails the step on any failed
+          # test, on org wide coverage under 90%, or when coverage is not reported.
+          ORG_JSON=$(sf org display --target-org ci-org --json)
           CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
-          CI_ORG_AUTH_URL=$(echo "$ORG_JSON" | jq -r '.result.sfdxAuthUrl // empty')
+          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
+          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
           unset ORG_JSON
-          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_AUTH_URL" ]; then
-            echo "::error::Could not read the scratch org's Id or auth URL, so its tests cannot run."
+          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_USERNAME" ] || [ -z "$CI_ORG_INSTANCE_URL" ]; then
+            echo "::error::Could not read the scratch org's Id, username or instance URL, so its tests cannot run."
             exit 1
           fi
-          echo "::add-mask::$CI_ORG_AUTH_URL"
-          export CI_ORG_ID CI_ORG_AUTH_URL
+          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL
 
           set +e
-          docker run --rm -e CI_ORG_ID -e CI_ORG_AUTH_URL \
+          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local
           TEST_EXIT=$?
