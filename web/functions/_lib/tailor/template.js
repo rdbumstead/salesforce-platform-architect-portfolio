@@ -1,7 +1,7 @@
 /**
  * The template cover letter: the last step of the provider router, written by fixed rules with
  * no model. It started as a port of the Apex class LocalTemplateService and now meets the same
- * letter rules as a model letter (my decision P-D33): exactly five paragraphs, 300 to 400
+ * letter rules as a model letter: exactly five paragraphs, 300 to 400
  * words, the current employer named, every number and every product or tool name grounded in
  * the selected evidence, and the shape the letter prompt asks for. Pure code with no org call, no
  * network and no I/O, so a Pages Function can import it.
@@ -11,14 +11,14 @@
  * With fewer than three, the other paragraphs quote other selected evidence, and the validator
  * warns about thin evidence.
  *
- * How the length is reached (my decision P-D37): every paragraph quotes one evidence item
+ * How the length is reached: every paragraph quotes one evidence item
  * first. While the body is short, each paragraph takes a second item, first from its own
  * requirement and then from the rest of the selection, projects before bullets. Then each
  * quoted project adds its solution text. Every item appears once in a letter. Only when the
  * evidence runs out are sentences from NEUTRAL added, each at most once. Those make no claim
- * about me. The letter keeps the sentence that says no model wrote it (P-D38).
+ * about me. The letter keeps the sentence that says no model wrote it.
  *
- * Bullets are quoted as sentences. A project is quoted by its value text (my decision P-D40):
+ * Bullets are quoted as sentences. A project is quoted by its value text:
  * "My Name project gives..." when the value starts with a verb, otherwise "On my Name project, "
  * and the value. Its solution follows as "How it works: ..." when more length is needed. Long
  * value and solution text is cut at a sentence. A project with only a name is not quoted. An

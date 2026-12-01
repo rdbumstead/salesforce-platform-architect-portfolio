@@ -33,7 +33,7 @@
     "test:linux": "node scripts/jest-linux.js",
     "scratch:ready": "node scripts/scratch-ready.js",
     "docs:mermaid-alt": "node scripts/check-mermaid-alt.js",
-    "refs:check": "node scripts/check-internal-refs.js packages docs README.md STATUS.md",
+    "refs:check": "node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md",
     "specs:sync": "node scripts/sync-specs.js",
     "specs:check": "node scripts/sync-specs.js --check",
     "docs:verify": "npm run docs:api && git diff --exit-code docs/api/oas/ && echo \"SUCCESS: API Documentation is synchronized.\"",

@@ -2,7 +2,7 @@
 /* eslint-disable no-console */
 
 // API reserve check. Reads how many daily API requests the org has left and stops a CI job,
-// softly, when less than the reserve kept for the public site is left (my decision P-D59).
+// softly, when less than the reserve kept for the public site is left (my decision).
 //
 //   node scripts/api-reserve.js --target-org <alias> [--reserve 0.4] [--need-scratch-org]
 //   SF_ACCESS_TOKEN=... SF_INSTANCE_URL=... node scripts/api-reserve.js [--reserve 0.4]

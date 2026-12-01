@@ -1,5 +1,5 @@
 /**
- * The visitor ceiling on the production org's daily API requests (my decision P-D61).
+ * The visitor ceiling on the production org's daily API requests (my decision).
  *
  * The org allows a fixed number of API requests a day, and every visitor call to a site action
  * is one of them. CI stops itself when less than the reserve is left (scripts/api-reserve.js),
