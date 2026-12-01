@@ -6,7 +6,7 @@
  *                      works only for the decision records that have a Source_File record, and
  *                      any other entry carries its file name and opens on GitHub. Each
  *                      alternative is a one line option and a short reason. The text is the
- *                      owner's to edit before release.
+ *                      mine to edit before release.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com

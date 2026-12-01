@@ -9,7 +9,7 @@
  * The rules read a cleaned copy (NFKC, invisible characters removed) and quote the original.
  *
  * An unverified selected item is a warning and sets `blocksExport: true`, because final export
- * waits until the owner flips the flag. The review screen still shows the resume.
+ * waits until I flip the flag. The review screen still shows the resume.
  */
 
 import { finish, issue } from "./result.js";

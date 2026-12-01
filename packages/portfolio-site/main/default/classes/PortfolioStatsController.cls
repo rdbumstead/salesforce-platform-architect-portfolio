@@ -9,7 +9,7 @@
  *                      email or free text leaves this class.
  *
  *                      The number of testimonials waiting for approval is not part of the
- *                      answer. A visitor has no use for it, and the owner reads it in the
+ *                      answer. A visitor has no use for it, and I read it in the
  *                      Testimonials Waiting Approval report.
  *
  *                      Approved testimonials are read in user mode with sharing, the same rows

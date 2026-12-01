@@ -166,7 +166,7 @@ private class GeminiServiceTest {
 
   // --- Thinking models and the configured model ---
 
-  /** The response shape the owner captured from Gemma 4 31B: reasoning first, answer second. */
+  /** The response shape I captured from the model: reasoning first, answer second. */
   private static final String TWO_PART_RESPONSE = JSON.serialize(
     new Map<String, Object>{
       'candidates' => new List<Object>{

@@ -5,7 +5,7 @@
  *                      same highlights and projects coverLetterPrompt sends a model), the
  *                      owner's title and name from ResumeController.getHeader, the count of
  *                      current certifications from ResumeController.getTimeline, and the year
- *                      the owner started on Salesforce from the Salesforce_Start_Year setting.
+ *                      I started on Salesforce from the Salesforce_Start_Year setting.
  *                      Every sentence states only what those records hold. Visitor text has
  *                      email and phone shapes removed, and no employer name from a record goes
  *                      into the letter. The page shows the owner's header with its links above
@@ -20,7 +20,7 @@
  * @Test Class        : [LocalTemplateServiceTest]
  **/
 public with sharing class LocalTemplateService implements IAIGenerationService {
-  /** The setting that holds the year the owner started on Salesforce. */
+  /** The setting that holds the year I started on Salesforce. */
   public static final String START_YEAR_SETTING = 'Salesforce_Start_Year';
   /** Code default of that setting. */
   public static final Integer DEFAULT_START_YEAR = 2017;

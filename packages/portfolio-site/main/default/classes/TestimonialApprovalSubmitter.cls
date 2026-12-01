@@ -29,7 +29,7 @@ public with sharing class TestimonialApprovalSubmitter {
   /**
    * @description Submits the testimonials the events name. Unexpected errors are retried by
    *              the event bus up to three times. After that the testimonials stay saved and
-   *              unapproved, for the owner to submit from the record.
+   *              unapproved, for me to submit from the record.
    * @param submissions The delivered events.
    * @throws EventBus.RetryableException When the submit fails and retries are left.
    */
@@ -54,7 +54,7 @@ public with sharing class TestimonialApprovalSubmitter {
       if (retries() < MAX_RETRIES) {
         throw new EventBus.RetryableException(e.getMessage());
       }
-      // Out of retries: the testimonials stay saved and unapproved, and the owner submits
+      // Out of retries: the testimonials stay saved and unapproved, and I submit
       // them from the record.
     }
   }

@@ -901,7 +901,7 @@ describe("c-resume-builder", () => {
       ).toBeTruthy();
     });
 
-    it("keeps a current role with no highlights as a role and names it for the owner to tag", () => {
+    it("keeps a current role with no highlights as a role and names it for me to tag", () => {
       const model = buildViewModel(
         {
           ...RESUME,

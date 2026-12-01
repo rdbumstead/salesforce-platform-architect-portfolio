@@ -4,7 +4,7 @@
  *                      in one fixed shape, plus the certification verification link.
  *                      getTimeline serves the home page timeline: work, education and the
  *                      current certifications, with how many entries each tab shows at first
- *                      and the year the owner started on Salesforce (the Salesforce_Start_Year
+ *                      and the year I started on Salesforce (the Salesforce_Start_Year
  *                      setting), which the career line folds earlier roles by and the hero shows.
  *                      Each timeline role also carries isPartTime and up to three short
  *                      highlights, and each certification its badge file name.
@@ -12,12 +12,12 @@
  *                      it plus every untagged skill, and no persona gets them all.
  *                      The public focuses are Engineer, Architect and Consultant. Each has its
  *                      own summary, read from the public verified Summary variant for that focus
- *                      and falling back to the owner's career objective. Each also has its own
+ *                      and falling back to my career objective. Each also has its own
  *                      headline, the line under the name, read from the public verified Headline
  *                      variant for that focus in the same query. It is null when there is none, and
  *                      the page then keeps the owner's contact title.
  *                      getHeader also returns heroLine (the hero's title line) and valueSentence
- *                      (the hero's one sentence on what the owner does), for the home hero.
+ *                      (the hero's one sentence on what I do), for the home hero.
  *                      Never returns an email, a phone number, an address or
  *                      any Owner_* value.
  * @author            : Ryan Bumstead
@@ -56,7 +56,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   @TestVisible
   private static final Integer DEFAULT_TIMELINE_TAB_LIMIT = 5;
 
-  // The year the owner started on Salesforce, when the Salesforce_Start_Year setting is missing
+  // The year I started on Salesforce, when the Salesforce_Start_Year setting is missing
   // or out of its range.
   @TestVisible
   private static final Integer DEFAULT_SALESFORCE_START_YEAR = 2017;
@@ -71,7 +71,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
    *              plus every untagged skill, so a new skill nobody has tagged yet never disappears.
    *              summary is the focus's own summary: the public verified Summary variant whose
    *              Title_Family__c is the focus in lower case, lowest Selection_Priority__c first.
-   *              With no such variant, or no focus, it is the owner's career objective.
+   *              With no such variant, or no focus, it is my career objective.
    *              headline is the focus's own headline: the public verified Headline variant, lowest
    *              Selection_Priority__c first, or null when there is none.
    * @param persona Blank for every highlight and skill, or one of Engineer, Architect, Consultant.
@@ -124,7 +124,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
    *              Certification_Badges static resource, or null.
    *              tabLimit is how many entries each tab shows before "View all", and
    *              verificationUrl is the one certification verification link or null.
-   *              salesforceStartYear is the year the owner started on Salesforce.
+   *              salesforceStartYear is the year I started on Salesforce.
    * @return Timeline The three lists, the verification link, the tab limit and the start year.
    * @example
    * ResumeController.Timeline timeline = ResumeController.getTimeline();
@@ -912,7 +912,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   /**
    * @description The home page timeline: roles, schools and current certifications, newest
    *              first, with the verification link, how many entries a tab shows at first
-   *              and the year the owner started on Salesforce.
+   *              and the year I started on Salesforce.
    */
   public class Timeline {
     @AuraEnabled

@@ -145,7 +145,7 @@ public with sharing class TokenExchangeService {
      * @description The /auth/token 200 body: access_token, token_type, instance_url and
      *              docs. There is no expires_in: every vended token is the same session of
      *              the integration user, which ends after 30 minutes without use, so no
-     *              lifetime per token can be stated honestly (owner decision).
+     *              lifetime per token can be stated honestly (my decision).
      * @return Map<String, Object> The response body.
      */
     public Map<String, Object> toTokenBody() {

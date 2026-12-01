@@ -1,6 +1,6 @@
 # Gold files
 
-A gold file says what a good selection for one posting looks like. The scorer compares every model run against it. Gold files are written by the owner, never by a script or an agent, and they never sit in a tracked path.
+A gold file says what a good selection for one posting looks like. The scorer compares every model run against it. Gold files are written by me, never by a script or an agent, and they never sit in a tracked path.
 
 ## Where they live
 

@@ -1,5 +1,5 @@
 {
-  "description": "Overlay for the fixture reads. It maps each fixture role to a readable id, names the current role, sets tags and priority on items from the reads, and adds the items the reads do not hold. Added items start unverified until the owner confirms them.",
+  "description": "Overlay for the fixture reads. It maps each fixture role to a readable id, names the current role, sets tags and priority on items from the reads, and adds the items the reads do not hold. Added items start unverified until I confirm them.",
   "generatedAt": "2026-11-14T00:00:00.000Z",
   "currentRoleId": "northwind-consultant",
   "roles": [
@@ -411,7 +411,7 @@
       "id": "project-work-experience-api",
       "type": "project",
       "text": "Work Experience API",
-      "value": "Lets other systems read the resume data through a documented contract, with limits and an audit trail, so a consumer knows what it will get and the owner can see who asked.",
+      "value": "Lets other systems read the resume data through a documented contract, with limits and an audit trail, so a consumer knows what it will get and I can see who asked.",
       "solution": "Apex REST resources split into system and process APIs. Each one is described by a published OpenAPI spec, every call passes through a rate limiter, and each request leaves an audit record. The specs are generated from the same source as the code, so the documentation and the behaviour cannot drift apart without a failing check.",
       "tags": ["integration", "governance", "backend"],
       "priority": 1,

@@ -278,7 +278,7 @@ public with sharing class ApiMessages {
   public static final String MODE_INVALID = 'mode must be professional or casual.';
 
   /**
-   * @description The 500 message. It holds the correlation id so the owner can find the
+   * @description The 500 message. It holds the correlation id so I can find the
    *              logged detail, and no part of the exception.
    * @param correlationId The request's correlation id.
    * @return String The message.

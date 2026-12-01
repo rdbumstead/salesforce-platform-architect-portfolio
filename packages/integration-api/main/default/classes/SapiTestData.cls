@@ -31,7 +31,7 @@ public class SapiTestData {
   // Response schema keys, copied from salesforce-sapi.yaml components.schemas. Keys with
   // no granted Salesforce source are left out and logged as [conflict] (Contact accountId,
   // accountName).
-  // No email or phone: never returned (owner decision, 2026-10-21).
+  // No email or phone: never returned (my decision, 2026-10-21).
   public static final Set<String> CONTACT_KEYS = new Set<String>{
     'id',
     'key',
@@ -134,7 +134,7 @@ public class SapiTestData {
     'skillCategory',
     'skillProficiencyScore'
   };
-  // No owner email or phone: never returned (owner decision).
+  // No owner email or phone: never returned (my decision).
   public static final Set<String> PORTFOLIO_CONFIG_KEYS = new Set<String>{
     'linkedInUrl',
     'gitHubProfileUrl',

@@ -10,7 +10,7 @@
       "stopCodes": []
     },
     "owner": {
-      "description": "The owner's own runs. The order is the owner's to edit.",
+      "description": "My own runs. The order is mine to edit.",
       "routes": ["gemini", "workers-ai", "template"],
       "budgetMs": 115000,
       "floorMs": 20000,

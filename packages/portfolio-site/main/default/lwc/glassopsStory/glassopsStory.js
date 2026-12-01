@@ -2,7 +2,7 @@
  * @description       : The GlassOps story page: why I built a release pipeline of my own, the
  *                      calls I made and what has happened since, in the Context, Decision and
  *                      Outcome format of the other story pages. The copy lives in the template
- *                      and is the owner's to edit before release. It names no client, no employer,
+ *                      and is mine to edit before release. It names no client, no employer,
  *                      no org and no deploy, and the only links are the GlassOps repository and
  *                      its docs site. Alternatives considered and Related decisions are drawn
  *                      below it by c/storyDecisions.

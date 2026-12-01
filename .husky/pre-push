@@ -8,7 +8,7 @@
 echo "[INFO] Running CI checks for the changed files (scripts/ci-local.js)..."
 if ! node scripts/ci-local.js --changed; then
   echo "[ERROR] CI checks failed. Fix them before pushing."
-  echo "        Emergency only: the --no-verify flag on the push skips this hook. The owner decides."
+  echo "        Emergency only: the --no-verify flag on the push skips this hook. That call is mine."
   exit 1
 fi
 

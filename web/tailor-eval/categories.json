@@ -1,5 +1,5 @@
 {
-  "description": "Requirement categories used as item tags in the resume snapshot and as requirement categories in gold files. Categories marked brief come from the owner's list. Categories marked proposed are not on that list and wait for the owner to keep, rename or drop. Keywords map a requirement's wording to a category when a gold file does not name one.",
+  "description": "Requirement categories used as item tags in the resume snapshot and as requirement categories in gold files. Categories marked brief come from my list. Categories marked proposed are not on that list and wait for me to keep, rename or drop. Keywords map a requirement's wording to a category when a gold file does not name one.",
   "categories": [
     {
       "id": "ai-assisted-dev",

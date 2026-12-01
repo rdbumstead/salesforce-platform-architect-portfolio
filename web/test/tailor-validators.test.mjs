@@ -561,7 +561,7 @@ test('grounding: the candidate, the employer and the posting company and title a
   assert.ok(without.errors.some((entry) => entry.offending === 'Lumenfold Search'));
 });
 
-test('grounding: text inside a [VERIFY] marker is left to the owner', () => {
+test('grounding: text inside a [VERIFY] marker is left to me', () => {
   const result = checkGrounding(letterWith(3, 'It cut onboarding [VERIFY: 50% with Jira].'), evidence(), { allow: allow() });
   assert.deepEqual(result.errors, []);
 });

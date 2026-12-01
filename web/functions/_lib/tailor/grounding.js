@@ -25,7 +25,7 @@
  * also end a run so "At Quillmark Digital I design" gives "Quillmark Digital", and
  * the caller's allow list, which holds the candidate's name, the current employer and the
  * posting's company and title. Text inside a [VERIFY ...] marker is skipped, since the marker
- * already says the claim needs the owner's check and the letter validator lists it.
+ * already says the claim needs my check and the letter validator lists it.
  *
  * Known misses: a tool name written in lower case ("kubernetes"), a capitalised word that also
  * appears in the evidence in any case ("Marketing" when the evidence says "marketing"), a planted

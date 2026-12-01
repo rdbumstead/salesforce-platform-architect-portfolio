@@ -141,7 +141,7 @@ global with sharing class PAPIResume implements QueryDefinitions.Provider {
   }
 
   // The owner Contact without email, phone or address: the resume never prints them
-  // (owner decision). Null when there is none.
+  // (my decision). Null when there is none.
   private static Contact ownerContact(PAPITransformer.Aggregation agg) {
     agg.source('contacts');
     try {

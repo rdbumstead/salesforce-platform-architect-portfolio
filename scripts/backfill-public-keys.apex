@@ -1,6 +1,6 @@
 /**
  * Gives a Public_Key__c to every row that has none, on the 13 objects the portfolio API
- * exposes (ADR-038). The owner runs this ONCE against production, after the deploy that adds
+ * exposes (ADR-038). I run this ONCE against production, after the deploy that adds
  * the field and PublicKeyService. Nothing here runs by itself. An agent never runs it.
  *
  * Run it:

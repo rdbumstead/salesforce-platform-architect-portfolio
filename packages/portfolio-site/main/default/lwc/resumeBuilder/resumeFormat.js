@@ -378,7 +378,7 @@ function earlierRolesText(roles) {
 
 /**
  * The skill groups the resume prints, the same for the preview, the PDF and the ATS text. The
- * read already holds the skills for the focus, with the categories in the owner's category
+ * read already holds the skills for the focus, with the categories in my category
  * order and each category's skills by proficiency. So the cut keeps the first
  * RESUME_LAYOUT.skills.categories categories and the first RESUME_LAYOUT.skills.perCategory
  * skills of each, which drops the least proficient skills and the last categories.
@@ -449,7 +449,7 @@ export function buildViewModel(resume, options) {
   const earlier = allRoles.filter(
     (role) => !role.isCurrent && role.highlights.length === 0
   );
-  // A current role with no highlight still prints, so the owner can tag it.
+  // A current role with no highlight still prints, so I can tag it.
   const bareCurrentRoles = roles
     .filter((role) => role.isCurrent && role.highlights.length === 0)
     .map((role) => role.heading);

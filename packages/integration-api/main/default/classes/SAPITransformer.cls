@@ -113,7 +113,7 @@ public with sharing class SAPITransformer {
   /**
    * @description Maps owner Contacts to the Contact schema. Only fields granted by
    *              Integration_Access are read. The owner's email and phone are never
-   *              returned (owner decision, 2026-10-21).
+   *              returned (my decision, 2026-10-21).
    * @param contacts Contact records.
    * @return List<Map<String, Object>> Contact schema rows.
    */
@@ -345,7 +345,7 @@ public with sharing class SAPITransformer {
 
   /**
    * @description Maps the Portfolio_Config__mdt record to the PortfolioConfig schema.
-   *              Owner_Email__c and Owner_Phone__c are never returned (owner decision).
+   *              Owner_Email__c and Owner_Phone__c are never returned (my decision).
    * @param config The configuration record; null yields an empty object.
    * @return Map<String, Object> PortfolioConfig schema object.
    */
