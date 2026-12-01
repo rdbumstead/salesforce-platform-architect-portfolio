@@ -62,13 +62,14 @@ jobs:
           node --test scripts/api-reserve.test.js
           node --test scripts/export-needs-production.test.js
 
-      # Fails the PR when a comment, description or help text under packages/, or a line of
-      # the docs, README.md or STATUS.md, names an internal planning reference. The script
-      # skips the generated API pages in docs/api/oas. The gate's own tests run first.
+      # Fails the PR when a comment, description or help text under packages/, data/, web/ or
+      # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
+      # reference. The script skips the generated API pages in docs/api/oas. The gate's own
+      # tests run first.
       - name: Check Internal References
         run: |
           node --test scripts/check-internal-refs.test.js
-          node scripts/check-internal-refs.js packages docs README.md STATUS.md
+          node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md
 
       # Fails the PR when the guides, ADRs, README.md or STATUS.md use a build status word other
       # than Live, In progress and Designed, or an ADR has no Decision and Build lines. The

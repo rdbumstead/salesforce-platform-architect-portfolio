@@ -11,9 +11,9 @@
 //   node scripts/check-internal-refs.js              scans every tracked file under packages/
 //   node scripts/check-internal-refs.js <path> ...   scans only these files or directories
 //
-// The pull request check scans packages, docs, README.md and STATUS.md:
+// The pull request check scans packages, docs, data, web, scripts, README.md and STATUS.md:
 //
-//   node scripts/check-internal-refs.js packages docs README.md STATUS.md
+//   node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md
 //
 // Generated files (GENERATED below) are never scanned, because they are rebuilt from a source
 // the gate scans in its own right. A real false positive in a scanned file goes in
@@ -103,6 +103,10 @@ const GENERATED = [
       "the generated pages carry SVG path data such as M10, which reads as a plan code"
   }
 ];
+
+// The gate itself. Its header and rule comments name the references it looks for as
+// examples, so it never scans its own file.
+const SELF = "scripts/check-internal-refs.js";
 
 // The banned references. Each has a name so a hit says which rule it broke. The plan code
 // rule is case sensitive on purpose, because lower case letters with digits are ordinary
@@ -470,7 +474,8 @@ function isScanned(relPath) {
   return (
     EXTENSIONS.has(path.extname(relPath).toLowerCase()) &&
     !isVendored(relPath) &&
-    !isGenerated(relPath)
+    !isGenerated(relPath) &&
+    relPath !== SELF
   );
 }
 

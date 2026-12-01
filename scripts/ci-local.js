@@ -82,15 +82,16 @@ const STEPS = [
     paths: [
       "packages/**",
       "docs/**",
+      "data/**",
+      "web/**",
+      "scripts/**",
       "README.md",
-      "STATUS.md",
-      "scripts/check-internal-refs*",
-      "scripts/internal-refs-allowlist.json"
+      "STATUS.md"
     ],
     commands: [
       { ci: "node --test scripts/check-internal-refs.test.js" },
       {
-        ci: "node scripts/check-internal-refs.js packages docs README.md STATUS.md"
+        ci: "node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md"
       }
     ]
   },

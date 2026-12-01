@@ -1,6 +1,6 @@
 # Home case study seed data
 
-Three `Project__c` rows for walking the home page's case study cards in a scratch org. Each row has `Home_Sort__c` set and no `Pillar__c`, so `ProjectCardController.getHomeCaseStudies` shows them and `getPillarCards` never picks them up. None is featured, because the home cards are chosen by `Home_Sort__c` alone. The order is A, B, E, the same as production since Round 12.
+Three `Project__c` rows for walking the home page's case study cards in a scratch org. Each row has `Home_Sort__c` set and no `Pillar__c`, so `ProjectCardController.getHomeCaseStudies` shows them and `getPillarCards` never picks them up. None is featured, because the home cards are chosen by `Home_Sort__c` alone. The order is A, B, E, the same order production uses.
 
 | Order | Row               | Card title                                           | Number                                                  |
 | ----- | ----------------- | ---------------------------------------------------- | ------------------------------------------------------- |

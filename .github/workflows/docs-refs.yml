@@ -1,20 +1,20 @@
 name: Docs Internal References
 
-# Runs the internal reference gate on a PR that changes the docs, README.md or STATUS.md.
-# Validate PR (Scratch Org) runs the same gate, but only for changes under packages/ and
-# scripts/, so this workflow covers a docs only PR without taking a scratch org slot.
-# The script needs only Node and git, so nothing is installed.
+# Runs the internal reference gate on a PR that changes the docs, the seed data, the static
+# site, the scripts, README.md or STATUS.md. Validate PR (Scratch Org) runs the same gate, but
+# only for changes under packages/ and scripts/, so this workflow covers the rest without
+# taking a scratch org slot. The script needs only Node and git, so nothing is installed.
 
 on:
   pull_request:
     branches: [main]
     paths:
       - "docs/**"
+      - "data/**"
+      - "web/**"
+      - "scripts/**"
       - "README.md"
       - "STATUS.md"
-      - "scripts/check-internal-refs.js"
-      - "scripts/check-internal-refs.test.js"
-      - "scripts/internal-refs-allowlist.json"
 
 permissions:
   contents: read
@@ -33,4 +33,4 @@ jobs:
       - name: Check Internal References
         run: |
           node --test scripts/check-internal-refs.test.js
-          node scripts/check-internal-refs.js packages docs README.md STATUS.md
+          node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md

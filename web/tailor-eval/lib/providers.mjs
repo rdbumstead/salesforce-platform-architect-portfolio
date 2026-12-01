@@ -157,7 +157,7 @@ export function paidProvider({ env = process.env, fetch: fetchImpl = globalThis.
 }
 
 /**
- * Claude through the Anthropic SDK, for the owner mode comparison column only (E19: a paid model
+ * Claude through the Anthropic SDK, for the owner mode comparison column only (a paid model
  * never serves the public site). The SDK does not retry here, so the router decides what happens
  * after a failure. Its typed errors carry status, which the router reads to tell a quota refusal
  * from an outage. Server side fallbacks are on, so a request a safety check declines is answered

@@ -1,7 +1,7 @@
 /**
- * The cover letter the site writes at the edge when the org cannot be asked (my decision
- * P-D64): the org refused a call for its daily API cap, or the visitor ceiling in budget.js
- * stopped it. It is the template letter from template.js, built from a rule built selection
+ * The cover letter the site writes at the edge when the org cannot be asked. That
+ * happens in two cases: the org refused a call for its daily API cap, or the visitor
+ * ceiling in budget.js stopped it. It is the template letter from template.js, built from a rule built selection
  * (select.js) over the visitor view of the resume snapshot, and checked by the same validators
  * a model letter meets (validateLetter with the blocklist, and checkGrounding). No model, no network and no org call.
  *
