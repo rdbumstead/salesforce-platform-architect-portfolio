@@ -25,8 +25,8 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.0.2, pinned by digest and never by tag. The same image as deploy.yml.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:c13ed90912405491d5ed86a4bd3616fc659d7e46a92c043bc2bfcfe028907393
+  # GlassOps v1.2.0, pinned by digest and never by tag. The same image as deploy.yml.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -203,9 +203,35 @@ jobs:
           fi
           sf org assign permset --name Portfolio_Guest --on-behalf-of "$GUEST_USERNAME" --target-org ci-org --json | jq '{status, successes: .result.successes, failures: .result.failures}'
 
-          # The gate fails the PR on any failed test or org wide coverage under 90%.
-          sf apex run test --target-org ci-org --test-level RunLocalTests --code-coverage --wait 30 --json > apex-tests.json || true
-          node scripts/coverage-gate.js --file apex-tests.json --min 90
+          # Every local test runs through glassops test. The org is a GlassOps target that logs in
+          # by auth URL (.github/glassops/ci-scratch.yaml), and its ephemeral tier makes the guard
+          # refuse any org that is not a scratch org. GlassOps fails the step on any failed test,
+          # on org wide coverage under 90%, or when coverage is not reported. The auth URL is
+          # masked before anything can print it.
+          ORG_JSON=$(sf org display --target-org ci-org --verbose --json)
+          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
+          CI_ORG_AUTH_URL=$(echo "$ORG_JSON" | jq -r '.result.sfdxAuthUrl // empty')
+          unset ORG_JSON
+          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_AUTH_URL" ]; then
+            echo "::error::Could not read the scratch org's Id or auth URL, so its tests cannot run."
+            exit 1
+          fi
+          echo "::add-mask::$CI_ORG_AUTH_URL"
+          export CI_ORG_ID CI_ORG_AUTH_URL
+
+          set +e
+          docker run --rm -e CI_ORG_ID -e CI_ORG_AUTH_URL \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local
+          TEST_EXIT=$?
+          set -e
+          jq -r '"Scratch org tests: status \(.status), ran \(.facts["test.ran"] // "none"), failed \(.facts["test.failed"] // "none"), org wide coverage \(.facts["test.org_coverage"] // "not reported")%"' .glassops/results/test.json 2>/dev/null \
+            || echo "glassops test wrote no result."
+          jq -r '.checks[]? | select((.outcome // .status) != "pass") | "\(.name // .rule // "check"): \(.outcome // .status // "") \(.detail // "")"' .glassops/results/test.json 2>/dev/null || true
+          if [ $TEST_EXIT -ne 0 ]; then
+            echo "::error::The scratch org tests did not pass (glassops test exit $TEST_EXIT: 1 a failed test or coverage under 90%, 2 a login, guard or tool error)."
+            exit 1
+          fi
 
       # Validates the PR's delta against production, check only, through GlassOps, the tool that
       # makes the production deploy after the merge (ADR-044). It plans the delta against
@@ -327,12 +353,13 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/devhub.key"
 
-  # A trial of GlassOps 1.2.0-rc.2 beside scratch-org-test, on pull requests labelled
-  # glassops:shadow only. Each run creates a scratch org from the Dev Hub, which is production
-  # and allows 6 a day and 3 at once, so it runs only where I ask for the comparison.
-  # It validates the whole source check only with every local test, prints one line to compare
-  # with scratch-org-test, and deletes its org. It never blocks the PR: continue-on-error, and
-  # pr-status does not wait for it. The production check and deploy.yml stay on v1.0.2.
+  # GlassOps running the whole scratch org pipeline beside scratch-org-test, on pull requests
+  # labelled glassops:shadow only. It was the trial of 1.2.0 before the release, and runs the
+  # same 1.2.0 image as the rest of the workflow. Each run creates a scratch org from the Dev
+  # Hub, which is production and allows 6 a day and 3 at once, so it runs only where I ask for
+  # the comparison. It validates the whole source check only with every local test, prints one
+  # line to compare with scratch-org-test, and deletes its org. It never blocks the PR:
+  # continue-on-error, and pr-status does not wait for it.
   glassops-scratch-shadow:
     if: >-
       contains(github.event.pull_request.labels.*.name, 'glassops:shadow') &&
@@ -345,7 +372,7 @@ jobs:
       group: glassops-shadow-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     env:
-      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops@sha256:159ecdc2f1805d1fd9a43041b68dca2642684794b61eb3a08ff8a3e16311cbcd
+      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
       SHADOW_CONFIG: .github/glassops/scratch.yaml
     steps:
       - uses: actions/checkout@v4

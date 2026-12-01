@@ -44,9 +44,10 @@ concurrency:
   queue: max
 
 env:
-  # v1.0.2, pinned by digest and never by tag. pr.yml uses the same image. v1.0.2 adds the
-  # validate_passed gate check, so a failed validate of the plan for prod is a signed deny.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:c13ed90912405491d5ed86a4bd3616fc659d7e46a92c043bc2bfcfe028907393
+  # v1.2.0, pinned by digest and never by tag. pr.yml and drill.yml use the same image. The
+  # validate_passed gate check is on for tier prod, so a failed validate of the plan for prod
+  # is a signed deny. The Apex tests after a deploy also run through it (glassops test).
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # GlassOps moves this tag to the commit it deployed, only after a deploy succeeds. A failed
   # deploy leaves it where it was, so the next run deploys those changes again.
@@ -444,24 +445,40 @@ jobs:
               exit 1 ;;
           esac
 
-      # Runs the local tests in production after a real deploy, for the Pillar E card. A
-      # failed test is reported here and on the run record, and does not undo the deploy.
+      # Runs the local tests in production after a real deploy, for the Pillar E card, through
+      # glassops test. It never deploys, so it needs no PERMIT. It logs in with the prod target
+      # in prod.yaml and checks the org Id before it runs anything. A failed test is reported
+      # here and on the run record, and does not undo the deploy. Exit 1 is a failed test or a
+      # run that did not finish in time, 2 a login, guard or tool error.
       - name: Run Apex Tests
         id: tests
         if: steps.execute.outputs.deployed == 'true'
         continue-on-error: true
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
         run: |
-          sf apex run test --target-org portfolio --test-level RunLocalTests --code-coverage --wait 30 --json > apex-tests.json || true
+          set +e
+          docker run --rm -e SF_PORTFOLIO_ORG_ID -e SFDX_USERNAME -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            test --target prod --config "$GLASSOPS_CONFIG" --level RunLocalTests --wait 30m --ci local
+          TEST_EXIT=$?
+          set -e
+          echo "glassops test exit $TEST_EXIT"
 
-          RAN=$(jq -r '.result.summary.testsRan // empty' apex-tests.json)
-          PASSED=$(jq -r '.result.summary.passing // empty' apex-tests.json)
-          COVERAGE=$(jq -r '.result.summary.orgWideCoverage // empty' apex-tests.json | tr -d '%')
+          RESULT=.glassops/results/test.json
+          RAN=$(jq -r '.facts["test.ran"] // empty' "$RESULT" 2>/dev/null || true)
+          FAILED=$(jq -r '.facts["test.failed"] // empty' "$RESULT" 2>/dev/null || true)
+          COVERAGE=$(jq -r '.facts["test.org_coverage"] // empty' "$RESULT" 2>/dev/null || true)
 
-          if ! [[ "$RAN" =~ ^[0-9]+$ && "$PASSED" =~ ^[0-9]+$ && "$COVERAGE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+          if ! [[ "$RAN" =~ ^[0-9]+$ && "$FAILED" =~ ^[0-9]+$ && "$COVERAGE" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
              echo "::warning::The test run returned no usable summary, so no test counts are published."
-             jq -r '.message // empty' apex-tests.json
+             jq -r '.checks[]? | "\(.name // .rule // "check"): \(.outcome // .status // "") \(.detail // "")"' "$RESULT" 2>/dev/null || true
              exit 0
           fi
+          PASSED=$((RAN - FAILED))
 
           echo "Tests run: $RAN, passed: $PASSED, org wide coverage: $COVERAGE%"
           echo "tests_run=$RAN" >> "$GITHUB_OUTPUT"

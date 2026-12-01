@@ -207,7 +207,7 @@ All architectural artifacts adhere to the C4 Model (Context, Containers, Compone
 Refer to **[Guardrails & Executable Governance: Quality Gates & DevOps Discipline](./06-Guardrails-and-Executable-Governance.md#4-quality-gates--devops-discipline)** for the authoritative definition of LCP and Coverage thresholds.
 
 - **No Critical or High violations** from Salesforce Code Analyzer (`npm run scan`, `sf code-analyzer` at `--severity-threshold 2`, run by the `quality-check` job of `pr.yml`).
-- **Apex tests pass with org wide coverage of 90% or more** (`scripts/coverage-gate.js --min 90` after a full test run in a scratch org, `pr.yml`).
+- **Apex tests pass with org wide coverage of 90% or more** (`glassops test` with a 90% org wide minimum after a full deploy to a scratch org, `pr.yml`).
 - **Reference:** See **[Guardrails & Executable Governance: Quality Gates](./06-Guardrails-and-Executable-Governance.md#4-quality-gates--devops-discipline)** for authoritative technical acceptance thresholds.
 
 ## 2. Non-Functional Requirements (NFRs)

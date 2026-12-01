@@ -31,8 +31,8 @@ permissions:
   pull-requests: read
 
 env:
-  # GlassOps v1.0.2, the production pin, so the page shows the production gate saying no.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:c13ed90912405491d5ed86a4bd3616fc659d7e46a92c043bc2bfcfe028907393
+  # GlassOps v1.2.0, the production pin, so the page shows the production gate saying no.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
   DRILL_CONFIG: .github/glassops/drill-${{ inputs.drill }}.yaml
 
 jobs:

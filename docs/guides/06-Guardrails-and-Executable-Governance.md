@@ -108,7 +108,7 @@ We enforce "Green Builds" through automated gatekeeping in our GitHub Actions pi
 ### Test Coverage (90% Required)
 
 **What it measures:** Percentage of code executed by automated tests.  
-**Our standard:** a pull request fails when any Apex test fails or when org wide coverage is under 90%. `pr.yml` deploys the branch to a fresh scratch org, runs every local test with coverage, and passes the result to `scripts/coverage-gate.js --min 90` (`pr.yml`, "Deploy & Test (Scratch Mode - FULL)"). The same script runs locally with `npm run sf:coverage -- --target-org <alias>` and as a step of `npm run pre-launch-check`. The threshold is also listed in the **[Program Charter: Success Criteria](./02-Program-Charter.md#22-success-criteria-definition-of-done)**.  
+**Our standard:** a pull request fails when any Apex test fails or when org wide coverage is under 90%. `pr.yml` deploys the branch to a fresh scratch org and runs every local test through `glassops test`, which fails on any failed test and on org wide coverage under 90% (`.github/glassops/ci-scratch.yaml`, `pr.yml`, "Deploy & Test (Scratch Mode - FULL)"). Locally, `scripts/coverage-gate.js --min 90` checks the same rule through `npm run sf:coverage -- --target-org <alias>` and as a step of `npm run pre-launch-check`. The threshold is also listed in the **[Program Charter: Success Criteria](./02-Program-Charter.md#22-success-criteria-definition-of-done)**.  
 **Why it matters:** Untested code fails in production. High coverage catches bugs before customers see them.
 
 ---
