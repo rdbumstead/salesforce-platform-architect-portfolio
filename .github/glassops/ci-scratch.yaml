@@ -1,9 +1,10 @@
-# GlassOps config for the Apex test run in pr.yml's scratch-org-test job. The job creates the
-# scratch org with sf and deploys to it, then hands GlassOps the org's Id, username and
-# instance URL. GlassOps logs in by JWT with the Dev Hub's connected app, which its scratch
-# orgs trust, runs every local test, and fails the step on a failed test or org wide coverage
-# under 90%. The ephemeral tier makes the guard refuse any org that is not a scratch org.
-# Values are $VAR names only. GlassOps reads them from the environment of the container.
+# GlassOps config for the Apex test run and the publish check in pr.yml's scratch-org-test
+# job. The job creates the scratch org with sf and deploys to it, then hands GlassOps the
+# org's Id, username and instance URL. GlassOps logs in by JWT with the Dev Hub's connected
+# app, which its scratch orgs trust, runs every local test, and fails the step on a failed
+# test or org wide coverage under 90%. The ephemeral tier makes the guard refuse any org that
+# is not a scratch org. Values are $VAR names only. GlassOps reads them from the environment
+# of the container.
 version: 1
 provider: salesforce
 targets:
@@ -20,3 +21,11 @@ targets:
 test:
   coverage:
     org_min: 90
+# The production publish step (prod.yaml) with the same run text, against the scratch org, so
+# a PR proves the script, the GlassOps login and the token revoke before the merge. An
+# ephemeral target needs no PERMIT, so the binding itself is proven by the production deploy.
+pipelines:
+  publish:
+    - step: exec
+      run: node scripts/publish-site.js
+      target: ci-scratch
