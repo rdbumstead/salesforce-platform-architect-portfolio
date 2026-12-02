@@ -346,6 +346,26 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
+      # The artifact above needs a GitHub login and expires, so the permit, gate and verify files
+      # are also copied to the public governance-evidence release as <run id>-<part>.json, which
+      # /governance links from each row. A deny is copied too. A failed upload warns and changes
+      # nothing in production.
+      - name: Publish the Evidence
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f .glassops/permit.json ] || { echo "No PERMIT in this run, so there is no evidence to publish."; exit 0; }
+          OUT="$RUNNER_TEMP/evidence"
+          mkdir -p "$OUT"
+          for PART in permit:.glassops/permit.json gate:.glassops/results/gate.json verify:.glassops/results/verify.json; do
+             SRC="${PART#*:}"
+             [ -f "$SRC" ] && cp "$SRC" "$OUT/${{ github.run_id }}-${PART%%:*}.json"
+          done
+          ls "$OUT"
+          gh release upload governance-evidence "$OUT"/*.json --clobber --repo "${{ github.repository }}"
+
   # The break glass modes, by hand only. They skip the GlassOps plan, gate and PERMIT and run raw
   # sf, so they wait in the same glassops-deploy environment as a governed deploy. Nothing here
   # reaches production until I approve the run, and the environment takes runs from main only.

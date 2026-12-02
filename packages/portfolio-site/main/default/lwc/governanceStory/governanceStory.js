@@ -44,7 +44,7 @@ export const CONTROLS = Object.freeze([
   {
     key: "approval",
     title: "Approval before each governed deploy",
-    does: "A governed deploy waits in a protected GitHub environment named glassops-deploy. The key that signs the permit lives only there, so GlassOps deploys nothing until I approve the run. The diagram files deploy inside that approved job. The two manual modes skip GlassOps but wait in the same environment for my approval. Since November 21, 2026, the approver's GitHub login is stored with each governed deploy.",
+    does: "A governed deploy waits in a protected GitHub environment named glassops-deploy. The key that signs the permit lives only there, so GlassOps deploys nothing until I approve the run. The diagram files deploy inside that approved job. The two manual modes skip GlassOps but wait in the same environment for my approval. The approver's GitHub login is stored with each governed deploy. Deploys before November 21, 2026 were filled in later from the run's approval record, which each row links.",
     audit:
       "Pick a deploy from the list. Check that its run shows an approval, that the approver is named in the record, and that the GlassOps job cannot start without one. I am the only person on this project, so this shows a deliberate approval step with a record of it, not a second person.",
     proofs: [
@@ -61,9 +61,9 @@ export const CONTROLS = Object.freeze([
   {
     key: "gate",
     title: "A signed decision from the gate",
-    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation and the environment approval, and test coverage of at least 75 percent when the change includes Apex.",
+    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. A permit is signed with a key only the production deploy environment holds, so I can check it and a visitor cannot. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation and the environment approval, and test coverage of at least 75 percent when the change includes Apex.",
     audit:
-      "Check that each deploy in the list shows a permit id and, since November 21, 2026, its checks with none failed. Then check the drills, where the gate signed a deny and the rule that failed is named.",
+      "Open a deploy's permit and verify result from its row and check that the permit names the same commit. Then open a drill's deny, where the rule that failed is named.",
     proofs: [
       {
         label: "The production policy",

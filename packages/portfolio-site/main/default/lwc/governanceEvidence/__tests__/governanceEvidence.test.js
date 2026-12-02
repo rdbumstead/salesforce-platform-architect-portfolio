@@ -25,7 +25,13 @@ import GovernanceEvidence, {
   checkRows,
   runView,
   EXCEPTION_NOTES,
-  exceptionParts
+  exceptionParts,
+  EXCEPTION_LINKS,
+  linkSegments,
+  validRunId,
+  evidenceUrl,
+  approvalsUrl,
+  evidenceLinks
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { showMe } from "c/tourShowMe";
@@ -488,6 +494,66 @@ describe("c-governance-evidence", () => {
 
   describe("the exception note", () => {
     const NOTED = "44860971341";
+    const BASE =
+      "https://github.com/rdbumstead/salesforce-platform-architect-portfolio";
+
+    /** The text of a node without the assistive link hints, as a sighted reader sees it. */
+    const plain = (node) => {
+      const copy = node.cloneNode(true);
+      copy.querySelectorAll(".assistive").forEach((hint) => hint.remove());
+      return text(copy);
+    };
+
+    it("links PR 212, GlassOps 1.0.2, PR 215 and the drill and keeps the text plain", async () => {
+      const element = await render({
+        governedTotal: 1,
+        runs: [deploy({ runId: NOTED, status: "Failure" })]
+      });
+      const note = q(element, '[data-id="exception"]');
+      const links = Array.from(note.querySelectorAll('[data-id="note-link"]'));
+      expect(links.map((link) => plain(link))).toEqual([
+        "PR 212",
+        "GlassOps 1.0.2",
+        "PR 215",
+        "a drill"
+      ]);
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        `${BASE}/pull/212`,
+        "https://github.com/glassops-platform/glassops/releases/tag/v1.0.2",
+        `${BASE}/pull/215`,
+        `${BASE}/actions/runs/44977656725`
+      ]);
+      links.forEach((link) => {
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(link.classList.contains("evidence-link")).toBe(true);
+        expect(text(link.querySelector(".assistive"))).toBe(
+          ", on GitHub, opens in a new tab"
+        );
+      });
+      expect(plain(note.querySelector('[data-id="fix"]'))).toBe(
+        EXCEPTION_NOTES[NOTED].fix
+      );
+    });
+
+    it("gives no date in the retest and does not call the drill deny checkable", () => {
+      expect(EXCEPTION_NOTES[NOTED].retest).not.toMatch(
+        /20\d\d|January|February|March|April|May|June|July|August|September|October|November|December/
+      );
+      expect(EXCEPTION_NOTES[NOTED].retest).toMatch(/^Later I ran a drill/);
+      expect(EXCEPTION_NOTES[NOTED].retest).not.toMatch(/signed/i);
+    });
+
+    it("splits a sentence into segments that join back to the sentence", () => {
+      const links = EXCEPTION_LINKS[NOTED].fix;
+      const segments = linkSegments(EXCEPTION_NOTES[NOTED].fix, links);
+      expect(segments.map((segment) => segment.text).join("")).toBe(
+        EXCEPTION_NOTES[NOTED].fix
+      );
+      expect(segments.filter((segment) => segment.isLink)).toHaveLength(3);
+      expect(linkSegments("No phrase here", links)).toHaveLength(1);
+      expect(linkSegments("Plain", undefined)[0].isLink).toBe(false);
+    });
 
     it("has the four parts in order for the noted run and none for another", () => {
       const parts = exceptionParts(NOTED);
@@ -529,14 +595,171 @@ describe("c-governance-evidence", () => {
       const label = note.querySelector(".exception-label");
       expect(text(label)).toBe("Exception note, written by me");
       expect(note.getAttribute("aria-labelledby")).toBe(label.id);
-      expect(text(note.querySelector('[data-id="finding"]'))).toBe(
+      expect(plain(note.querySelector('[data-id="finding"]'))).toBe(
         EXCEPTION_NOTES[NOTED].finding
       );
-      expect(text(note.querySelector('[data-id="retest"]'))).toBe(
+      expect(plain(note.querySelector('[data-id="retest"]'))).toBe(
         EXCEPTION_NOTES[NOTED].retest
       );
       expect(rows[1].querySelector('[data-id="exception"]')).toBeNull();
       expect(text(rows[0].querySelector('[data-id="status"]'))).toBe("Failure");
+    });
+  });
+
+  describe("the evidence links", () => {
+    const BASE =
+      "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/download/governance-evidence/";
+    const API =
+      "https://api.github.com/repos/rdbumstead/salesforce-platform-architect-portfolio/actions/runs/";
+
+    it("validates that a run id is all digits", () => {
+      expect(validRunId("44860971341")).toBe("44860971341");
+      expect(validRunId(" 12 ")).toBe("12");
+      [
+        "",
+        "d1",
+        "12a",
+        "1/2",
+        "../1",
+        "1 2",
+        "-1",
+        "1.5",
+        null,
+        undefined,
+        5
+      ].forEach((value) => expect(validRunId(value)).toBeNull());
+    });
+
+    it("builds the file and approval addresses from the run id", () => {
+      expect(evidenceUrl("101", "permit")).toBe(`${BASE}101-permit.json`);
+      expect(evidenceUrl("101", "env-create")).toBe(
+        `${BASE}101-env-create.json`
+      );
+      expect(approvalsUrl("101")).toBe(`${API}101/approvals`);
+      expect(evidenceUrl("x", "permit")).toBeNull();
+      expect(approvalsUrl("../x")).toBeNull();
+    });
+
+    it("lists permit, gate, verify and approval for a deploy with a permit id", () => {
+      const links = evidenceLinks("101", "p-1", "deploy");
+      expect(links.map((link) => link.label)).toEqual([
+        "Permit",
+        "Gate checks",
+        "Verify result",
+        "Approval record"
+      ]);
+      expect(links.map((link) => link.href)).toEqual([
+        `${BASE}101-permit.json`,
+        `${BASE}101-gate.json`,
+        `${BASE}101-verify.json`,
+        `${API}101/approvals`
+      ]);
+    });
+
+    it("lists the deny, gate and scratch org files for a drill and no approval record", () => {
+      const links = evidenceLinks("202", "d-1", "drill");
+      expect(links.map((link) => link.label)).toEqual([
+        "Deny",
+        "Gate checks",
+        "Scratch org created",
+        "Scratch org deleted"
+      ]);
+      expect(links.map((link) => link.href)).toEqual([
+        `${BASE}202-permit.json`,
+        `${BASE}202-gate.json`,
+        `${BASE}202-env-create.json`,
+        `${BASE}202-env-delete.json`
+      ]);
+    });
+
+    it("shows no evidence file for a deploy with no permit id and keeps its approval record", () => {
+      expect(
+        evidenceLinks("101", "", "deploy").map((link) => link.label)
+      ).toEqual(["Approval record"]);
+      expect(evidenceLinks("101", null, "drill")).toEqual([]);
+    });
+
+    it("builds no link when the run id is not all digits", () => {
+      ["d1", "", null, "12x", "1/../2"].forEach((id) => {
+        expect(evidenceLinks(id, "p-1", "deploy")).toEqual([]);
+        expect(evidenceLinks(id, "p-1", "drill")).toEqual([]);
+      });
+    });
+
+    it("draws the links under a deploy's facts with the link markup", async () => {
+      const element = await render({
+        governedTotal: 1,
+        runs: [deploy({ runId: "101" })]
+      });
+      const row = q(element, '[data-id="deploy"]');
+      const links = Array.from(
+        row.querySelectorAll('[data-id="evidence-links"] a')
+      );
+      expect(links.map((link) => link.dataset.id)).toEqual([
+        "evidence-permit",
+        "evidence-gate",
+        "evidence-verify",
+        "evidence-approval"
+      ]);
+      links.forEach((link) => {
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+        expect(link.classList.contains("evidence-link")).toBe(true);
+      });
+      expect(text(links[0])).toBe("Permit, on GitHub, opens in a new tab");
+      expect(text(links[3])).toBe(
+        "Approval record, GitHub API, opens in a new tab"
+      );
+      expect(row.querySelector('[data-id="run-link"]')).not.toBeNull();
+    });
+
+    it("draws no evidence files for a deploy with no permit id or a run id that is not digits", async () => {
+      const element = await render({
+        governedTotal: 2,
+        runs: [
+          deploy({ runId: "d1", permitId: null }),
+          deploy({
+            runId: "102",
+            permitId: "",
+            completedAt: "2026-11-19T10:00:00.000Z"
+          })
+        ]
+      });
+      const rows = qa(element, '[data-id="deploy"]');
+      expect(rows[0].querySelector('[data-id="evidence-links"]')).toBeNull();
+      const second = Array.from(
+        rows[1].querySelectorAll('[data-id="evidence-links"] a')
+      );
+      expect(second.map((link) => link.dataset.id)).toEqual([
+        "evidence-approval"
+      ]);
+    });
+
+    it("draws a drill's four files and no approval record", async () => {
+      const element = await render({
+        governedTotal: 0,
+        runs: [drill({ runId: "202" })]
+      });
+      const row = q(element, '[data-id="drill"]');
+      const links = Array.from(
+        row.querySelectorAll('[data-id="evidence-links"] a')
+      );
+      expect(links.map((link) => link.dataset.id)).toEqual([
+        "evidence-permit",
+        "evidence-gate",
+        "evidence-env-create",
+        "evidence-env-delete"
+      ]);
+      expect(text(links[0])).toBe("Deny, on GitHub, opens in a new tab");
+      expect(row.querySelector('[data-id="evidence-approval"]')).toBeNull();
+    });
+
+    it("says the drills ran against a scratch org and never against production", async () => {
+      const element = await render({ governedTotal: 0, runs: [drill()] });
+      const lead = text(q(element, '[data-id="drills-lead"]'));
+      expect(lead).toContain("scratch org that I created and deleted for it");
+      expect(lead).toContain("production was never its target");
+      expect(lead).not.toMatch(/signed/i);
     });
   });
 
