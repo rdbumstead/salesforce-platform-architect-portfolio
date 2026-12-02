@@ -52,6 +52,9 @@ env:
   # GlassOps moves this tag to the commit it deployed, only after a deploy succeeds. A failed
   # deploy leaves it where it was, so the next run deploys those changes again.
   GLASSOPS_TAG: glassops/deployed/prod
+  # The run text of the publish exec step in prod.yaml. The gate binds it to the PERMIT, so it
+  # must match prod.yaml byte for byte (scripts/publish-site.test.js checks it).
+  GLASSOPS_PUBLISH_RUN: node scripts/publish-site.js
 
 jobs:
   # Pushes and manual delta runs go through GlassOps. The plan needs no login and no
@@ -198,8 +201,10 @@ jobs:
           fi
           # Exit 1 is a validate that ran and failed, which the gate still records as a deny.
           # Exit 2 is a tool, login, guard or check only error, and leaves nothing to gate.
+          # --exec-command binds the publish step's run text to the PERMIT, so Publish the Site
+          # below can log in to prod under it and under nothing else.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             "${G[@]}" gate --target prod --config "$GLASSOPS_CONFIG"
+             "${G[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN"
              GATE_EXIT=$?
           fi
           # deploy verifies the PERMIT itself before it logs in, and quick deploys the bound
@@ -291,6 +296,42 @@ jobs:
         continue-on-error: true
         run: |
           sf project deploy start --target-org portfolio --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30 || { echo "::warning::The Mermaid drawings did not deploy. The site shows each diagram's source until the next governed deploy."; exit 1; }
+
+      # A deploy changes the site's components but visitors see the last published copy, so the
+      # site is published after every verified deploy and the smoke checks what was just shipped.
+      # The publish runs as a GlassOps exec step (the publish pipeline in prod.yaml), logged in
+      # to prod under this run's PERMIT, which binds its run text. Before it logs in, GlassOps
+      # checks the PERMIT, the plan, the config hash, that HEAD is the PERMIT's commit and that
+      # no tracked file changed, so nothing between the gate and here may rewrite a tracked file.
+      # The drawings above write only untracked files. After the command, GlassOps revokes the
+      # session's token. Its own results directory keeps run.json from clearing the deploy's
+      # results. A publish that fails or runs past five minutes fails the run.
+      - name: Publish the Site
+        if: success() && steps.glassops.outputs.deployed == 'true'
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GLASSOPS_PERMIT_KEY: ${{ secrets.GLASSOPS_PERMIT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          docker run --rm \
+            -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY \
+            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
+            -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            run publish --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/publish
+          PUBLISH_EXIT=$?
+          set -e
+          if [ -f .glassops/results/publish/exec.1.json ]; then
+             node -e 'const r = require(process.argv[1]); const f = r.facts || {}; console.log(`exec step: status ${r.status}, exit ${f["exec.exit_code"]}, PERMIT ${f["exec.permit_id"] || "none"}, token revoked ${f["exec.token_revoked"]}`); for (const c of r.checks || []) console.log(`exec ${c.name || c.rule}: ${c.outcome || c.status}`);' "$GITHUB_WORKSPACE/.glassops/results/publish/exec.1.json"
+          fi
+          if [ $PUBLISH_EXIT -ne 0 ]; then
+             echo "::error::The site publish did not finish (glassops run publish exit $PUBLISH_EXIT: 1 the publish failed or timed out, 2 GlassOps refused the step or could not log in)."
+             exit 1
+          fi
 
       - name: Keep the Evidence
         if: always()
@@ -524,32 +565,13 @@ jobs:
              echo "::warning::$((RAN - PASSED)) Jest tests failed after the deploy."
           fi
 
-      # A deploy changes the site's components but visitors see the last published copy, so the
-      # site is published after every real deploy and the smoke checks what was just shipped.
-      # The publish answers with a background job id, polled until it ends. A publish that ends
-      # in anything but Complete, or runs past five minutes, fails the run.
-      - name: Publish the Site
-        if: steps.execute.outputs.deployed == 'true'
-        run: |
-          sf community publish --name Portfolio --target-org portfolio --json > publish.json || true
-          JOB=$(jq -r '.result.jobId // empty' publish.json)
-          if [ -z "$JOB" ]; then
-             echo "::error::The publish returned no job id."
-             jq -r '.message // empty' publish.json
-             exit 1
-          fi
-          echo "Publish job $JOB"
-          for i in $(seq 1 30); do
-             STATUS=$(sf data query --target-org portfolio --json --query "SELECT Status FROM BackgroundOperation WHERE Id = '$JOB'" | jq -r '.result.records[0].Status // empty')
-             echo "Publish status: ${STATUS:-unknown}"
-             case "$STATUS" in
-                Complete) exit 0 ;;
-                Error|Failed|Canceled) echo "::error::The publish ended $STATUS."; exit 1 ;;
-             esac
-             sleep 10
-          done
-          echo "::error::The publish did not finish within five minutes."
-          exit 1
+      # A governed deploy publishes the site in the glassops job, under its PERMIT. The break
+      # glass full and destructive modes skip GlassOps, so they publish here with the same
+      # script on this job's login. A publish that ends in anything but Complete, or runs past
+      # five minutes, fails the run.
+      - name: Publish the Site (Break Glass Modes)
+        if: steps.execute.outputs.deployed == 'true' && (inputs.deployment_mode == 'full' || inputs.deployment_mode == 'destructive')
+        run: node scripts/publish-site.js --target-org portfolio
 
       - name: Publish Governance Event
         if: success() && steps.execute.outputs.deployed == 'true'

@@ -12,6 +12,7 @@ on:
       - ".github/workflows/pr.yml"
       - ".github/glassops/pr.yaml"
       - ".github/glassops/scratch.yaml"
+      - ".github/glassops/ci-scratch.yaml"
 
 # One validation run per PR at a time. A new push cancels the run still going, so quick
 # pushes never hold every scratch org slot at once. A label event runs no tests, so it has
@@ -61,6 +62,12 @@ jobs:
         run: |
           node --test scripts/api-reserve.test.js
           node --test scripts/export-needs-production.test.js
+
+      # The site publish runs in production as a GlassOps exec step under the deploy's PERMIT,
+      # which binds its run text. These tests cover the script and that the run text matches in
+      # prod.yaml, ci-scratch.yaml and the deploy gate.
+      - name: Site Publish Script
+        run: node --test scripts/publish-site.test.js
 
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
@@ -233,6 +240,23 @@ jobs:
           jq -r '.checks[]? | select((.outcome // .status) != "pass") | "\(.name // .rule // "check"): \(.outcome // .status // "") \(.detail // "")"' .glassops/results/test.json 2>/dev/null || true
           if [ $TEST_EXIT -ne 0 ]; then
             echo "::error::The scratch org tests did not pass (glassops test exit $TEST_EXIT: 1 a failed test or coverage under 90%, 2 a login, guard or tool error)."
+            exit 1
+          fi
+
+          # Publishes the scratch site through the same GlassOps exec step the production deploy
+          # runs under its PERMIT (the publish pipeline in ci-scratch.yaml, same run text as
+          # prod.yaml). It proves the script, the GlassOps login and the token revoke before
+          # the merge. The ephemeral tier needs no PERMIT, so the binding is proven in production.
+          set +e
+          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            run publish --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/publish --ci local
+          PUBLISH_EXIT=$?
+          set -e
+          jq -r '"Scratch site publish: status \(.status), exit \(.facts["exec.exit_code"] // "none"), token revoked \(.facts["exec.token_revoked"] // "unknown")"' .glassops/results/publish/exec.1.json 2>/dev/null \
+            || echo "The publish step wrote no result."
+          if [ $PUBLISH_EXIT -ne 0 ]; then
+            echo "::error::The scratch site publish did not finish (glassops run publish exit $PUBLISH_EXIT: 1 the publish failed or timed out, 2 GlassOps refused the step or could not log in)."
             exit 1
           fi
 

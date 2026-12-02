@@ -24,7 +24,7 @@ policy:
       approval: { environment: glassops-deploy }
 # After the deploy, verify checks production holds what the plan says. Production deploys are
 # serialised by the deploy-production queue, so any other real deploy inside the window is
-# something to stop and read. The Mermaid drawings deploy runs in a later job, after verify.
+# something to stop and read. The Mermaid drawings deploy in a later step, after verify.
 verify:
   foreign_deploys: fail
   flows: fail
@@ -32,3 +32,12 @@ salesforce:
   # The level production gets today. A validation that ran tests can be quick deployed later.
   test_level: { prod: RunLocalTests }
   deploy: { quick: prefer }
+# Publishes the site after a verified deploy, logged in to prod by GlassOps under the same
+# PERMIT. The gate binds this run text through --exec-command (GLASSOPS_PUBLISH_RUN in
+# deploy.yml), so the two must match byte for byte, and the tree check makes sure the script
+# is the one committed at the PERMIT's commit. scripts/publish-site.test.js checks the match.
+pipelines:
+  publish:
+    - step: exec
+      run: node scripts/publish-site.js
+      target: prod
