@@ -114,6 +114,28 @@
                   <dd data-id="coverage">{run.coverage}</dd>
                 </div>
               </dl>
+              <template lwc:if={run.hasEvidence}>
+                <ul
+                  class="evidence-links"
+                  aria-label="Evidence for this run"
+                  data-id="evidence-links"
+                >
+                  <template for:each={run.evidence} for:item="link">
+                    <li key={link.key} class="evidence-item">
+                      <a
+                        class="evidence-link"
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-id={link.key}
+                        >{link.label}<span class="assistive"
+                          >{link.hint}</span
+                        ></a
+                      >
+                    </li>
+                  </template>
+                </ul>
+              </template>
               <template lwc:if={run.hasChecks}>
                 <ul class="checks" data-id="checks">
                   <template for:each={run.checks} for:item="check">
@@ -143,7 +165,25 @@
                     <template for:each={run.exception} for:item="part">
                       <div key={part.key} class="exception-part">
                         <dt>{part.label}</dt>
-                        <dd data-id={part.key}>{part.text}</dd>
+                        <dd data-id={part.key}>
+                          <template for:each={part.segments} for:item="seg">
+                            <span key={seg.key}>
+                              <template lwc:if={seg.isLink}>
+                                <a
+                                  class="evidence-link note-link"
+                                  href={seg.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  data-id="note-link"
+                                  >{seg.text}<span class="assistive"
+                                    >, on GitHub, opens in a new tab</span
+                                  ></a
+                                >
+                              </template>
+                              <template lwc:else>{seg.text}</template>
+                            </span>
+                          </template>
+                        </dd>
                       </div>
                     </template>
                   </dl>
@@ -180,8 +220,9 @@
       <h3 class="group-heading" id="drills-heading">Drills the gate denied</h3>
       <p class="lead" data-id="drills-lead">
         A drill runs a change that should be stopped, to show the gate stops it.
-        Each one is a signed deny with nothing deployed, and a drill is never
-        counted in the total above.
+        Each one ran against a scratch org that I created and deleted for it.
+        The gate denied it, and production was never its target. A drill is
+        never counted in the total above.
       </p>
       <template lwc:if={hasDrills}>
         <ol class="runs" data-id="drills" aria-labelledby="drills-heading">
@@ -243,6 +284,28 @@
                   </dd>
                 </div>
               </dl>
+              <template lwc:if={run.hasEvidence}>
+                <ul
+                  class="evidence-links"
+                  aria-label="Evidence for this run"
+                  data-id="evidence-links"
+                >
+                  <template for:each={run.evidence} for:item="link">
+                    <li key={link.key} class="evidence-item">
+                      <a
+                        class="evidence-link"
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-id={link.key}
+                        >{link.label}<span class="assistive"
+                          >{link.hint}</span
+                        ></a
+                      >
+                    </li>
+                  </template>
+                </ul>
+              </template>
               <template lwc:if={run.hasChecks}>
                 <ul class="checks" data-id="checks">
                   <template for:each={run.checks} for:item="check">

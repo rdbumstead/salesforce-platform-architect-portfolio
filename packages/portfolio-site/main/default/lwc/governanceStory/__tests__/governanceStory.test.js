@@ -160,6 +160,35 @@ describe("c-governance-story", () => {
     );
   });
 
+  it("says the approver login is stored and older rows were filled in from the approval record", () => {
+    const element = create();
+    const body = text(q(element, '[data-control="approval"]'));
+    expect(body).toContain(
+      "The approver's GitHub login is stored with each governed deploy."
+    );
+    expect(body).toContain(
+      "Deploys before November 21, 2026 were filled in later from the run's approval record, which each row links."
+    );
+    expect(body).not.toContain("Since November 21, 2026");
+  });
+
+  it("says a permit is signed with a key only the production deploy environment holds", () => {
+    const element = create();
+    const body = text(q(element, '[data-control="gate"]'));
+    expect(body).toContain(
+      "A permit is signed with a key only the production deploy environment holds, so I can check it and a visitor cannot."
+    );
+  });
+
+  it("asks the reader to open a permit, a verify result and a drill's deny", () => {
+    const element = create();
+    const audit = text(q(element, '[data-control="gate"] [data-id="audit"]'));
+    expect(audit).toContain(
+      "Open a deploy's permit and verify result from its row"
+    );
+    expect(audit).toContain("open a drill's deny");
+  });
+
   it("names no client, employer, org or certification and uses no dash or semicolon", () => {
     const body = JSON.stringify(CONTROLS).toLowerCase();
     const template = readFileSync(

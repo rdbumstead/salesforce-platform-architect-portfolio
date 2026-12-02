@@ -198,6 +198,19 @@
   color: var(--pf-body);
 }
 
+.evidence-links {
+  margin: var(--pf-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-1, 4px) var(--pf-space-4);
+}
+
+.evidence-item {
+  min-width: 0;
+}
+
 .run-link-row {
   margin: var(--pf-space-3) 0 0;
 }
@@ -209,6 +222,12 @@
   min-height: 24px;
   color: var(--pf-accent);
   text-decoration: underline;
+}
+
+.note-link.evidence-link:link,
+.note-link.evidence-link:visited {
+  display: inline;
+  min-height: 0;
 }
 
 .evidence-link:focus-visible {

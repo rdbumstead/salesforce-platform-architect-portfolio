@@ -30,6 +30,23 @@ export const TOUR_STOP = "F";
 const GITHUB_HOST = "https://github.com/";
 const COMMIT_PATTERN = /^[0-9a-f]{7,40}$/i;
 const LOGIN_PATTERN = /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i;
+const RUN_ID_PATTERN = /^\d+$/;
+const REPO_PATH = "rdbumstead/salesforce-platform-architect-portfolio";
+const EVIDENCE_BASE = `${GITHUB_HOST}${REPO_PATH}/releases/download/governance-evidence/`;
+const APPROVALS_BASE = `https://api.github.com/repos/${REPO_PATH}/actions/runs/`;
+
+/** The evidence files I publish for each kind of run, in the order they are listed. */
+const DEPLOY_PARTS = [
+  { part: "permit", label: "Permit" },
+  { part: "gate", label: "Gate checks" },
+  { part: "verify", label: "Verify result" }
+];
+const DRILL_PARTS = [
+  { part: "permit", label: "Signed deny" },
+  { part: "gate", label: "Gate checks" },
+  { part: "env-create", label: "Scratch org created" },
+  { part: "env-delete", label: "Scratch org deleted" }
+];
 
 const OUTCOMES = {
   pass: { text: "Passed", className: "pill outcome outcome-pass" },
@@ -58,9 +75,67 @@ export const EXCEPTION_NOTES = {
       "The deploy ran every local test, and 1,651 of 1,651 passed, so production took tested code. The run then ended as a failure, so this record says Failure. It still counts in the total, because its changes reached production.",
     fix: "I pinned the test's clock in PR 212. GlassOps 1.0.2 added the validate_passed check, which signs a deny when the validation fails. Every deploy from PR 215 on ran with it.",
     retest:
-      "On November 22, 2026 I ran a drill with a test that fails on purpose. The validation failed, the gate signed a deny and nothing deployed. It is listed under the drills below."
+      "Later I ran a drill with a test that fails on purpose. The validation failed, the gate denied it and nothing deployed. It is listed under the drills below."
   }
 };
+
+/**
+ * The phrases in a note that link to GitHub, keyed by run id and then by note part. Each phrase
+ * is found in the part's text, so the text reads the same sentence with or without the links.
+ */
+export const EXCEPTION_LINKS = {
+  44860971341: {
+    fix: [
+      { phrase: "PR 212", href: `${GITHUB_HOST}${REPO_PATH}/pull/212` },
+      {
+        phrase: "GlassOps 1.0.2",
+        href: "https://github.com/glassops-platform/glassops/releases/tag/v1.0.2"
+      },
+      { phrase: "PR 215", href: `${GITHUB_HOST}${REPO_PATH}/pull/215` }
+    ],
+    retest: [
+      {
+        phrase: "a drill",
+        href: `${GITHUB_HOST}${REPO_PATH}/actions/runs/44977656725`
+      }
+    ]
+  }
+};
+
+/**
+ * Splits a sentence into plain and linked segments, one link for the first match of each phrase.
+ * A phrase that is not in the text is skipped. The segments joined back are the original text.
+ * @param {string} value the sentence
+ * @param {object[]} links items of { phrase, href }
+ * @returns {object[]} segments of { key, text, href, isLink }
+ */
+export function linkSegments(value, links) {
+  const found = (links || [])
+    .map((link) => ({ link, at: value.indexOf(link.phrase) }))
+    .filter((item) => item.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  const segments = [];
+  let cursor = 0;
+  found.forEach(({ link, at }) => {
+    if (at < cursor) {
+      return;
+    }
+    if (at > cursor) {
+      segments.push({ text: value.slice(cursor, at), href: null });
+    }
+    segments.push({ text: link.phrase, href: link.href });
+    cursor = at + link.phrase.length;
+  });
+  if (cursor < value.length) {
+    segments.push({ text: value.slice(cursor), href: null });
+  }
+  return segments.map((segment, index) => ({
+    key: `seg-${index + 1}`,
+    text: segment.text,
+    href: segment.href,
+    isLink: segment.href !== null
+  }));
+}
 
 /**
  * The exception note for a run as labelled parts, or null when I have written none.
@@ -77,12 +152,22 @@ export function exceptionParts(runId) {
   if (!note) {
     return null;
   }
+  const links = Object.prototype.hasOwnProperty.call(
+    EXCEPTION_LINKS,
+    text(runId)
+  )
+    ? EXCEPTION_LINKS[text(runId)]
+    : {};
   return [
-    { key: "finding", label: "What I found", text: note.finding },
-    { key: "impact", label: "What it did", text: note.impact },
-    { key: "fix", label: "How I fixed it", text: note.fix },
-    { key: "retest", label: "How I retested it", text: note.retest }
-  ];
+    { key: "finding", label: "What I found" },
+    { key: "impact", label: "What it did" },
+    { key: "fix", label: "How I fixed it" },
+    { key: "retest", label: "How I retested it" }
+  ].map((part) => ({
+    ...part,
+    text: note[part.key],
+    segments: linkSegments(note[part.key], links[part.key])
+  }));
 }
 
 const STATUSES = {
@@ -171,6 +256,72 @@ export function approverUrl(login) {
 }
 
 /**
+ * The run id when it is all digits, or null. No link is built from anything else.
+ * @param {*} value the run id
+ * @returns {string|null} the digits
+ */
+export function validRunId(value) {
+  const id = text(value);
+  return RUN_ID_PATTERN.test(id) ? id : null;
+}
+
+/**
+ * The address of one published evidence file, or null when the run id is not all digits.
+ * @param {*} runId the run id
+ * @param {string} part the part of the run, such as permit or gate
+ * @returns {string|null} the address
+ */
+export function evidenceUrl(runId, part) {
+  const id = validRunId(runId);
+  return id ? `${EVIDENCE_BASE}${id}-${part}.json` : null;
+}
+
+/**
+ * The address of the public list of approvals for a run, or null when the run id is not all
+ * digits.
+ * @param {*} runId the run id
+ * @returns {string|null} the address
+ */
+export function approvalsUrl(runId) {
+  const id = validRunId(runId);
+  return id ? `${APPROVALS_BASE}${id}/approvals` : null;
+}
+
+/**
+ * The links under a run's facts, or none when the run id is not all digits. A deploy with a
+ * permit id gets its permit, gate and verify files. A drill with a deny id gets its deny, gate
+ * and scratch org files. A deploy gets the approval record for its run, with or without a
+ * permit id. A drill gets none, because a drill is not an approved run.
+ * @param {*} runId the run id
+ * @param {*} permitId the permit or deny id
+ * @param {*} workflow deploy or drill
+ * @returns {object[]} links of { key, label, href, hint }
+ */
+export function evidenceLinks(runId, permitId, workflow) {
+  if (!validRunId(runId)) {
+    return [];
+  }
+  const isDrill = workflow === "drill";
+  const links = text(permitId)
+    ? (isDrill ? DRILL_PARTS : DEPLOY_PARTS).map((item) => ({
+        key: `evidence-${item.part}`,
+        label: item.label,
+        href: evidenceUrl(runId, item.part),
+        hint: ", on GitHub, opens in a new tab"
+      }))
+    : [];
+  if (!isDrill) {
+    links.push({
+      key: "evidence-approval",
+      label: "Approval record",
+      href: approvalsUrl(runId),
+      hint: ", GitHub API, opens in a new tab"
+    });
+  }
+  return links;
+}
+
+/**
  * The checks of a run as rows, keeping only a rule with a known outcome.
  * @param {*} checks the list from the read
  * @returns {object[]} rows of { key, rule, outcome, text, className, failed }
@@ -211,6 +362,7 @@ export function runView(run, index) {
   const short = shortSha(sha);
   const failed = checks.filter((check) => check.failed);
   const exception = exceptionParts(run.runId);
+  const evidence = evidenceLinks(run.runId, run.permitId, run.workflow);
   return {
     key: text(run.runId) || `run-${index + 1}`,
     time: time ? time.text : "Date not recorded",
@@ -236,6 +388,8 @@ export function runView(run, index) {
     runHref: url,
     hasRunLink: url !== null,
     runLabel: `Open the run for commit ${short || "unknown"} on GitHub`,
+    evidence,
+    hasEvidence: evidence.length > 0,
     exception: exception || [],
     hasException: exception !== null,
     exceptionHeadingId: `exception-${text(run.runId) || index + 1}`,
