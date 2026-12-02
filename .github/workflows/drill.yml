@@ -25,8 +25,9 @@ concurrency:
   cancel-in-progress: false
 
 # separation_of_duties reads the run's approvals and the pull request a commit came from.
+# contents: write adds the drill's files to the public governance-evidence release.
 permissions:
-  contents: read
+  contents: write
   actions: read
   pull-requests: read
 
@@ -170,3 +171,23 @@ jobs:
           # The folder name starts with a dot, which upload-artifact skips as hidden unless told.
           include-hidden-files: true
           if-no-files-found: warn
+
+      # The artifact above needs a GitHub login and expires, so the deny, the gate result and the
+      # scratch org's create and delete results are also copied to the public governance-evidence
+      # release as <run id>-<part>.json, which /governance links from the drill's row. A failed
+      # upload warns and does not fail the drill.
+      - name: Publish the Evidence
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f .glassops/permit.json ] || { echo "No deny in this run, so there is no evidence to publish."; exit 0; }
+          OUT="$RUNNER_TEMP/evidence"
+          mkdir -p "$OUT"
+          for PART in permit:.glassops/permit.json gate:.glassops/results/gate.json env-create:.glassops/results/env-create.json env-delete:.glassops/results/env-delete.json; do
+             SRC="${PART#*:}"
+             [ -f "$SRC" ] && cp "$SRC" "$OUT/${{ github.run_id }}-${PART%%:*}.json"
+          done
+          ls "$OUT"
+          gh release upload governance-evidence "$OUT"/*.json --clobber --repo "${{ github.repository }}"

@@ -659,7 +659,7 @@ describe("c-governance-evidence", () => {
     it("lists the deny, gate and scratch org files for a drill and no approval record", () => {
       const links = evidenceLinks("202", "d-1", "drill");
       expect(links.map((link) => link.label)).toEqual([
-        "Signed deny",
+        "Deny",
         "Gate checks",
         "Scratch org created",
         "Scratch org deleted"
@@ -750,7 +750,7 @@ describe("c-governance-evidence", () => {
         "evidence-env-create",
         "evidence-env-delete"
       ]);
-      expect(text(links[0])).toBe("Signed deny, on GitHub, opens in a new tab");
+      expect(text(links[0])).toBe("Deny, on GitHub, opens in a new tab");
       expect(row.querySelector('[data-id="evidence-approval"]')).toBeNull();
     });
 

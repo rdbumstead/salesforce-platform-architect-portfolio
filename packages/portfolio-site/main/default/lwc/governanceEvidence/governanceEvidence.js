@@ -42,7 +42,7 @@ const DEPLOY_PARTS = [
   { part: "verify", label: "Verify result" }
 ];
 const DRILL_PARTS = [
-  { part: "permit", label: "Signed deny" },
+  { part: "permit", label: "Deny" },
   { part: "gate", label: "Gate checks" },
   { part: "env-create", label: "Scratch org created" },
   { part: "env-delete", label: "Scratch org deleted" }
