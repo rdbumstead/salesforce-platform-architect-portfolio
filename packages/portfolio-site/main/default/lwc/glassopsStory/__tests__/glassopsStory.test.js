@@ -97,7 +97,7 @@ describe("c-glassops-story", () => {
     expect(outcome).toContain("agreement on a failing change was not shown");
     expect(outcome).toContain("24 days");
     expect(outcome).toContain("740 test functions");
-    expect(outcome).toContain("pinned to v1.2.0");
+    expect(outcome).toContain("pinned to v1.4.0");
     expect(outcome).toContain("a failed validation is a signed deny");
   });
 
