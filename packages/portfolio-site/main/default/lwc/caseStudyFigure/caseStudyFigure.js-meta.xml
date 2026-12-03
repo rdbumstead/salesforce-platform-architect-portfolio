@@ -3,5 +3,5 @@
     <apiVersion>62.0</apiVersion>
     <isExposed>false</isExposed>
     <description
-  >The picture on a featured case study card, an inline SVG chosen by a key, drawn from the site's colour tokens.</description>
+  >The picture band on a featured case study card, chosen by a key. A light or dark WebP from a static resource, or an inline SVG on the site's colour tokens.</description>
 </LightningComponentBundle>

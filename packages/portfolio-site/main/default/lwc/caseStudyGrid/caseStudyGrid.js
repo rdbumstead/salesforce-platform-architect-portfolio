@@ -5,9 +5,9 @@
  *                      are the featured tier: full cards with the title and the client line
  *                      first (ending in "private" when c/caseStudyFigure marks the work as
  *                      private client work), then the number labelled "Outcome", "My part", one line each labelled "Context" and
- *                      "Decision", a slot for the picture (drawn only when figureKey is set,
- *                      sized by the CSS at 4 to 3, the picture component is placed inside it)
- *                      and "Read the case study". Row five on is "More work": compact rows with
+ *                      "Decision", a slot for the picture band (drawn only when figureKey is set,
+ *                      full card width at 16 to 7 from 720 px, the picture component is placed
+ *                      inside it) above "Read the case study". Row five on is "More work": compact rows with
  *                      the number, the title, "My part" and the link, and no picture. A line with
  *                      no text is left out, never a placeholder. No status pill is shown. A row
  *                      shows only with a title and a link, and a link is an http or https address

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Public</cacheControl>
+    <contentType>application/zip</contentType>
+    <description>Home page case study pictures, one light and one dark WebP for each of the literacy platform, the Employer Hub and the governed deploy, 1200 pixels wide. They show the design only, with no client names and no client data.</description>
+</StaticResource>

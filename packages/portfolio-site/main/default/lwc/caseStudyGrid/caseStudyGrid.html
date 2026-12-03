@@ -54,6 +54,17 @@
                       <span class="line-text">{card.decisionLine}</span>
                     </p>
                   </template>
+                  <template lwc:if={card.figureKey}>
+                    <div
+                      class="card-figure"
+                      data-id="figure"
+                      data-figure-key={card.figureKey}
+                    >
+                      <c-case-study-figure
+                        figure-key={card.figureKey}
+                      ></c-case-study-figure>
+                    </div>
+                  </template>
                   <div class="card-action">
                     <a
                       class="card-link"
@@ -67,17 +78,6 @@
                     >
                   </div>
                 </div>
-                <template lwc:if={card.figureKey}>
-                  <div
-                    class="card-figure"
-                    data-id="figure"
-                    data-figure-key={card.figureKey}
-                  >
-                    <c-case-study-figure
-                      figure-key={card.figureKey}
-                    ></c-case-study-figure>
-                  </div>
-                </template>
               </article>
             </li>
           </template>

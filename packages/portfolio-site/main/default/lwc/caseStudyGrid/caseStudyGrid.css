@@ -115,8 +115,8 @@
   }
 }
 
-/* A featured card: the outcome, the title, the lines and the link, with the picture beside
-   them from 720px. */
+/* A featured card: the outcome, the title and the lines, then the picture band from 720px,
+   then the link. */
 .card {
   min-width: 0;
   border: 1px solid var(--pf-border);
@@ -127,7 +127,6 @@
 
 .card-body {
   display: flex;
-  gap: var(--pf-space-4);
   height: 100%;
   padding: 14px 16px 6px;
   box-sizing: border-box;
@@ -141,9 +140,11 @@
   gap: 4px;
 }
 
-/* The picture sits on the right of the text from 720px, at a fixed 4 to 3 so its space is
-   held before it draws. On a phone it is hidden: the phone is measured for the first project
-   close under the heading, and a thumbnail would add height to every card. */
+/* The picture is a wide band under the text, the full width of the card at 16 to 7, with the
+   link below it. The figure holds its own 16 to 7 box, so its space is held before it draws.
+   Its auto top margin keeps the bands level across a row of cards with different text height.
+   On a phone it is hidden: the phone is measured for the first project close under the
+   heading, and a band would add height to every card. */
 .card-figure {
   display: none;
 }
@@ -151,13 +152,14 @@
 @media (min-width: 720px) {
   .card-figure {
     display: block;
-    flex: 0 0 32%;
-    align-self: flex-start;
-    aspect-ratio: 4 / 3;
+    margin-top: auto;
+    padding-top: var(--pf-space-2);
     min-width: 0;
-    overflow: hidden;
-    border-radius: var(--pf-radius);
     color: var(--pf-text);
+  }
+
+  .card-figure + .card-action {
+    margin-top: 0;
   }
 }
 
