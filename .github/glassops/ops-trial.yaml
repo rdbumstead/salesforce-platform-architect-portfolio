@@ -23,3 +23,6 @@ operations:
     params:
       site: { enum: [Portfolio], default: Portfolio }
     writes: true
+    # The shape a scheduled run needs: the reviewed config on the default branch is the
+    # approval, so separation of duties passes and the default branch rule alone denies here.
+    schedule_ok: true
