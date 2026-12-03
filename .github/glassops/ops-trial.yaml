@@ -1,5 +1,5 @@
 # GlassOps config for the operations trial in pr.yml's scratch-org-test job, on GlassOps
-# v1.4.0-rc.1. It points a target of tier trial at the PR's scratch org, because gate --ops
+# v1.4. It points a target of tier trial at the PR's scratch org, because gate --ops
 # refuses an ephemeral tier, and declares the site publish as an operation whose site name
 # is a param. On a pull request the gate must deny, since operations run only from the
 # default branch. The job signs with a throwaway key, so a PERMIT from it can never pass

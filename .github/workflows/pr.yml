@@ -27,10 +27,9 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.4.0-rc.1, pinned by digest and never by tag. This is a trial on pull requests
-  # only. deploy.yml and drill.yml stay on v1.2.0 until the trial passes and I decide to move
-  # them, and gate and deploy never mix images.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f32ce36f42b5cac84fea5e3b6143e43608fb31fc7a6068ff6ef4392ef40fcdcb
+  # GlassOps v1.4.0, pinned by digest and never by tag. deploy.yml and drill.yml use the same
+  # image, so the PR check, the gate and the deploy never mix images.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:a8b98d453c2f1600105db71982327c682637427c0dc1ac2dc9f133fcf8da5b5c
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -328,7 +327,7 @@ jobs:
              exit 1
           fi
 
-      # The operations trial for GlassOps v1.4.0-rc.1 (.github/glassops/ops-trial.yaml). The site
+      # The operations trial for GlassOps v1.4 (.github/glassops/ops-trial.yaml). The site
       # publish is an operation whose site name is a param, bound in the PERMIT at the gate. A
       # pull request is not the default branch, so each gate must sign a deny and the op must
       # refuse to run on it. A value outside the enum must be refused with no PERMIT. The step
@@ -461,8 +460,8 @@ jobs:
         run: rm -f "$RUNNER_TEMP/devhub.key"
 
   # GlassOps running the whole scratch org pipeline beside scratch-org-test, on pull requests
-  # labelled glassops:shadow only. It was the trial of 1.2.0 before the release, and runs the
-  # same 1.2.0 image as the rest of the workflow. Each run creates a scratch org from the Dev
+  # labelled glassops:shadow only. It was the trial of 1.2.0 before that release, and now runs
+  # the same image as the rest of the workflow. Each run creates a scratch org from the Dev
   # Hub, which is production and allows 6 a day and 3 at once, so it runs only where I ask for
   # the comparison. It validates the whole source check only with every local test, prints one
   # line to compare with scratch-org-test, and deletes its org. It never blocks the PR:
@@ -479,7 +478,7 @@ jobs:
       group: glassops-shadow-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     env:
-      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
+      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops@sha256:a8b98d453c2f1600105db71982327c682637427c0dc1ac2dc9f133fcf8da5b5c
       SHADOW_CONFIG: .github/glassops/scratch.yaml
     steps:
       - uses: actions/checkout@v4
