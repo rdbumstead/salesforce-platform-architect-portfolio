@@ -364,9 +364,15 @@ jobs:
           expect() {
             if [ "$2" = "$3" ]; then echo "PASS $1 (exit $3)"; else echo "::error::$1: wanted exit $2, got $3"; FAIL=1; fi
           }
+          # Prints the gate result and the PERMIT, and checks that the deny comes from the
+          # default branch rule alone. A pull request checks out a merge commit, so a failed tree
+          # or config commit check would also deny, and the deny would then prove less.
           show() {
             jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none"), params \(.facts["gate.operation_params"] // {} | tostring)"' "$1/gate.json" 2>/dev/null || echo "No gate result in $1."
-            jq -r '.checks[]? | select(.status != "pass") | "  \(.name): \(.status) \(.detail // "")"' "$1/gate.json" 2>/dev/null || true
+            echo "Gate checks:"
+            jq -c '.checks' "$1/gate.json" 2>/dev/null || echo "  none"
+            FAILED_CHECKS=$(jq -r '[.checks[]? | select(.status == "fail") | .name] | join(",")' "$1/gate.json" 2>/dev/null)
+            if [ "$FAILED_CHECKS" = "default_branch" ]; then echo "PASS the only failed check is default_branch"; else echo "::error::Wanted default_branch as the only failed check, got: ${FAILED_CHECKS:-none}"; FAIL=1; fi
             echo "PERMIT as written:"
             jq -c . .glassops/permit.json 2>/dev/null || echo "  none"
           }
