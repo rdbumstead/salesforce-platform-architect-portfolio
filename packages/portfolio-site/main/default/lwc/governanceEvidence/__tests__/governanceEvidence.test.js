@@ -69,9 +69,9 @@ function deploy(overrides = {}) {
       { rule: "coverage_min", outcome: "pass" },
       { rule: "separation_of_duties", outcome: "skipped" }
     ],
-    testsRun: 122,
-    testsPassed: 122,
-    coverage: 86.44,
+    validateTestsRun: 1687,
+    validateTestsFailed: 0,
+    validateCoverage: 99.14,
     ...overrides
   };
 }
@@ -87,9 +87,6 @@ function drill(overrides = {}) {
     permitId: "sample-deny-1",
     approver: null,
     checks: [{ rule: "coverage_min", outcome: "fail" }],
-    testsRun: null,
-    testsPassed: null,
-    coverage: null,
     ...overrides
   };
 }
@@ -129,18 +126,19 @@ describe("c-governance-evidence helpers", () => {
     });
   });
 
-  it("formats coverage to one decimal and says when it is not recorded", () => {
-    expect(coverageText(86.44)).toBe("86.4% coverage");
+  it("formats coverage to one decimal and gives nothing for a missing figure", () => {
+    expect(coverageText(99.14)).toBe("99.1% coverage");
     expect(coverageText(100)).toBe("100% coverage");
     [null, undefined, "80", NaN, -1, 101].forEach((value) => {
-      expect(coverageText(value)).toBe("Coverage not recorded");
+      expect(coverageText(value)).toBe("");
     });
   });
 
-  it("formats the tests, with and without a passed count", () => {
-    expect(testsText(122, 120)).toBe("122 run, 120 passed");
+  it("formats the tests, with and without a failed count, and gives nothing for a missing run count", () => {
+    expect(testsText(1687, 0)).toBe("1687 run, 0 failed");
+    expect(testsText(122, 2)).toBe("122 run, 2 failed");
     expect(testsText(122, null)).toBe("122 run");
-    expect(testsText(null, 5)).toBe("Tests not recorded");
+    expect(testsText(null, 5)).toBe("");
   });
 
   it("links a run only on GitHub", () => {
@@ -215,8 +213,10 @@ describe("c-governance-evidence helpers", () => {
     expect(view.approver).toBe("not recorded");
     expect(view.hasRunLink).toBe(false);
     expect(view.hasChecks).toBe(false);
-    expect(view.tests).toBe("Tests not recorded");
-    expect(view.coverage).toBe("Coverage not recorded");
+    expect(view.tests).toBe("");
+    expect(view.hasTests).toBe(false);
+    expect(view.coverage).toBe("");
+    expect(view.hasCoverage).toBe(false);
     expect(runView({ status: "" }, 0).statusText).toBe("Unknown");
   });
 });
@@ -291,10 +291,13 @@ describe("c-governance-evidence", () => {
     const approver = row.querySelector('[data-id="approver-link"]');
     expect(approver.getAttribute("href")).toBe("https://github.com/seed-owner");
     expect(text(row.querySelector('[data-id="tests"]'))).toBe(
-      "122 run, 122 passed"
+      "1687 run, 0 failed"
     );
     expect(text(row.querySelector('[data-id="coverage"]'))).toBe(
-      "86.4% coverage"
+      "99.1% coverage"
+    );
+    expect(text(q(element, '[data-id="validate-note"]'))).toContain(
+      "from the validation I ran in production before that deploy"
     );
     const checks = Array.from(row.querySelectorAll('[data-id="check"]')).map(
       text
@@ -320,8 +323,8 @@ describe("c-governance-evidence", () => {
           runUrl: "https://example.com/run",
           checks: [],
           completedAt: null,
-          testsRun: null,
-          coverage: null
+          validateTestsRun: undefined,
+          validateCoverage: undefined
         })
       ]
     });
@@ -337,12 +340,38 @@ describe("c-governance-evidence", () => {
     expect(text(row.querySelector('[data-id="no-checks"]'))).toBe(
       "No checks were recorded for this deploy."
     );
-    expect(text(row.querySelector('[data-id="tests"]'))).toBe(
-      "Tests not recorded"
+    expect(row.querySelector('[data-id="tests"]')).toBeNull();
+    expect(row.querySelector('[data-id="coverage"]')).toBeNull();
+    expect(q(element, '[data-id="validate-note"]')).toBeNull();
+    expect(text(row)).not.toMatch(/not recorded.*(tests|coverage)/i);
+  });
+
+  it("never shows the old post deploy figures, only the validation's", async () => {
+    const element = await render({
+      governedTotal: 2,
+      runs: [
+        deploy({
+          runId: "301",
+          validateTestsRun: undefined,
+          validateTestsFailed: undefined,
+          validateCoverage: undefined,
+          testsRun: 122,
+          testsPassed: 120,
+          coverage: 86.44
+        }),
+        deploy({ runId: "302", testsRun: 5, testsPassed: 5, coverage: 50 })
+      ]
+    });
+    const rows = qa(element, '[data-id="deploy"]');
+    expect(rows[0].querySelector('[data-id="tests"]')).toBeNull();
+    expect(rows[0].querySelector('[data-id="coverage"]')).toBeNull();
+    expect(text(rows[1].querySelector('[data-id="tests"]'))).toBe(
+      "1687 run, 0 failed"
     );
-    expect(text(row.querySelector('[data-id="coverage"]'))).toBe(
-      "Coverage not recorded"
+    expect(text(rows[1].querySelector('[data-id="coverage"]'))).toBe(
+      "99.1% coverage"
     );
+    expect(text(q(element, "section"))).not.toMatch(/120 passed|86.4|122 run/);
   });
 
   it("shows a missing commit and permit as not recorded", async () => {
@@ -512,12 +541,14 @@ describe("c-governance-evidence", () => {
       const note = q(element, '[data-id="exception"]');
       const links = Array.from(note.querySelectorAll('[data-id="note-link"]'));
       expect(links.map((link) => plain(link))).toEqual([
+        "The run then ended as a failure",
         "PR 212",
         "GlassOps 1.0.2",
         "PR 215",
         "a drill"
       ]);
       expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        `${BASE}/actions/runs/44860971341/attempts/1`,
         `${BASE}/pull/212`,
         "https://github.com/glassops-platform/glassops/releases/tag/v1.0.2",
         `${BASE}/pull/215`,
@@ -534,6 +565,44 @@ describe("c-governance-evidence", () => {
       expect(plain(note.querySelector('[data-id="fix"]'))).toBe(
         EXCEPTION_NOTES[NOTED].fix
       );
+      expect(plain(note.querySelector('[data-id="impact"]'))).toBe(
+        EXCEPTION_NOTES[NOTED].impact
+      );
+    });
+
+    it("points the row's own run link at the failed attempt of the noted run", async () => {
+      const element = await render({
+        governedTotal: 1,
+        runs: [deploy({ runId: NOTED, status: "Failure" })]
+      });
+      expect(q(element, '[data-id="run-link"]').getAttribute("href")).toBe(
+        `${BASE}/actions/runs/44860971341/attempts/1`
+      );
+    });
+
+    it("notes run 44971680225 as a success with a red run page and links the passing rerun", async () => {
+      const SMOKE = "44971680225";
+      const element = await render({
+        governedTotal: 1,
+        runs: [deploy({ runId: SMOKE })]
+      });
+      const row = q(element, '[data-id="deploy"]');
+      expect(text(row.querySelector('[data-id="status"]'))).toBe("Success");
+      const note = row.querySelector('[data-id="exception"]');
+      expect(note).not.toBeNull();
+      const links = Array.from(note.querySelectorAll('[data-id="note-link"]'));
+      expect(links.map((link) => plain(link))).toEqual([
+        "PR 221",
+        "run 44971680273"
+      ]);
+      expect(links.map((link) => link.getAttribute("href"))).toEqual([
+        `${BASE}/pull/221`,
+        `${BASE}/actions/runs/44971680273`
+      ]);
+      expect(plain(note.querySelector('[data-id="fix"]'))).toBe(
+        EXCEPTION_NOTES[SMOKE].fix
+      );
+      expect(EXCEPTION_NOTES[SMOKE].finding).toContain("its run page is red");
     });
 
     it("gives no date in the retest and does not call the drill deny checkable", () => {
@@ -576,6 +645,7 @@ describe("c-governance-evidence", () => {
         expect(all).not.toMatch(/ - /);
         expect(all).not.toMatch(/owner/i);
         expect(note.fix).toMatch(/^I /);
+        expect(all).not.toMatch(/\sdash\s/);
       });
     });
 
@@ -645,12 +715,14 @@ describe("c-governance-evidence", () => {
       expect(links.map((link) => link.label)).toEqual([
         "Permit",
         "Gate checks",
+        "Validation result",
         "Verify result",
         "Approval record"
       ]);
       expect(links.map((link) => link.href)).toEqual([
         `${BASE}101-permit.json`,
         `${BASE}101-gate.json`,
+        `${BASE}101-validate.json`,
         `${BASE}101-verify.json`,
         `${API}101/approvals`
       ]);
@@ -698,6 +770,7 @@ describe("c-governance-evidence", () => {
       expect(links.map((link) => link.dataset.id)).toEqual([
         "evidence-permit",
         "evidence-gate",
+        "evidence-validate",
         "evidence-verify",
         "evidence-approval"
       ]);
@@ -707,7 +780,10 @@ describe("c-governance-evidence", () => {
         expect(link.classList.contains("evidence-link")).toBe(true);
       });
       expect(text(links[0])).toBe("Permit, on GitHub, opens in a new tab");
-      expect(text(links[3])).toBe(
+      expect(text(links[2])).toBe(
+        "Validation result, on GitHub, opens in a new tab"
+      );
+      expect(text(links[4])).toBe(
         "Approval record, GitHub API, opens in a new tab"
       );
       expect(row.querySelector('[data-id="run-link"]')).not.toBeNull();
