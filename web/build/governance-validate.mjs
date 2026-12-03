@@ -16,6 +16,9 @@ const CLASS_LINES = /^salesforce\.coverage\..+\.lines$/;
 const CLASS_COVERED = /^salesforce\.coverage\..+\.lines_covered$/;
 const UNBACKED_FIELDS = ['testsRun', 'testsPassed', 'coverage'];
 
+/** The fields this module adds to a governance run. The leak scan allows them by this list. */
+export const VALIDATE_FIELDS = ['validateTestsRun', 'validateTestsFailed', 'validateCoverage'];
+
 export const DEFAULTS = { concurrency: 4, timeoutMs: 15000 };
 
 const isCount = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -113,7 +116,7 @@ export async function applyValidateFigures(result, options = {}) {
   const { fetchFn = globalThis.fetch, concurrency = DEFAULTS.concurrency, timeoutMs = DEFAULTS.timeoutMs, warn = console.warn } = options;
   if (!result || !Array.isArray(result.runs)) return result;
   stripUnbacked(result.runs);
-  ['validateTestsRun', 'validateTestsFailed', 'validateCoverage'].forEach((field) =>
+  VALIDATE_FIELDS.forEach((field) =>
     result.runs.forEach((run) => {
       if (run && typeof run === 'object') delete run[field];
     })

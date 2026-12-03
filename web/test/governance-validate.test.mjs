@@ -182,3 +182,11 @@ test('no more than the set number of fetches run at once', async () => {
   assert.ok(peak <= 3);
   assert.ok(runs.every((run) => run.validateTestsRun === 1687));
 });
+
+test('the leak scan allows the fields the build adds from the validation file', async () => {
+  const { declaredNames } = await import('../build/leak-scan.mjs');
+  const { VALIDATE_FIELDS } = await import('../build/governance-validate.mjs');
+  const names = declaredNames();
+  assert.deepEqual(VALIDATE_FIELDS, ['validateTestsRun', 'validateTestsFailed', 'validateCoverage']);
+  VALIDATE_FIELDS.forEach((field) => assert.ok(names.has(field), field));
+});
