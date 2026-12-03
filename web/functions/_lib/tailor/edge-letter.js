@@ -47,6 +47,22 @@ function text(value, most) {
 }
 
 /**
+ * A title or company name with each em dash or en dash, and the spaces around it, turned into a
+ * comma and a space. The letter check refuses both dashes, and the template copies the posting's
+ * title and company into the opening line, so a title such as "Architect <dash> Platform" would
+ * otherwise sink the whole letter. A dash between two digits is a range and is left alone.
+ */
+const EM_DASHES = String.fromCharCode(0x2014, 0x2015);
+const EN_DASH = String.fromCharCode(0x2013);
+const DASH_IN_NAME = new RegExp(
+  `\\s*(?:[${EM_DASHES}]|(?<!\\d)${EN_DASH}|${EN_DASH}(?!\\d))\\s*`,
+  "gu"
+);
+export function plainName(value) {
+  return value.replace(DASH_IN_NAME, ", ").trim();
+}
+
+/**
  * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
  *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
  *   visitors), requestId, now
@@ -63,8 +79,8 @@ export function edgeTemplateLetter({
   if (!snapshot || !Array.isArray(snapshot.items) || !snapshot.owner)
     return null;
   const posting = {
-    company: text(fields.companyName, 200),
-    title: text(fields.jobTitle, 200),
+    company: plainName(text(fields.companyName, 200)),
+    title: plainName(text(fields.jobTitle, 200)),
     text: text(fields.jobDescription, MAX_JOB_TEXT_CHARS)
   };
   let view;
