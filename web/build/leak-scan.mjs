@@ -18,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REPO_DIR, LWC_DIR } from './site-plugin.mjs';
 import { graphqlQueries } from './plan.mjs';
+import { VALIDATE_FIELDS } from './governance-validate.mjs';
 
 const SECRET_PATTERNS = [
   ['a Salesforce session id', /00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]{20,}/],
@@ -53,7 +54,10 @@ function* files(dir, test) {
   }
 }
 
-/** Every property name an @AuraEnabled member or a GraphQL query in the repo declares. */
+/**
+ * Every property name an @AuraEnabled member or a GraphQL query in the repo declares, plus the
+ * fields the build itself adds to governance runs from their public validation files.
+ */
 export function declaredNames() {
   const names = new Set();
   for (const file of files(path.join(REPO_DIR, 'packages'), (f) => f.endsWith('.cls'))) {
@@ -70,6 +74,7 @@ export function declaredNames() {
     });
   }
   ['data', 'errors'].forEach((name) => names.add(name));
+  VALIDATE_FIELDS.forEach((name) => names.add(name));
   return names;
 }
 

@@ -1,7 +1,7 @@
 /**
  * @description       : Serves the Glass Box footer.
  *                      getLinks() returns only the GitHub and LinkedIn profile URLs from the
- *                      Portfolio_Config__mdt record. The owner email and phone on that record
+ *                      Portfolio_Config__mdt record. My email and phone on that record
  *                      never leave this class. getSystemSnapshot() is called by the
  *                      footer after first paint (ADR-014) and returns this transaction's CPU,
  *                      heap and SOQL use against their limits (SAS 9, Guardrails guide), the

@@ -2,11 +2,14 @@
  * @description       : The evidence list on the Governance page (Pillar F). Reads
  *                      GovernanceController.getGovernanceEvidence and draws the running total of
  *                      governed deploys, then each governed deploy (date, commit linked to GitHub,
- *                      permit id, approver, each check with its outcome, tests and coverage, and
- *                      the run link), then the drill runs the gate denied with the check that
+ *                      permit id, approver, each check with its outcome, the tests and
+ *                      coverage of the validation I ran in production before the deploy, and the
+ *                      run link), then the drill runs the gate denied with the check that
  *                      failed. A drill's id is a deny id, never a permit. A read that fails, a
  *                      total that cannot be read and a list with no rows are each said plainly,
- *                      and none of them draws a zero. A link is drawn only for a GitHub address,
+ *                      and none of them draws a zero. The test figures come from the run's public validation
+ *                      file and are drawn only when the read carries them, so the Salesforce site,
+ *                      which gets none, shows no tests and no coverage. A link is drawn only for a GitHub address,
  *                      a commit that looks like a commit and an approver that looks like a
  *                      GitHub login. The first run link is the tour's anchor for stop F. On the
  *                      static site the list is as of the last build, and the page says so. A run
@@ -39,6 +42,7 @@ const APPROVALS_BASE = `https://api.github.com/repos/${REPO_PATH}/actions/runs/`
 const DEPLOY_PARTS = [
   { part: "permit", label: "Permit" },
   { part: "gate", label: "Gate checks" },
+  { part: "validate", label: "Validation result" },
   { part: "verify", label: "Verify result" }
 ];
 const DRILL_PARTS = [
@@ -76,6 +80,15 @@ export const EXCEPTION_NOTES = {
     fix: "I pinned the test's clock in PR 212. GlassOps 1.0.2 added the validate_passed check, which signs a deny when the validation fails. Every deploy from PR 215 on ran with it.",
     retest:
       "Later I ran a drill with a test that fails on purpose. The validation failed, the gate denied it and nothing deployed. It is listed under the drills below."
+  },
+  44971680225: {
+    finding:
+      "This deploy from PR 221 shows Success, but its run page is red. The deploy itself succeeded. Then the live smoke test checked the /governance page before the site build had published the new version of that page, so the smoke test failed.",
+    impact:
+      "The deploy had already put the change in production, so this record says Success and counts it in the total. Only the smoke test step failed, and it checked the site and not the deploy.",
+    fix: "I ran the site build again as run 44971680273. It published the page and passed with its own smoke test.",
+    retest:
+      "The rerun's smoke test checked /governance on the live site after the new page was published, and it passed."
   }
 };
 
@@ -85,6 +98,12 @@ export const EXCEPTION_NOTES = {
  */
 export const EXCEPTION_LINKS = {
   44860971341: {
+    impact: [
+      {
+        phrase: "The run then ended as a failure",
+        href: `${GITHUB_HOST}${REPO_PATH}/actions/runs/44860971341/attempts/1`
+      }
+    ],
     fix: [
       { phrase: "PR 212", href: `${GITHUB_HOST}${REPO_PATH}/pull/212` },
       {
@@ -99,7 +118,26 @@ export const EXCEPTION_LINKS = {
         href: `${GITHUB_HOST}${REPO_PATH}/actions/runs/44977656725`
       }
     ]
+  },
+  44971680225: {
+    finding: [
+      { phrase: "PR 221", href: `${GITHUB_HOST}${REPO_PATH}/pull/221` }
+    ],
+    fix: [
+      {
+        phrase: "run 44971680273",
+        href: `${GITHUB_HOST}${REPO_PATH}/actions/runs/44971680273`
+      }
+    ]
   }
+};
+
+/**
+ * Runs whose own run link would open a later attempt that passed. Each opens the attempt that
+ * the record is about. The record's run url is used for every other run.
+ */
+export const RUN_LINK_OVERRIDES = {
+  44860971341: `${GITHUB_HOST}${REPO_PATH}/actions/runs/44860971341/attempts/1`
 };
 
 /**
@@ -195,34 +233,35 @@ export function countText(value) {
 }
 
 /**
- * The coverage as "86.4% coverage", or "Coverage not recorded" for anything but a number from
- * 0 to 100.
+ * The coverage of the validation as "99.1% coverage", or an empty string for anything but a
+ * number from 0 to 100. Nothing stands in for a missing figure.
  * @param {*} value the coverage percent
  * @returns {string} the text
  */
 export function coverageText(value) {
   if (typeof value !== "number" || !Number.isFinite(value)) {
-    return "Coverage not recorded";
+    return "";
   }
   if (value < 0 || value > 100) {
-    return "Coverage not recorded";
+    return "";
   }
   return `${Math.round(value * 10) / 10}% coverage`;
 }
 
 /**
- * The tests as "122 run, 120 passed", or "Tests not recorded" when the run count is missing.
+ * The tests of the validation as "1687 run, 0 failed", or an empty string when the run count is
+ * missing. A missing failed count leaves it out. Nothing stands in for a missing figure.
  * @param {*} run tests run
- * @param {*} passed tests passed
+ * @param {*} failed tests that failed
  * @returns {string} the text
  */
-export function testsText(run, passed) {
+export function testsText(run, failed) {
   const ran = count(run);
   if (ran === null) {
-    return "Tests not recorded";
+    return "";
   }
-  const ok = count(passed);
-  return ok === null ? `${ran} run` : `${ran} run, ${ok} passed`;
+  const bad = count(failed);
+  return bad === null ? `${ran} run` : `${ran} run, ${bad} failed`;
 }
 
 /**
@@ -358,7 +397,13 @@ export function runView(run, index) {
     text: text(run.status) || "Unknown",
     className: "pill outcome outcome-skipped"
   };
-  const url = safeRunUrl(run.runUrl);
+  const override = Object.prototype.hasOwnProperty.call(
+    RUN_LINK_OVERRIDES,
+    text(run.runId)
+  )
+    ? RUN_LINK_OVERRIDES[text(run.runId)]
+    : null;
+  const url = safeRunUrl(override || run.runUrl);
   const short = shortSha(sha);
   const failed = checks.filter((check) => check.failed);
   const exception = exceptionParts(run.runId);
@@ -383,8 +428,10 @@ export function runView(run, index) {
     hasChecks: checks.length > 0,
     failedRules: failed.map((check) => check.rule).join(", "),
     hasFailed: failed.length > 0,
-    tests: testsText(run.testsRun, run.testsPassed),
-    coverage: coverageText(run.coverage),
+    tests: testsText(run.validateTestsRun, run.validateTestsFailed),
+    hasTests: testsText(run.validateTestsRun, run.validateTestsFailed) !== "",
+    coverage: coverageText(run.validateCoverage),
+    hasCoverage: coverageText(run.validateCoverage) !== "",
     runHref: url,
     hasRunLink: url !== null,
     runLabel: `Open the run for commit ${short || "unknown"} on GitHub`,
@@ -455,6 +502,11 @@ export default class GovernanceEvidence extends LightningElement {
       first.tourAnchor = "true";
     }
     return views;
+  }
+
+  /** True when any deploy carries the figures of its validation, so the note says where they come from. */
+  get hasValidateFigures() {
+    return this.deploys.some((view) => view.hasTests || view.hasCoverage);
   }
 
   get hasDeploys() {

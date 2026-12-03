@@ -32,6 +32,7 @@ import {
   DATA_DIR,
   FIXTURE_SNAPSHOT_FILE
 } from './export.mjs';
+import { applyToReads, stripFromReads } from './governance-validate.mjs';
 import { copyResources, resourceIndex, resourcesNamedIn } from './resources.mjs';
 import { writePages, readHeadMarkup } from './pages.mjs';
 import { writeTextPages } from './text-pages.mjs';
@@ -120,6 +121,9 @@ async function loadData(args, routes, reachable) {
       fallback: fixtures ? fixtures.reads : undefined,
       usedFallback
     });
+    // The governance rows take their test figures from each run's public validation file. A file
+    // that cannot be read leaves the figures out and the build goes on.
+    await applyToReads(reads);
     const manifest = {
       builtAt: new Date().toISOString(),
       orgId: connection.orgId,
@@ -145,6 +149,8 @@ async function loadData(args, routes, reachable) {
   const saved = !args.has('--fixtures') && readData(DATA_DIR);
   const data = saved || readData(FIXTURE_DIR);
   if (!data) throw new Error('No data: run with --export, or add web/fixtures.');
+  // Saved or sample data never carries the unbacked post deploy test figures into the pages.
+  stripFromReads(data.reads);
   if (!saved) {
     data.manifest = { ...data.manifest, fixture: true };
     writeSnapshot(readFixtureSnapshot());

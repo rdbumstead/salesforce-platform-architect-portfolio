@@ -160,14 +160,14 @@ describe("c-governance-story", () => {
     );
   });
 
-  it("says the approver login is stored and older rows were filled in from the approval record", () => {
+  it("says the approver login is stored, older rows were filled in from an approval record with no date, and the row date is when the run completed", () => {
     const element = create();
     const body = text(q(element, '[data-control="approval"]'));
     expect(body).toContain(
       "The approver's GitHub login is stored with each governed deploy."
     );
     expect(body).toContain(
-      "Deploys before November 21, 2026 were filled in later from the run's approval record, which each row links."
+      "For deploys before November 21, 2026 I filled the approver in later from the run's approval record, which each row links. That record names the approver and has no date. The date on a row is when the run completed."
     );
     expect(body).not.toContain("Since November 21, 2026");
   });
@@ -180,11 +180,14 @@ describe("c-governance-story", () => {
     );
   });
 
-  it("asks the reader to open a permit, a verify result and a drill's deny", () => {
+  it("asks the reader to open a permit, a validation result, a verify result and a drill's deny", () => {
     const element = create();
     const audit = text(q(element, '[data-control="gate"] [data-id="audit"]'));
     expect(audit).toContain(
-      "Open a deploy's permit and verify result from its row"
+      "Open a deploy's permit, validation result and verify result from its row"
+    );
+    expect(audit).toContain(
+      "The tests and coverage on the row are read from that validation result"
     );
     expect(audit).toContain("open a drill's deny");
   });

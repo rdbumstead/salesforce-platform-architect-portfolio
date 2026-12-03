@@ -39,6 +39,11 @@
       </p>
 
       <h3 class="group-heading" id="deploys-heading">Governed deploys</h3>
+      <p lwc:if={hasValidateFigures} class="note" data-id="validate-note">
+        The tests and coverage on a deploy are from the validation I ran in
+        production before that deploy. Each is read from the run's Validation
+        result file.
+      </p>
       <template lwc:if={hasDeploys}>
         <ol class="runs" data-id="deploys" aria-labelledby="deploys-heading">
           <template for:each={deploys} for:item="run">
@@ -105,12 +110,12 @@
                     </template>
                   </dd>
                 </div>
-                <div class="fact">
-                  <dt>Tests</dt>
+                <div lwc:if={run.hasTests} class="fact">
+                  <dt>Tests in the validation</dt>
                   <dd data-id="tests">{run.tests}</dd>
                 </div>
-                <div class="fact">
-                  <dt>Coverage</dt>
+                <div lwc:if={run.hasCoverage} class="fact">
+                  <dt>Coverage in the validation</dt>
                   <dd data-id="coverage">{run.coverage}</dd>
                 </div>
               </dl>
