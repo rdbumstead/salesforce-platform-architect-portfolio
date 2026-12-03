@@ -1,7 +1,7 @@
 /**
  * @description       : Unit tests for caseStudyGrid: the heading and intro, four featured cards and
  *                      the More work rows in order, the labelled lines (Outcome, My part,
- *                      Context, Decision) each left out when blank, the picture slot only on a
+ *                      Context, Decision) each left out when blank, the picture band slot only on a
  *                      featured card with a figure key, no status pill, a card with no safe
  *                      link hidden, at most eight cards, the case_study_link_followed event
  *                      with position, total and tier, the case_studies_seen event once, nothing
@@ -348,6 +348,25 @@ describe("c-case-study-grid", () => {
     });
     const more = element.shadowRoot.querySelector('[data-tier="more"]');
     expect(more.querySelector('[data-id="figure"]')).toBeNull();
+  });
+
+  it("puts the picture band under the text and above the link", async () => {
+    const element = render();
+    getHomeCaseStudies.emit(
+      projects(4).map((row) => ({ ...row, figureKey: "glassops" }))
+    );
+    await flush();
+    element.shadowRoot
+      .querySelectorAll('[data-tier="featured"]')
+      .forEach((card) => {
+        const body = card.querySelector(".card-text");
+        const kids = Array.from(body.children);
+        const figure = kids.indexOf(body.querySelector('[data-id="figure"]'));
+        const action = kids.indexOf(body.querySelector(".card-action"));
+        expect(figure).toBeGreaterThan(0);
+        expect(figure).toBe(action - 1);
+        expect(card.querySelector("article > .card-figure")).toBeNull();
+      });
   });
 
   it("shows the number, title, My part and link on a More work row, with no Context, Decision or picture", async () => {

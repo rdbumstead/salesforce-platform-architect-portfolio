@@ -1,45 +1,54 @@
 /**
- * @description       : The picture on a featured case study card. One inline SVG per key,
- *                      each a drawing of the work and not decoration: the literacy nonprofit's
- *                      decision matrix, the Employer Hub's eight step inquiry flow, the site's
- *                      path from org records to a static page, and the GlassOps deploy chain
- *                      with its signed permit between the gate and the deploy. The key comes
- *                      from Project__c.Card_Figure__c through the card. Any other key, or none,
+ * @description       : The picture band on a featured case study card. Three keys show a
+ *                      picture of the real work as a WebP from the Case_Study_Images static
+ *                      resource, one for light and one for dark: the literacy nonprofit's
+ *                      decision matrix, the Employer Hub's inquiry flow, and one governed
+ *                      deploy record. The site-org key draws the path from org records to a
+ *                      static page as an inline SVG on the site's tokens. The key comes from
+ *                      Project__c.Card_Figure__c through the card. Any other key, or none,
  *                      renders nothing and takes no space.
  *                      The figure map below also decides which work is private, so a card never
  *                      has to. isPrivateFigure tells the card, which adds "private" to its
- *                      client line. The picture itself carries no tag, since a tag wider than
- *                      the picture slot ran past its edge. The pictures are schematic. They hold no client name, no
- *                      logo and no record data, and the matrix cells show structure, not scores.
- *                      The host fills its parent, which sets the 4 to 3 shape. Colours come from
- *                      the site's tokens, so the picture follows light and dark.
+ *                      client line. The pictures hold no client name, no logo and no record data.
+ *                      The host fills the card width at 16 to 7, and the image carries its own
+ *                      width and height, so the band holds its space before it loads.
+ *                      The dark picture shows when the site's dark theme is on. That is
+ *                      data-theme="dark" on the html element, or no data-theme and a dark
+ *                      system setting, the same rule the site's styles use.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 11/20/2026
  **/
 import { LightningElement, api } from "lwc";
+import CASE_STUDY_IMAGES from "@salesforce/resourceUrl/Case_Study_Images";
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 export const FIGURES = {
   "literacy-platform": {
     label:
-      "Decision matrix for a literacy nonprofit: three platform options scored against ten weighted criteria, with the Nonprofit Success Pack and Program Management option chosen. Client work, private.",
-    isPrivate: true
+      "Decision matrix for a literacy nonprofit: the top of the live scoring table, with three platform options scored against ten weighted criteria and the Nonprofit Success Pack and Program Management option chosen. Client work, private.",
+    isPrivate: true,
+    file: "literacy-platform"
   },
   "employer-hub": {
     label:
-      "Employer inquiry flow in eight numbered steps: form, match, case, route, review, convert, contract and report. Client work, private.",
-    isPrivate: true
+      "Employer inquiry flow, part one: the numbered steps from the employer's form through matching, case creation and routing. Client work, private.",
+    isPrivate: true,
+    file: "employer-hub"
   },
   "site-org": {
     label:
-      "This site's path from records in the org, through an export read and a static build, to the live page.",
-    isPrivate: false
+      "How this site works. 1, a GitHub Actions build reads the Salesforce org's export API. 2, it deploys static pages to Cloudflare. 3, a visitor loads a page from Cloudflare. 4, a form or lab request goes to a Cloudflare function. 5, the function calls the org's actions API with an edge token and sends the answer back.",
+    isPrivate: false,
+    file: null
   },
   glassops: {
     label:
-      "GlassOps deploy chain: plan, validate and gate, then a signed permit, then deploy and verify.",
-    isPrivate: false
+      "One governed deploy record from the GlassOps governance page, dated Nov 21, 2026. It shows Success, the commit, the signed permit, the approver, the validation's tests and coverage, and the gate checks the deploy passed.",
+    isPrivate: false,
+    file: "governed-deploy"
   }
 };
 
@@ -55,8 +64,52 @@ export function isPrivateFigure(key) {
   );
 }
 
+/**
+ * Whether the site's dark theme is on right now.
+ * @returns {boolean} true for data-theme dark, or a dark system setting with no chosen theme
+ */
+export function isDarkTheme() {
+  const chosen = document.documentElement.getAttribute("data-theme");
+  if (chosen === "dark") return true;
+  if (chosen === "light") return false;
+  try {
+    return window.matchMedia(DARK_QUERY).matches;
+  } catch {
+    return false;
+  }
+}
+
 export default class CaseStudyFigure extends LightningElement {
   @api figureKey;
+
+  dark = false;
+
+  connectedCallback() {
+    this.dark = isDarkTheme();
+    this._onThemeChange = () => {
+      this.dark = isDarkTheme();
+    };
+    try {
+      this._themeObserver = new MutationObserver(this._onThemeChange);
+      this._themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["data-theme"]
+      });
+      this._themeQuery = window.matchMedia(DARK_QUERY);
+      this._themeQuery.addEventListener("change", this._onThemeChange);
+    } catch {
+      // Without the observer the picture keeps the theme it had when the page loaded.
+    }
+  }
+
+  disconnectedCallback() {
+    if (this._themeObserver) this._themeObserver.disconnect();
+    if (this._themeQuery) {
+      this._themeQuery.removeEventListener("change", this._onThemeChange);
+    }
+    this._themeObserver = undefined;
+    this._themeQuery = undefined;
+  }
 
   get figure() {
     const key = typeof this.figureKey === "string" ? this.figureKey.trim() : "";
@@ -65,20 +118,18 @@ export default class CaseStudyFigure extends LightningElement {
       : null;
   }
 
-  get isLiteracy() {
-    return this.figure?.key === "literacy-platform";
-  }
-
-  get isEmployerHub() {
-    return this.figure?.key === "employer-hub";
-  }
-
   get isSiteOrg() {
     return this.figure?.key === "site-org";
   }
 
-  get isGlassops() {
-    return this.figure?.key === "glassops";
+  get hasImage() {
+    return Boolean(this.figure?.file);
+  }
+
+  get src() {
+    return this.hasImage
+      ? `${CASE_STUDY_IMAGES}/${this.figure.file}-${this.dark ? "dark" : "light"}.webp`
+      : "";
   }
 
   get label() {
