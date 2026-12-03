@@ -13,6 +13,7 @@ on:
       - ".github/glassops/pr.yaml"
       - ".github/glassops/scratch.yaml"
       - ".github/glassops/ci-scratch.yaml"
+      - ".github/glassops/ops-trial.yaml"
 
 # One validation run per PR at a time. A new push cancels the run still going, so quick
 # pushes never hold every scratch org slot at once. A label event runs no tests, so it has
@@ -26,8 +27,10 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.2.0, pinned by digest and never by tag. The same image as deploy.yml.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:67e078b8c613ccebd0a5ee4be7001d816a975ed65362826f53a94c0f22c00961
+  # GlassOps v1.4.0-rc.1, pinned by digest and never by tag. This is a trial on pull requests
+  # only. deploy.yml and drill.yml stay on v1.2.0 until the trial passes and I decide to move
+  # them, and gate and deploy never mix images.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f32ce36f42b5cac84fea5e3b6143e43608fb31fc7a6068ff6ef4392ef40fcdcb
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -324,6 +327,83 @@ jobs:
              echo "::error::The PR's delta does not validate against production (GlassOps exit $VALIDATE_EXIT)."
              exit 1
           fi
+
+      # The operations trial for GlassOps v1.4.0-rc.1 (.github/glassops/ops-trial.yaml). The site
+      # publish is an operation whose site name is a param, bound in the PERMIT at the gate. A
+      # pull request is not the default branch, so each gate must sign a deny and the op must
+      # refuse to run on it. A value outside the enum must be refused with no PERMIT. The step
+      # prints what each PERMIT recorded and fails when any outcome differs. It signs with a
+      # throwaway key made here, so nothing it writes can pass production, and it runs after the
+      # validate step so its PERMIT never reaches that step's report.
+      - name: GlassOps Operations Trial (v1.4)
+        if: env.ORG_TYPE == 'scratch'
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          ORG_JSON=$(sf org display --target-org ci-org --json)
+          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
+          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
+          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
+          unset ORG_JSON
+          GLASSOPS_PERMIT_KEY=$(openssl rand -base64 32)
+          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL GLASSOPS_PERMIT_KEY
+
+          echo "GitHub reports: event $GITHUB_EVENT_NAME, ref $GITHUB_REF, ref name $GITHUB_REF_NAME, head ref ${GITHUB_HEAD_REF:-none}, default branch $(jq -r '.repository.default_branch // "none"' "$GITHUB_EVENT_PATH")"
+          echo "Tracked files modified before the gate: $(git status --porcelain --untracked-files=no | wc -l)"
+
+          G=(docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY -e GLASSOPS_PERMIT_KEY
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_HEAD_REF -e GITHUB_BASE_REF -e GITHUB_EVENT_NAME -e GITHUB_SHA
+             -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
+             -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          C=(--config .github/glassops/ops-trial.yaml)
+          FAIL=0
+          expect() {
+            if [ "$2" = "$3" ]; then echo "PASS $1 (exit $3)"; else echo "::error::$1: wanted exit $2, got $3"; FAIL=1; fi
+          }
+          # Prints the gate result and the PERMIT, and checks that the deny comes from the
+          # default branch rule alone. A pull request checks out a merge commit, so a failed tree
+          # or config commit check would also deny, and the deny would then prove less.
+          show() {
+            jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none"), params \(.facts["gate.operation_params"] // {} | tostring)"' "$1/gate.json" 2>/dev/null || echo "No gate result in $1."
+            echo "Gate checks:"
+            jq -c '.checks' "$1/gate.json" 2>/dev/null || echo "  none"
+            FAILED_CHECKS=$(jq -r '[.checks[]? | select(.status == "fail") | .name] | join(",")' "$1/gate.json" 2>/dev/null)
+            if [ "$FAILED_CHECKS" = "default_branch" ]; then echo "PASS the only failed check is default_branch"; else echo "::error::Wanted default_branch as the only failed check, got: ${FAILED_CHECKS:-none}"; FAIL=1; fi
+            echo "PERMIT as written:"
+            jq -c . .glassops/permit.json 2>/dev/null || echo "  none"
+          }
+
+          set +e
+          # 1. The site from --param. Off the default branch, so a signed deny.
+          "${G[@]}" gate --ops publish-site --param site=Portfolio "${C[@]}" --results-dir .glassops/results/trial-param
+          expect "gate --param site=Portfolio denies off the default branch" 1 $?
+          show .glassops/results/trial-param
+          "${G[@]}" permit verify --target ci-trial "${C[@]}" --results-dir .glassops/results/trial-param
+          expect "permit verify does not hold a deny" 1 $?
+          jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/trial-param/permit-verify.json 2>/dev/null || true
+          "${G[@]}" op publish-site "${C[@]}" --results-dir .glassops/results/trial-param
+          expect "op refuses a denied PERMIT" 2 $?
+          jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/trial-param/op.publish-site.json 2>/dev/null || true
+          "${G[@]}" report "${C[@]}" --results-dir .glassops/results/trial-param --summary .glassops/trial-summary.md > /dev/null
+          [ -f .glassops/trial-summary.md ] && { echo "### GlassOps v1.4 operations trial"; cat .glassops/trial-summary.md; } >> $GITHUB_STEP_SUMMARY
+
+          # 2. No --param, so the param's default. Still a deny here.
+          "${G[@]}" gate --ops publish-site "${C[@]}" --results-dir .glassops/results/trial-default
+          expect "gate with the default denies off the default branch" 1 $?
+          show .glassops/results/trial-default
+
+          # 3. A value outside the enum. Exit 2 and no PERMIT. The old PERMIT is removed first
+          # (root owned, so from the container) so its absence means something.
+          docker run --rm --entrypoint rm -v "$GITHUB_WORKSPACE:/work" "$GLASSOPS_IMAGE" -f /work/.glassops/permit.json
+          "${G[@]}" gate --ops publish-site --param site=Other "${C[@]}" --results-dir .glassops/results/trial-enum
+          expect "gate refuses a site outside the enum" 2 $?
+          if [ -f .glassops/permit.json ]; then echo "::error::A PERMIT was written for the refused value."; FAIL=1; else echo "PASS no PERMIT for the refused value"; fi
+          set -e
+          exit $FAIL
 
       - name: Deploy & Test (Fallback Mode - DELTA)
         if: env.ORG_TYPE == 'fallback'

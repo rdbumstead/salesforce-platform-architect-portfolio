@@ -1,0 +1,28 @@
+# GlassOps config for the operations trial in pr.yml's scratch-org-test job, on GlassOps
+# v1.4.0-rc.1. It points a target of tier trial at the PR's scratch org, because gate --ops
+# refuses an ephemeral tier, and declares the site publish as an operation whose site name
+# is a param. On a pull request the gate must deny, since operations run only from the
+# default branch. The job signs with a throwaway key, so a PERMIT from it can never pass
+# production. Values are $VAR names only. GlassOps reads them from the container's environment.
+version: 1
+provider: salesforce
+targets:
+  ci-trial:
+    id: $CI_ORG_ID
+    tier: trial
+    auth:
+      method: jwt
+      username: $CI_ORG_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+      instance_url: $CI_ORG_INSTANCE_URL
+operations:
+  publish-site:
+    target: ci-trial
+    run: [node, scripts/publish-site.js, --name, "{site}"]
+    params:
+      site: { enum: [Portfolio], default: Portfolio }
+    writes: true
+    # The shape a scheduled run needs: the reviewed config on the default branch is the
+    # approval, so separation of duties passes and the default branch rule alone denies here.
+    schedule_ok: true
