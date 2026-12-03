@@ -171,3 +171,24 @@ test('the real snapshot loader answers null or a snapshot, never throws', async 
   const snapshot = await loadSnapshot();
   assert.ok(snapshot === null || Array.isArray(snapshot.items));
 });
+
+const EN_DASH = String.fromCharCode(0x2013);
+const EM_DASH = String.fromCharCode(0x2014);
+
+for (const [name, dash] of [['en dash', EN_DASH], ['em dash', EM_DASH]]) {
+  test(`a ${name} in the job title still gives a letter with no dash in it`, () => {
+    for (const title of [`Salesforce Architect ${dash} Platform`, `Salesforce Architect${dash}Platform`]) {
+      const letter = edgeTemplateLetter({ fields: { ...FIELDS, companyName: 'Example Co', jobTitle: title }, snapshot: SNAPSHOT, env: ENV });
+      assert.ok(letter, `a letter for "${title}"`);
+      assert.ok(!/[–—]/.test(letter.content), 'no en dash or em dash in the letter');
+      assert.ok(letter.content.includes('Salesforce Architect, Platform'), 'the title reads with a comma');
+    }
+  });
+
+  test(`a ${name} in the company name still gives a letter with no dash in it`, () => {
+    const letter = edgeTemplateLetter({ fields: { ...FIELDS, companyName: `Example ${dash} Co`, jobTitle: 'Salesforce Architect' }, snapshot: SNAPSHOT, env: ENV });
+    assert.ok(letter, 'a letter for a company with a dash');
+    assert.ok(!/[–—]/.test(letter.content), 'no en dash or em dash in the letter');
+    assert.ok(letter.content.includes('Example, Co'), 'the company reads with a comma');
+  });
+}
