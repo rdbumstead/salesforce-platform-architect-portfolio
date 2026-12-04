@@ -278,7 +278,8 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
         ', '
       )
       .trim();
-    return String.isBlank(plain) ? null : plain;
+    // A value that was only dashes leaves only commas, which is nothing to put in a letter.
+    return String.isBlank(plain.remove(',')) ? null : plain;
   }
 
   private static String cleanRecordText(String value) {
