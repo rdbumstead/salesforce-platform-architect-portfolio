@@ -235,6 +235,63 @@ test("near miss: a green run on the wrong commit never passes", async () => {
   );
 });
 
+test("near miss: a skipped deploy or smoke job after a governed deploy never passes", async () => {
+  for (const name of ["deploy", "smoke / smoke"]) {
+    const f = load(FILES.clean);
+    const key = keyOf(f, "/jobs?", "attempts/1");
+    f.calls[key].value.jobs.find((j) => j.name === name).conclusion = "skipped";
+    const result = await run(f, RUN_CLEAN);
+    assert.strictEqual(by(result, "deploy.jobs").status, "fail", name);
+    assert.match(by(result, "deploy.jobs").evidence, /Required after a deploy/);
+    assert.strictEqual(result.verdict, "fail");
+  }
+
+  const missing = load(FILES.clean);
+  const key = keyOf(missing, "/jobs?", "attempts/1");
+  missing.calls[key].value.jobs = missing.calls[key].value.jobs.filter(
+    (j) => j.name !== "smoke / smoke"
+  );
+  assert.strictEqual(
+    by(await run(missing, RUN_CLEAN), "deploy.jobs").status,
+    "unknown"
+  );
+});
+
+test("near miss: evidence files that disagree with the PERMIT never pass", async () => {
+  const edits = [
+    ["permit", (p) => (p.target.id = "00D999999999999EAA"), /targets org/],
+    [
+      "gate",
+      (g) => (g.facts["gate.permit_id"] = "0".repeat(32)),
+      /gate file's PERMIT id/
+    ],
+    [
+      "verify",
+      (v) => (v.facts["verify.permit_id"] = "0".repeat(32)),
+      /verify file's PERMIT id/
+    ],
+    [
+      "verify",
+      (v) => (v.facts["verify.plan_sha256"] = "0".repeat(64)),
+      /verify file's plan hash/
+    ],
+    [
+      "validate",
+      (v) => (v.facts["validate.plan_sha256"] = "0".repeat(64)),
+      /validate file's plan hash/
+    ],
+    ["gate", (g) => (g.status = "fail"), /gate step is fail/],
+    ["validate", (v) => (v.status = "fail"), /validate step is fail/]
+  ];
+  for (const [part, edit, why] of edits) {
+    const f = load(FILES.clean);
+    editEvidence(f, part, edit);
+    const result = await run(f, RUN_CLEAN);
+    assert.strictEqual(by(result, "evidence").status, "fail", String(why));
+    assert.match(by(result, "evidence").evidence, why);
+  }
+});
+
 test("near miss: an org deploy whose site did not publish never passes", async () => {
   const f = load(FILES.clean);
   const key = keyOf(f, "/jobs?", "attempts/1");

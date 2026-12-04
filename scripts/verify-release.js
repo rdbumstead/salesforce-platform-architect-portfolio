@@ -46,6 +46,8 @@ const DEFAULTS = Object.freeze({
 const DEPLOY_WORKFLOW = ".github/workflows/deploy.yml";
 const SITE_WORKFLOW = ".github/workflows/site.yml";
 const EVIDENCE_PARTS = ["permit", "gate", "validate", "verify"];
+// Jobs of deploy.yml that must succeed, not skip, once the glassops or manual job deployed.
+const REQUIRED_AFTER_DEPLOY = ["deploy", "smoke / smoke"];
 const CHECK_OUTCOMES = new Set([
   "pass",
   "skipped",
@@ -155,6 +157,38 @@ function jobOk(job) {
   if (job.conclusion === "success" || job.conclusion === "skipped") return PASS;
   if (BAD_CONCLUSIONS.has(job.conclusion)) return FAIL;
   return UNKNOWN;
+}
+
+/**
+ * Ties the four evidence files to one PERMIT. The PERMIT must name the expected org, and the
+ * gate, validate and verify files must carry its id and plan hash wherever they state them.
+ */
+function crossLinkProblems(files, options) {
+  const problems = [];
+  const permit = files.permit;
+  const target = permit.target && permit.target.id;
+  const same15 = (a, b) => String(a).slice(0, 15) === String(b).slice(0, 15);
+  if (!target) problems.push("the PERMIT names no target org");
+  else if (!same15(target, options.expectOrgId))
+    problems.push(
+      `the PERMIT targets org ${target}, not ${options.expectOrgId}`
+    );
+  const fact = (part, key) =>
+    files[part] && files[part].facts ? files[part].facts[key] : undefined;
+  const links = [
+    ["gate", "gate.permit_id", permit.id, "PERMIT id"],
+    ["verify", "verify.permit_id", permit.id, "PERMIT id"],
+    ["verify", "verify.plan_sha256", permit.plan_sha256, "plan hash"],
+    ["validate", "validate.plan_sha256", permit.plan_sha256, "plan hash"]
+  ];
+  for (const [part, key, want, what] of links) {
+    const got = fact(part, key);
+    if (got !== undefined && got !== want)
+      problems.push(
+        `the ${part} file's ${what} ${String(got).slice(0, 12)} is not the PERMIT's ${String(want).slice(0, 12)}`
+      );
+  }
+  return problems;
 }
 
 /** The worst of several statuses: fail, then unknown, then pass. */
@@ -639,6 +673,8 @@ async function verify(options, reader, now = () => Date.now()) {
     );
     if (!listed || !Array.isArray(listed.workflow_runs))
       throw new Error("no workflow_runs list");
+    // The list is read by head_sha, so a run on another commit means the answer itself is
+    // wrong. That is a fail, never a pass.
     const wrong = listed.workflow_runs.filter(
       (r) => r.head_sha !== sha && STARTED_BY_MERGE.has(r.event)
     );
@@ -786,6 +822,26 @@ async function verify(options, reader, now = () => Date.now()) {
           glassops.conclusion === "cancelled")
           ? "failed"
           : null;
+  }
+
+  // A skipped job reads pass in the job list, which is right for most jobs. Once a governed
+  // deploy happened, the deploy job and the smoke job must have run and passed.
+  if (deployed === true) {
+    const jobsLine = lines.find((l) => l.id === "deploy.jobs");
+    const short = [];
+    for (const name of REQUIRED_AFTER_DEPLOY) {
+      const j = job(name);
+      if (!j) short.push({ s: UNKNOWN, text: `${name} not listed` });
+      else if (j.conclusion !== "success")
+        short.push({
+          s: jobOk(j) === UNKNOWN ? UNKNOWN : FAIL,
+          text: `${name} ${j.conclusion || j.status} after a governed deploy`
+        });
+    }
+    if (jobsLine && short.length > 0) {
+      jobsLine.status = worst([jobsLine.status, ...short.map((x) => x.s)]);
+      jobsLine.evidence += `. Required after a deploy: ${short.map((x) => x.text).join(", ")}`;
+    }
   }
 
   const orgTitles = {
@@ -1130,6 +1186,13 @@ async function orgLines(ctx) {
         if (evidence.files.verify && evidence.files.verify.status !== "pass") {
           problems.push(`the verify step is ${evidence.files.verify.status}`);
         }
+        for (const part of ["gate", "validate"]) {
+          const file = evidence.files[part];
+          if (file && file.status !== "pass")
+            problems.push(`the ${part} step is ${file.status}`);
+        }
+        if (permit)
+          problems.push(...crossLinkProblems(evidence.files, options));
         if (problems.length > 0)
           return make(
             "evidence",
