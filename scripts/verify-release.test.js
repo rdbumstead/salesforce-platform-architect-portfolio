@@ -517,7 +517,8 @@ test("sanitise removes the org Id, emails and tokens", () => {
   );
   assert.ok(!out.includes("00Dfj00000FSoCXEA1"));
   assert.ok(!out.includes("00Dab00000AAAAAEAA"));
-  assert.ok(!out.includes("corp.com"));
+  assert.doesNotMatch(out, /a.b@corp.com/);
+  assert.match(out, /someone@example.invalid/);
   assert.ok(!out.includes("abcdefghijklmnop"));
 });
 
