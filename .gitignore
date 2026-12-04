@@ -169,11 +169,6 @@ deploy/deploy-packages/
 *.xlsx
 *.xls
 
-# Claude Code settings and project instructions stay local
-.claude/
-CLAUDE.md
-CLAUDE.local.md
-
 # Temporary lock files
 ~$*.doc*
 ~$*.ppt*
