@@ -361,6 +361,16 @@ A drill is a rehearsal of the gate saying no. It runs against a scratch org and 
 - **What passing looks like.** The run is green. Its log shows gate exit 0 with `allow true`, the param `site=Portfolio`, `default_branch`, `tree` and `config_commit` passing, `separation_of_duties` passing by the reviewed config, and op exit 0. The artifact `glassops-ops-evidence` keeps the PERMIT and the results for 90 days.
 - **Not counted.** A publish is not a deploy, so it adds no row to `Pipeline_Run__c` and does not change the governed deploy total.
 
+### 3.17 Checking a Release After the Merge
+
+After a merge I run a read only check of what it started instead of working it out by hand. It takes a merge SHA or a Deploy to Production run id and prints pass, fail, unknown or not applicable for each line, with the evidence and where it came from, then one verdict.
+
+- **Run it.** `npm run release:verify -- <merge sha or run id>`, or `node scripts/verify-release.js <merge sha or run id>`. Add `--json` for one JSON document and `--attempt 1` to read every run as it stood at its first attempt, which matters after a rerun. The exit code is 0 for pass, 1 for fail and 2 for unknown.
+- **What it reads.** Every push run the merge started and the jobs of the deploy run. The evidence release files for the run (permit, gate, validate and verify). The deploy id with `CheckOnly` false, read back from production. The changed Apex and Lightning web component files, compared with production. The `Pipeline_Run__c` row, line by line: status, PERMIT, approver, gate checks and tests. The governed total. The site build and publish, and the live page, which must be built from the merge or a later commit.
+- **Not applicable.** A merge whose changed paths do not match the deploy filter correctly starts no deploy. Its deploy lines read not applicable and give the paths filter as the reason.
+- **Unknown is not a pass.** An unreadable answer, an outcome it does not recognise, an expired login or an alias that points at another org all read unknown. Metadata of other types is not compared, so a deploy that changed it needs the deploy's own component list as cover, and the line says so.
+- **Limits.** It only reads. It confirms the org Id first (`--expect-org-id`, production by default), runs the API reserve check before the first query and uses about six Salesforce API requests for one deploy. The alias defaults to `spap-portfolio` and `--target-org` changes it. It never touches an approval gate, and it does not judge whether page copy is true. Its tests run on saved responses in `scripts/fixtures/verify-release`, and `--record <file>` saves a new set with the org Id, emails and tokens removed.
+
 ## 4. Disaster Recovery
 
 ### 4.1 Scenario: Deployment Failure
