@@ -17,6 +17,7 @@ import CoverLetterGenerator, {
 } from "c/coverLetterGenerator";
 import generateCoverLetter from "@salesforce/apex/ApiLabController.generateCoverLetter";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
+import getSamples from "@salesforce/apex/CoverLetterSampleController.getSamples";
 import { trackEvent } from "c/analyticsService";
 import { loadScript } from "lightning/platformResourceLoader";
 import { showMe } from "c/tourShowMe";
@@ -35,6 +36,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ResumeController.getHeader",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/CoverLetterSampleController.getSamples",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -1252,6 +1262,162 @@ describe("c-cover-letter-generator", () => {
       expect(body[3].y - body[2].y).toBe(14);
       expect(trace.map((piece) => piece.text).join(" ")).not.toMatch(/@/);
     });
+  });
+});
+
+const SAMPLES = [
+  {
+    id: "Salesforce_Architect",
+    label: "Salesforce architect",
+    company: "Brightwater Freight",
+    jobTitle: "Salesforce Solution Architect",
+    posting: "Own the target architecture.\n\nWhat you will do\n- Design.",
+    sortOrder: 1
+  },
+  {
+    id: "Stretch_Data_Engineer",
+    label: "Stretch role: data engineer",
+    company: "Fernhollow Analytics",
+    jobTitle: "Senior Data Engineer",
+    posting: "Build pipelines in Python and SQL.",
+    sortOrder: 4
+  }
+];
+
+describe("c-cover-letter-generator example postings", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  async function withSamples(data = SAMPLES) {
+    const element = createComponent();
+    getSamples.emit(data);
+    await flushPromises();
+    return element;
+  }
+
+  function sampleButtons(element) {
+    return Array.from(
+      element.shadowRoot.querySelectorAll("button.sample-button")
+    );
+  }
+
+  it("shows no example buttons until the read gives examples", async () => {
+    const element = createComponent();
+    await flushPromises();
+    expect(query(element, '[data-id="samples"]')).toBeNull();
+
+    getSamples.emit([]);
+    await flushPromises();
+    expect(query(element, '[data-id="samples"]')).toBeNull();
+  });
+
+  it("leaves the buttons out when the read fails", async () => {
+    const element = createComponent();
+    getSamples.error();
+    await flushPromises();
+    expect(query(element, '[data-id="samples"]')).toBeNull();
+    expect(query(element, "input.company-input")).not.toBeNull();
+  });
+
+  it("shows one native button per example, in order, inside a named group", async () => {
+    const element = await withSamples();
+    const group = query(element, '[data-id="samples"]');
+    expect(group.getAttribute("role")).toBe("group");
+    const heading = query(element, "p.sample-heading");
+    expect(group.getAttribute("aria-labelledby")).toBe(heading.id);
+    expect(heading.textContent.trim()).toBe(
+      "No posting at hand? Pick an example to fill all three fields."
+    );
+    const buttons = sampleButtons(element);
+    expect(buttons.map((button) => button.textContent.trim())).toEqual([
+      "Salesforce architect",
+      "Stretch role: data engineer"
+    ]);
+    buttons.forEach((button) => {
+      expect(button.getAttribute("type")).toBe("button");
+      expect(button.classList.contains("nc-button")).toBe(true);
+    });
+  });
+
+  it("fills the company, the job title and the posting on one click", async () => {
+    const element = await withSamples();
+    sampleButtons(element)[0].click();
+    await flushPromises();
+
+    expect(query(element, "input.company-input").value).toBe(
+      "Brightwater Freight"
+    );
+    expect(query(element, "input.title-input").value).toBe(
+      "Salesforce Solution Architect"
+    );
+    expect(query(element, "textarea.description-input").value).toBe(
+      SAMPLES[0].posting
+    );
+    expect(query(element, '[data-id="company-count"]').textContent).toMatch(
+      /19/
+    );
+    expect(query(element, '[data-id="sample-status"]').textContent.trim()).toBe(
+      "Filled in the example: Salesforce architect. You can change any field."
+    );
+    expect(query(element, "button.generate-button").disabled).toBe(false);
+  });
+
+  it("replaces earlier text and clears the cut warning", async () => {
+    const element = await withSamples();
+    setInput(element, "input.company-input", "Typed Co");
+    setInput(element, "textarea.description-input", "Typed posting");
+    sampleButtons(element)[1].click();
+    await flushPromises();
+
+    expect(query(element, "input.company-input").value).toBe(
+      "Fernhollow Analytics"
+    );
+    expect(query(element, "textarea.description-input").value).toBe(
+      "Build pipelines in Python and SQL."
+    );
+    expect(query(element, '[data-id="description-cut"]').textContent).toBe("");
+  });
+
+  it("keeps the fields editable after an example fills them", async () => {
+    const element = await withSamples();
+    sampleButtons(element)[0].click();
+    await flushPromises();
+    setInput(element, "input.company-input", "Changed Co");
+    await flushPromises();
+    expect(query(element, "input.company-input").value).toBe("Changed Co");
+
+    generateCoverLetter.mockResolvedValue(GEMINI_RESULT);
+    query(element, "button.generate-button").click();
+    await flushPromises();
+    await flushPromises();
+    expect(generateCoverLetter).toHaveBeenCalledWith({
+      companyName: "Changed Co",
+      jobTitle: "Salesforce Solution Architect",
+      jobDescription: SAMPLES[0].posting
+    });
+  });
+
+  it("does not call the generator when an example is chosen", async () => {
+    const element = await withSamples();
+    sampleButtons(element)[0].click();
+    await flushPromises();
+    expect(generateCoverLetter).not.toHaveBeenCalled();
+  });
+
+  it("cuts an example that is longer than a box allows", async () => {
+    const element = await withSamples([
+      { ...SAMPLES[0], company: "c".repeat(200), posting: "p".repeat(13000) }
+    ]);
+    sampleButtons(element)[0].click();
+    await flushPromises();
+    expect(query(element, "input.company-input").value).toHaveLength(120);
+    expect(query(element, "textarea.description-input").value).toHaveLength(
+      12000
+    );
   });
 });
 

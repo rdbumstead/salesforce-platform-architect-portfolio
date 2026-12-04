@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description
+  >The Cover Letter Sample type holds one example job posting a visitor can pick in the cover letter generator. The record label is the button text. Each record has a Company, a Job Title, the Posting, a Sort Order and an Active flag. Commonly used for changing or adding an example without a code deploy.</description>
+    <label>Cover Letter Sample</label>
+    <pluralLabel>Cover Letter Samples</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

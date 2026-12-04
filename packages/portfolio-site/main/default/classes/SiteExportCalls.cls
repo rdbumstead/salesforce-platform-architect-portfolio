@@ -50,6 +50,7 @@ public with sharing class SiteExportCalls {
     'DeliveryController.getRoadmap' => new Set<String>{ 'simulate' },
     'GovernanceController.getPipelineStatus' => new Set<String>(),
     'GovernanceController.getGovernanceEvidence' => new Set<String>(),
+    'CoverLetterSampleController.getSamples' => new Set<String>(),
     'PortfolioStatsController.getStats' => new Set<String>(),
     'SourceController.getDocs' => new Set<String>(),
     'SourceController.getDoc' => new Set<String>{ 'docKey' },
@@ -171,6 +172,9 @@ public with sharing class SiteExportCalls {
       }
       when 'GovernanceController.getGovernanceEvidence' {
         return GovernanceController.getGovernanceEvidence();
+      }
+      when 'CoverLetterSampleController.getSamples' {
+        return CoverLetterSampleController.getSamples();
       }
       when 'PortfolioStatsController.getStats' {
         return PortfolioStatsController.getStats();

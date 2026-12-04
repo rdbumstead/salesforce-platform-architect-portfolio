@@ -43,6 +43,7 @@
       "classes": [
         "ApiLabController*",
         "ApiLabOptionsControllerTest",
+        "CoverLetterSampleControllerTest",
         "ContentGenerationController*",
         "GeminiServiceTest",
         "AgentforceService*",

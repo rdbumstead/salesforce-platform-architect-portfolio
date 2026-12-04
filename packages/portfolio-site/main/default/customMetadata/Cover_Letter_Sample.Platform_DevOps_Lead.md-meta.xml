@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomMetadata
+  xmlns="http://soap.sforce.com/2006/04/metadata"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <label>Platform and DevOps lead</label>
+    <protected>false</protected>
+    <values>
+        <field>Company__c</field>
+        <value xsi:type="xsd:string">Copperline Cloud Services</value>
+    </values>
+    <values>
+        <field>Job_Title__c</field>
+        <value xsi:type="xsd:string">Salesforce Platform and DevOps Lead</value>
+    </values>
+    <values>
+        <field>Posting__c</field>
+        <value
+      xsi:type="xsd:string"
+    >Copperline Cloud Services builds Salesforce solutions for mid sized companies. We ship every week, and we want a lead who makes shipping safe and boring.
+
+What you will do
+- Own source control, branching and the CI/CD pipeline for all our Salesforce projects.
+- Run automated Apex and Lightning Web Component tests, static analysis and check only deploys on every pull request.
+- Manage scratch orgs, sandboxes and the order that changes reach production.
+- Set rules for who may approve a release and what evidence a release must carry.
+- Keep an eye on API limits, deploy times and flaky tests, and fix the causes.
+- Coach developers and admins on working in source control.
+
+What you bring
+- Five or more years of Salesforce development with real release management experience.
+- Salesforce CLI, Git and a CI system such as GitHub Actions.
+- A clear view on testing, code review and rollback.
+- Clear writing, because our runbooks are how the team learns.
+
+This role is remote within the United States.</value>
+    </values>
+    <values>
+        <field>Sort_Order__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Is_Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+</CustomMetadata>

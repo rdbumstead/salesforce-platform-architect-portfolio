@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomMetadata
+  xmlns="http://soap.sforce.com/2006/04/metadata"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <label>Education Cloud or nonprofit</label>
+    <protected>false</protected>
+    <values>
+        <field>Company__c</field>
+        <value xsi:type="xsd:string">Marlow Valley Education Trust</value>
+    </values>
+    <values>
+        <field>Job_Title__c</field>
+        <value
+      xsi:type="xsd:string"
+    >Salesforce Systems Lead, Education Cloud</value>
+    </values>
+    <values>
+        <field>Posting__c</field>
+        <value
+      xsi:type="xsd:string"
+    >Marlow Valley Education Trust is a nonprofit that runs adult literacy and tutoring programs in twelve communities. We are moving our student and volunteer records onto Salesforce Education Cloud and we need a hands on lead to build it and keep it running.
+
+What you will do
+- Configure Education Cloud for learner records, program enrollment, attendance and outcomes.
+- Model volunteers, tutors and donors so one person can hold more than one role without duplicate records.
+- Bring in data from our old spreadsheets and a case management tool, and clean it as it moves.
+- Build reports and dashboards that our program managers and our board can read without help.
+- Train staff and write short guides, because most of our team are not technical.
+
+What you bring
+- Three or more years of Salesforce experience, ideally with Education Cloud or the Nonprofit Success Pack.
+- Comfort with Flow, permission sets and data migration.
+- Care for privacy, since we hold records about learners and families.
+- Patience, and a habit of asking what the people using the system need.
+
+This role is hybrid, with some visits to our community sites.</value>
+    </values>
+    <values>
+        <field>Sort_Order__c</field>
+        <value xsi:type="xsd:double">2</value>
+    </values>
+    <values>
+        <field>Is_Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+</CustomMetadata>

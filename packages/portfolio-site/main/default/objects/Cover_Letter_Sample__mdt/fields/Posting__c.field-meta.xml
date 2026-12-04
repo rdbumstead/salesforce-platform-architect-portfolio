@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Posting__c</fullName>
+    <description
+  >The invented job posting that fills the Job Description box. The cover letter box holds 12000 characters, so this field stops there too.</description>
+    <fieldManageability>DeveloperControlled</fieldManageability>
+    <inlineHelpText
+  >Write it in plain words with no real company text. 12000 characters at most.</inlineHelpText>
+    <label>Posting</label>
+    <length>12000</length>
+    <type>LongTextArea</type>
+    <visibleLines>20</visibleLines>
+</CustomField>

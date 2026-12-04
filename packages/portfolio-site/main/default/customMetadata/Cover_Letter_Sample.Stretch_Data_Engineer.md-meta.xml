@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomMetadata
+  xmlns="http://soap.sforce.com/2006/04/metadata"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <label>Stretch role: data engineer</label>
+    <protected>false</protected>
+    <values>
+        <field>Company__c</field>
+        <value xsi:type="xsd:string">Fernhollow Analytics</value>
+    </values>
+    <values>
+        <field>Job_Title__c</field>
+        <value xsi:type="xsd:string">Senior Data Engineer</value>
+    </values>
+    <values>
+        <field>Posting__c</field>
+        <value
+      xsi:type="xsd:string"
+    >Fernhollow Analytics helps retailers understand their customers. Our data platform brings sales, web and loyalty data into one warehouse, and we need a Senior Data Engineer to grow it.
+
+What you will do
+- Build and maintain batch and streaming pipelines in Python and SQL.
+- Model data in a cloud warehouse such as Snowflake or BigQuery, using dbt for transformations.
+- Schedule and monitor jobs with an orchestrator such as Airflow.
+- Set data quality checks, lineage and access rules.
+- Work with analysts and data scientists to turn rough questions into reliable tables.
+
+What you bring
+- Five or more years of data engineering experience.
+- Strong Python and SQL, and experience with at least one cloud provider.
+- Hands on use of Airflow, dbt or similar tools.
+- Understanding of data modeling for analytics, such as star schemas.
+- Experience with Salesforce data as a source is helpful but not required.
+
+This role is remote within North America.</value>
+    </values>
+    <values>
+        <field>Sort_Order__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Is_Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+</CustomMetadata>
