@@ -1,8 +1,9 @@
 /**
  * @description       : Unit tests for caseStudyGrid: the heading and intro, four featured cards and
  *                      the More work rows in order, the labelled lines (Outcome, My part,
- *                      Context, Decision) each left out when blank, the picture band slot only on a
- *                      featured card with a figure key, no status pill, a card with no safe
+ *                      Context, Decision) each left out when blank, the thumbnail button only on a
+ *                      featured card with a figure key and only from 720px, the picture dialog
+ *                      (open, Close, Escape, backdrop, focus, scroll lock), no status pill, a card with no safe
  *                      link hidden, at most eight cards, the case_study_link_followed event
  *                      with position, total and tier, the case_studies_seen event once, nothing
  *                      at all on an empty or failed read, and the case-studies anchor with its
@@ -113,6 +114,23 @@ function render() {
   return element;
 }
 
+// A fake matchMedia whose "(min-width: 720px)" answer and listeners the test controls.
+let wide = true;
+let mediaListeners = [];
+function setWidth(isWide) {
+  wide = isWide;
+  window.matchMedia = jest.fn(() => ({
+    get matches() {
+      return wide;
+    },
+    addEventListener: (type, fn) => mediaListeners.push(fn),
+    removeEventListener: (type, fn) => {
+      mediaListeners = mediaListeners.filter((l) => l !== fn);
+    }
+  }));
+  mediaListeners.forEach((fn) => fn());
+}
+
 function flush() {
   return Promise.resolve();
 }
@@ -133,6 +151,7 @@ describe("c-case-study-grid", () => {
       document.body.removeChild(document.body.firstChild);
     }
     window.matchMedia = originalMatchMedia;
+    mediaListeners = [];
     window.location.hash = "";
     jest.clearAllMocks();
   });
@@ -328,7 +347,8 @@ describe("c-case-study-grid", () => {
     expect(text(second)).not.toMatch(/null|undefined|My part|Context/);
   });
 
-  it("draws the picture only on a featured card with a figure key", async () => {
+  it("draws a thumbnail only on a featured card with a figure key, from 720px", async () => {
+    setWidth(true);
     const element = render();
     getHomeCaseStudies.emit(
       projects(5).map((row, i) => ({
@@ -340,17 +360,74 @@ describe("c-case-study-grid", () => {
     const slots = element.shadowRoot.querySelectorAll('[data-id="figure"]');
     expect(slots).toHaveLength(3);
     slots.forEach((slot) => {
+      expect(slot.tagName).toBe("BUTTON");
+      expect(slot.getAttribute("type")).toBe("button");
       expect(slot.classList.contains("card-figure")).toBe(true);
       expect(slot.dataset.figureKey).toBe("site-org");
       const figure = slot.querySelector("c-case-study-figure");
       expect(figure).not.toBeNull();
       expect(figure.figureKey).toBe("site-org");
+      expect(figure.full).toBe(false);
     });
     const more = element.shadowRoot.querySelector('[data-tier="more"]');
     expect(more.querySelector('[data-id="figure"]')).toBeNull();
   });
 
-  it("puts the picture band under the text and above the link", async () => {
+  it("renders no thumbnail and no picture below 720px, and no dialog", async () => {
+    setWidth(false);
+    const element = render();
+    getHomeCaseStudies.emit(
+      projects(4).map((row) => ({ ...row, figureKey: "glassops" }))
+    );
+    await flush();
+    expect(
+      element.shadowRoot.querySelectorAll('[data-id="figure"]')
+    ).toHaveLength(0);
+    expect(element.shadowRoot.querySelector("c-case-study-figure")).toBeNull();
+    expect(element.shadowRoot.querySelector("dialog")).toBeNull();
+  });
+
+  it("draws and removes the thumbnails as the window crosses 720px", async () => {
+    setWidth(false);
+    const element = render();
+    getHomeCaseStudies.emit(
+      projects(4).map((row) => ({ ...row, figureKey: "glassops" }))
+    );
+    await flush();
+    expect(element.shadowRoot.querySelector("c-case-study-figure")).toBeNull();
+    setWidth(true);
+    await flush();
+    expect(
+      element.shadowRoot.querySelectorAll('[data-id="figure"]')
+    ).toHaveLength(4);
+    setWidth(false);
+    await flush();
+    expect(element.shadowRoot.querySelector("c-case-study-figure")).toBeNull();
+  });
+
+  it("names each thumbnail with the card title and puts it after the title in the reading order", async () => {
+    setWidth(true);
+    const element = render();
+    getHomeCaseStudies.emit(CARDS);
+    await flush();
+    const first = cards(element)[0];
+    const button = first.querySelector('[data-id="figure"]');
+    expect(button.getAttribute("aria-label")).toBe(
+      "Enlarge the picture: Choosing the right platform for a literacy nonprofit"
+    );
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    const title = first.querySelector(".card-title");
+    expect(
+      title.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(first.querySelector("button, a, [tabindex]")).toBe(button);
+    expect(
+      first.querySelector(".card-head").firstElementChild.contains(title)
+    ).toBe(true);
+  });
+
+  it("keeps the link to the case study last in the card text", async () => {
+    setWidth(true);
     const element = render();
     getHomeCaseStudies.emit(
       projects(4).map((row) => ({ ...row, figureKey: "glassops" }))
@@ -359,14 +436,206 @@ describe("c-case-study-grid", () => {
     element.shadowRoot
       .querySelectorAll('[data-tier="featured"]')
       .forEach((card) => {
-        const body = card.querySelector(".card-text");
-        const kids = Array.from(body.children);
-        const figure = kids.indexOf(body.querySelector('[data-id="figure"]'));
-        const action = kids.indexOf(body.querySelector(".card-action"));
-        expect(figure).toBeGreaterThan(0);
-        expect(figure).toBe(action - 1);
-        expect(card.querySelector("article > .card-figure")).toBeNull();
+        const kids = Array.from(card.querySelector(".card-text").children);
+        expect(kids[0].classList.contains("card-head")).toBe(true);
+        expect(kids[kids.length - 1].classList.contains("card-action")).toBe(
+          true
+        );
+        expect(card.querySelector(".card-text > .card-figure")).toBeNull();
       });
+  });
+
+  describe("the picture dialog", () => {
+    async function openFirst(rows = CARDS) {
+      setWidth(true);
+      const element = render();
+      getHomeCaseStudies.emit(rows);
+      await flush();
+      const thumb = cards(element)[0].querySelector('[data-id="figure"]');
+      thumb.focus();
+      thumb.click();
+      await flush();
+      return { element, thumb };
+    }
+    const dialogOf = (element) => element.shadowRoot.querySelector("dialog");
+
+    const proto = window.HTMLDialogElement.prototype;
+    let original;
+
+    beforeEach(() => {
+      original = { showModal: proto.showModal, close: proto.close };
+      proto.showModal = jest.fn(function showModal() {
+        this.setAttribute("open", "");
+      });
+      proto.close = jest.fn(function close() {
+        this.removeAttribute("open");
+      });
+    });
+
+    afterEach(() => {
+      proto.showModal = original.showModal;
+      proto.close = original.close;
+      document.body.style.overflow = "";
+    });
+
+    it("is not in the page until a thumbnail is pressed, so the large picture is not fetched", async () => {
+      setWidth(true);
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      expect(dialogOf(element)).toBeNull();
+      expect(
+        element.shadowRoot.querySelectorAll("c-case-study-figure")
+      ).toHaveLength(1);
+      expect(
+        Array.from(
+          element.shadowRoot.querySelectorAll("c-case-study-figure")
+        ).some((figure) => figure.full)
+      ).toBe(false);
+    });
+
+    it("opens a modal with the large picture, the card title as its caption and a Close button", async () => {
+      const { element } = await openFirst();
+      const dialog = dialogOf(element);
+      expect(dialog).not.toBeNull();
+      expect(proto.showModal).toHaveBeenCalledTimes(1);
+      expect(dialog.getAttribute("aria-modal")).toBe("true");
+      const caption = dialog.querySelector('[data-id="caption"]');
+      expect(text(caption)).toBe(
+        "Choosing the right platform for a literacy nonprofit"
+      );
+      expect(dialog.getAttribute("aria-labelledby")).toBe(
+        caption.getAttribute("id")
+      );
+      const figure = dialog.querySelector("c-case-study-figure");
+      expect(figure.figureKey).toBe("literacy-platform");
+      expect(figure.full).toBe(true);
+      expect(text(dialog.querySelector('[data-id="figure-close"]'))).toBe(
+        "Close"
+      );
+    });
+
+    it("moves focus to Close on open and back to the thumbnail on Close", async () => {
+      const { element, thumb } = await openFirst();
+      const root = element.shadowRoot;
+      expect(root.activeElement).toBe(
+        root.querySelector('[data-id="figure-close"]')
+      );
+      root.querySelector('[data-id="figure-close"]').click();
+      await flush();
+      expect(dialogOf(element)).toBeNull();
+      expect(root.activeElement).toBe(
+        root.querySelector(
+          `[data-id="figure"][data-key="${thumb.dataset.key}"]`
+        )
+      );
+    });
+
+    it("closes on Escape and returns focus to the thumbnail", async () => {
+      const { element } = await openFirst();
+      dialogOf(element).dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          composed: true
+        })
+      );
+      await flush();
+      expect(dialogOf(element)).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("figure");
+    });
+
+    it("closes on the browser's own cancel event, which Escape fires on a modal", async () => {
+      const { element } = await openFirst();
+      const cancel = new CustomEvent("cancel", { cancelable: true });
+      dialogOf(element).dispatchEvent(cancel);
+      await flush();
+      expect(cancel.defaultPrevented).toBe(true);
+      expect(dialogOf(element)).toBeNull();
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("figure");
+    });
+
+    it("closes on a click on the backdrop and stays open on a click on the picture", async () => {
+      const { element } = await openFirst();
+      dialogOf(element).querySelector("c-case-study-figure").click();
+      await flush();
+      expect(dialogOf(element)).not.toBeNull();
+      dialogOf(element).click();
+      await flush();
+      expect(dialogOf(element)).toBeNull();
+    });
+
+    it("keeps Tab on the Close button", async () => {
+      const { element } = await openFirst();
+      const tab = new KeyboardEvent("keydown", {
+        key: "Tab",
+        bubbles: true,
+        cancelable: true,
+        composed: true
+      });
+      dialogOf(element)
+        .querySelector('[data-id="figure-close"]')
+        .dispatchEvent(tab);
+      expect(tab.defaultPrevented).toBe(true);
+      expect(element.shadowRoot.activeElement.dataset.id).toBe("figure-close");
+    });
+
+    it("locks the page scroll while open and restores it on close", async () => {
+      document.body.style.overflow = "auto";
+      const { element } = await openFirst();
+      expect(document.body.style.overflow).toBe("hidden");
+      element.shadowRoot.querySelector('[data-id="figure-close"]').click();
+      await flush();
+      expect(document.body.style.overflow).toBe("auto");
+    });
+
+    it("restores the page scroll when the section is removed while open", async () => {
+      const { element } = await openFirst();
+      expect(document.body.style.overflow).toBe("hidden");
+      document.body.removeChild(element);
+      expect(document.body.style.overflow).toBe("");
+    });
+
+    it("opens the card that was pressed, not the first", async () => {
+      setWidth(true);
+      const element = render();
+      getHomeCaseStudies.emit(
+        projects(4).map((row, i) => ({
+          ...row,
+          figureKey: i === 2 ? "employer-hub" : "glassops"
+        }))
+      );
+      await flush();
+      cards(element)[2].querySelector('[data-id="figure"]').click();
+      await flush();
+      const dialog = dialogOf(element);
+      expect(text(dialog.querySelector('[data-id="caption"]'))).toBe(
+        "Project 3"
+      );
+      expect(dialog.querySelector("c-case-study-figure").figureKey).toBe(
+        "employer-hub"
+      );
+    });
+
+    it("closes when the window narrows below 720px, without moving focus", async () => {
+      const { element } = await openFirst();
+      setWidth(false);
+      await flush();
+      expect(dialogOf(element)).toBeNull();
+      expect(document.body.style.overflow).toBe("");
+    });
+
+    it("fades in only with motion allowed and uses site tokens only", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "caseStudyGrid.css"),
+        "utf8"
+      );
+      expect(css).toMatch(
+        /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.dialog\[open\]\s*\{[^}]*animation/
+      );
+      const dialogCss = css.slice(css.indexOf(".dialog {"));
+      expect(dialogCss).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    });
   });
 
   it("shows the number, title, My part and link on a More work row, with no Context, Decision or picture", async () => {

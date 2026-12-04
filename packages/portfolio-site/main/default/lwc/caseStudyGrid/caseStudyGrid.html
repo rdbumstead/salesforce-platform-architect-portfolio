@@ -25,10 +25,30 @@
             <li key={card.key} class="card" data-id="card" data-tier="featured">
               <article class="card-body">
                 <div class="card-text">
-                  <h3 class="card-title">{card.title}</h3>
-                  <template lwc:if={card.clientText}>
-                    <p class="client" data-id="client">{card.clientText}</p>
-                  </template>
+                  <div class="card-head">
+                    <div class="card-head-text">
+                      <h3 class="card-title">{card.title}</h3>
+                      <template lwc:if={card.clientText}>
+                        <p class="client" data-id="client">{card.clientText}</p>
+                      </template>
+                    </div>
+                    <template lwc:if={card.showFigure}>
+                      <button
+                        type="button"
+                        class="card-figure"
+                        data-id="figure"
+                        data-key={card.key}
+                        data-figure-key={card.figureKey}
+                        aria-label={card.figureLabel}
+                        aria-haspopup="dialog"
+                        onclick={handleOpenFigure}
+                      >
+                        <c-case-study-figure
+                          figure-key={card.figureKey}
+                        ></c-case-study-figure>
+                      </button>
+                    </template>
+                  </div>
                   <template lwc:if={card.hasHeadline}>
                     <p class="metric" data-id="metric">
                       <span class="metric-kicker">Outcome&nbsp;</span>
@@ -53,17 +73,6 @@
                       <span class="line-label">Decision&nbsp;</span>
                       <span class="line-text">{card.decisionLine}</span>
                     </p>
-                  </template>
-                  <template lwc:if={card.figureKey}>
-                    <div
-                      class="card-figure"
-                      data-id="figure"
-                      data-figure-key={card.figureKey}
-                    >
-                      <c-case-study-figure
-                        figure-key={card.figureKey}
-                      ></c-case-study-figure>
-                    </div>
                   </template>
                   <div class="card-action">
                     <a
@@ -123,6 +132,39 @@
           only. I'm glad to walk through any of it in an interview.
         </p>
       </section>
+      <template lwc:if={openCard}>
+        <dialog
+          class="dialog"
+          aria-modal="true"
+          aria-labelledby="picture-caption"
+          data-id="figure-dialog"
+          onkeydown={handleDialogKeydown}
+          oncancel={handleCancel}
+          onclick={handleDialogClick}
+        >
+          <div class="dialog-body">
+            <div class="dialog-figure">
+              <c-case-study-figure
+                figure-key={openCard.figureKey}
+                full
+              ></c-case-study-figure>
+            </div>
+            <div class="dialog-bar">
+              <p id="picture-caption" class="caption" data-id="caption">
+                {openCard.title}
+              </p>
+              <button
+                type="button"
+                class="nc-button close-button"
+                data-id="figure-close"
+                onclick={handleClose}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </dialog>
+      </template>
     </div>
   </template>
 </template>

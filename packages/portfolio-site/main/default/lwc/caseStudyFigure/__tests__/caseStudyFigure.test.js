@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for caseStudyFigure LWC: the three picture keys render a lazy,
- *                      sized band with the figure's label as alt text, the site-org key draws
+ *                      sized picture with the figure's label as alt text, the site-org key draws
  *                      its inline SVG, isPrivateFigure marks the two client works and no other
  *                      key, the light or dark file follows data-theme or the system setting
  *                      and changes live, an unknown or blank key draws nothing and hides the
@@ -90,6 +90,18 @@ describe("c-case-study-figure", () => {
       expect(picture.getAttribute("height")).toBe("525");
       expect(picture.getAttribute("loading")).toBe("lazy");
       expect(picture.getAttribute("decoding")).toBe("async");
+    }
+  );
+
+  it.each(Object.keys(IMAGE_FILES))(
+    "%s loads at once when it is the large picture in a dialog",
+    async (key) => {
+      const el = mount(key);
+      el.full = true;
+      await flush();
+      expect(img(el).getAttribute("loading")).toBe("eager");
+      expect(img(el).getAttribute("width")).toBe("1200");
+      expect(img(el).getAttribute("height")).toBe("525");
     }
   );
 
