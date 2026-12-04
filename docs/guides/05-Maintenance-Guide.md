@@ -353,6 +353,14 @@ A drill is a rehearsal of the gate saying no. It runs against a scratch org and 
 - **Retention.** Unchanged. The handler keeps the newest 60 rows per workflow, so the drills are pruned like any other row. The running total of governed deploys is not.
 - **Cost.** One scratch org of the Dev Hub's daily six and a share of the production API reserve. If the scratch org was not deleted, the run warns, and the org expires after one day.
 
+### 3.16 The Governed Site Publish
+
+`ops.yml` publishes the site on production as a GlassOps operation (`.github/glassops/ops.yaml`). The gate signs a PERMIT that records the operation and its `site` param, and `op publish-site` runs `scripts/publish-site.js` only under that PERMIT.
+
+- **When it runs.** On a push to `main` that changes `ops.yml` or `ops.yaml`, by hand from the Actions tab (Governed Operations, Run workflow, site `Portfolio`), and at 15:00 UTC on the 5th of each month. Every run waits for my approval on `glassops-deploy`, which takes runs from `main` only. It shares the `deploy-production` queue, so it never runs during a deploy, and an unapproved run holds up the deploys behind it until I approve or reject it.
+- **What passing looks like.** The run is green. Its log shows gate exit 0 with `allow true`, the param `site=Portfolio`, `default_branch`, `tree` and `config_commit` passing, `separation_of_duties` passing by the reviewed config, and op exit 0. The artifact `glassops-ops-evidence` keeps the PERMIT and the results for 90 days.
+- **Not counted.** A publish is not a deploy, so it adds no row to `Pipeline_Run__c` and does not change the governed deploy total.
+
 ## 4. Disaster Recovery
 
 ### 4.1 Scenario: Deployment Failure

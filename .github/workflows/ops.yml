@@ -1,0 +1,119 @@
+name: Governed Operations
+
+# Runs the site publish on production as a GlassOps operation (.github/glassops/ops.yaml): the
+# gate signs a PERMIT that records the operation and its site param, and the op runs the publish
+# only under that PERMIT. A push runs it only when this workflow or its config changes, so the
+# merge that changes either one proves the push path. After that it runs by hand or on the
+# monthly schedule, which shows a scheduled change to production is governed too.
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ops.yml"
+      - ".github/glassops/ops.yaml"
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "The site to publish"
+        required: true
+        default: "Portfolio"
+        type: choice
+        options: [Portfolio]
+  schedule:
+    # 15:00 UTC on the 5th of each month.
+    - cron: "0 15 5 * *"
+
+# The GitHub token only reads the repository and this run's environment approval.
+permissions:
+  contents: read
+  actions: read
+
+# The same queue as Deploy to Production, so a publish never runs during a deploy. A run waiting
+# for its approval holds up the runs behind it until it is approved or rejected.
+concurrency:
+  group: deploy-production
+  queue: max
+
+env:
+  # v1.4.0, pinned by digest and never by tag, the same image as deploy.yml.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:a8b98d453c2f1600105db71982327c682637427c0dc1ac2dc9f133fcf8da5b5c
+  GLASSOPS_CONFIG: .github/glassops/ops.yaml
+
+jobs:
+  # The PERMIT key lives only in the glassops-deploy environment, which takes runs from main
+  # only, so nothing here reaches production until I approve the run.
+  publish-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: glassops-deploy
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The container runs as root, so .glassops/ is root owned. Later steps only read it.
+      - name: GlassOps Gate and Operation
+        env:
+          SITE: ${{ inputs.site || 'Portfolio' }}
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GLASSOPS_PERMIT_KEY: ${{ secrets.GLASSOPS_PERMIT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          # The guard's expected org Id comes from a secret, never from a login result.
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ] || [ -z "$GLASSOPS_PERMIT_KEY" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID or GLASSOPS_PERMIT_KEY is not set, so nothing can be gated or run."
+             exit 1
+          fi
+          echo "GitHub reports: event $GITHUB_EVENT_NAME, ref $GITHUB_REF, default branch $(jq -r '.repository.default_branch // "none"' "$GITHUB_EVENT_PATH"), site $SITE"
+
+          G=(docker run --rm
+             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_SHA
+             -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
+             -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          C=(--config "$GLASSOPS_CONFIG" --results-dir .glassops/results/ops)
+
+          set +e
+          "${G[@]}" gate --ops publish-site --param "site=$SITE" "${C[@]}"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${G[@]}" op publish-site "${C[@]}"
+             OP_EXIT=$?
+          fi
+          "${G[@]}" report "${C[@]}" --summary .glassops/summary.md > /dev/null
+          set -e
+
+          [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
+          echo "Gate exit $GATE_EXIT, op exit $OP_EXIT."
+          jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none"), params \(.facts["gate.operation_params"] // {} | tostring)"' .glassops/results/ops/gate.json 2>/dev/null || echo "No gate result."
+          echo "Gate checks:"
+          jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/ops/gate.json 2>/dev/null || echo "  none"
+          if [ -f .glassops/permit.json ]; then
+             jq -r '"PERMIT \(.id // "none"): allow \(.allow), expires \(.expires_at // "unknown")",
+               "separation of duties: \(.separation_of_duties.mode // "none"), approver \(.separation_of_duties.approver // "none")",
+               (.checks[]? | "check \(.rule): \(.outcome)")' .glassops/permit.json
+          fi
+          echo "Operation checks:"
+          jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/ops/op.publish-site.json 2>/dev/null || echo "  none"
+
+          if [ "$GATE_EXIT" != "0" ] || [ "$OP_EXIT" != "0" ]; then
+             echo "::error::The governed site publish did not finish (gate exit $GATE_EXIT, op exit $OP_EXIT)."
+             exit 1
+          fi
+
+      - name: Keep the Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glassops-ops-evidence
+          path: |
+            .glassops/permit.json
+            .glassops/results/ops/
+          if-no-files-found: ignore
+          retention-days: 90
