@@ -86,6 +86,12 @@ export default class CaseStudyFigure extends LightningElement {
   @api figureKey;
   /** True for the large picture in the card's dialog, which loads at once. */
   @api full = false;
+  /**
+   * True inside a control that already names the picture, such as the card's thumbnail button.
+   * The picture is then hidden from assistive tech, so its text is not read as the button's
+   * visible label.
+   */
+  @api decorative = false;
 
   dark = false;
 
@@ -143,6 +149,22 @@ export default class CaseStudyFigure extends LightningElement {
 
   get label() {
     return this.figure ? this.figure.label : "";
+  }
+
+  get drawingRole() {
+    return this.decorative ? null : "img";
+  }
+
+  get drawingLabel() {
+    return this.decorative ? null : this.label;
+  }
+
+  get drawingHidden() {
+    return this.decorative ? "true" : null;
+  }
+
+  get imageAlt() {
+    return this.decorative ? "" : this.label;
   }
 
   renderedCallback() {

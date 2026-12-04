@@ -416,6 +416,8 @@ describe("c-case-study-grid", () => {
       "Enlarge the picture: Choosing the right platform for a literacy nonprofit"
     );
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    // The button names the picture, so the picture inside it adds no text of its own.
+    expect(button.querySelector("c-case-study-figure").decorative).toBe(true);
     const title = first.querySelector(".card-title");
     expect(
       title.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING

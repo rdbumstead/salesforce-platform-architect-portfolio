@@ -131,6 +131,30 @@ describe("c-case-study-figure", () => {
     ).toEqual(["1", "2", "3", "4", "5"]);
   });
 
+  it("hides a decorative drawing and picture from assistive tech", async () => {
+    const drawingHost = createElement("c-case-study-figure", {
+      is: CaseStudyFigure
+    });
+    drawingHost.figureKey = "site-org";
+    drawingHost.decorative = true;
+    document.body.appendChild(drawingHost);
+    await flush();
+    const drawing = svg(drawingHost);
+    expect(drawing.getAttribute("aria-hidden")).toBe("true");
+    expect(drawing.hasAttribute("role")).toBe(false);
+    expect(drawing.hasAttribute("aria-label")).toBe(false);
+
+    const key = Object.keys(IMAGE_FILES)[0];
+    const pictureHost = createElement("c-case-study-figure", {
+      is: CaseStudyFigure
+    });
+    pictureHost.figureKey = key;
+    pictureHost.decorative = true;
+    document.body.appendChild(pictureHost);
+    await flush();
+    expect(img(pictureHost).getAttribute("alt")).toBe("");
+  });
+
   it("describes the governed deploy record in the glassops label", () => {
     const label = FIGURES.glassops.label;
     ["Nov 21, 2026", "Success", "commit", "permit", "approver"].forEach(
