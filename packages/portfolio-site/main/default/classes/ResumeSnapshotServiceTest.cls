@@ -248,7 +248,7 @@ private class ResumeSnapshotServiceTest {
     Test.startTest();
     ResumeSnapshotService.Snapshot snapshot = buildAsBuildUser();
     Test.stopTest();
-    Assert.areEqual('Snapshot Owner', snapshot.owner.name, 'The owner');
+    Assert.areEqual('Snapshot Owner', snapshot.owner.name, 'My Contact');
     Assert.areEqual(
       'Sample Employer Alpha',
       snapshot.owner.currentEmployer,
@@ -506,7 +506,7 @@ private class ResumeSnapshotServiceTest {
     Test.stopTest();
     Assert.isTrue(
       texts.contains('Invented Credential'),
-      'A current credential of the owner stays'
+      'A current credential of mine stays'
     );
   }
 
@@ -528,7 +528,7 @@ private class ResumeSnapshotServiceTest {
     Test.stopTest();
     Assert.isFalse(
       texts.contains('Someone Else Credential'),
-      'Only credentials of the owner are in the snapshot'
+      'Only my credentials are in the snapshot'
     );
   }
 
@@ -659,7 +659,7 @@ private class ResumeSnapshotServiceTest {
     Test.stopTest();
     Assert.isTrue(
       message.contains('portfolio owner'),
-      'Says the owner is missing'
+      'Says my Contact is missing'
     );
   }
 

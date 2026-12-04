@@ -127,6 +127,61 @@ private class LocalTemplateServiceTest {
   }
 
   @IsTest
+  static void anEmDashInTheCompanyOrRoleBecomesAComma() {
+    String text = letter(
+      job('Acme \u2014 Financial', 'Architect \u2014 Platform', null)
+    );
+
+    Assert.isTrue(text.contains('Dear Acme, Financial hiring team,'), text);
+    Assert.isTrue(
+      text.contains('the Architect, Platform role at Acme, Financial'),
+      text
+    );
+    Assert.isFalse(text.contains('\u2014'), 'No em dash reaches the letter');
+  }
+
+  @IsTest
+  static void anEnDashInTheCompanyOrRoleBecomesAComma() {
+    String text = letter(
+      job('Acme \u2013 Financial', 'Architect\u2013Platform', null)
+    );
+
+    Assert.isTrue(text.contains('Dear Acme, Financial hiring team,'), text);
+    Assert.isTrue(
+      text.contains('the Architect, Platform role at Acme, Financial'),
+      text
+    );
+    Assert.isFalse(text.contains('\u2013'), 'No en dash reaches the letter');
+  }
+
+  @IsTest
+  static void aHyphenAndADigitRangeAreKept() {
+    String text = letter(
+      job('Acme-Financial', 'Architect (2023\u20132025) Platform', null)
+    );
+
+    Assert.isTrue(text.contains('Dear Acme-Financial hiring team,'), text);
+    Assert.isTrue(
+      text.contains('the Architect (2023\u20132025) Platform role'),
+      text
+    );
+  }
+
+  @IsTest
+  static void plainNameHandlesNullBlankAndATrailingDash() {
+    Assert.isNull(LocalTemplateService.plainName(null), 'Null stays null');
+    Assert.isNull(
+      LocalTemplateService.plainName(' \u2014 '),
+      'Only a dash leaves nothing'
+    );
+    Assert.areEqual(
+      'Architect,',
+      LocalTemplateService.plainName('Architect \u2013'),
+      'A trailing dash'
+    );
+  }
+
+  @IsTest
   static void theLetterUsesTheOwnersRecords() {
     insertRecords();
     PortfolioSettings.overrideNumber('Salesforce_Start_Year', 2017);

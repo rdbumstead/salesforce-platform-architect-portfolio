@@ -1,5 +1,5 @@
 /**
- * @description       : PAPI Profile orchestration endpoint. It combines the owner, roles,
+ * @description       : PAPI Profile orchestration endpoint. It combines my Contact, roles,
  *                      highlights, skills, projects, certifications, education and testimonials
  *                      into one response by reading them in process through QueryDefinitions,
  *                      never by calling SAPI over HTTP.
@@ -431,7 +431,7 @@ global with sharing class PAPIProfile implements QueryDefinitions.Provider {
   // --- Reads as code. Each Query_Definition.PAPIProfile_* record ships equal to its default.
 
   /**
-   * @description The owner Contact. Email and Phone stay in the read because
+   * @description My Contact. Email and Phone stay in the read because
    *              PAPITransformer.transformContact reads them, and putOwner removes both.
    * @return QueryDefinitions.QueryDefault The default.
    */

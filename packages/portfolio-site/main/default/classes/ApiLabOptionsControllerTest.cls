@@ -284,7 +284,7 @@ private class ApiLabOptionsControllerTest {
     );
     Assert.isTrue(
       contactNames.contains(ownerName()),
-      'The owner, matched by /contacts, /certifications and /education'
+      'My Contact, matched by /contacts, /certifications and /education'
     );
     Assert.isTrue(
       contactNames.contains(holder.Name),
@@ -560,7 +560,7 @@ private class ApiLabOptionsControllerTest {
 
     Assert.isFalse(serialized.contains(OWNER_EMAIL), 'No email');
     Assert.isFalse(serialized.contains(OWNER_PHONE), 'No phone');
-    Assert.isTrue(serialized.contains(ownerName()), 'The owner name is there');
+    Assert.isTrue(serialized.contains(ownerName()), 'My name is there');
   }
 
   @isTest

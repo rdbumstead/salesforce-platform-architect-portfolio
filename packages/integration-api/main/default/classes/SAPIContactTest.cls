@@ -32,7 +32,7 @@ private class SAPIContactTest {
     Assert.areEqual(
       SapiTestData.OWNER_NAME,
       rows[0].get('name'),
-      'The owner is the only contact returned'
+      'My Contact is the only contact returned'
     );
     Assert.isFalse(rows[0].containsKey('email'), 'No email key');
     Assert.isFalse(rows[0].containsKey('phone'), 'No phone key');

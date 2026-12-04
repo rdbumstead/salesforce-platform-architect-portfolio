@@ -2,13 +2,13 @@
  * @description       : The last provider of the content generation dispatch: a cover letter
  *                      put together in Apex with no model. It reads only what the site already
  *                      reads elsewhere: the grounding facts from PortfolioGroundingService (the
- *                      same highlights and projects coverLetterPrompt sends a model), the
- *                      owner's title and name from ResumeController.getHeader, the count of
+ *                      same highlights and projects coverLetterPrompt sends a model), my
+ *                      title and name from ResumeController.getHeader, the count of
  *                      current certifications from ResumeController.getTimeline, and the year
  *                      I started on Salesforce from the Salesforce_Start_Year setting.
  *                      Every sentence states only what those records hold. Visitor text has
  *                      email and phone shapes removed, and no employer name from a record goes
- *                      into the letter. The page shows the owner's header with its links above
+ *                      into the letter. The page shows my header with its links above
  *                      every letter, so the letter itself carries no contact detail. The last
  *                      line says it is a template letter written without a model. It never throws: a failed read leaves its sentence out, and a
  *                      missing company, title or description gives a shorter letter.
@@ -60,8 +60,8 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
    */
   public String generateContent(String prompt, Map<String, Object> context) {
     Map<String, Object> values = context ?? new Map<String, Object>();
-    String company = cleanVisitorText(values.get('companyName'));
-    String role = cleanVisitorText(values.get('jobTitle'));
+    String company = plainName(cleanVisitorText(values.get('companyName')));
+    String role = plainName(cleanVisitorText(values.get('jobTitle')));
     String description = cleanVisitorText(values.get('jobDescription'));
     LetterFacts letterFacts = new LetterFacts();
     letterFacts.company = company;
@@ -104,7 +104,7 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
       letterFacts.ownerName = cleanRecordText(header?.name);
       letterFacts.ownerTitle = cleanRecordText(header?.title);
     } catch (Exception e) {
-      // Recovered on purpose: the letter leaves the owner's title out.
+      // Recovered on purpose: the letter leaves my title out.
       PortfolioLog.info(
         'LocalTemplateService owner failed: ' + e.getTypeName()
       );
@@ -169,7 +169,7 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
   }
 
   /**
-   * @description The letter: greeting, the role, the owner's background, the facts, a close,
+   * @description The letter: greeting, the role, my background, the facts, a close,
    *              the name and the template note.
    * @param letterFacts What the letter is built from.
    * @return String The letter.
@@ -256,6 +256,30 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
       ((String) value).normalizeSpace()
     );
     return String.isBlank(cleaned) ? null : cleaned;
+  }
+
+  /**
+   * @description A company or job title with each em dash or en dash, and the spaces around it,
+   *              turned into a comma and a space. The letter check refuses both dashes and the
+   *              opening line copies the posting's title and company, so one dash would sink
+   *              the letter. A dash between two digits is a range and stays. Matches the web
+   *              fallback letter. The dashes are written as escapes so the source holds none.
+   * @param value The cleaned text, or null.
+   * @return String The text without dashes, or null when nothing is left.
+   */
+  @TestVisible
+  private static String plainName(String value) {
+    if (value == null) {
+      return null;
+    }
+    String plain = value
+      .replaceAll(
+        '\\s*(?:[\u2014\u2015]|(?<!\\d)\u2013|\u2013(?!\\d))\\s*',
+        ', '
+      )
+      .trim();
+    // A value that was only dashes leaves only commas, which is nothing to put in a letter.
+    return String.isBlank(plain.remove(',')) ? null : plain;
   }
 
   private static String cleanRecordText(String value) {

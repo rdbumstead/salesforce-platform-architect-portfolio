@@ -1,6 +1,6 @@
 /**
  * @description       : Agent action "Get Skills and Certifications" for the Portfolio Guide
- *                      Agent. Returns the owner's skills grouped by category, in the order the
+ *                      Agent. Returns my skills grouped by category, in the order the
  *                      resume uses, and the current certifications, newest first, with issuer
  *                      and year. Retired certifications are left out. Reads only through
  *                      QueryDefinitions (records PortfolioAgentCredentials_Skills and

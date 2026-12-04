@@ -38,6 +38,6 @@
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >API Lab filter options. The owner Contact names, for contactName.</value>
+    >API Lab filter options. My Contact names, for contactName.</value>
     </values>
 </CustomMetadata>

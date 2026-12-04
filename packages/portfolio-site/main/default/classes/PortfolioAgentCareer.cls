@@ -1,6 +1,6 @@
 /**
  * @description       : Agent action "Get Career History" for the Portfolio Guide Agent. Returns
- *                      the owner's roles, newest first, each with its title, employer, years and
+ *                      my roles, newest first, each with its title, employer, years and
  *                      up to MAX_HIGHLIGHTS highlights, as JSON the agent reads. A persona
  *                      (Architect, Engineer, Consultant or Admin) puts the highlights tagged with it first.
  *                      Reads only through QueryDefinitions (records PortfolioAgentCareer_Roles and

@@ -112,7 +112,7 @@ public with sharing class SAPITransformer {
 
   /**
    * @description Maps owner Contacts to the Contact schema. Only fields granted by
-   *              Integration_Access are read. The owner's email and phone are never
+   *              Integration_Access are read. My email and phone are never
    *              returned (my decision, 2026-10-21).
    * @param contacts Contact records.
    * @return List<Map<String, Object>> Contact schema rows.

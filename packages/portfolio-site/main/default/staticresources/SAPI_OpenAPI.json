@@ -1187,7 +1187,7 @@
       },
       "PortfolioConfig": {
         "type": "object",
-        "description": "Global Config Schema (Custom Metadata). The owner's email and phone are never returned.",
+        "description": "Global Config Schema (Custom Metadata). My email and phone are never returned.",
         "properties": {
           "linkedInUrl": {
             "type": "string",

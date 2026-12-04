@@ -170,11 +170,11 @@ public with sharing class SiteExportTestSupport {
     );
     Assert.isFalse(
       exported.contains(SiteGuestTestSupport.OWNER_EMAIL),
-      call + ' must not carry the owner email'
+      call + ' must not carry my email'
     );
     Assert.isFalse(
       exported.contains(SiteGuestTestSupport.OWNER_PHONE),
-      call + ' must not carry the owner phone'
+      call + ' must not carry my phone'
     );
   }
 }

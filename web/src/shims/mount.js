@@ -10,7 +10,7 @@
  * the page paints without waiting for them and nothing already on screen moves twice.
  *
  * Once everything is placed, a form whose switch reads recorded gives way to a note with
- * the owner's profile links.
+ * my profile links.
  *
  * A page the build prerendered (site-root carries data-prerendered) already shows the
  * finished page, so replacing it at once would blank the sections that load later. The

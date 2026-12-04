@@ -166,11 +166,11 @@ private class PortfolioAgentServiceTest {
     );
     Assert.isFalse(
       contactInfo.containsKey('Email'),
-      'The owner email must not be in the agent payload'
+      'My email must not be in the agent payload'
     );
     Assert.isFalse(
       contactInfo.containsKey('Phone'),
-      'The owner phone must not be in the agent payload'
+      'My phone must not be in the agent payload'
     );
     Assert.isFalse(
       jsonString.contains('test@example.com'),

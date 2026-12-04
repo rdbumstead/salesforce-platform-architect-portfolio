@@ -13,7 +13,7 @@ global with sharing class SAPIContact implements QueryDefinitions.Provider {
   private static final String LIST_QUERY = 'SAPIContact_List';
 
   /**
-   * @description GET method. Retrieves the portfolio owner's Contact details with pagination and a contactName filter.
+   * @description GET method. Retrieves my Contact details with pagination and a contactName filter.
    */
   @HttpGet
   global static void getContacts() {

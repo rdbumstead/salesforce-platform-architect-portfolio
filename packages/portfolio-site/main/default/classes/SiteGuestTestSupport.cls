@@ -1,7 +1,7 @@
 /**
  * @description       : Test support for guest tests on the Portfolio1 site. Finds the site's
  *                      real guest user, gives it Portfolio_Guest when a fresh org has not, and
- *                      builds a small known resume and project graph. The owner Contact carries
+ *                      builds a small known resume and project graph. My Contact carries
  *                      a sentinel email and phone so tests can prove neither leaks to a guest.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead

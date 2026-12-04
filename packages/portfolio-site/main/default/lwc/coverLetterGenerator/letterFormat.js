@@ -1,8 +1,8 @@
 /**
  * @description       : Pure helpers for the cover letter sheet and its PDF. The letter text is
  *                      split into paragraphs on blank lines and into lines on single breaks, so
- *                      the greeting and the sign off keep their own lines. The PDF writes the
- *                      owner's header through c/documentPdf, the same header as the resume PDF,
+ *                      the greeting and the sign off keep their own lines. The PDF writes my
+ *                      header through c/documentPdf, the same header as the resume PDF,
  *                      then each paragraph as real selectable text with one line's space between
  *                      paragraphs, which is the blank line the on screen sheet shows. The header
  *                      is drawn by the page, never taken from the letter text.
@@ -83,9 +83,9 @@ export function writeLetterPdf(doc, letter, options = {}) {
 }
 
 /**
- * The PDF document title: the owner name, "cover letter," and the company when one is known, for
+ * The PDF document title: my name, "cover letter," and the company when one is known, for
  * example "Ryan Bumstead cover letter, Acme Financial".
- * @param {string} name the owner's name from the header
+ * @param {string} name my name from the header
  * @param {string} company the company the visitor typed
  * @returns {string} the title
  */
@@ -97,9 +97,9 @@ export function letterTitle(name, company) {
 }
 
 /**
- * Ryan-Bumstead-Cover-Letter-Acme-Financial.pdf: the owner's name when known, then
+ * Ryan-Bumstead-Cover-Letter-Acme-Financial.pdf: my name when known, then
  * Cover-Letter, then the company when known.
- * @param {string} name the owner's name from the header
+ * @param {string} name my name from the header
  * @param {string} company the company the visitor typed
  * @returns {string} the file name
  */
