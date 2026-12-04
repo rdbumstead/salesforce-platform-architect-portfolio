@@ -1,0 +1,28 @@
+# GlassOps config for governed operations on production (ops.yml). The site publish is an
+# operation whose site name is a param, recorded in the PERMIT at the gate. Operations run only
+# from the default branch. The reviewed config on main is the approval for a scheduled run, so
+# separation of duties passes by schedule_ok, and every run also waits for my approval on the
+# glassops-deploy environment, where the PERMIT key lives. Values are $VAR names only. GlassOps
+# reads them from the container's environment.
+version: 1
+provider: salesforce
+targets:
+  prod:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: prod
+    branch: main
+    auth:
+      method: jwt
+      username: $SFDX_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+policy:
+  permit_ttl: 2h
+operations:
+  publish-site:
+    target: prod
+    run: [node, scripts/publish-site.js, --name, "{site}"]
+    params:
+      site: { enum: [Portfolio], default: Portfolio }
+    writes: true
+    schedule_ok: true
