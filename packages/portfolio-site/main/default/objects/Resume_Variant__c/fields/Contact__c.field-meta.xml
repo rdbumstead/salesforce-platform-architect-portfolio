@@ -4,7 +4,7 @@
     <deleteConstraint>SetNull</deleteConstraint>
     <description
   >The portfolio owner the variant belongs to, as on the other resume objects.</description>
-    <inlineHelpText>The owner Contact.</inlineHelpText>
+    <inlineHelpText>My Contact.</inlineHelpText>
     <label>Contact</label>
     <referenceTo>Contact</referenceTo>
     <relationshipLabel>Resume Variants</relationshipLabel>

@@ -110,7 +110,7 @@
 }
 
 /*
- * While a letter is written, the same sheet shows with the owner's header and grey lines where
+ * While a letter is written, the same sheet shows with my header and grey lines where
  * the paragraphs will be, so the letter appears in the place it was waiting. Static unless
  * motion is welcome.
  */
@@ -220,7 +220,7 @@
   margin-inline: auto;
 }
 
-/* The owner's header over the letter, centred like the resume's: name, title, then links. */
+/* My header over the letter, centred like the resume's: name, title, then links. */
 .letter-header {
   margin-bottom: var(--resume-header-after);
   text-align: center;

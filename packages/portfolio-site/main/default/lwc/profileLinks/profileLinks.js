@@ -1,6 +1,6 @@
 /**
- * @description       : The owner's profile links, in one place for every page that shows the
- *                      owner's header: the resume preview, its PDF and ATS text, and the header
+ * @description       : My profile links, in one place for every page that shows my
+ *                      header: the resume preview, its PDF and ATS text, and the header
  *                      over each cover letter on /ai-lab. LinkedIn, GitHub, Trailhead and
  *                      Portfolio from ResumeController.Header, each through toExternalUrl and
  *                      left out when empty, then Contact, the site's contact page built from the

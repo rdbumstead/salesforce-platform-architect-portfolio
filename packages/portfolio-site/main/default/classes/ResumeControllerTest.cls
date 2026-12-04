@@ -230,7 +230,7 @@ private class ResumeControllerTest {
     }
     Test.stopTest();
 
-    Assert.isNotNull(header, 'The owner header is returned');
+    Assert.isNotNull(header, 'My header is returned');
     Assert.areEqual(
       JSON.serialize(resume.header),
       JSON.serialize(header),

@@ -1,5 +1,5 @@
 /**
- * @description       : Serves the resume page. Returns the owner header,
+ * @description       : Serves the resume page. Returns my header,
  *                      roles with persona highlights, skill groups, certifications and education
  *                      in one fixed shape, plus the certification verification link.
  *                      getTimeline serves the home page timeline: work, education and the
@@ -15,7 +15,7 @@
  *                      and falling back to my career objective. Each also has its own
  *                      headline, the line under the name, read from the public verified Headline
  *                      variant for that focus in the same query. It is null when there is none, and
- *                      the page then keeps the owner's contact title.
+ *                      the page then keeps my contact title.
  *                      getHeader also returns heroLine (the hero's title line) and valueSentence
  *                      (the hero's one sentence on what I do), for the home hero.
  *                      Never returns an email, a phone number, an address or
@@ -343,13 +343,13 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description Returns only the owner header, for the home page hero. One query on the owner
+   * @description Returns only my header, for the home page hero. One query on my
    *              Contact, so the hero bio never waits on the roles, skills and credentials that
    *              getResume reads. Same fields and same selector as getResume's header, plus
    *              heroLine and valueSentence: Hero_Line__c and Value_Sentence__c trimmed, or
    *              null when blank. getResume leaves both null, because the resume does not
    *              show them.
-   * @return Header The owner header, or null when no Contact is the portfolio owner.
+   * @return Header My header, or null when no Contact is the portfolio owner.
    * @example
    * ResumeController.Header header = ResumeController.getHeader();
    */
@@ -601,7 +601,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description The owner read as code: the oldest portfolio owner Contact with the header
+   * @description My Contact read as code: the oldest portfolio owner Contact with the header
    *              fields, in system mode. No Email, Phone, address or Owner_* field, so a
    *              record can never ask for one. Query_Definition.ResumeController_Owner ships
    *              equal to it.
@@ -835,7 +835,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description The owner header. Holds public profile links only. heroLine and
+   * @description My header. Holds public profile links only. heroLine and
    *              valueSentence are set by getHeader alone.
    */
   public class Header {

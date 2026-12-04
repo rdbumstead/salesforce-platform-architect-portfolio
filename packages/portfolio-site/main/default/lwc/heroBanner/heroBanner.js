@@ -7,10 +7,10 @@
  *                      Name, meta line, location and photo are static so they paint without
  *                      waiting on Apex. The title line (heroLine) and the outcome sentence
  *                      (valueSentence) come from ResumeController.getHeader, which reads only
- *                      the owner Contact. The title line shows only when it is set, and nothing
+ *                      my Contact. The title line shows only when it is set, and nothing
  *                      extra shows when the read fails. The outcome sentence falls back to the
  *                      constant below.
- *                      The profile links are GitHub, LinkedIn and Trailhead from the owner
+ *                      The profile links are GitHub, LinkedIn and Trailhead from my
  *                      Contact's stored URLs (each only when set and safe, in a new tab), then
  *                      Resume and API docs.
  *                      One outcome line sits under the headline: the value sentence from the
@@ -51,7 +51,7 @@ export const PROOF_LIVE =
 export const PROOF_STATIC =
   "Every case study, stat and timeline entry here is a record in my Salesforce org. Each build reads them through an allowlisted API and publishes static pages.";
 
-/** The outcome line shown when the owner Contact's value sentence is blank or not yet read. */
+/** The outcome line shown when my Contact's value sentence is blank or not yet read. */
 export const WHY_FALLBACK =
   "Salesforce for schools and nonprofits should cost less, change safely and show its work. The case studies below show how I do each.";
 

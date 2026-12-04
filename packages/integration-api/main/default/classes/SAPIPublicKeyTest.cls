@@ -278,7 +278,7 @@ private class SAPIPublicKeyTest {
       }
       Assert.isNotNull(row.get('issuerKey'), 'issuerKey');
     }
-    Assert.areEqual(1, checked, 'The owner degree was checked');
+    Assert.areEqual(1, checked, 'My degree was checked');
   }
 
   @IsTest

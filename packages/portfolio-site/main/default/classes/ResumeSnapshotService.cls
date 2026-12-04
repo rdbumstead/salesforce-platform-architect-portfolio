@@ -1,6 +1,6 @@
 /**
  * @description       : Builds the resume snapshot the static build exports for the tailored
- *                      resume: the owner, every role, and every selectable item (headline and
+ *                      resume: my Contact, every role, and every selectable item (headline and
  *                      summary variants, role bullets, skills, projects, certifications) with its
  *                      tags, priority, verified flag and visibility. Headline and summary items
  *                      also carry their title family. Project items also carry their business
@@ -442,7 +442,7 @@ public with sharing class ResumeSnapshotService {
 
   /**
    * @description The reads that run in system mode, only after build() has checked the
-   *              Site_Build_Export permission. The owner Contact's name and the employer
+   *              Site_Build_Export permission. My Contact's name and the employer
    *              Account names, which the guest already reads through the resume header and
    *              timeline, and the certifications, which are master detail to Contact, so
    *              reading them in user mode would need Contact access the build user is never
@@ -476,7 +476,7 @@ public with sharing class ResumeSnapshotService {
     }
 
     /**
-     * The owner's certifications that are not retired. The contract has no retired marker, so a
+     * My certifications that are not retired. The contract has no retired marker, so a
      * retired credential is never offered as plain evidence.
      */
     private List<Certification__c> certifications() {

@@ -791,7 +791,7 @@ describe("c-cover-letter-generator", () => {
     expect(messageKind(undefined)).toBe("other");
   });
 
-  describe("the owner's header over the letter", () => {
+  describe("my header over the letter", () => {
     async function letterWith(result, header) {
       generateCoverLetter.mockResolvedValue(result);
       const element = createComponent();
@@ -1135,7 +1135,7 @@ describe("c-cover-letter-generator", () => {
         "Portfolio",
         "Contact"
       ]);
-      // The PDF is tagged and carries the owner's name, "cover letter" and the company.
+      // The PDF is tagged and carries my name, "cover letter" and the company.
       expect(jsPdf.setProperties).toHaveBeenCalledWith({
         title: "Ryan Bumstead cover letter, Acme"
       });
@@ -1209,7 +1209,7 @@ describe("c-cover-letter-generator", () => {
       expect(letterParagraphs(null)).toEqual([]);
     });
 
-    it("titles the PDF with the owner, cover letter and the company when they are known", () => {
+    it("titles the PDF with my name, cover letter and the company when they are known", () => {
       expect(letterTitle("Ryan Bumstead", "Acme Financial")).toBe(
         "Ryan Bumstead cover letter, Acme Financial"
       );
@@ -1219,7 +1219,7 @@ describe("c-cover-letter-generator", () => {
       expect(letterTitle("", "")).toBe("Cover letter");
     });
 
-    it("names the file from the owner and the company, leaving out what is unknown", () => {
+    it("names the file from my name and the company, leaving out what is unknown", () => {
       expect(letterFileName("Ryan Bumstead", "Acme Financial, Inc.")).toBe(
         "Ryan-Bumstead-Cover-Letter-Acme-Financial-Inc.pdf"
       );

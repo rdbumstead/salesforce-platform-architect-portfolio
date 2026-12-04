@@ -1,5 +1,5 @@
 /**
- * @description       : The owner's documents as text PDFs, shared by the resume and the cover
+ * @description       : My documents as text PDFs, shared by the resume and the cover
  *                      letter. It holds the one layout spec for both documents (page, fonts,
  *                      sizes, spacing, colours), its preview form as CSS custom properties
  *                      (previewStyle), jsPDF loading from the jsPDF_Library static resource with
@@ -7,7 +7,7 @@
  *                      writer (createPdfWriter) that lays out rows, keeps a block on one page,
  *                      draws real selectable text and clickable links, and can trace every piece
  *                      it draws. With the tagged option it also writes the PDF/UA structure
- *                      (pdfTagger.js). The owner's header (centred name, title, then the links side by
+ *                      (pdfTagger.js). My header (centred name, title, then the links side by
  *                      side) is written once here, so both documents carry the same header.
  *                      jsPDF and the fonts load only on the first download. When the fonts cannot
  *                      be fetched the PDF is still written, in the fallback font.
@@ -378,7 +378,7 @@ export function createPdfWriter(doc, options = {}) {
   };
 
   /**
-   * The owner's header: centred name, title and links side by side, then the summary with no
+   * My header: centred name, title and links side by side, then the summary with no
    * heading when there is one. One block, so it never splits.
    * @param {object} model { name, title, links: [{ label, url }], careerObjective }
    */

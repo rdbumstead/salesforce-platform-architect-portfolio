@@ -152,7 +152,7 @@ fetch('https://{domain}/services/apexrest/papi/v1/profile/full',
 
 The "Hydration" endpoint. Returns the entire portfolio state in a single call.
 
-**How it is built**: nine reads in process, in one Apex transaction, through `QueryDefinitions`, not SAPI calls over HTTP (see the description's section 3). The reads are the owner, roles, highlights, skills (at most 100), the skills of each role, projects, certifications, education and approved testimonials. Each read returns its records whole, so there is no paging.
+**How it is built**: nine reads in process, in one Apex transaction, through `QueryDefinitions`, not SAPI calls over HTTP (see the description's section 3). The reads are my Contact, roles, highlights, skills (at most 100), the skills of each role, projects, certifications, education and approved testimonials. Each read returns its records whole, so there is no paging.
 
 **Partial failure**: each section is read on its own. A section that fails comes back empty, the response is still `200 OK`, `X-Data-Integrity` is `partial` and `integrityNote` names the section.
 
@@ -401,7 +401,7 @@ fetch('https://{domain}/services/apexrest/papi/v1/profile/summary',
 
 *Get Employment Profile Only*
 
-Reads the owner, roles, skills, certifications and education in process, in one
+Reads my Contact, roles, skills, certifications and education in process, in one
 Apex transaction, and attaches each role's skills to it. The same records SAPI's
 `/contacts`, `/experience`, `/experience-skills`, `/skills`, `/certifications`
 and `/education` serve, without calling them over HTTP.
@@ -816,7 +816,7 @@ fetch('https://{domain}/services/apexrest/papi/v1/resume/generate',
 
 Generates an ATS-optimized plain text resume. 
 
-**Reads**, in process in one Apex transaction: the owner, roles, highlights (by persona),
+**Reads**, in process in one Apex transaction: my Contact, roles, highlights (by persona),
 skills, certifications and education. The same records SAPI serves, without calling it.
 
 **Transformation Logic**:
@@ -1945,7 +1945,7 @@ The master payload for initial app load
 
 |Name|Type|Required|Restrictions|Description|
 |---|---|---|---|---|
-|config|[PortfolioConfig](#schemaportfolioconfig)|true|none|Public configuration. The owner's email and phone are never returned.|
+|config|[PortfolioConfig](#schemaportfolioconfig)|true|none|Public configuration. My email and phone are never returned.|
 |contactInfo|[ContactDetail](#schemacontactdetail)|true|none|Simplified contact information for the header. No email or phone is returned.|
 |summary|string|false|none|Auto-generated professional summary|
 |skills|[[SkillSummary](#schemaskillsummary)]|true|none|[Lightweight skill object for list views]|
@@ -2224,7 +2224,7 @@ Project enriched with Skills and Assets
 
 ```
 
-Public configuration. The owner's email and phone are never returned.
+Public configuration. My email and phone are never returned.
 
 ### Properties
 

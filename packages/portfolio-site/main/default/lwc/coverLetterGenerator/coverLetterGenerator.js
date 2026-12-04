@@ -13,7 +13,7 @@
  *                      white in both themes, at a printed page's width and centred, with the
  *                      paper, ink and type the PDF reads (c/documentPdf), so it matches the
  *                      resume preview. Above every letter, whichever provider wrote it, the sheet
- *                      carries the owner's header from ResumeController.getHeader: name, title
+ *                      carries my header from ResumeController.getHeader: name, title
  *                      and the same links as the resume (c/profileLinks), Contact last. The
  *                      header is the page's, never part of the letter text, so no provider can
  *                      change it, and a failed read leaves it out. Download PDF writes the same
@@ -172,7 +172,7 @@ export default class CoverLetterGenerator extends LightningElement {
     this.header = data || null;
   }
 
-  /** The owner's header over the letter, or null when the read gave nothing to show. */
+  /** My header over the letter, or null when the read gave nothing to show. */
   get letterHeader() {
     if (!this.header) {
       return null;

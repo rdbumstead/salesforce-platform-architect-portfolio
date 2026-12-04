@@ -861,7 +861,7 @@ export function writePdf(doc, model, options = {}) {
 }
 
 /**
- * The PDF document title: the owner name, "resume," and the focus label, for example
+ * The PDF document title: my name, "resume," and the focus label, for example
  * "Ryan Bumstead resume, Platform Architect". Falls back to "Resume" with no name and drops
  * the focus when none is given.
  * @param {object} model the view model from buildViewModel

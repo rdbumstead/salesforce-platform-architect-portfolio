@@ -3,5 +3,5 @@
     <apiVersion>62.0</apiVersion>
     <isExposed>false</isExposed>
     <description
-  >The owner's header links, shared by the resume and the cover letter.</description>
+  >My header links, shared by the resume and the cover letter.</description>
 </LightningComponentBundle>

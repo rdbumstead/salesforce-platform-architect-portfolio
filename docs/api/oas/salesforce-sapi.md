@@ -2674,7 +2674,7 @@ Junction Object: Certification <-> Skill.
 
 ```
 
-Global Config Schema (Custom Metadata). The owner's email and phone are never returned.
+Global Config Schema (Custom Metadata). My email and phone are never returned.
 
 ### Properties
 

@@ -84,11 +84,11 @@ private class FooterControllerTest {
     );
     Assert.isFalse(
       payload.contains(SiteGuestTestSupport.OWNER_EMAIL),
-      'The owner email never reaches the payload'
+      'My email never reaches the payload'
     );
     Assert.isFalse(
       payload.contains(SiteGuestTestSupport.OWNER_PHONE),
-      'The owner phone never reaches the payload'
+      'My phone never reaches the payload'
     );
   }
 
