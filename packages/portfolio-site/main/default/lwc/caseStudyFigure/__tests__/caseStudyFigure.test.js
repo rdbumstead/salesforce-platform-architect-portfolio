@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for caseStudyFigure LWC: the three picture keys render a lazy,
- *                      sized band with the figure's label as alt text, the site-org key draws
+ *                      sized picture with the figure's label as alt text, the site-org key draws
  *                      its inline SVG, isPrivateFigure marks the two client works and no other
  *                      key, the light or dark file follows data-theme or the system setting
  *                      and changes live, an unknown or blank key draws nothing and hides the
@@ -93,6 +93,18 @@ describe("c-case-study-figure", () => {
     }
   );
 
+  it.each(Object.keys(IMAGE_FILES))(
+    "%s loads at once when it is the large picture in a dialog",
+    async (key) => {
+      const el = mount(key);
+      el.full = true;
+      await flush();
+      expect(img(el).getAttribute("loading")).toBe("eager");
+      expect(img(el).getAttribute("width")).toBe("1200");
+      expect(img(el).getAttribute("height")).toBe("525");
+    }
+  );
+
   it("draws the site-org key as a labelled inline drawing and no image", () => {
     const el = mount("site-org");
     const drawing = svg(el);
@@ -117,6 +129,30 @@ describe("c-case-study-figure", () => {
         (t) => t.textContent
       )
     ).toEqual(["1", "2", "3", "4", "5"]);
+  });
+
+  it("hides a decorative drawing and picture from assistive tech", async () => {
+    const drawingHost = createElement("c-case-study-figure", {
+      is: CaseStudyFigure
+    });
+    drawingHost.figureKey = "site-org";
+    drawingHost.decorative = true;
+    document.body.appendChild(drawingHost);
+    await flush();
+    const drawing = svg(drawingHost);
+    expect(drawing.getAttribute("aria-hidden")).toBe("true");
+    expect(drawing.hasAttribute("role")).toBe(false);
+    expect(drawing.hasAttribute("aria-label")).toBe(false);
+
+    const key = Object.keys(IMAGE_FILES)[0];
+    const pictureHost = createElement("c-case-study-figure", {
+      is: CaseStudyFigure
+    });
+    pictureHost.figureKey = key;
+    pictureHost.decorative = true;
+    document.body.appendChild(pictureHost);
+    await flush();
+    expect(img(pictureHost).getAttribute("alt")).toBe("");
   });
 
   it("describes the governed deploy record in the glassops label", () => {

@@ -1,6 +1,7 @@
 /*
- * The host is the full width of the card at 16 to 7, so the band takes its space before the
- * picture draws and the page does not shift. An unknown or blank key hides the host.
+ * The host is the full width its parent gives it, at 16 to 7, so the picture takes its space
+ * before it draws and the page does not shift. The card sets it to 120px for the thumbnail and
+ * to the dialog's width for the large one. An unknown or blank key hides the host.
  * The drawing's colours are all site tokens, so it follows light and dark with no code.
  * The WebP pictures come in a light and a dark file, and the component picks one.
  */

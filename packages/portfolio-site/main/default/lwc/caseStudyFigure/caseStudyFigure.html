@@ -3,8 +3,9 @@
     <svg
       class="drawing"
       viewBox="0 0 640 280"
-      role="img"
-      aria-label={label}
+      role={drawingRole}
+      aria-label={drawingLabel}
+      aria-hidden={drawingHidden}
       focusable="false"
     >
       <rect class="bg" width="640" height="280" />
@@ -91,10 +92,10 @@
     <img
       class="band"
       src={src}
-      alt={label}
+      alt={imageAlt}
       width="1200"
       height="525"
-      loading="lazy"
+      loading={loading}
       decoding="async"
     />
   </template>

@@ -1,5 +1,7 @@
 /**
- * @description       : The picture band on a featured case study card. Three keys show a
+ * @description       : The picture on a featured case study card. The card draws it as a small
+ *                      thumbnail beside the title, and again large in its dialog, where full is
+ *                      set and the image loads at once. Three keys show a
  *                      picture of the real work as a WebP from the Case_Study_Images static
  *                      resource, one for light and one for dark: the literacy nonprofit's
  *                      decision matrix, the Employer Hub's inquiry flow, and one governed
@@ -10,8 +12,9 @@
  *                      The figure map below also decides which work is private, so a card never
  *                      has to. isPrivateFigure tells the card, which adds "private" to its
  *                      client line. The pictures hold no client name, no logo and no record data.
- *                      The host fills the card width at 16 to 7, and the image carries its own
- *                      width and height, so the band holds its space before it loads.
+ *                      The host fills the width its parent gives it at 16 to 7, and the image
+ *                      carries its own width and height, so the picture holds its space before
+ *                      it loads.
  *                      The dark picture shows when the site's dark theme is on. That is
  *                      data-theme="dark" on the html element, or no data-theme and a dark
  *                      system setting, the same rule the site's styles use.
@@ -81,6 +84,14 @@ export function isDarkTheme() {
 
 export default class CaseStudyFigure extends LightningElement {
   @api figureKey;
+  /** True for the large picture in the card's dialog, which loads at once. */
+  @api full = false;
+  /**
+   * True inside a control that already names the picture, such as the card's thumbnail button.
+   * The picture is then hidden from assistive tech, so its text is not read as the button's
+   * visible label.
+   */
+  @api decorative = false;
 
   dark = false;
 
@@ -132,8 +143,28 @@ export default class CaseStudyFigure extends LightningElement {
       : "";
   }
 
+  get loading() {
+    return this.full ? "eager" : "lazy";
+  }
+
   get label() {
     return this.figure ? this.figure.label : "";
+  }
+
+  get drawingRole() {
+    return this.decorative ? null : "img";
+  }
+
+  get drawingLabel() {
+    return this.decorative ? null : this.label;
+  }
+
+  get drawingHidden() {
+    return this.decorative ? "true" : null;
+  }
+
+  get imageAlt() {
+    return this.decorative ? "" : this.label;
   }
 
   renderedCallback() {
