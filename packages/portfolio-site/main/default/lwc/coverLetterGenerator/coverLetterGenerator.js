@@ -21,7 +21,10 @@
  *                      alone. Each sends its event with the provider and nothing else. The
  *                      fields are native controls, each with a count against its limit that
  *                      warns near it, and the job description field is the tour's stop D
- *                      anchor.
+ *                      anchor. Example postings from CoverLetterSampleController.getSamples show
+ *                      as buttons above that field, and one click fills the company, the job
+ *                      title and the posting. They only fill the fields, so Generate works as
+ *                      it does for text a visitor typed. A failed read leaves the buttons out.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -31,6 +34,7 @@
 import { LightningElement, wire } from "lwc";
 import generateCoverLetter from "@salesforce/apex/ApiLabController.generateCoverLetter";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
+import getSamples from "@salesforce/apex/CoverLetterSampleController.getSamples";
 import { headerLinks } from "c/profileLinks";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
@@ -158,6 +162,9 @@ export default class CoverLetterGenerator extends LightningElement {
   elapsedSeconds = 0;
   timerId;
   header = null;
+  samples = [];
+  /** What the polite status line says after an example is chosen. */
+  sampleStatus = "";
   /** The company the shown letter was written for, kept for the PDF's file name. */
   letterCompany = "";
   isExporting = false;
@@ -170,6 +177,52 @@ export default class CoverLetterGenerator extends LightningElement {
   wiredHeader({ data }) {
     // A failed read leaves the header out. The letter never depends on it.
     this.header = data || null;
+  }
+
+  @wire(getSamples)
+  wiredSamples({ data }) {
+    // A failed read leaves the example buttons out. The fields work without them.
+    this.samples = Array.isArray(data) ? data : [];
+  }
+
+  get hasSamples() {
+    return this.samples.length > 0;
+  }
+
+  /** The example buttons, in the order the records give. */
+  get sampleButtons() {
+    return this.samples.map((sample) => ({
+      id: sample.id,
+      label: sample.label || sample.jobTitle
+    }));
+  }
+
+  /** Fills the company, the job title and the posting from the chosen example. */
+  handleSampleClick(event) {
+    const sample = this.samples.find(
+      (item) => item.id === event.currentTarget.dataset.sample
+    );
+    if (!sample) {
+      return;
+    }
+    this.companyName = (sample.company || "").slice(0, MAX_COMPANY_LENGTH);
+    this.jobTitle = (sample.jobTitle || "").slice(0, MAX_TITLE_LENGTH);
+    this.jobDescription = (sample.posting || "").slice(
+      0,
+      MAX_DESCRIPTION_LENGTH
+    );
+    this.descriptionCut = false;
+    // The description is a plain textarea, so the posting is written to the control itself.
+    const description = this.template.querySelector(
+      '[data-field="jobDescription"]'
+    );
+    if (description) {
+      description.value = this.jobDescription;
+    }
+    this.sampleStatus =
+      "Filled in the example: " +
+      (sample.label || sample.jobTitle) +
+      ". You can change any field.";
   }
 
   /** My header over the letter, or null when the read gave nothing to show. */

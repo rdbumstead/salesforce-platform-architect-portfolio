@@ -88,6 +88,35 @@
         </div>
       </div>
 
+      <template lwc:if={hasSamples}>
+        <div
+          class="samples slds-m-top_medium"
+          role="group"
+          aria-labelledby="sample-heading"
+          data-id="samples"
+        >
+          <p id="sample-heading" class="sample-heading">
+            No posting at hand? Pick an example to fill all three fields.
+          </p>
+          <div class="sample-list">
+            <template for:each={sampleButtons} for:item="sample">
+              <button
+                key={sample.id}
+                type="button"
+                class="nc-button nc-button_secondary sample-button"
+                data-sample={sample.id}
+                onclick={handleSampleClick}
+              >
+                {sample.label}
+              </button>
+            </template>
+          </div>
+          <p class="sample-status" aria-live="polite" data-id="sample-status">
+            {sampleStatus}
+          </p>
+        </div>
+      </template>
+
       <div class="nc-field slds-m-top_medium">
         <label class="nc-label description-label" for="job-description"
           >Job Description / Key Requirements</label

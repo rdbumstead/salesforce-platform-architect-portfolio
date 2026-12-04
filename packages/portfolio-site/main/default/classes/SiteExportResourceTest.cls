@@ -114,6 +114,13 @@ private class SiteExportResourceTest {
   }
 
   @isTest
+  static void coverLetterSampleReadMatchesTheGuest() {
+    Test.startTest();
+    assertSameAsGuest('CoverLetterSampleController.getSamples', none());
+    Test.stopTest();
+  }
+
+  @isTest
   static void sourceReadsMatchTheGuest() {
     List<String> keys = new List<String>(SiteExportCalls.docKeys());
     Assert.areEqual(
@@ -185,6 +192,7 @@ private class SiteExportResourceTest {
       'DeliveryController.getRoadmap',
       'GovernanceController.getPipelineStatus',
       'GovernanceController.getGovernanceEvidence',
+      'CoverLetterSampleController.getSamples',
       'PortfolioStatsController.getStats',
       'SourceController.getDocs',
       'SourceController.getDoc',

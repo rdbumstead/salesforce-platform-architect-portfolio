@@ -84,6 +84,33 @@
   margin-inline: auto;
 }
 
+/* The example postings: a short line, then buttons that wrap on a narrow screen. */
+.sample-heading {
+  margin: 0 0 var(--pf-space-2);
+  color: var(--pf-body);
+}
+
+.sample-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2);
+}
+
+.sample-button {
+  padding-block: var(--pf-space-1);
+  text-align: center;
+}
+
+.sample-status {
+  margin: var(--pf-space-1) 0 0;
+  color: var(--pf-muted);
+  font-size: var(--pf-font-caption, 14px);
+}
+
+.sample-status:empty {
+  display: none;
+}
+
 /* Each box's count against its limit. Near the limit it takes the warning colour. */
 .field-limit,
 .description-cut {
