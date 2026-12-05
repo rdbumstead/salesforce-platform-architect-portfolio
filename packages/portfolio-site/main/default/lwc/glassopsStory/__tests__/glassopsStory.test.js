@@ -1,8 +1,10 @@
 /**
- * @description       : Unit tests for glassopsStory: the three sections in order, the permit
- *                      wording, the two links, the reasons for Go in one place, and the text rules
- *                      (no client, employer, org, deploy, vendor product, private note or
- *                      toolkit name, no dash or semicolon).
+ * @description       : Unit tests for glassopsStory: the links as buttons, the six step chain
+ *                      with the gate marked, the three sections in order, the permit wording,
+ *                      the reasons for Go in one place, the number tiles (live from the evidence
+ *                      read, fixed from the copy, and no zero or tile for a read that fails), the
+ *                      line under the tiles, and the text rules (no client, employer, org, deploy,
+ *                      vendor product, private note or toolkit name, no dash or semicolon).
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -11,7 +13,69 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
-import GlassopsStory, { REPO_URL, DOCS_URL } from "c/glassopsStory";
+import GlassopsStory, {
+  REPO_URL,
+  DOCS_URL,
+  STEPS,
+  countText,
+  lastTestedDeploy,
+  liveStats,
+  liveNoteText
+} from "c/glassopsStory";
+import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+
+jest.mock(
+  "@salesforce/apex/GovernanceController.getGovernanceEvidence",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/community/basePath",
+  () => ({ __esModule: true, default: "/portfolio" }),
+  { virtual: true }
+);
+
+function deploy(overrides = {}) {
+  return {
+    runId: "101",
+    completedAt: "2026-12-04T15:00:00.000Z",
+    workflow: "deploy",
+    status: "Success",
+    validateTestsRun: 1737,
+    validateTestsFailed: 0,
+    validateCoverage: 99.14,
+    ...overrides
+  };
+}
+
+function drill(overrides = {}) {
+  return {
+    runId: "201",
+    completedAt: "2026-11-21T11:30:00.000Z",
+    workflow: "drill",
+    status: "Denied",
+    ...overrides
+  };
+}
+
+const EVIDENCE = {
+  governedTotal: 26,
+  runs: [
+    deploy(),
+    deploy({
+      runId: "100",
+      completedAt: "2026-12-03T15:00:00.000Z",
+      validateTestsRun: 1700
+    }),
+    drill(),
+    drill({ runId: "202" }),
+    drill({ runId: "203" })
+  ]
+};
 
 function create() {
   const element = createElement("c-glassops-story", { is: GlassopsStory });
@@ -19,10 +83,17 @@ function create() {
   return element;
 }
 
+const flush = () => Promise.resolve();
 const q = (element, selector) => element.shadowRoot.querySelector(selector);
 const qa = (element, selector) =>
   Array.from(element.shadowRoot.querySelectorAll(selector));
 const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
+const tiles = (element) =>
+  qa(element, ".stat").map((tile) => ({
+    key: tile.dataset.stat,
+    value: text(tile.querySelector("dd")),
+    label: text(tile.querySelector("dt"))
+  }));
 
 describe("c-glassops-story", () => {
   afterEach(() => {
@@ -31,9 +102,10 @@ describe("c-glassops-story", () => {
     }
   });
 
-  it("draws Context, Decision and Outcome as the three headings, in order", () => {
+  it("draws the chain, then Context, Decision and Outcome, in order", () => {
     const element = create();
     expect(qa(element, "h2.section-heading").map(text)).toEqual([
+      "How a change reaches production",
       "Context",
       "Decision",
       "Outcome"
@@ -45,23 +117,50 @@ describe("c-glassops-story", () => {
     });
   });
 
-  it("links only the GlassOps repository and its docs home, in new tabs", () => {
+  it("draws the six steps in order, with the gate as the one marked step", () => {
     const element = create();
-    const links = qa(element, "a");
+    const steps = qa(element, '[data-id="steps"] li');
+    expect(steps.map((li) => li.dataset.step)).toEqual([
+      "plan",
+      "validate",
+      "gate",
+      "deploy",
+      "verify",
+      "report"
+    ]);
+    expect(STEPS).toHaveLength(6);
+    const marked = steps.filter((li) => li.classList.contains("step-gate"));
+    expect(marked.map((li) => li.dataset.step)).toEqual(["gate"]);
+    expect(text(marked[0].querySelector(".step-number"))).toBe(
+      "3 · the decision"
+    );
+    expect(text(marked[0].querySelector(".step-record"))).toBe("signed permit");
+    expect(text(q(element, '[data-id="fail-closed"]'))).toContain(
+      "Missing evidence is never a pass"
+    );
+  });
+
+  it("links the repository and docs as buttons in new tabs, and the Governance page in place", () => {
+    const element = create();
+    const links = qa(element, '[data-id="links"] a');
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "https://github.com/glassops-platform/glassops",
-      "https://glassops-platform.github.io/glassops/"
+      "https://glassops-platform.github.io/glassops/",
+      "/portfolio/governance"
     ]);
-    expect(text(q(element, '[data-id="links"]'))).toBe(
-      "The code is in the GlassOps repository, opens in a new tab and the docs are on the GlassOps docs site, opens in a new tab."
-    );
+    expect(links.map(text)).toEqual([
+      "View the code, opens in a new tab",
+      "Read the docs, opens in a new tab",
+      "See every governed deploy"
+    ]);
     expect(REPO_URL).toBe(links[0].getAttribute("href"));
     expect(DOCS_URL).toBe(links[1].getAttribute("href"));
-    links.forEach((a) => {
+    links.slice(0, 2).forEach((a) => {
       expect(a.getAttribute("target")).toBe("_blank");
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
-      expect(text(a)).toContain("opens in a new tab");
     });
+    expect(links[2].getAttribute("target")).toBeNull();
+    expect(qa(element, "a")).toHaveLength(3);
   });
 
   it("writes signed permit in lower case, and notes the docs write PERMIT once", () => {
@@ -73,6 +172,21 @@ describe("c-glassops-story", () => {
     expect(decision.indexOf("PERMIT")).toBeGreaterThan(-1);
     const context = text(q(element, '[data-section="context"]'));
     expect(context.toLowerCase()).not.toContain("permit");
+  });
+
+  it("asks the four questions as a list and gives each call its own card", () => {
+    const element = create();
+    expect(qa(element, '[data-id="questions"] li').map(text)).toEqual([
+      "Was this the change that was reviewed?",
+      "Was it tested against the org it went to?",
+      "Who approved it?",
+      "Did the org end up holding what we meant to ship?"
+    ]);
+    expect(qa(element, '[data-id="calls"] h3').map(text)).toEqual([
+      "The decision is a file",
+      "Fail closed",
+      "The safe path is the fast one"
+    ]);
   });
 
   it("gives the reasons for Go in one place", () => {
@@ -101,6 +215,101 @@ describe("c-glassops-story", () => {
     expect(outcome).toContain("a failed validation is a signed deny");
   });
 
+  it("draws only the fixed tiles before the read answers", () => {
+    const element = create();
+    expect(tiles(element).map((t) => t.key)).toEqual(["shadow", "days"]);
+    expect(tiles(element)[0]).toEqual({
+      key: "shadow",
+      value: "0",
+      label: "disagreements in 23 shadow runs beside the old pipeline"
+    });
+    expect(q(element, '[data-id="stats-note"]')).toBeNull();
+  });
+
+  it("draws the live tiles first, and the validation line, once the read answers", async () => {
+    const element = create();
+    getGovernanceEvidence.emit(EVIDENCE);
+    await flush();
+    expect(tiles(element)).toEqual([
+      {
+        key: "governed",
+        value: "26",
+        label: "governed deploys, each with my approval"
+      },
+      {
+        key: "drills",
+        value: "3",
+        label: "drills denied on purpose, each a signed deny"
+      },
+      {
+        key: "shadow",
+        value: "0",
+        label: "disagreements in 23 shadow runs beside the old pipeline"
+      },
+      {
+        key: "days",
+        value: "24",
+        label: "days from the design decision to production"
+      }
+    ]);
+    expect(text(q(element, '[data-id="stats-note"]'))).toBe(
+      "The validation behind the last governed deploy ran 1737 tests with 0 failed, at 99.1% org coverage."
+    );
+  });
+
+  it("draws no live tile and no zero when the read fails", async () => {
+    const element = create();
+    getGovernanceEvidence.error();
+    await flush();
+    expect(tiles(element).map((t) => t.key)).toEqual(["shadow", "days"]);
+    expect(q(element, '[data-id="stats-note"]')).toBeNull();
+  });
+
+  it("leaves out a total it cannot read, and the drills tile when there are none", () => {
+    expect(liveStats({ governedTotal: "26", runs: [deploy()] })).toEqual([]);
+    expect(liveStats({ governedTotal: -1 })).toEqual([]);
+    expect(liveStats({ governedTotal: 4, runs: [deploy()] })).toEqual([
+      {
+        key: "governed",
+        value: "4",
+        label: "governed deploys, each with my approval"
+      }
+    ]);
+    expect(liveStats(null)).toEqual([]);
+    expect(countText(2.5)).toBeNull();
+    expect(countText(1737)).toBe("1737");
+  });
+
+  it("takes the newest deploy that carries validation figures, and none on the Salesforce site", () => {
+    expect(lastTestedDeploy(EVIDENCE.runs).runId).toBe("101");
+    const salesforceRead = EVIDENCE.runs.map((run) => {
+      const copy = { ...run };
+      delete copy.validateTestsRun;
+      delete copy.validateTestsFailed;
+      delete copy.validateCoverage;
+      return copy;
+    });
+    expect(lastTestedDeploy(salesforceRead)).toBeNull();
+    expect(
+      liveNoteText({ governedTotal: 26, runs: salesforceRead }, false)
+    ).toBeNull();
+  });
+
+  it("says on the static site that the figures are as of the last build", () => {
+    expect(liveNoteText(EVIDENCE, true)).toBe(
+      "The validation behind the last governed deploy ran 1737 tests with 0 failed, at 99.1% org coverage. Read from my governance record when this site was last built."
+    );
+    expect(liveNoteText({}, true)).toBeNull();
+    expect(
+      liveNoteText(
+        { governedTotal: 26, runs: [deploy({ validateCoverage: 140 })] },
+        false
+      )
+    ).toBe(
+      "The validation behind the last governed deploy ran 1737 tests with 0 failed."
+    );
+  });
+
   it("names no client, employer, org, deploy, vendor product or private note", () => {
     const template = readFileSync(
       join(__dirname, "..", "glassopsStory.html"),
@@ -110,6 +319,7 @@ describe("c-glassops-story", () => {
       "telus",
       "00dfj",
       "0afhp",
+      "0affj",
       "gearset",
       "copado",
       "flosum",
@@ -128,6 +338,16 @@ describe("c-glassops-story", () => {
     });
     expect(template.replace(/&#32;/g, " ")).not.toMatch(/[–—;]/);
     expect(template).not.toMatch(/ - /);
+    const script = readFileSync(
+      join(__dirname, "..", "glassopsStory.js"),
+      "utf8"
+    );
+    STEPS.forEach((step) => {
+      expect(`${step.name} ${step.text} ${step.record}`).not.toMatch(
+        /[–—;]| - /
+      );
+    });
+    expect(script).not.toMatch(/0Af[A-Za-z0-9]{12}/);
   });
 
   it("uses tokens only in the CSS", () => {

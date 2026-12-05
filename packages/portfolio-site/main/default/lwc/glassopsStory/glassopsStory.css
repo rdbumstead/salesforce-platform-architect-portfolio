@@ -3,66 +3,332 @@
 
 /*
  * Colours, fonts, radii and spacing come only from the --pf- design tokens, so the story follows
- * the light and dark themes. Each section is a c/panel box, and its heading is the section size
- * of c/sectionHeading, which is also the Context, Decision or Outcome label. The shared SLDS
- * reset removes paragraph margins and list markers, so both are set here. The link rule outside
- * this component sets no underline and outranks a plain class rule, so the underline is
- * repeated on :link and :visited. A link is at least 24 px tall.
+ * the light and dark themes. The one tint, under the gate step, is the accent mixed into the
+ * surface, so it follows the theme too. Each boxed block is a c/panel box. The section headings
+ * are the section size of c/sectionHeading, and the chain heading is its panel size. The shared
+ * SLDS reset removes paragraph margins and list markers, so both are set here. The link rule
+ * outside this component sets no underline and outranks a plain class rule, so link styles are
+ * repeated on :link and :visited. Every link and button is at least 44 px tall. Under 768 px the
+ * chain, the context columns, the call cards and the tiles stack.
  */
 :host {
   display: block;
+  --story-tint: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-surface));
 }
 
 .story {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-5);
   color: var(--pf-body);
   font-family: var(--pf-font-sans);
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
 }
 
-.story-section {
-  color: var(--pf-body);
-  margin-bottom: var(--pf-space-4);
+.story p {
+  margin: 0;
 }
 
-.story-heading {
-  text-wrap: balance;
-  margin: 0 0 var(--pf-space-3);
+/* The three links under the page intro. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-3);
 }
 
-.story-section > p {
-  margin: 0 0 var(--pf-space-3);
+.button:link,
+.button:visited,
+.button-link:link,
+.button-link:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: none;
+  border-radius: var(--pf-radius-sm);
 }
 
-.story-section > p:last-child {
-  margin-bottom: 0;
+.button:link,
+.button:visited {
+  padding: 0 var(--pf-space-5);
 }
 
-.outcomes {
-  margin: var(--pf-space-2) 0 0;
-  padding-left: var(--pf-space-5);
-  list-style: disc;
+.button-primary:link,
+.button-primary:visited {
+  background-color: var(--pf-btn);
+  color: var(--pf-btn-text);
 }
 
-.outcomes li {
-  margin-bottom: var(--pf-space-2);
+.button-primary:hover {
+  background-color: var(--pf-btn-hover);
 }
 
-.outcomes li:last-child {
-  margin-bottom: 0;
+.button-secondary:link,
+.button-secondary:visited {
+  border: 1px solid var(--pf-border);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
 }
 
-.story-link:link,
-.story-link:visited {
-  display: inline-block;
-  min-height: 24px;
+.button-secondary:hover {
+  border-color: var(--pf-accent);
+}
+
+.button-link:link,
+.button-link:visited {
+  padding: 0 var(--pf-space-2);
   color: var(--pf-accent);
   text-decoration: underline;
 }
 
-.story-link:focus-visible {
+.button:focus-visible,
+.button-link:focus-visible {
   outline: 2px solid var(--pf-focus);
   outline-offset: 2px;
+}
+
+/* The chain from plan to report. */
+.chain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-4);
+  padding: var(--pf-space-5);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-lg);
+  background-color: var(--pf-subtle);
+}
+
+.chain-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--pf-space-2) var(--pf-space-4);
+}
+
+.chain-sub {
+  font-size: var(--pf-font-meta, 14px);
+  color: var(--pf-muted);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-1);
+  padding: var(--pf-space-4);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background-color: var(--pf-surface);
+}
+
+.step-gate {
+  flex-grow: 1.3;
+  border: 2px solid var(--pf-accent);
+  background-color: var(--story-tint);
+}
+
+.step-number {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+.step-gate .step-number {
+  color: var(--pf-accent);
+}
+
+.step-name {
+  font-size: var(--pf-font-card, 17px);
+  font-weight: var(--pf-weight-card, 600);
+  color: var(--pf-text);
+}
+
+.step-text {
+  font-size: var(--pf-font-meta, 14px);
+  line-height: 1.45;
+}
+
+.step-record {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 2px var(--pf-space-2);
+  border-radius: var(--pf-radius-pill);
+  background-color: var(--pf-chip);
+  color: var(--pf-chip-text);
+  font-family: var(--pf-font-mono);
+  font-size: 12px;
+}
+
+.step-gate .step-record {
+  border: 1px solid var(--pf-accent);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
+}
+
+.fail-closed {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  font-size: var(--pf-font-meta, 14px);
+}
+
+.fail-closed strong {
+  color: var(--pf-text);
+}
+
+.icon {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Context, Decision and Outcome. */
+.story-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-4);
+}
+
+.story-heading {
+  text-wrap: balance;
+}
+
+.context-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pf-space-5);
+}
+
+.context-questions,
+.context-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-3);
+}
+
+.questions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.questions li {
+  padding: var(--pf-space-3) var(--pf-space-4);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-subtle);
+  color: var(--pf-text);
+}
+
+.calls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pf-space-4);
+}
+
+.call {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-2);
+  color: var(--pf-body);
+}
+
+.call-icon {
+  color: var(--pf-accent);
+}
+
+.call-heading {
+  margin: 0;
+  font-size: var(--pf-font-card, 17px);
+  font-weight: var(--pf-weight-card, 600);
+  line-height: 1.3;
+  color: var(--pf-text);
+}
+
+.call p {
+  font-size: 15px;
+}
+
+.outcome-lead {
+  color: var(--pf-text);
+  font-weight: 600;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--pf-space-4);
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: var(--pf-space-1);
+}
+
+.stat-label {
+  font-size: var(--pf-font-meta, 14px);
+  line-height: 1.4;
+  color: var(--pf-body);
+}
+
+.stat-value {
+  margin: 0;
+  font-size: 36px;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--pf-text);
+}
+
+.stats-note {
+  font-size: 13px;
+  color: var(--pf-muted);
+}
+
+.outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-3);
+  margin: 0;
+  padding: 0 0 0 var(--pf-space-5);
+  list-style: none;
+  border-left: 2px solid var(--pf-border);
+}
+
+.outcomes li {
+  position: relative;
+}
+
+.outcomes li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--pf-space-5) - 7px);
+  top: 7px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--pf-accent);
+  border-radius: var(--pf-radius-pill);
+  background-color: var(--pf-bg);
 }
 
 .assistive {
@@ -75,4 +341,33 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (max-width: 767.98px) {
+  .chain {
+    padding: var(--pf-space-4);
+  }
+
+  .step {
+    flex-basis: 100%;
+  }
+
+  .context-grid,
+  .calls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-value {
+    font-size: 30px;
+  }
+
+  .button:link,
+  .button:visited {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
 }
