@@ -48,6 +48,18 @@ function reveal(root, stage) {
   stage.setAttribute("style", STAGE_OPEN);
 }
 
+/**
+ * A block that renders nothing, such as a gallery with no assets, would still leave the 24 px
+ * spacer under it. I watch each spaced block and mark it while it is 0 px tall, and the layout
+ * CSS drops the spacer for a marked one. It follows the block if its content arrives later.
+ */
+function dropSpacerWhenEmpty(element) {
+  if (typeof ResizeObserver === "undefined") return;
+  new ResizeObserver(() => {
+    element.toggleAttribute("data-empty", element.offsetHeight === 0);
+  }).observe(element);
+}
+
 function placed(entry) {
   if (entry.html !== undefined) {
     const wrapper = document.createElement("div");
@@ -113,7 +125,10 @@ export function mount({
   const put = (entry) => {
     const body = built.bodies.get(`${entry.section}:${entry.column}`);
     const element = placed(entry);
-    if (!lastOnes.has(entry)) element.classList.add(SPACER);
+    if (!lastOnes.has(entry)) {
+      element.classList.add(SPACER);
+      dropSpacerWhenEmpty(element);
+    }
     (body || layout).appendChild(element);
   };
   const firstLazy = components.findIndex((entry) => entry.load);

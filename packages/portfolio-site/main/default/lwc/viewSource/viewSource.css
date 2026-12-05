@@ -23,6 +23,14 @@
   margin-inline-start: auto;
 }
 
+/* Below 1024 px a row that holds View source wraps, and an auto margin then throws the button to
+   the far end of its own line. It starts the line there, with the rest of the row. */
+@media (max-width: 1023.98px) {
+  :host {
+    margin-inline-start: 0;
+  }
+}
+
 /*
  * The footer draws this button as a small text link. It sets these hooks on the row, and with no
  * hook set the button is the quiet button, unchanged.

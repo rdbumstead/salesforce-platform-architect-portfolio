@@ -114,6 +114,11 @@ export function sectionCss() {
   margin-bottom: var(--dxp-s-component-wrapper-spacer-size);
 }
 
+/* mount.js marks a block that renders nothing, so it leaves no gap behind it. */
+.component-wrapper-spacer[data-empty] {
+  margin-bottom: 0;
+}
+
 @media (max-width: 64em) {
   .comm-section-container {
     padding: var(--dxp-s-section-content-spacing-block-start-mobile) var(--dxp-s-section-content-spacing-inline-end-mobile)
@@ -132,6 +137,10 @@ export function sectionCss() {
 
   .component-wrapper-spacer {
     margin-bottom: var(--dxp-s-component-wrapper-spacer-size-mobile);
+  }
+
+  .component-wrapper-spacer[data-empty] {
+    margin-bottom: 0;
   }
 }
 `;

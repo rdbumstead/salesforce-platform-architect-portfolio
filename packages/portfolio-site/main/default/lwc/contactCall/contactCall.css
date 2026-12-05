@@ -19,14 +19,15 @@
   box-sizing: border-box;
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: 32px 0;
+  padding: 32px 0 0;
 }
 
-/* Under 900 px the layout already leaves 60 px before the footer, so the section adds none
-   below the panel. With it the band above the footer on home was 92 px. */
+/* The layout and the footer already leave the space under the last section, 60 px under 900 px
+   and 96 px from 900 px, so the panel adds none below it. Under 900 px the other home sections
+   keep 16 px above their content, so this one does too. */
 @media (max-width: 899.98px) {
   .contact-call {
-    padding-bottom: 0;
+    padding-top: 16px;
   }
 }
 
