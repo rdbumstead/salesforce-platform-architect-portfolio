@@ -78,6 +78,8 @@ public with sharing class DeliveryController implements QueryDefinitions.Provide
    * @return RoadmapFeed The items, the row time, its age in minutes, the status and the
    *                     number of cards each column shows before its Show all button, and the
    *                     breaker's failure threshold and open minutes as the breaker reads them.
+   *                     itemsRead and moreAvailable come from the row, null and false on a
+   *                     row stored before they existed.
    */
   @AuraEnabled(cacheable=true)
   public static RoadmapFeed getRoadmap(Boolean simulate) {
@@ -98,6 +100,8 @@ public with sharing class DeliveryController implements QueryDefinitions.Provide
       return feed;
     }
     feed.items = payload.items;
+    feed.itemsRead = payload.itemsRead;
+    feed.moreAvailable = payload.moreAvailable == true;
     feed.fetchedAt = row.createdDate;
     feed.ageMinutes = ageInMinutes(row.createdDate);
     feed.status = statusFor(feed.ageMinutes, simulate, CircuitBreaker.KEY_JIRA);
@@ -269,9 +273,15 @@ public with sharing class DeliveryController implements QueryDefinitions.Provide
 
   /**
    * @description The Jira_Cache__c payload: {"schemaVersion":1,"items":[RoadmapItem...]}.
+   *              itemsRead is how many issues the reader took from Jira, and moreAvailable
+   *              says Jira held more than that. items can be fewer than itemsRead when the
+   *              newest issues alone fill the field. Rows stored before these two fields
+   *              existed carry neither, and read as nulls.
    */
   public class RoadmapPayload extends Versioned {
     public List<RoadmapItem> items;
+    public Integer itemsRead;
+    public Boolean moreAvailable;
   }
 
   /**
@@ -352,5 +362,9 @@ public with sharing class DeliveryController implements QueryDefinitions.Provide
     public Integer failureThreshold;
     @AuraEnabled
     public Integer openMinutes;
+    @AuraEnabled
+    public Integer itemsRead;
+    @AuraEnabled
+    public Boolean moreAvailable;
   }
 }

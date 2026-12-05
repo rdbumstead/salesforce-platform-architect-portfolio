@@ -47,6 +47,123 @@ private class JiraCacheRefreshJobTest {
     }
   }
 
+  /** Answers each call with the next page, and the last page again after that. */
+  private class PagedMock implements HttpCalloutMock {
+    private final List<String> bodies;
+    public Integer calls = 0;
+
+    PagedMock(List<String> bodies) {
+      this.bodies = bodies;
+    }
+
+    public HttpResponse respond(HttpRequest request) {
+      calls++;
+      HttpResponse response = new HttpResponse();
+      response.setStatusCode(200);
+      response.setBody(bodies[Math.min(calls, bodies.size()) - 1]);
+      return response;
+    }
+  }
+
+  /**
+   * Three pages of 100 issues, SPAP-1 the newest. Every summary and epic name is the given
+   * text, every status and type the other one. The last page carries no token.
+   */
+  private static List<String> threePages(String longText, String shortText) {
+    List<String> bodies = new List<String>();
+    for (Integer p = 0; p < 3; p++) {
+      List<Object> issues = new List<Object>();
+      for (Integer i = p * 100 + 1; i <= p * 100 + 100; i++) {
+        issues.add(
+          new Map<String, Object>{
+            'key' => 'SPAP-' + i,
+            'fields' => new Map<String, Object>{
+              'summary' => longText,
+              'updated' => '2026-12-05T10:00:00.000+0000',
+              'status' => new Map<String, Object>{
+                'name' => shortText,
+                'statusCategory' => new Map<String, Object>{
+                  'key' => 'indeterminate'
+                }
+              },
+              'issuetype' => new Map<String, Object>{ 'name' => shortText },
+              'parent' => new Map<String, Object>{
+                'key' => 'SPAP-9999',
+                'fields' => new Map<String, Object>{ 'summary' => longText }
+              }
+            }
+          }
+        );
+      }
+      Map<String, Object> body = new Map<String, Object>{ 'issues' => issues };
+      if (p < 2) {
+        body.put('nextPageToken', 'tok-' + (p + 2));
+      }
+      bodies.add(JSON.serialize(body));
+    }
+    return bodies;
+  }
+
+  private static DeliveryController.RoadmapPayload storedPayload() {
+    return (DeliveryController.RoadmapPayload) JSON.deserialize(
+      newestRow().JSON_Payload__c,
+      DeliveryController.RoadmapPayload.class
+    );
+  }
+
+  private static Decimal jiraFailures() {
+    return [
+      SELECT Consecutive_Failures__c
+      FROM Circuit_Breaker_State__c
+      WHERE Name = :CircuitBreaker.KEY_JIRA
+    ]
+    .Consecutive_Failures__c;
+  }
+
+  /** Runs one refresh over the three pages and checks it stored a row that fits. */
+  private static DeliveryController.RoadmapPayload refreshThreePages(
+    String longText,
+    String shortText
+  ) {
+    useKey('SPAP');
+    Test.setMock(
+      HttpCalloutMock.class,
+      new PagedMock(threePages(longText, shortText))
+    );
+
+    Test.startTest();
+    String outcome = JiraCacheRefreshJob.refresh();
+    Test.stopTest();
+
+    Assert.areEqual(
+      GitHubCacheRefreshJob.OUTCOME_REFRESHED,
+      outcome,
+      'Stored, not failed'
+    );
+    Assert.areEqual(2, [SELECT COUNT() FROM Jira_Cache__c], 'One row added');
+    Assert.areEqual(0, jiraFailures(), 'No breaker failure counted');
+    Integer stored = newestRow().JSON_Payload__c.length();
+    Assert.isTrue(
+      stored <= JiraCacheRefreshJob.payloadLimit(),
+      'The payload fits under the margin: ' + stored
+    );
+    Assert.isTrue(
+      stored <= Jira_Cache__c.JSON_Payload__c.getDescribe().getLength(),
+      'The payload fits the field'
+    );
+    DeliveryController.RoadmapPayload payload = storedPayload();
+    Assert.areEqual(300, payload.itemsRead, 'Every issue read is counted');
+    Assert.isFalse(payload.moreAvailable, 'The last page had no token');
+    for (Integer i = 0; i < payload.items.size(); i++) {
+      Assert.areEqual(
+        'SPAP-' + (i + 1),
+        payload.items[i].key,
+        'The newest are the ones kept'
+      );
+    }
+    return payload;
+  }
+
   @TestSetup
   static void setUpGoodRowAndTwoFailures() {
     DeliveryController.RoadmapItem item = new DeliveryController.RoadmapItem();
@@ -367,5 +484,86 @@ private class JiraCacheRefreshJobTest {
     Test.stopTest();
 
     Assert.areEqual(2, [SELECT COUNT() FROM Jira_Cache__c], 'Row added');
+  }
+
+  @IsTest
+  static void shouldStoreAllThreeHundredWhenTheIssuesAreAtRealSizes() {
+    // About 60 characters a summary and epic name, as the roadmap holds today.
+    DeliveryController.RoadmapPayload payload = refreshThreePages(
+      'Delivery page numbers that keep counting past their limits.',
+      'In Progress'
+    );
+
+    Assert.areEqual(300, payload.items.size(), 'All 300 stored');
+  }
+
+  @IsTest
+  static void shouldKeepTheNewestThatFitWhenSummariesAndEpicNamesAre255() {
+    DeliveryController.RoadmapPayload payload = refreshThreePages(
+      'x'.repeat(255),
+      's'.repeat(60)
+    );
+
+    Assert.isTrue(payload.items.size() < 300, 'Cut to fit');
+    Assert.isTrue(payload.items.size() > 100, 'Still most of the roadmap');
+  }
+
+  @IsTest
+  static void shouldFitWhenEveryTextFieldIsEscapedQuotes() {
+    // Each quote doubles when serialized, the longest JSON a field can make.
+    DeliveryController.RoadmapPayload payload = refreshThreePages(
+      '"'.repeat(255),
+      '"'.repeat(255)
+    );
+
+    Assert.isTrue(payload.items.size() < 300, 'Cut to fit');
+    Assert.isTrue(payload.items.size() > 0, 'The newest still kept');
+  }
+
+  @IsTest
+  static void shouldReadAsBeforeWhenThePayloadHasNoCountFields() {
+    // The shape of the row in production today, written before the count fields existed.
+    insert new Jira_Cache__c(
+      JSON_Payload__c = '{"schemaVersion":1,"items":[{"key":"SPAP-OLD",' +
+        '"statusCategory":"done","updatedAt":"2026-12-01T10:00:00.000Z"}]}'
+    );
+
+    DeliveryController.RoadmapFeed feed = DeliveryController.getRoadmap(null);
+
+    Assert.areEqual(1, feed.items.size(), 'The items still read');
+    Assert.areEqual('SPAP-OLD', feed.items[0].key, 'The newest row is read');
+    Assert.isNull(feed.itemsRead, 'No count, no number');
+    Assert.isFalse(feed.moreAvailable, 'No flag reads as nothing more');
+    Assert.areEqual(
+      DeliveryController.STATUS_FRESH,
+      feed.status,
+      'Status as before'
+    );
+  }
+
+  @IsTest
+  static void shouldPassTheCountsToTheFeedWhenTheRowCarriesThem() {
+    refreshThreePages('x'.repeat(255), 's'.repeat(60));
+
+    DeliveryController.RoadmapFeed feed = DeliveryController.getRoadmap(null);
+
+    Assert.areEqual(300, feed.itemsRead, 'Read count passed on');
+    Assert.isFalse(feed.moreAvailable, 'Flag passed on');
+    Assert.isTrue(feed.items.size() < feed.itemsRead, 'Fewer shown than read');
+  }
+
+  @IsTest
+  static void shouldLeaveAPayloadThatFitsUntouched() {
+    DeliveryController.RoadmapPayload payload = new DeliveryController.RoadmapPayload();
+    payload.schemaVersion = DeliveryController.SCHEMA_VERSION;
+    payload.items = new List<DeliveryController.RoadmapItem>();
+    payload.itemsRead = 0;
+    payload.moreAvailable = false;
+
+    Assert.areEqual(
+      JSON.serialize(payload),
+      JiraCacheRefreshJob.serializeToFit(payload, 1000),
+      'Nothing to cut'
+    );
   }
 }
