@@ -139,6 +139,8 @@ This takes minutes. Do step 1 before step 2, because with the redirect and the P
 
 I decide whether to take the Salesforce site offline. The API site that vends evaluator tokens stays either way. Then I update ADR-041 to Built, change the README and STATUS status wording, and delete the leftover rollback notes.
 
+On 2026-12-05 I decided the Salesforce site stays up as the rollback target with no end date. Section 4 stays as the way back.
+
 ## 6. Clean up old Pages deployments, on a schedule
 
 Cloudflare Pages keeps a separate address for every deployment and every pull request preview, and an old build stays reachable to anyone who has its link. If I later pull a record out of Salesforce, every old build that still carries it would keep showing it. So I delete old deployments on a recurring schedule.

@@ -3,9 +3,9 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** [Live](../../docs/guides/cutover-runbook.md) since the cutover on 2026-11-09, also [site.yml](../../.github/workflows/site.yml) and [the Pages Functions](../../web/functions/api/contact.js). The two weeks after the cutover end on 2026-11-23, and a rollback before then would change this field.
+- **Build:** [Live](../../docs/guides/cutover-runbook.md) since the cutover on 2026-11-09, also [site.yml](../../.github/workflows/site.yml) and [the Pages Functions](../../web/functions/api/contact.js). The two weeks after the cutover ended on 2026-11-23, and the static site still serves `ryanbumstead.com`. On 2026-12-05 I decided the Experience Cloud site stays up as the rollback target with no end date, so a rollback at any time would change this field.
 
-Accepted, and cut over on 2026-11-09. The static site builds in CI, deploys a preview of each pull request to the Cloudflare Pages project `ryanbumstead`, and serves `ryanbumstead.com`. The Experience Cloud site stays up and is kept out of search. Sections 1 to 3 of the cutover runbook ([docs/guides/cutover-runbook.md](../guides/cutover-runbook.md)) ran on 2026-11-09. The two weeks after the cutover end on 2026-11-23. If they pass with no rollback, the Build field stays Live. A rollback before then reopens it.
+Accepted, and cut over on 2026-11-09. The static site builds in CI, deploys a preview of each pull request to the Cloudflare Pages project `ryanbumstead`, and serves `ryanbumstead.com`. The Experience Cloud site stays up and is kept out of search. Sections 1 to 3 of the cutover runbook ([docs/guides/cutover-runbook.md](../guides/cutover-runbook.md)) ran on 2026-11-09. At the cutover I set a rollback window of two weeks, ending on 2026-11-23, after which the Build field would stay Live if no rollback happened. On 2026-12-05 I decided the Experience Cloud site stays up as the rollback target with no end date, and it sends visitors on to ryanbumstead.com while the `Site_Redirect_Enabled` setting is on. A rollback would reopen the Build field.
 
 ## Context
 
@@ -71,7 +71,7 @@ These are production Lighthouse audit results, which are lab data and not Core W
 - **Field data.** None existed for ryanbumstead.com at the time of the audit, so the figures above say nothing about the 75th percentile of real visits. Cloudflare Web Analytics, which collects LCP, INP and CLS from real visits with no cookies or local storage (CLS from Chromium browsers only), starts to once it is switched on.
 - **Accessibility.** A pull request now fails when any audited route scores under 100. Lighthouse covers the automated checks only, so the 100 does not establish WCAG conformance.
 - **Not settled by the move.** The licensing question under Context item 1 is open, and no cost claim is made.
-- **Rollback window.** It is still open. It ends on 2026-11-23, and these Consequences are written on the assumption that the move stands. A rollback before then would change the Build field above and this section with it.
+- **Rollback window.** At the cutover it was two weeks, ending on 2026-11-23, and these Consequences are written on the assumption that the move stands. On 2026-12-05 I decided the Experience Cloud site stays up as the rollback target with no end date. A rollback would change the Build field above and this section with it.
 
 ## Open question
 

@@ -485,7 +485,7 @@ The Business Architecture page draws the live ERD with `c/schemaVisualizer`, fed
 
 #### Historical architecture: Experience Cloud on LWR
 
-Until the cutover on 2026-11-09 the public site was an Experience Cloud site on Lightning Web Runtime (LWR), served from the Developer Edition org ([ADR-001](../adr/001-experience-cloud-lwr-vs-aura.md)). The server sent a shell with an empty body, so every route was a client render. That site stays up until 2026-11-23 as the rollback target.
+Until the cutover on 2026-11-09 the public site was an Experience Cloud site on Lightning Web Runtime (LWR), served from the Developer Edition org ([ADR-001](../adr/001-experience-cloud-lwr-vs-aura.md)). The server sent a shell with an empty body, so every route was a client render. That site stays up as the rollback target, with no end date, and sends visitors on to ryanbumstead.com while the `Site_Redirect_Enabled` setting is on.
 
 #### The observed limits: Experience Cloud measurements (history, October to early November 2026)
 

@@ -64,7 +64,7 @@ This is not a static website. It is a live, observable platform governed by prod
 
 **In Scope:**
 
-- **Public-facing site** with "12 Minute Tour" guided navigation. It is a static build on Cloudflare Pages since 2026-11-09 ([ADR-041](../adr/041-headless-static-front-end-on-cloudflare-pages.md)), and the Experience Cloud (LWR) site it replaced stays up as the rollback target until 2026-11-23.
+- **Public-facing site** with "12 Minute Tour" guided navigation. It is a static build on Cloudflare Pages since 2026-11-09 ([ADR-041](../adr/041-headless-static-front-end-on-cloudflare-pages.md)), and the Experience Cloud (LWR) site it replaced stays up as the rollback target, with no end date, and sends visitors on to ryanbumstead.com while the `Site_Redirect_Enabled` setting is on.
 - **Custom LWC component framework** including a custom API Testing Harness.
 - **Apex REST API implementation** in MuleSoft's API led layers (a System API and a Process API), matching the OpenAPI specifications in the repository (15 SAPI and 8 PAPI paths, version 1.3.0).
 - **Generative AI** grounding and prompt engineering in Apex (`PortfolioGroundingService`, `ContentGenerationController.dispatch`). Agentforce, a Prompt Builder template, is the first provider and ships on.
