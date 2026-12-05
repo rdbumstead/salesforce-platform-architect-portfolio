@@ -1,0 +1,43 @@
+name: Jira Key
+
+# Every pull request to main names the SPAP story it delivers, in the branch name or the
+# title, so the GitHub for Jira app links it to that story. A pull request with no story gets
+# the no-jira label. The check reruns when the title or the labels change, and needs only Node,
+# so nothing is installed and no scratch org is used. The rule is in scripts/check-jira-key.js,
+# which the pre-push hook also runs.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+    branches: [main]
+
+concurrency:
+  group: jira-key-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  jira-key:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      # The title and branch come from the event through env, never pasted into the script,
+      # so a title can't run as shell.
+      - name: Check the SPAP key
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: |
+          node --test scripts/check-jira-key.test.js
+          node scripts/check-jira-key.js
