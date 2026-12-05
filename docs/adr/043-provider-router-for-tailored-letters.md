@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** Designed, and not yet live. The router, its policies and the JS template are on the branch `feat/provider-router`, which has not merged, and they run in the tailoring evaluation kit only. The cover letter on the site still runs the Apex chain in [ADR-015](015-strategy-pattern-for-generative-ai.md).
+- **Build:** Designed, and the router is not live. The router, its policies and the JS template merged to `main` in PR 189 on 2026-11-14, and the router runs in the tailoring evaluation kit only. Since PR 192 on 2026-11-15 the site writes the JS template letter at the edge when the org cannot be asked ([edge-letter.js](../../web/functions/_lib/tailor/edge-letter.js)). Every other cover letter on the site still runs the Apex chain in [ADR-015](015-strategy-pattern-for-generative-ai.md).
 
 Accepted on 2026-11-14. The provider comparison that sets the owner policy order has not run yet, because the Gemini and Claude keys arrive on 2026-11-16 at the earliest.
 
