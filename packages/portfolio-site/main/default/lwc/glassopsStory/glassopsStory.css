@@ -13,7 +13,6 @@
  */
 :host {
   display: block;
-  --story-tint: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-surface));
 }
 
 .story {
@@ -127,16 +126,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--pf-space-1);
-  padding: var(--pf-space-4);
+  padding: var(--pf-space-3);
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius);
   background-color: var(--pf-surface);
 }
 
+/* I mark the gate only with its accent label and the outlined permit pill. Its card keeps the
+   same border and fill as the steps beside it, so nothing reads as selected. */
 .step-gate {
   flex-grow: 1.3;
-  border: 2px solid var(--pf-accent);
-  background-color: var(--story-tint);
 }
 
 .step-number {
@@ -164,7 +163,7 @@
   align-self: flex-start;
   margin-top: auto;
   padding: 2px var(--pf-space-2);
-  border-radius: var(--pf-radius-pill);
+  border-radius: var(--pf-radius-sm);
   background-color: var(--pf-chip);
   color: var(--pf-chip-text);
   font-family: var(--pf-font-mono);
@@ -301,15 +300,17 @@
 }
 
 .stats-note {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--pf-muted);
 }
 
+/* A timeline of dated events. The 5 px left margin keeps each 12 px dot, centred on the 2 px
+   line, inside the page gutter on a phone. */
 .outcomes {
   display: flex;
   flex-direction: column;
   gap: var(--pf-space-3);
-  margin: 0;
+  margin: 0 0 0 5px;
   padding: 0 0 0 var(--pf-space-5);
   list-style: none;
   border-left: 2px solid var(--pf-border);
@@ -319,16 +320,30 @@
   position: relative;
 }
 
+/* The dot is 12 px with its border included, so a left of the padding plus 7 px puts its centre
+   on the centre of the line. */
 .outcomes li::before {
   content: "";
   position: absolute;
+  box-sizing: border-box;
   left: calc(-1 * var(--pf-space-5) - 7px);
   top: 7px;
-  width: 8px;
-  height: 8px;
+  width: 12px;
+  height: 12px;
   border: 2px solid var(--pf-accent);
   border-radius: var(--pf-radius-pill);
   background-color: var(--pf-bg);
+}
+
+/* Facts with no date sit after the timeline as a plain list, so the line only joins events. */
+.outcome-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-3);
+  margin: var(--pf-space-4) 0 0;
+  /* 31 px lines the text up with the timeline's: its 5 px margin, 2 px line and 24 px padding. */
+  padding: 0 0 0 calc(var(--pf-space-5) + 7px);
+  list-style: disc;
 }
 
 .assistive {

@@ -123,6 +123,7 @@ test('the section css gives the gutter, the width cap and the gap, and changes a
   const css = sectionCss();
   assert.match(css, /\.comm-section-container \{[^}]*padding: var\(--dxp-s-section-content-spacing-block-start\)/);
   assert.match(css, /\.component-wrapper-spacer \{\s*margin-bottom: var\(--dxp-s-component-wrapper-spacer-size\);/);
+  assert.match(css, /\.component-wrapper-spacer\[data-empty\] \{\s*margin-bottom: 0;/);
   assert.ok(!css.includes('.column-content > *'), 'the gap is a class, so the last component can go without');
   assert.match(css, /@media \(max-width: 64em\)/);
   assert.match(css, /max-width: var\(--dxp-s-section-columns-max-width-mobile\)/);

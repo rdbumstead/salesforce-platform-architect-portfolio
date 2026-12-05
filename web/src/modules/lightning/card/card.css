@@ -52,9 +52,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/*
+ * The media block grows to fill the row, so actions on the title's line already sit at its end.
+ * When the header wraps, the actions start their own line at the left, under the title, as they
+ * do on a phone. An auto margin here pushed a wrapped row to the right edge.
+ */
 .actions {
   flex: none;
-  margin-left: auto;
 }
 .body {
   box-sizing: border-box;

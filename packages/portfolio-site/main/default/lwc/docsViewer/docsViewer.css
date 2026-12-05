@@ -31,6 +31,14 @@
   min-width: 0;
 }
 
+/* At 900 px and up the footer adds its own top margin, and this keeps the gap from the last
+   block to the footer rule at about 88 px, the same as between sections. */
+@media (min-width: 900px) {
+  .docs {
+    padding-bottom: var(--pf-space-6, 2rem);
+  }
+}
+
 /* The page h1, from the page tokens, as c/pageIntro has it. No margin above, so the title
    starts where every other page's title starts. */
 .docs-title {

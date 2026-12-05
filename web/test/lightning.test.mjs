@@ -102,7 +102,10 @@ test("the card header keeps the actions on the row and wraps only when they do n
     "utf8"
   );
   assert.match(css, /\.header\s*\{[^}]*flex-wrap:\s*wrap/);
-  assert.match(css, /\.actions\s*\{[^}]*margin-left:\s*auto/);
+  // The media block grows to fill the row, so the actions sit at the end of the title line.
+  // A wrapped actions row starts at the left, so it must not carry an auto margin.
+  assert.match(css, /\.media\s*\{[^}]*flex:\s*1 1 10rem/);
+  assert.doesNotMatch(css, /\.actions\s*\{[^}]*margin-left:\s*auto/);
   assert.match(css, /\.header\s*\{[^}]*padding:\s*0\.75rem 1rem 0/);
 });
 

@@ -378,6 +378,17 @@ export default class CoverLetterGenerator extends LightningElement {
     return this.result !== null;
   }
 
+  // The wrapper renders only when it has an error or a letter, so an empty one adds no space.
+  get hasOutcome() {
+    return Boolean(this.error) || this.hasResult;
+  }
+
+  // The live region stays in the page so a screen reader hears the first status line. Its top
+  // margin is there only while it has something to show.
+  get loadingStateClass() {
+    return this.isLoading ? "loading-state slds-m-top_medium" : "loading-state";
+  }
+
   get providerLabel() {
     if (!this.result?.provider) {
       return "";
