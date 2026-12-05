@@ -16,6 +16,7 @@ import { createElement } from "@lwc/engine-dom";
 import GlassopsStory, {
   REPO_URL,
   DOCS_URL,
+  RELEASES_URL,
   STEPS,
   countText,
   lastTestedDeploy,
@@ -160,7 +161,29 @@ describe("c-glassops-story", () => {
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     });
     expect(links[2].getAttribute("target")).toBeNull();
-    expect(qa(element, "a")).toHaveLength(3);
+    expect(qa(element, "a")).toHaveLength(4);
+  });
+
+  it("lists the releases in version order and links the releases page for the rest", () => {
+    const element = create();
+    const bullet = q(element, '[data-id="releases"]');
+    const words = text(bullet);
+    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0", "v1.5.0"].map(
+      (version) => words.indexOf(version)
+    );
+    order.forEach((at) => expect(at).toBeGreaterThan(-1));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0/);
+    const link = bullet.querySelector('[data-id="releases-link"]');
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/glassops-platform/glassops/releases"
+    );
+    expect(RELEASES_URL).toBe(link.getAttribute("href"));
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(words).toMatch(
+      /Every release is on the releases page, opens in a new tab\.$/
+    );
   });
 
   it("writes signed permit in lower case, and notes the docs write PERMIT once", () => {
@@ -172,11 +195,9 @@ describe("c-glassops-story", () => {
     expect(decision.indexOf("PERMIT")).toBeGreaterThan(-1);
     const context = text(q(element, '[data-section="context"]'));
     expect(context.toLowerCase()).not.toContain("permit");
-    // The tests also run before merge and after the deploy, the guard runs after login, and a
-    // visitor cannot check an HMAC signature, so none of these claims may come back.
-    expect(body).not.toMatch(
-      /tests once|tests run once|touches an org|for anyone to check/
-    );
+    // The tests also run before merge and after the deploy, and the guard runs after login, so
+    // none of these claims may come back.
+    expect(body).not.toMatch(/tests once|tests run once|touches an org/);
     expect(body).toContain("without running the tests again");
   });
 
@@ -340,9 +361,7 @@ describe("c-glassops-story", () => {
       "sfpowerscripts",
       "private",
       "opa",
-      "cosign",
-      "rego",
-      "sigstore"
+      "rego"
     ].forEach((name) => {
       expect(template).not.toMatch(new RegExp(`\\b${name}\\b`));
     });

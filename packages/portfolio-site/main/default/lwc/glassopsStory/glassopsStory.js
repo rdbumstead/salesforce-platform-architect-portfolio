@@ -27,6 +27,7 @@ import { IS_STATIC } from "c/siteHost";
 
 export const REPO_URL = "https://github.com/glassops-platform/glassops";
 export const DOCS_URL = "https://glassops-platform.github.io/glassops/";
+export const RELEASES_URL = `${REPO_URL}/releases`;
 
 /** The chain from plan to report, in order. The gate is the step that decides. */
 export const STEPS = Object.freeze([
@@ -200,6 +201,10 @@ export default class GlassopsStory extends LightningElement {
 
   get docsUrl() {
     return DOCS_URL;
+  }
+
+  get releasesUrl() {
+    return RELEASES_URL;
   }
 
   get governanceUrl() {
