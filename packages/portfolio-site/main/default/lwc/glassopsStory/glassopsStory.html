@@ -1,5 +1,65 @@
 <template>
   <article class="story">
+    <div class="actions" data-id="links">
+      <a
+        class="button button-primary"
+        href={repoUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="repo-link"
+        >View the code<span class="assistive">, opens in a new tab</span></a
+      >
+      <a
+        class="button button-secondary"
+        href={docsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="docs-link"
+        >Read the docs<span class="assistive">, opens in a new tab</span></a
+      >
+      <a class="button-link" href={governanceUrl} data-id="governance-link"
+        >See every governed deploy</a
+      >
+    </div>
+
+    <section class="chain" data-section="chain" aria-labelledby="chain-heading">
+      <div class="chain-head">
+        <h2
+          id="chain-heading"
+          class="section-heading section-heading-panel chain-heading"
+        >
+          How a change reaches production
+        </h2>
+        <p class="chain-sub">Every step hands the next one a record.</p>
+      </div>
+      <ol class="steps" data-id="steps">
+        <template for:each={steps} for:item="step">
+          <li key={step.key} class={step.className} data-step={step.key}>
+            <span class="step-number">{step.label}</span>
+            <span class="step-name">{step.name}</span>
+            <span class="step-text">{step.text}</span>
+            <span class="step-record">{step.record}</span>
+          </li>
+        </template>
+      </ol>
+      <p class="fail-closed" data-id="fail-closed">
+        <svg
+          class="icon"
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+        >
+          <rect x="4" y="11" width="16" height="10" rx="2"></rect>
+          <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+        </svg>
+        <span
+          ><strong>Fails closed.</strong> Missing evidence is never a pass, and
+          a wrong login stops the run before it changes an org.</span
+        >
+      </p>
+    </section>
+
     <section
       class="story-section pf-panel"
       data-section="context"
@@ -8,89 +68,121 @@
       <h2 id="context-heading" class="story-heading section-heading">
         Context
       </h2>
-      <p>
-        A Salesforce release pipeline usually answers one question: did the
-        deploy succeed. It rarely answers the ones an auditor or a tired release
-        manager asks later. Was this the change that was reviewed? Was it tested
-        against the org it went to? Who approved it? Did the org end up holding
-        what we meant to ship?
-      </p>
-      <p>
-        On most teams those answers live in a CI log, a chat thread and
-        somebody's memory. The checks themselves are shell steps copied from one
-        workflow file to the next, and each copy drifts. A deploy to the wrong
-        org or a deploy of a change nobody validated is one bad variable away.
-      </p>
-      <p>
-        I wanted the release path for this site to be something I could defend
-        line by line. So I built GlassOps, an open source command line tool
-        (Apache 2.0) that is the release pipeline itself. It works out what
-        changed, checks it, records a signed decision about whether it may ship,
-        deploys only under that decision, and then reads the org back to confirm
-        the result.
-      </p>
-      <p data-id="links">
-        The code is in&#32;<a
-          class="story-link"
-          href={repoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-id="repo-link"
-          >the GlassOps repository<span class="assistive"
-            >, opens in a new tab</span
-          ></a
-        >
-        &#32;and the docs are on&#32;<a
-          class="story-link"
-          href={docsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-id="docs-link"
-          >the GlassOps docs site<span class="assistive"
-            >, opens in a new tab</span
-          ></a
-        >.
-      </p>
+      <div class="context-grid">
+        <div class="context-questions">
+          <p>
+            A Salesforce release pipeline usually answers one question: did the
+            deploy succeed. It rarely answers the ones an auditor or a tired
+            release manager asks later.
+          </p>
+          <ul class="questions" data-id="questions">
+            <li>Was this the change that was reviewed?</li>
+            <li>Was it tested against the org it went to?</li>
+            <li>Who approved it?</li>
+            <li>Did the org end up holding what we meant to ship?</li>
+          </ul>
+        </div>
+        <div class="context-text">
+          <p>
+            On most teams those answers live in a CI log, a chat thread and
+            somebody's memory. The checks themselves are shell steps copied from
+            one workflow file to the next, and each copy drifts. A deploy to the
+            wrong org or a deploy of a change nobody validated is one bad
+            variable away.
+          </p>
+          <p>
+            I wanted the release path for this site to be something I could
+            defend line by line. So I built GlassOps, an open source command
+            line tool (Apache 2.0) that is the release pipeline itself. It works
+            out what changed, checks it, records a signed decision about whether
+            it may ship, deploys only under that decision, and then reads the
+            org back to confirm the result.
+          </p>
+        </div>
+      </div>
     </section>
 
     <section
-      class="story-section pf-panel"
+      class="story-section"
       data-section="decision"
       aria-labelledby="decision-heading"
     >
       <h2 id="decision-heading" class="story-heading section-heading">
         Decision
       </h2>
-      <p>
+      <p class="decision-lead">
         Plan the change, check the plan against policy, then apply exactly the
         plan that was checked. Infrastructure teams have worked that way for
         years, and I wanted the same discipline for Salesforce releases.
       </p>
-      <p>
-        The core call was to make the decision a file. Each step is its own
-        command: plan, validate, gate, deploy, verify, report. The gate step
-        runs the policy rules and writes a signed permit (PERMIT in the docs)
-        that names the target org, the commit, the plan and the config. The
-        deploy step refuses to touch an org without a valid permit for exactly
-        that change. A deny is signed and kept too, so the record shows what was
-        blocked and why.
-      </p>
-      <p>
-        The second call was to fail closed. Missing evidence is never a pass. If
-        a rule needs a fact that is not there, or a tool breaks while gathering
-        it, the answer is no. Before any step touches an org, a guard compares
-        the org the login reached with the org the config names, so a wrong
-        credential stops the run before it can do anything.
-      </p>
-      <p>
-        The third call was to make the safe path the fast one. Validate runs the
-        tests once in a check only run against production. The gate binds that
-        validation into the permit, and deploy then quick deploys the already
-        validated change. The tests run once, and what ships is the thing that
-        was tested. After the deploy, verify reads the org back and compares it
-        with the plan.
-      </p>
-      <p data-id="go-reasons">
+      <div class="calls" data-id="calls">
+        <div class="call pf-panel">
+          <svg
+            class="icon call-icon"
+            aria-hidden="true"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+          >
+            <path
+              d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"
+            ></path>
+            <path d="M14 3v6h6M9 15l2 2 4-4"></path>
+          </svg>
+          <h3 class="call-heading">The decision is a file</h3>
+          <p>
+            The core call was to make the decision a file. Each step is its own
+            command: plan, validate, gate, deploy, verify, report. The gate step
+            runs the policy rules and writes a signed permit (PERMIT in the
+            docs) that names the target org, the commit, the plan and the
+            config. The deploy step refuses to touch an org without a valid
+            permit for exactly that change. A deny is signed and kept too, so
+            the record shows what was blocked and why.
+          </p>
+        </div>
+        <div class="call pf-panel">
+          <svg
+            class="icon call-icon"
+            aria-hidden="true"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+          >
+            <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+          <h3 class="call-heading">Fail closed</h3>
+          <p>
+            The second call was to fail closed. Missing evidence is never a
+            pass. If a rule needs a fact that is not there, or a tool breaks
+            while gathering it, the answer is no. Before any step changes an
+            org, a guard compares the org the login reached with the org the
+            config names, so a wrong credential stops the run before it can do
+            anything.
+          </p>
+        </div>
+        <div class="call pf-panel">
+          <svg
+            class="icon call-icon"
+            aria-hidden="true"
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+          >
+            <path d="M13 2L4 14h7l-1 8 9-12h-7z"></path>
+          </svg>
+          <h3 class="call-heading">The safe path is the fast one</h3>
+          <p>
+            The third call was to make the safe path the fast one. Validate runs
+            the tests in a check only run against production. The gate binds
+            that validation into the permit, and deploy then quick deploys the
+            already validated change without running the tests again. What ships
+            is the thing that was tested. After the deploy, verify reads the org
+            back and compares it with the plan.
+          </p>
+        </div>
+      </div>
+      <p class="go-reasons" data-id="go-reasons">
         I wrote it in Go. It is the language most cloud tooling is written in,
         and the tools GlassOps works with for policy and signing are Go projects
         too. It is type safe, and its standard library is strong. It also
@@ -101,14 +193,27 @@
     </section>
 
     <section
-      class="story-section pf-panel"
+      class="story-section"
       data-section="outcome"
       aria-labelledby="outcome-heading"
     >
       <h2 id="outcome-heading" class="story-heading section-heading">
         Outcome
       </h2>
-      <p>This site deploys to production through GlassOps.</p>
+      <p class="outcome-lead">
+        This site deploys to production through GlassOps.
+      </p>
+      <dl class="stats" data-id="stats">
+        <template for:each={stats} for:item="stat">
+          <div key={stat.key} class="stat pf-panel" data-stat={stat.key}>
+            <dt class="stat-label">{stat.label}</dt>
+            <dd class="stat-value">{stat.value}</dd>
+          </div>
+        </template>
+      </dl>
+      <p lwc:if={liveNote} class="stats-note" data-id="stats-note">
+        {liveNote}
+      </p>
       <ul class="outcomes" data-id="outcomes">
         <li>
           On November 18, 2026 the first production deploy ran through the full
@@ -132,7 +237,8 @@
         </li>
         <li>
           Each governed deploy needs my approval in a protected environment and
-          carries a signed permit. Seven built in rules feed that permit.
+          carries a signed permit. Ten checks feed every deploy permit, from the
+          org Id guard to a passed validation, and nine of them can deny it.
         </li>
         <li>
           The tool is about 17,100 lines of Go with about 24,800 lines of tests
