@@ -172,6 +172,12 @@ describe("c-glassops-story", () => {
     expect(decision.indexOf("PERMIT")).toBeGreaterThan(-1);
     const context = text(q(element, '[data-section="context"]'));
     expect(context.toLowerCase()).not.toContain("permit");
+    // The tests also run before merge and after the deploy, the guard runs after login, and a
+    // visitor cannot check an HMAC signature, so none of these claims may come back.
+    expect(body).not.toMatch(
+      /tests once|tests run once|touches an org|for anyone to check/
+    );
+    expect(body).toContain("without running the tests again");
   });
 
   it("asks the four questions as a list and gives each call its own card", () => {

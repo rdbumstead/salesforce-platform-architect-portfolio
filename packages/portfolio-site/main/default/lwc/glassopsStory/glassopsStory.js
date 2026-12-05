@@ -39,7 +39,7 @@ export const STEPS = Object.freeze([
   {
     key: "validate",
     name: "Validate",
-    text: "Runs the tests once, check only, against production",
+    text: "Runs the tests, check only, against production",
     record: "validation id"
   },
   {
@@ -63,7 +63,7 @@ export const STEPS = Object.freeze([
   {
     key: "report",
     name: "Report",
-    text: "Publishes the evidence for anyone to check",
+    text: "Writes the run summary, and the evidence is published",
     record: "evidence"
   }
 ]);

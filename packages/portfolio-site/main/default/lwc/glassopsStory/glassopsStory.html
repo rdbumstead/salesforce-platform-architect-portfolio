@@ -55,7 +55,7 @@
         </svg>
         <span
           ><strong>Fails closed.</strong> Missing evidence is never a pass, and
-          a wrong login stops the run before it touches an org.</span
+          a wrong login stops the run before it changes an org.</span
         >
       </p>
     </section>
@@ -155,7 +155,7 @@
           <p>
             The second call was to fail closed. Missing evidence is never a
             pass. If a rule needs a fact that is not there, or a tool breaks
-            while gathering it, the answer is no. Before any step touches an
+            while gathering it, the answer is no. Before any step changes an
             org, a guard compares the org the login reached with the org the
             config names, so a wrong credential stops the run before it can do
             anything.
@@ -174,10 +174,10 @@
           <h3 class="call-heading">The safe path is the fast one</h3>
           <p>
             The third call was to make the safe path the fast one. Validate runs
-            the tests once in a check only run against production. The gate
-            binds that validation into the permit, and deploy then quick deploys
-            the already validated change. The tests run once, and what ships is
-            the thing that was tested. After the deploy, verify reads the org
+            the tests in a check only run against production. The gate binds
+            that validation into the permit, and deploy then quick deploys the
+            already validated change without running the tests again. What ships
+            is the thing that was tested. After the deploy, verify reads the org
             back and compares it with the plan.
           </p>
         </div>
