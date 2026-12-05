@@ -704,8 +704,8 @@ private class GovernanceEventHandlerTest {
 
   @isTest
   static void shouldKeepTheTotalWhenRetentionDeletesTheCountedRun() {
-    storedRuns('deploy', GovernanceEventHandler.KEEP_PER_WORKFLOW, 600);
-    // A governed run older than all 60 stored ones is counted and then pruned at once.
+    governedRuns(GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS, 600, 1);
+    // A governed run older than all 200 stored governed ones is counted and then pruned at once.
     Governance_Event__e oldest = permitEvent('Success', '540', 'P-6');
     oldest.Completed_At__c = COMPLETED.addDays(-30);
 
@@ -1050,5 +1050,210 @@ private class GovernanceEventHandlerTest {
 
     Assert.areEqual(1, runs().size(), 'The run is stored');
     Assert.areEqual(0, deployTotal(), 'The missed count is only logged');
+  }
+
+  private static List<Pipeline_Run__c> governedRuns(
+    Integer count,
+    Integer startMinutesAgo,
+    Integer stepMinutes
+  ) {
+    List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>();
+    for (Integer i = 0; i < count; i++) {
+      String runId = 'gov-old-' + i;
+      rows.add(
+        new Pipeline_Run__c(
+          Run_Key__c = 'deploy:' + runId,
+          Workflow__c = 'deploy',
+          Status__c = GovernanceEventHandler.STATUS_SUCCESS,
+          Run_Id__c = runId,
+          Permit_Id__c = 'P-' + runId,
+          Completed_At__c = COMPLETED.addMinutes(
+            -(startMinutesAgo + i * stepMinutes)
+          )
+        )
+      );
+    }
+    insert rows;
+    return rows;
+  }
+
+  private static Integer countWhere(Boolean governed) {
+    return governed
+      ? [
+          SELECT COUNT()
+          FROM Pipeline_Run__c
+          WHERE Workflow__c = 'deploy' AND Permit_Id__c != NULL
+        ]
+      : [
+          SELECT COUNT()
+          FROM Pipeline_Run__c
+          WHERE Workflow__c = 'deploy' AND Permit_Id__c = NULL
+        ];
+  }
+
+  private static Boolean stored(String runKey) {
+    return [SELECT COUNT() FROM Pipeline_Run__c WHERE Run_Key__c = :runKey] ==
+      1;
+  }
+
+  @isTest
+  static void shouldTrimOnlyTheSixtyFirstUngovernedDeployRowAndKeepGovernedRows() {
+    // Ungoverned rows from 10 to 69 minutes ago, governed rows every 7 minutes from 5 to 138
+    // minutes ago, so the two kinds interleave and some governed rows are older than all of them.
+    storedRuns('deploy', GovernanceEventHandler.KEEP_PER_WORKFLOW, 10);
+    governedRuns(20, 5, 7);
+
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{ event('deploy', 'Success', 'new') }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(
+      GovernanceEventHandler.KEEP_PER_WORKFLOW,
+      countWhere(false),
+      'Ungoverned rows trimmed to 60'
+    );
+    Assert.isFalse(
+      stored('deploy:deploy-old-59'),
+      'The 61st ungoverned row goes'
+    );
+    Assert.isTrue(stored('deploy:deploy-old-58'), 'The 60th stays');
+    Assert.isTrue(stored('deploy:new'), 'The new row stays');
+    Assert.areEqual(20, countWhere(true), 'Every governed row stays');
+    Assert.isTrue(stored('deploy:gov-old-19'), 'The oldest governed row stays');
+  }
+
+  @isTest
+  static void shouldTrimOnlyTheOldestGovernedRowPastTwoHundred() {
+    governedRuns(GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS, 10, 2);
+    // Ungoverned rows interleave with the governed ones and stay under 60.
+    storedRuns('deploy', 30, 11);
+
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        permitEvent('Success', 'gov-new', 'P-new')
+      }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(
+      GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS,
+      countWhere(true),
+      'Governed rows trimmed to 200'
+    );
+    Assert.isFalse(
+      stored('deploy:gov-old-199'),
+      'The oldest governed row goes'
+    );
+    Assert.isTrue(stored('deploy:gov-old-198'), 'The next oldest stays');
+    Assert.isTrue(stored('deploy:gov-new'), 'The new governed row stays');
+    Assert.areEqual(30, countWhere(false), 'Ungoverned rows untouched');
+  }
+
+  @isTest
+  static void shouldTrimOtherWorkflowsAtSixtyWhateverTheyCarry() {
+    // A drill row holds a deny id in the permit field and is still not a governed deploy.
+    List<Pipeline_Run__c> drills = storedRuns(
+      'drill',
+      GovernanceEventHandler.KEEP_PER_WORKFLOW,
+      10
+    );
+    for (Pipeline_Run__c row : drills) {
+      row.Status__c = GovernanceEventHandler.STATUS_DENIED;
+      row.Permit_Id__c = 'DENY-' + row.Run_Id__c;
+    }
+    update drills;
+
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{ drillEvent('drill-new', 'DENY-new') }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(
+      GovernanceEventHandler.KEEP_PER_WORKFLOW,
+      [SELECT COUNT() FROM Pipeline_Run__c WHERE Workflow__c = 'drill'],
+      'Drill rows trimmed to 60'
+    );
+    Assert.isFalse(stored('drill:drill-old-59'), 'The oldest drill row goes');
+  }
+
+  @isTest
+  static void shouldSplitRetentionByGroupWhenRowsArriveInMixedOrder() {
+    List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>();
+    // Newest first, as the store reads them: governed and ungoverned deploy rows alternate.
+    for (Integer i = 0; i < 260; i++) {
+      Boolean governed = Math.mod(i, 2) == 0;
+      rows.add(
+        new Pipeline_Run__c(
+          Workflow__c = 'deploy',
+          Run_Id__c = String.valueOf(i),
+          Permit_Id__c = governed ? 'P-' + i : null
+        )
+      );
+    }
+    for (Integer i = 0; i < 61; i++) {
+      rows.add(new Pipeline_Run__c(Workflow__c = 'heartbeat'));
+    }
+
+    List<Pipeline_Run__c> extra = GovernanceEventHandler.beyondRetention(rows);
+
+    Integer governedGone = 0;
+    Integer ungovernedGone = 0;
+    Integer heartbeatGone = 0;
+    for (Pipeline_Run__c row : extra) {
+      if (row.Workflow__c == 'heartbeat') {
+        heartbeatGone++;
+      } else if (row.Permit_Id__c != null) {
+        governedGone++;
+      } else {
+        ungovernedGone++;
+      }
+    }
+    Assert.areEqual(0, governedGone, '130 governed rows, all kept');
+    Assert.areEqual(70, ungovernedGone, '130 ungoverned rows, 60 kept');
+    Assert.areEqual(1, heartbeatGone, '61 heartbeat rows, 60 kept');
+    Assert.areEqual(
+      '121',
+      extra[0].Run_Id__c,
+      'The 61st ungoverned row goes first'
+    );
+  }
+
+  @isTest
+  static void shouldCountAndTrimABulkBatchOfGovernedDeploysInOneTransaction() {
+    List<Governance_Event__e> events = new List<Governance_Event__e>();
+    for (Integer i = 0; i < 251; i++) {
+      Governance_Event__e bulkEvent = permitEvent('Success', 'g' + i, 'P-' + i);
+      bulkEvent.Completed_At__c = COMPLETED.addMinutes(i);
+      events.add(bulkEvent);
+    }
+    for (Integer i = 0; i < 70; i++) {
+      Governance_Event__e plain = event('deploy', 'Success', 'u' + i);
+      plain.Completed_At__c = COMPLETED.addMinutes(i);
+      events.add(plain);
+    }
+
+    Test.startTest();
+    publishAndDeliver(events);
+    Test.stopTest();
+
+    Assert.areEqual(251, governedTotal(), 'Every governed deploy counted');
+    Assert.areEqual(321, deployTotal(), 'Every deploy run counted');
+    Assert.areEqual(
+      GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS,
+      countWhere(true),
+      'Governed rows trimmed to 200'
+    );
+    Assert.areEqual(
+      GovernanceEventHandler.KEEP_PER_WORKFLOW,
+      countWhere(false),
+      'Ungoverned rows trimmed to 60'
+    );
+    Assert.isTrue(stored('deploy:g250'), 'Newest governed kept');
+    Assert.isFalse(stored('deploy:g50'), 'The 201st newest governed row goes');
+    Assert.isTrue(stored('deploy:g51'), 'The 200th newest governed row stays');
   }
 }
