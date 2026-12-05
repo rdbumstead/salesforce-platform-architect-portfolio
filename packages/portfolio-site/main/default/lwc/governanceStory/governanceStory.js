@@ -61,7 +61,7 @@ export const CONTROLS = Object.freeze([
   {
     key: "gate",
     title: "A signed decision from the gate",
-    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. A permit is signed with a key only the production deploy environment holds, so I can check it and a visitor cannot. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation and the environment approval, and test coverage of at least 75 percent when the change includes Apex.",
+    does: "Before a deploy, GlassOps checks the change against the policy and signs a permit or a deny. Since December 2026 a permit is signed with Sigstore under the identity of my deploy workflow on main, and the signature is written to Sigstore's public transparency log. Earlier permits were signed with a key only the production deploy environment holds. The deploy step refuses to run without a permit for that exact commit. The checks include a passing validation and the environment approval, and test coverage of at least 75 percent when the change includes Apex.",
     audit:
       "Open a deploy's permit, validation result and verify result from its row. Check that the permit names the same commit and that the validation result passed. The tests and coverage on the row are read from that validation result, so check them against it. Then open a drill's deny, where the rule that failed is named.",
     proofs: [

@@ -122,11 +122,14 @@ jobs:
     environment: glassops-deploy
     # contents pushes the deployed tag. actions reads this run's environment approval.
     # pull-requests and issues find the pull request the commit was merged from and its labels.
+    # id-token lets the gate get the GitHub sign in token it signs the PERMIT with (Sigstore,
+    # policy.permit in prod.yaml). Only the gate call is given the token's two variables.
     permissions:
       contents: write
       actions: read
       pull-requests: read
       issues: read
+      id-token: write
     outputs:
       deployed: ${{ steps.glassops.outputs.deployed }}
       permit_id: ${{ steps.glassops.outputs.permit_id }}
@@ -168,7 +171,8 @@ jobs:
           echo "deployed=false" >> "$GITHUB_OUTPUT"
 
           # The guard's expected org Id comes from a secret, never from a login result, or the
-          # guard would compare the org with itself.
+          # guard would compare the org with itself. The PERMIT key is still required while the
+          # gate signs with Sigstore, so going back to HMAC needs only the prod.yaml change.
           if [ -z "$SF_PORTFOLIO_ORG_ID" ] || [ -z "$GLASSOPS_PERMIT_KEY" ]; then
              echo "::error::SF_PORTFOLIO_ORG_ID or GLASSOPS_PERMIT_KEY is not set, so nothing can be gated or deployed."
              exit 1
@@ -181,6 +185,9 @@ jobs:
              -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
              -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          # The gate alone signs, so it alone gets the sign in token's request URL and token, for
+          # cosign inside the container. GlassOps keeps both out of its sf calls and exec steps.
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
           if [ "$FROM" = "tag" ]; then
              PLAN=(plan --config "$GLASSOPS_CONFIG" --target prod)
           else
@@ -204,7 +211,7 @@ jobs:
           # --exec-command binds the publish step's run text to the PERMIT, so Publish the Site
           # below can log in to prod under it and under nothing else.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             "${G[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN"
+             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN"
              GATE_EXIT=$?
           fi
           # deploy verifies the PERMIT itself before it logs in, and quick deploys the bound

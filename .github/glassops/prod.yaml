@@ -15,6 +15,17 @@ targets:
       key: $SFDX_JWT_KEY
 policy:
   permit_ttl: 2h
+  # The gate signs each PERMIT with Sigstore, keyless, under the GitHub identity of deploy.yml on
+  # main, and the signature goes into Sigstore's public transparency log. The gate checks its own
+  # signature against this identity before it writes the PERMIT, so a run from any other workflow
+  # or branch cannot sign one. To go back to HMAC with GLASSOPS_PERMIT_KEY, set signing to hmac
+  # and remove identity, issuer and repository. Every other config here (pr, ops, drills, scratch)
+  # still signs with HMAC.
+  permit:
+    signing: sigstore
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/deploy.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+    repository: rdbumstead/salesforce-platform-architect-portfolio
   rules:
     coverage_min: 75
     # A solo repo: the author and the person merging are the same, so the approval on the
