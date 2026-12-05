@@ -206,6 +206,17 @@ describe("c-case-study-grid", () => {
     ]);
   });
 
+  it("closes with the note that client data stays private and offers a call", async () => {
+    const element = render();
+    getHomeCaseStudies.emit(CARDS);
+    await flush();
+    expect(
+      text(element.shadowRoot.querySelector('[data-id="confidential"]'))
+    ).toBe(
+      "Client names and data stay private, so the pictures show the design only. I'm glad to walk through any of it on a call."
+    );
+  });
+
   it("shows at most eight cards, four featured and the rest as More work rows, and drops a row with no title", async () => {
     const element = render();
     getHomeCaseStudies.emit([{ key: "x", title: "  " }, ...projects(10)]);
