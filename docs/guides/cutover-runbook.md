@@ -146,7 +146,7 @@ On 2026-12-05 I decided the Salesforce site stays up as the rollback target with
 Cloudflare Pages keeps a separate address for every deployment and every pull request preview, and an old build stays reachable to anyone who has its link. If I later pull a record out of Salesforce, every old build that still carries it would keep showing it. So I delete old deployments on a recurring schedule.
 
 - **How often.** Once a month, and after any record is pulled for a reason of safety or privacy. Delete deployments older than a few weeks. I use four weeks, which is my choice and not a Cloudflare setting.
-- **Never inside the rollback window.** Do not delete any deployment made in the two weeks after cutover, or the deployment that was live when I cut over. Rollback depends on them. Start the monthly clean up only after step 5. That window ended on 2026-11-23, and the section 5 decision was made on 2026-12-05, so the monthly clean up can run.
+- **The two weeks after cutover are over.** The rule for those two weeks was to delete no deployment made in them, and not the deployment that was live when I cut over, and to start the monthly clean up only after step 5. That window ended on 2026-11-23, and the section 5 decision was made on 2026-12-05, so the monthly clean up can run and those deployments follow the same rules as any other. The rollback in section 4 goes back to the Salesforce site and uses no old Pages deployment.
 - **Never the live one.** Keep the current production deployment and the one before it.
 - **Preview builds** send `noindex` so search engines do not list them. Cloudflare sends `X-Robots-Tag: noindex` on every preview deployment by its own default (Pages preview deployments documentation, https://developers.cloudflare.com/pages/configuration/preview-deployments/, read 2026-11-03), and the preview build also adds the header for `/*` itself (`NOINDEX_RULE` in `web/build/build.mjs`). It does not stop someone with the link from opening a preview, which is why they are deleted.
 
@@ -173,6 +173,6 @@ wrangler pages deployment list
   --json          Return output as JSON  [default: false]
 ```
 
-`list` shows the deployments of a project (`--json` gives them as data). Delete only ids older than the cut off and outside the rollback window. A deployment with an active alias needs `--force`, and I never force the production one.
+`list` shows the deployments of a project (`--json` gives them as data). Delete only ids older than the cut off. A deployment with an active alias needs `--force`, and I never force the production one.
 
 After a clean up, load three old preview addresses I know and confirm they no longer answer.
