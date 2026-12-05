@@ -15,6 +15,7 @@ import RoadmapViewer, {
   EMPTY_TEXT,
   STATUS_NOTES,
   ageLabel,
+  limitNoteText,
   parentLabel
 } from "c/roadmapViewer";
 import getRoadmap from "@salesforce/apex/DeliveryController.getRoadmap";
@@ -120,6 +121,65 @@ describe("c-roadmap-viewer", () => {
     }
     jest.clearAllMocks();
     setSimulating(false);
+  });
+
+  describe("the line about how many issues show", () => {
+    it.each([
+      ["a row stored before the counts", undefined, undefined],
+      ["every issue read is shown", 4, false],
+      ["a null count", null, false]
+    ])("shows nothing when %s", async (_label, itemsRead, moreAvailable) => {
+      const element = createComponent();
+      getRoadmap.emit(feed("FRESH", { itemsRead, moreAvailable }));
+      await flushPromises();
+
+      expect(q(element, ".roadmap-board")).not.toBeNull();
+      expect(q(element, '[data-id="limit-note"]')).toBeNull();
+    });
+
+    it("says how many show when fewer show than were read", async () => {
+      const element = createComponent();
+      getRoadmap.emit(feed("FRESH", { itemsRead: 300, moreAvailable: false }));
+      await flushPromises();
+
+      const note = q(element, '[data-id="limit-note"]');
+      expect(note.tagName).toBe("P");
+      expect(note.textContent.trim()).toBe(
+        "Showing the newest 4 of 300 issues."
+      );
+    });
+
+    it("says Jira holds more when the reader stopped at its limit", async () => {
+      const element = createComponent();
+      getRoadmap.emit(feed("FRESH", { itemsRead: 4, moreAvailable: true }));
+      await flushPromises();
+
+      expect(q(element, '[data-id="limit-note"]').textContent.trim()).toBe(
+        "Showing the newest 4 issues. Jira holds more."
+      );
+    });
+
+    it("shows nothing for an empty roadmap", async () => {
+      const element = createComponent();
+      getRoadmap.emit(feed("EMPTY", { itemsRead: 300, moreAvailable: true }));
+      await flushPromises();
+
+      expect(q(element, '[data-id="limit-note"]')).toBeNull();
+    });
+
+    it("builds each wording from the counts", () => {
+      expect(limitNoteText(212, 300, false)).toBe(
+        "Showing the newest 212 of 300 issues."
+      );
+      expect(limitNoteText(212, 300, true)).toBe(
+        "Showing the newest 212 of 300 issues read. Jira holds more."
+      );
+      expect(limitNoteText(300, 300, true)).toBe(
+        "Showing the newest 300 issues. Jira holds more."
+      );
+      expect(limitNoteText(300, 300, false)).toBe("");
+      expect(limitNoteText(92, undefined, undefined)).toBe("");
+    });
   });
 
   it("shows a loading line until the wire emits", async () => {

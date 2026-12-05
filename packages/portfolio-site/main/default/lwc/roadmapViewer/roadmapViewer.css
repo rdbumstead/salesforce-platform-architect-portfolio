@@ -103,6 +103,14 @@
   margin: 0;
 }
 
+/* The line that says the board holds only the newest issues. Plain text in the body colour,
+   the same as the status note, so it reads on the panel in both themes. */
+.limit-note {
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  margin: 0 0 var(--pf-space-2);
+}
+
 /* Loading and empty notes: 14 px in the muted colour. */
 .roadmap-message {
   color: var(--pf-muted);
