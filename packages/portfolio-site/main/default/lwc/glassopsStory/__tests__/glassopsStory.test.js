@@ -220,7 +220,8 @@ describe("c-glassops-story", () => {
     expect(outcome).not.toContain("Seven built in rules");
     expect(outcome).toContain("24 days");
     expect(outcome).toContain("740 test functions");
-    expect(outcome).toContain("pinned to v1.4.0");
+    expect(outcome).toContain("pinned to v1.5.0");
+    expect(outcome).not.toContain("v1.4.0");
     expect(outcome).toContain("a failed validation is a signed deny");
   });
 

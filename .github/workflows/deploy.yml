@@ -44,10 +44,10 @@ concurrency:
   queue: max
 
 env:
-  # v1.4.0, pinned by digest and never by tag. pr.yml and drill.yml use the same image. The
+  # v1.5.0, pinned by digest and never by tag. pr.yml and drill.yml use the same image. The
   # validate_passed gate check is on for tier prod, so a failed validate of the plan for prod
   # is a signed deny. The Apex tests after a deploy also run through it (glassops test).
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:a8b98d453c2f1600105db71982327c682637427c0dc1ac2dc9f133fcf8da5b5c
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f3d44d7a3e1b09f55a0d3a285d3494d1c350b4b00a95d7272164e3ed9513cdf8
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # GlassOps moves this tag to the commit it deployed, only after a deploy succeeds. A failed
   # deploy leaves it where it was, so the next run deploys those changes again.
@@ -182,7 +182,7 @@ jobs:
           git fetch --force --no-tags origin "refs/tags/glassops/deployed/*:refs/tags/glassops/deployed/*"
           G=(docker run --rm
              -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY
-             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
              -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
           # The gate alone signs, so it alone gets the sign in token's request URL and token, for
@@ -326,7 +326,7 @@ jobs:
           set +e
           docker run --rm \
             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY \
-            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
+            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
             -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             run publish --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/publish
@@ -340,6 +340,22 @@ jobs:
              exit 1
           fi
 
+      # GlassOps v1.5.0 packs the PERMIT and every step result of this run into
+      # .glassops/evidence/<run>/, where <run> is the run id, or the run id and the attempt from
+      # the second attempt on. A Sigstore PERMIT also gets its signed payload and its bundle as
+      # files, so anyone can check it with cosign verify-blob. A deny is packed too, and a run
+      # with no PERMIT packs its step results with decision none. It only reads: no login, no
+      # key, no token. Exit 2 means there was nothing to pack, so a failure here only warns.
+      - name: Pack the Evidence
+        if: always()
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+            -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_SHA \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            evidence pack
+
       - name: Keep the Evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -349,6 +365,7 @@ jobs:
             .glassops/results/
             .glassops/plan.json
             .glassops/permit.json
+            .glassops/evidence/
           # The folder name starts with a dot, which upload-artifact can treat as hidden.
           include-hidden-files: true
           if-no-files-found: warn
@@ -356,8 +373,11 @@ jobs:
       # The artifact above needs a GitHub login and expires, so the permit, gate, validate and
       # verify files are also copied to the public governance-evidence release as
       # <run id>-<part>.json, which /governance links from each row. The site build reads each
-      # row's test and coverage figures from the validate file. A deny is copied too. A failed
-      # upload warns and changes nothing in production.
+      # row's test and coverage figures from the validate file. A deny is copied too. From the
+      # evidence pack it adds <run>-permit.payload.json and <run>-permit.sigstore.json, the
+      # signed bytes and the bundle cosign checks, and <run>-index.json, which lists every packed
+      # file with its sha256. <run> is the pack folder's name, so a re-run's files never replace
+      # the first attempt's. A failed upload warns and changes nothing in production.
       - name: Publish the Evidence
         if: always()
         continue-on-error: true
@@ -370,6 +390,13 @@ jobs:
           for PART in permit:.glassops/permit.json gate:.glassops/results/gate.json validate:.glassops/results/validate.json verify:.glassops/results/verify.json; do
              SRC="${PART#*:}"
              [ -f "$SRC" ] && cp "$SRC" "$OUT/${{ github.run_id }}-${PART%%:*}.json"
+          done
+          for PACK in .glassops/evidence/*/; do
+             [ -f "${PACK}permit.json" ] || continue
+             RUN=$(basename "$PACK")
+             for F in permit.payload.json permit.sigstore.json index.json; do
+                [ -f "$PACK$F" ] && cp "$PACK$F" "$OUT/$RUN-$F"
+             done
           done
           ls "$OUT"
           gh release upload governance-evidence "$OUT"/*.json --clobber --repo "${{ github.repository }}"
