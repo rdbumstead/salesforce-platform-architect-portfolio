@@ -16,7 +16,7 @@
  *                      Production_Deploy rows in Usage_Counter__c, which the deploy handler adds
  *                      to the first time it stores a deploy run, and the deploy rows still
  *                      retained in Pipeline_Run__c. Retention trims the rows, so the running
- *                      total is what lets the number pass 60, and the row count keeps it from
+ *                      total is what lets the number keep rising, and the row count keeps it from
  *                      ever dropping below what the page showed before the total was seeded.
  *
  *                      Approved testimonials are read in user mode with sharing, the same rows

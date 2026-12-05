@@ -182,7 +182,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     private Integer n;
     private Integer coverage;
     private Integer jest;
-    // Production deploys only: every retained deploy run, and the recovery clause.
+    // Production deploys only: the newest 60 deploy runs, and the recovery clause.
     private Integer total;
     private String recovery;
     // True when the source was read and its answer means the headline must not show.
