@@ -238,6 +238,19 @@ describe("c-cover-letter-generator", () => {
     expect(query(element, '[data-id="status-line"]')).toBeNull();
   });
 
+  it("adds no empty block of space when nothing is loading, failed or written", async () => {
+    const element = createComponent();
+    await flushPromises();
+    const state = query(element, ".loading-state");
+    expect(state.classList.contains("slds-m-top_medium")).toBe(false);
+    expect(query(element, ".error-text")).toBeNull();
+    expect(query(element, ".result")).toBeNull();
+    const empty = [
+      ...element.shadowRoot.querySelectorAll(".slds-m-top_medium")
+    ].filter((node) => node.children.length === 0 && !node.textContent.trim());
+    expect(empty).toHaveLength(0);
+  });
+
   it("explains a template letter only when the local template served", async () => {
     generateCoverLetter.mockResolvedValue(LOCAL_RESULT);
     const local = createComponent();
