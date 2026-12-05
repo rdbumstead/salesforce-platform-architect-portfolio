@@ -47,7 +47,15 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   column-gap: var(--pf-space-4);
-  row-gap: var(--pf-space-1);
+  row-gap: 0;
+}
+
+/* The label keeps 4 px to its control through its own margin. Stacked fields get 16 px between
+   them, the same as the form on /contact. */
+@media (max-width: 767.98px) {
+  .control-row .row-field + .row-field .row-label {
+    margin-top: var(--pf-space-4);
+  }
 }
 
 .row-field {
@@ -56,7 +64,7 @@
 
 .row-action {
   width: 100%;
-  margin-top: var(--pf-space-2);
+  margin-top: var(--pf-space-3);
 }
 
 @media (min-width: 768px) {
@@ -301,6 +309,10 @@
 .param-none {
   margin-top: var(--pf-space-2);
   color: var(--pf-text);
+}
+
+.param-none {
+  margin-bottom: var(--pf-space-3);
 }
 
 .next-page-button {
