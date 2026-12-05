@@ -111,7 +111,8 @@ describe("c/documentPdf tagging", () => {
     const tagged = writeDocument({ tagged: true, title: "T" });
     expect(plain).not.toContain("/StructTreeRoot");
     expect(plain).not.toContain("/MarkInfo");
-    expect(plain).not.toContain("BDC");
+    // The operator on its own, because the random document id is hex and can hold these letters.
+    expect(plain).not.toMatch(/\bBDC\b/);
     // jsPDF draws text as hex or literal runs, so compare the draw operator count.
     const tj = (source) => (source.match(/\bTj\b|\bTJ\b/g) || []).length;
     expect(tj(tagged)).toBe(tj(plain));

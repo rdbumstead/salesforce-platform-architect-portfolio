@@ -145,7 +145,7 @@ describe("c-schema-visualizer highlight mode", () => {
     // The marker's dialog around the visualizer owns the heading on every screen.
     expect(q(element, ".erd-title")).toBeNull();
     expect(q(element, ".caption").textContent).toBe(
-      "The one object this section reads, highlighted among the 3 in the data model, described live in 142 ms of server CPU."
+      "The one object this section reads, highlighted among the 3 in the data model, described in 142 ms of server CPU."
     );
   });
 
@@ -221,7 +221,7 @@ describe("c-schema-visualizer highlight mode", () => {
       objectNames: ["Skill__c"]
     });
     expect(q(element, ".caption").textContent).toBe(
-      "The 3 objects this section reads, described live in 142 ms of server CPU."
+      "The 3 objects this section reads, described in 142 ms of server CPU."
     );
     expect(qa(element, "g.node.node_dim")).toHaveLength(0);
   });

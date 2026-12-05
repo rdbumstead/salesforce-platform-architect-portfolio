@@ -16,6 +16,9 @@ import { createElement } from "@lwc/engine-dom";
 import GlassopsStory, {
   REPO_URL,
   DOCS_URL,
+  MARKETPLACE_URL,
+  RELEASES_URL,
+  PERMIT_CHECK_HASH,
   STEPS,
   countText,
   lastTestedDeploy,
@@ -140,27 +143,70 @@ describe("c-glassops-story", () => {
     );
   });
 
-  it("links the repository and docs as buttons in new tabs, and the Governance page in place", () => {
+  it("links the repository, docs and Marketplace listing in new tabs, and the Governance page in place", () => {
     const element = create();
     const links = qa(element, '[data-id="links"] a');
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "https://github.com/glassops-platform/glassops",
       "https://glassops-platform.github.io/glassops/",
+      "https://github.com/marketplace/actions/glassops-cli",
       "/portfolio/governance"
     ]);
     expect(links.map(text)).toEqual([
       "View the code, opens in a new tab",
       "Read the docs, opens in a new tab",
+      "Get it on GitHub Marketplace, opens in a new tab",
       "See every governed deploy"
     ]);
     expect(REPO_URL).toBe(links[0].getAttribute("href"));
     expect(DOCS_URL).toBe(links[1].getAttribute("href"));
-    links.slice(0, 2).forEach((a) => {
+    expect(MARKETPLACE_URL).toBe(links[2].getAttribute("href"));
+    expect(links[2].dataset.id).toBe("marketplace-link");
+    links.slice(0, 3).forEach((a) => {
       expect(a.getAttribute("target")).toBe("_blank");
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     });
-    expect(links[2].getAttribute("target")).toBeNull();
-    expect(qa(element, "a")).toHaveLength(3);
+    expect(links[3].getAttribute("target")).toBeNull();
+    expect(qa(element, "a")).toHaveLength(6);
+  });
+
+  it("lists the releases in version order and links the releases page for the rest", () => {
+    const element = create();
+    const bullet = q(element, '[data-id="releases"]');
+    const words = text(bullet);
+    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0", "v1.5.0"].map(
+      (version) => words.indexOf(version)
+    );
+    order.forEach((at) => expect(at).toBeGreaterThan(-1));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0/);
+    const link = bullet.querySelector('[data-id="releases-link"]');
+    expect(link.getAttribute("href")).toBe(
+      "https://github.com/glassops-platform/glassops/releases"
+    );
+    expect(RELEASES_URL).toBe(link.getAttribute("href"));
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(words).toMatch(
+      /Every release is on the releases page, opens in a new tab\.$/
+    );
+  });
+
+  it("says permits are signed with Sigstore and links the Governance passage on checking one", () => {
+    const element = create();
+    const fact = q(element, '[data-id="permit-check"]');
+    expect(text(fact)).toBe(
+      "This site's permits are signed with Sigstore, and since it moved to v1.5.0 anyone can check one with cosign. The Governance page shows how to check a permit yourself."
+    );
+    // Sigstore signing came before v1.5.0. What v1.5.0 added is the published files that make a
+    // check possible, so the version dates only the check.
+    expect(text(fact)).not.toMatch(/v1\.5\.0, its permits are signed/);
+    const link = fact.querySelector('[data-id="permit-check-link"]');
+    expect(link.getAttribute("href")).toBe(
+      "/portfolio/governance#check-a-permit"
+    );
+    expect(PERMIT_CHECK_HASH).toBe("#check-a-permit");
+    expect(link.getAttribute("target")).toBeNull();
   });
 
   it("writes signed permit in lower case, and notes the docs write PERMIT once", () => {
@@ -172,11 +218,9 @@ describe("c-glassops-story", () => {
     expect(decision.indexOf("PERMIT")).toBeGreaterThan(-1);
     const context = text(q(element, '[data-section="context"]'));
     expect(context.toLowerCase()).not.toContain("permit");
-    // The tests also run before merge and after the deploy, the guard runs after login, and a
-    // visitor cannot check an HMAC signature, so none of these claims may come back.
-    expect(body).not.toMatch(
-      /tests once|tests run once|touches an org|for anyone to check/
-    );
+    // The tests also run before merge and after the deploy, and the guard runs after login, so
+    // none of these claims may come back.
+    expect(body).not.toMatch(/tests once|tests run once|touches an org/);
     expect(body).toContain("without running the tests again");
   });
 
@@ -340,9 +384,7 @@ describe("c-glassops-story", () => {
       "sfpowerscripts",
       "private",
       "opa",
-      "cosign",
-      "rego",
-      "sigstore"
+      "rego"
     ].forEach((name) => {
       expect(template).not.toMatch(new RegExp(`\\b${name}\\b`));
     });

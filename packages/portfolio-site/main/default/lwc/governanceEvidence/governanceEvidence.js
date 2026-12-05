@@ -16,6 +16,8 @@
  *                      GitHub login. The first run link is the tour's anchor for stop F. On the
  *                      static site the list is as of the last build, and the page says so. A run
  *                      I have written an exception note for shows that note under its checks.
+ *                      Last comes a passage on checking a permit yourself with cosign, and an
+ *                      address ending in #check-a-permit scrolls to it and focuses its heading.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -39,6 +41,22 @@ const RUN_ID_PATTERN = /^\d+$/;
 const REPO_PATH = "rdbumstead/salesforce-platform-architect-portfolio";
 const EVIDENCE_BASE = `${GITHUB_HOST}${REPO_PATH}/releases/download/governance-evidence/`;
 const APPROVALS_BASE = `https://api.github.com/repos/${REPO_PATH}/actions/runs/`;
+
+/** The address that opens this page at the passage on checking a permit. */
+export const PERMIT_CHECK_HASH = "#check-a-permit";
+/** The public release that holds every run's evidence files. */
+export const EVIDENCE_RELEASE_URL = `${GITHUB_HOST}${REPO_PATH}/releases/tag/governance-evidence`;
+/** The Maintenance Guide section with the full steps for checking a permit. */
+export const PERMIT_GUIDE_URL = `${REPO_URL}/blob/main/docs/guides/05-Maintenance-Guide.md#313-operating-the-glassops-production-deploy`;
+/** The two files a check needs, named as the Maintenance Guide names them. */
+export const PERMIT_PAYLOAD_FILE = "<run>-permit.payload.json";
+export const PERMIT_BUNDLE_FILE = "<run>-permit.sigstore.json";
+/**
+ * The check, copied exactly from "Checking a PERMIT with cosign" in the Maintenance Guide. A test
+ * reads the guide and fails if the two drift apart.
+ */
+export const PERMIT_CHECK_COMMAND =
+  "cosign verify-blob --bundle <run>-permit.sigstore.json --certificate-identity https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/deploy.yml@refs/heads/main --certificate-oidc-issuer https://token.actions.githubusercontent.com <run>-permit.payload.json";
 
 /** The evidence files I publish for each kind of run, in the order they are listed. */
 const DEPLOY_PARTS = [
@@ -477,6 +495,8 @@ export default class GovernanceEvidence extends LightningElement {
   evidence;
   hasError = false;
   stopShowMe;
+  pendingReveal = false;
+  boundHashChange = () => this.revealPermitCheck();
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data, error }) {
@@ -491,6 +511,8 @@ export default class GovernanceEvidence extends LightningElement {
 
   connectedCallback() {
     this.stopShowMe = onShowMe(TOUR_STOP, () => revealAnchor(this.template));
+    window.addEventListener("hashchange", this.boundHashChange);
+    this.pendingReveal = true;
   }
 
   disconnectedCallback() {
@@ -498,6 +520,54 @@ export default class GovernanceEvidence extends LightningElement {
       this.stopShowMe();
       this.stopShowMe = undefined;
     }
+    window.removeEventListener("hashchange", this.boundHashChange);
+  }
+
+  // I wait until the record is drawn, because the list above the passage moves it down.
+  renderedCallback() {
+    if (this.pendingReveal && !this.isLoading) {
+      this.pendingReveal = false;
+      this.revealPermitCheck();
+    }
+  }
+
+  /** Scrolls to the passage on checking a permit and focuses its heading when the address names it. */
+  revealPermitCheck() {
+    if (window.location.hash !== PERMIT_CHECK_HASH) {
+      return;
+    }
+    const heading = this.template.querySelector('[data-id="check-heading"]');
+    if (!heading) {
+      return;
+    }
+    if (typeof heading.scrollIntoView === "function") {
+      heading.scrollIntoView({ block: "start" });
+    }
+    heading.focus();
+  }
+
+  get evidenceReleaseUrl() {
+    return EVIDENCE_RELEASE_URL;
+  }
+
+  get permitGuideUrl() {
+    return PERMIT_GUIDE_URL;
+  }
+
+  get permitPayloadFile() {
+    return PERMIT_PAYLOAD_FILE;
+  }
+
+  get permitBundleFile() {
+    return PERMIT_BUNDLE_FILE;
+  }
+
+  get runPlaceholder() {
+    return "<run>";
+  }
+
+  get permitCheckCommand() {
+    return PERMIT_CHECK_COMMAND;
   }
 
   get isLoading() {
