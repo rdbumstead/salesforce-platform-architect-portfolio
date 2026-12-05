@@ -32,7 +32,13 @@ import GovernanceEvidence, {
   evidenceUrl,
   approvalsUrl,
   evidenceLinks,
-  evidenceFiles
+  evidenceFiles,
+  PERMIT_CHECK_HASH,
+  PERMIT_CHECK_COMMAND,
+  PERMIT_PAYLOAD_FILE,
+  PERMIT_BUNDLE_FILE,
+  EVIDENCE_RELEASE_URL,
+  PERMIT_GUIDE_URL
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { showMe } from "c/tourShowMe";
@@ -899,6 +905,143 @@ describe("c-governance-evidence", () => {
       expect(lead).toContain("scratch org that I created and deleted for it");
       expect(lead).toContain("production was never its target");
       expect(lead).not.toMatch(/signed/i);
+    });
+  });
+
+  describe("checking a permit yourself", () => {
+    const GUIDE = join(
+      __dirname,
+      "..",
+      "..",
+      "..",
+      "..",
+      "..",
+      "..",
+      "..",
+      "docs",
+      "guides",
+      "05-Maintenance-Guide.md"
+    );
+    const passage = (element) => q(element, '[data-id="permit-check"]');
+    let originalScroll;
+
+    beforeEach(() => {
+      originalScroll = window.HTMLElement.prototype.scrollIntoView;
+      window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    });
+
+    afterEach(() => {
+      window.HTMLElement.prototype.scrollIntoView = originalScroll;
+      window.location.hash = "";
+    });
+
+    it("copies the cosign command and the file names exactly from the Maintenance Guide", () => {
+      const guide = readFileSync(GUIDE, "utf8");
+      const section = guide.slice(
+        guide.indexOf("**Checking a PERMIT with cosign.**")
+      );
+      expect(section.length).toBeLessThan(guide.length);
+      expect(section).toContain(`\`${PERMIT_CHECK_COMMAND}\``);
+      expect(section).toContain(`\`${PERMIT_PAYLOAD_FILE}\``);
+      expect(section).toContain(`\`${PERMIT_BUNDLE_FILE}\``);
+      expect(section).toContain(
+        "Runs from before the move to `v1.5.0` have no payload or bundle file."
+      );
+      expect(guide).toContain(
+        "### 3.13 Operating the GlassOps Production Deploy"
+      );
+      expect(PERMIT_GUIDE_URL).toBe(
+        "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/blob/main/docs/guides/05-Maintenance-Guide.md#313-operating-the-glassops-production-deploy"
+      );
+      expect(EVIDENCE_RELEASE_URL).toBe(
+        "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/tag/governance-evidence"
+      );
+    });
+
+    it("says which files to download, shows the command, what a pass proves and which deploys it covers", async () => {
+      const element = await render({ governedTotal: 1, runs: [deploy()] });
+      const block = passage(element);
+      expect(text(block.querySelector('[data-id="check-heading"]'))).toBe(
+        "Check a permit yourself"
+      );
+      expect(text(block.querySelector('[data-id="check-files"]'))).toBe(
+        "Since this site moved to GlassOps v1.5.0 on December 5, 2026, every governed deploy puts two files on my public evidence release, on GitHub, opens in a new tab. <run>-permit.payload.json holds the exact bytes the gate signed, and <run>-permit.sigstore.json is the Sigstore bundle with the signature. Here <run> is the run id at the end of the deploy's run link, followed by the attempt number from a second attempt on. Download both and run this with cosign:"
+      );
+      expect(block.querySelector('[data-id="check-command"]').textContent).toBe(
+        PERMIT_CHECK_COMMAND
+      );
+      expect(text(block.querySelector('[data-id="check-pass"]'))).toBe(
+        "A pass prints Verified OK. It proves my deploy workflow on main signed that permit and not one byte of it has changed since. A changed file, or a signature from any other workflow or branch, fails."
+      );
+      expect(text(block.querySelector('[data-id="check-scope"]'))).toBe(
+        "Deploys from before the move to v1.5.0 have no such files, so they cannot be checked this way. Neither can the drills, which sign with a throwaway key made in the run. The full steps are in my Maintenance Guide, on GitHub, opens in a new tab."
+      );
+      const release = block.querySelector('[data-id="check-release-link"]');
+      const guide = block.querySelector('[data-id="check-guide-link"]');
+      expect(release.getAttribute("href")).toBe(EVIDENCE_RELEASE_URL);
+      expect(guide.getAttribute("href")).toBe(PERMIT_GUIDE_URL);
+      [release, guide].forEach((link) => {
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+      });
+    });
+
+    it("comes after the drills, and stays when the read is loading or fails", async () => {
+      const loading = create();
+      expect(passage(loading)).not.toBeNull();
+      getGovernanceEvidence.error();
+      await flushPromises();
+      expect(q(loading, '[data-id="error"]')).not.toBeNull();
+      expect(passage(loading)).not.toBeNull();
+      const element = await render({ governedTotal: 1, runs: [drill()] });
+      const drills = q(element, '[data-id="drills"]');
+      expect(
+        drills.compareDocumentPosition(passage(element)) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("scrolls to the passage and focuses its heading once the record is drawn, when the address names it", async () => {
+      window.location.hash = PERMIT_CHECK_HASH;
+      const element = create();
+      await flushPromises();
+      expect(
+        window.HTMLElement.prototype.scrollIntoView
+      ).not.toHaveBeenCalled();
+      getGovernanceEvidence.emit({ governedTotal: 1, runs: [deploy()] });
+      await flushPromises();
+      const heading = q(element, '[data-id="check-heading"]');
+      expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(
+        1
+      );
+      expect(element.shadowRoot.activeElement).toBe(heading);
+      expect(heading.getAttribute("tabindex")).toBe("-1");
+    });
+
+    it("scrolls on a later change to the hash, and not for any other hash", async () => {
+      window.location.hash = "#elsewhere";
+      const element = await render({ governedTotal: 1, runs: [deploy()] });
+      expect(
+        window.HTMLElement.prototype.scrollIntoView
+      ).not.toHaveBeenCalled();
+      window.location.hash = PERMIT_CHECK_HASH;
+      window.dispatchEvent(new CustomEvent("hashchange"));
+      expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(
+        1
+      );
+      expect(element.shadowRoot.activeElement).toBe(
+        q(element, '[data-id="check-heading"]')
+      );
+    });
+
+    it("stops listening for the hash once it leaves the page", async () => {
+      const element = await render({ governedTotal: 1, runs: [deploy()] });
+      document.body.removeChild(element);
+      window.location.hash = PERMIT_CHECK_HASH;
+      window.dispatchEvent(new CustomEvent("hashchange"));
+      expect(
+        window.HTMLElement.prototype.scrollIntoView
+      ).not.toHaveBeenCalled();
     });
   });
 

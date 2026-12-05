@@ -349,6 +349,53 @@
   border: 0;
 }
 
+/*
+ * The passage on checking a permit. The command sits on the code pair of tokens and wraps
+ * anywhere, so all of it stays in view on a phone without a sideways scroll. Wrapping is only on
+ * screen, so a copy still gives one line. A file name breaks anywhere too.
+ */
+.permit-check {
+  margin-top: var(--pf-space-5);
+  padding-top: var(--pf-space-4);
+  border-top: 1px solid var(--pf-border);
+}
+
+.check-heading {
+  margin-top: 0;
+  scroll-margin-top: 88px;
+}
+
+.check-heading:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+/* Ligatures would draw -- and >- as one long dash, so a reader typing the command sees each
+   character as it is. */
+.permit-check .mono {
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+}
+
+.command {
+  margin: 0 0 var(--pf-space-3);
+  padding: var(--pf-space-3);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-code);
+  color: var(--pf-code-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  text-shadow: none;
+}
+
+.command code {
+  background: none;
+  color: inherit;
+  line-height: 1.6;
+}
+
 @media (max-width: 767.98px) {
   .run {
     padding: var(--pf-space-3);
