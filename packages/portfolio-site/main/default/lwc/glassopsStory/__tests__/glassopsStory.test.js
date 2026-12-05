@@ -196,8 +196,11 @@ describe("c-glassops-story", () => {
     const element = create();
     const fact = q(element, '[data-id="permit-check"]');
     expect(text(fact)).toBe(
-      "Since this site moved to v1.5.0, its permits are signed with Sigstore, and anyone can check one with cosign. The Governance page shows how to check a permit yourself."
+      "This site's permits are signed with Sigstore, and since it moved to v1.5.0 anyone can check one with cosign. The Governance page shows how to check a permit yourself."
     );
+    // Sigstore signing came before v1.5.0. What v1.5.0 added is the published files that make a
+    // check possible, so the version dates only the check.
+    expect(text(fact)).not.toMatch(/v1\.5\.0, its permits are signed/);
     const link = fact.querySelector('[data-id="permit-check-link"]');
     expect(link.getAttribute("href")).toBe(
       "/portfolio/governance#check-a-permit"
