@@ -461,11 +461,22 @@ describe("c-project-asset-gallery", () => {
       expect(css).not.toMatch(/auto-fill/);
     });
 
-    it("frames each picture with a border and a mat in the page's own colours", () => {
+    it("frames each picture with a border and padding in the page's own colours", () => {
       const rule = css.match(/\.image-link \{[^}]*\}/)[0];
       expect(rule).toMatch(/border:\s*1px solid var\(--pf-border\)/);
       expect(rule).toMatch(/padding:\s*var\(--pf-space-2\)/);
-      expect(rule).toMatch(/background-color:\s*var\(--pf-subtle\)/);
+      expect(rule).toMatch(/border-radius:\s*var\(--pf-radius-sm\)/);
+      expect(rule).toMatch(/color-scheme:\s*var\(--pf-color-scheme, normal\)/);
+    });
+
+    it("puts each picture on a white card in the dark theme and leaves the light frame clear", () => {
+      // On :link and :visited, because the site's own link rule outranks a plain class rule.
+      const rule = css.match(
+        /\.image-link:link,\s*\.image-link:visited \{[^}]*\}/
+      )[0];
+      expect(rule).toMatch(
+        /background-color:\s*light-dark\(transparent, #ffffff\)/
+      );
     });
 
     it("shows the full size link on a phone and hides it from 768 px", () => {
@@ -474,10 +485,11 @@ describe("c-project-asset-gallery", () => {
       );
     });
 
-    it("dims images with an overlay that multiplies the page background", () => {
-      const rule = css.match(/\.image-link::after \{[^}]*\}/)[0];
-      expect(rule).toMatch(/background-color:\s*var\(--pf-bg\)/);
-      expect(rule).toMatch(/mix-blend-mode:\s*multiply/);
+    it("never dims a picture: no overlay, no blend, no filter and no opacity", () => {
+      expect(css).not.toMatch(/\.image-link::after/);
+      expect(css).not.toMatch(/mix-blend-mode/);
+      expect(css).not.toMatch(/filter:/);
+      expect(css).not.toMatch(/opacity:/);
     });
   });
 });
