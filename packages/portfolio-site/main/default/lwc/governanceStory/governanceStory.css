@@ -8,7 +8,8 @@
  * c/sectionHeading and a Context or Decision label from c/storyLabel above it. The shared SLDS
  * reset removes paragraph margins and list markers, so both are set here. The link rule outside
  * this component sets no underline and outranks a plain class rule, so the underline is
- * repeated on :link and :visited. A link is at least 24 px tall.
+ * repeated on :link and :visited. Each control is a c/panel card in a grid that stacks under
+ * 768 px. A proof link is at least 44 px tall.
  */
 :host {
   display: block;
@@ -39,37 +40,72 @@
   margin-bottom: 0;
 }
 
+.callout {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--pf-space-2);
+  padding: var(--pf-space-3) var(--pf-space-4);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-subtle);
+  color: var(--pf-text);
+}
+
+.icon {
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--pf-accent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pf-space-4);
   margin: var(--pf-space-3) 0 0;
   padding: 0;
   list-style: none;
 }
 
 .control {
-  padding: var(--pf-space-4) 0;
-  border-top: 1px solid var(--pf-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-2);
+  min-width: 0;
+  background-color: var(--pf-subtle);
 }
 
-.control:first-child {
-  border-top: none;
-  padding-top: 0;
-}
-
-.control:last-child {
-  padding-bottom: 0;
+.control-number {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pf-muted);
 }
 
 .control-heading {
-  margin: 0 0 var(--pf-space-2);
-  font-size: var(--pf-font-lead, 18px);
+  margin: 0;
+  font-size: var(--pf-font-card, 17px);
+  font-weight: var(--pf-weight-card, 600);
   line-height: 1.3;
-  font-weight: 700;
   color: var(--pf-text);
   text-wrap: balance;
 }
 
 .control-text {
-  margin: 0 0 var(--pf-space-2);
+  margin: 0;
+  font-size: 15px;
+}
+
+.control-audit {
+  margin: 0;
+  padding: var(--pf-space-3);
+  border-left: 3px solid var(--pf-accent);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-surface);
+  font-size: 15px;
 }
 
 .control-term {
@@ -77,18 +113,18 @@
 }
 
 .proofs {
-  margin: var(--pf-space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  margin: auto 0 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pf-space-1) var(--pf-space-4);
 }
 
 .story-link:link,
 .story-link:visited {
-  display: inline-block;
-  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--pf-accent);
   text-decoration: underline;
 }
@@ -108,4 +144,10 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+@media (max-width: 767.98px) {
+  .controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

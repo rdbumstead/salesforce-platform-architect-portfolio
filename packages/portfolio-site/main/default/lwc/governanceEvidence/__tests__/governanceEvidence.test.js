@@ -31,7 +31,8 @@ import GovernanceEvidence, {
   validRunId,
   evidenceUrl,
   approvalsUrl,
-  evidenceLinks
+  evidenceLinks,
+  evidenceFiles
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { showMe } from "c/tourShowMe";
@@ -240,9 +241,10 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, '[data-id="part-label"]'))).toBe("Outcome");
     expect(text(q(element, "h2"))).toBe("The record from production");
     expect(text(q(element, '[data-id="total-value"]'))).toBe("1,234");
-    expect(text(q(element, '[data-id="total"]'))).toBe(
-      "1,234 governed production deploys in total"
+    expect(text(q(element, '[data-id="total-label"]'))).toBe(
+      "governed production deploys in total"
     );
+    expect(text(q(element, '[data-id="total"] dd'))).toBe("1,234");
   });
 
   it("never draws a zero when the total cannot be read", async () => {
@@ -751,6 +753,19 @@ describe("c-governance-evidence", () => {
       expect(evidenceLinks("101", null, "drill")).toEqual([]);
     });
 
+    it("keys a run's links by the step that owns them", () => {
+      const files = evidenceFiles(evidenceLinks("101", "p-1", "deploy"));
+      expect(Object.keys(files)).toEqual([
+        "permit",
+        "gate",
+        "validate",
+        "verify",
+        "approval"
+      ]);
+      expect(evidenceFiles(evidenceLinks("x", "p-1", "deploy"))).toEqual({});
+      expect(evidenceFiles(null)).toEqual({});
+    });
+
     it("builds no link when the run id is not all digits", () => {
       ["d1", "", null, "12x", "1/../2"].forEach((id) => {
         expect(evidenceLinks(id, "p-1", "deploy")).toEqual([]);
@@ -758,35 +773,85 @@ describe("c-governance-evidence", () => {
       });
     });
 
-    it("draws the links under a deploy's facts with the link markup", async () => {
+    it("draws each link inside the step that owns it, with the link markup", async () => {
       const element = await render({
         governedTotal: 1,
         runs: [deploy({ runId: "101" })]
       });
       const row = q(element, '[data-id="deploy"]');
-      const links = Array.from(
-        row.querySelectorAll('[data-id="evidence-links"] a')
-      );
+      const links = Array.from(row.querySelectorAll('[data-id^="evidence-"]'));
       expect(links.map((link) => link.dataset.id)).toEqual([
+        "evidence-approval",
         "evidence-permit",
         "evidence-gate",
         "evidence-validate",
-        "evidence-verify",
-        "evidence-approval"
+        "evidence-verify"
       ]);
       links.forEach((link) => {
         expect(link.getAttribute("target")).toBe("_blank");
         expect(link.getAttribute("rel")).toBe("noopener noreferrer");
         expect(link.classList.contains("evidence-link")).toBe(true);
       });
-      expect(text(links[0])).toBe("Permit, on GitHub, opens in a new tab");
-      expect(text(links[2])).toBe(
+      expect(text(links[1])).toBe("Permit, on GitHub, opens in a new tab");
+      expect(text(links[3])).toBe(
         "Validation result, on GitHub, opens in a new tab"
       );
-      expect(text(links[4])).toBe(
+      expect(text(links[0])).toBe(
         "Approval record, GitHub API, opens in a new tab"
       );
       expect(row.querySelector('[data-id="run-link"]')).not.toBeNull();
+      const stepOf = (id) =>
+        row.querySelector(`[data-id="${id}"]`).closest("[data-step]").dataset
+          .step;
+      expect(stepOf("evidence-approval")).toBe("approval");
+      expect(stepOf("evidence-permit")).toBe("permit");
+      expect(stepOf("evidence-gate")).toBe("permit");
+      expect(stepOf("evidence-validate")).toBe("validate");
+      expect(stepOf("run-link")).toBe("deploy");
+      expect(stepOf("evidence-verify")).toBe("verify");
+    });
+
+    it("draws the five steps in order and says plainly where a proof is missing", async () => {
+      const element = await render({
+        governedTotal: 1,
+        runs: [deploy({ runId: "d1", permitId: "", runUrl: null })]
+      });
+      const row = q(element, '[data-id="deploy"]');
+      expect(
+        Array.from(row.querySelectorAll("[data-step]")).map(
+          (step) => step.dataset.step
+        )
+      ).toEqual(["approval", "permit", "validate", "deploy", "verify"]);
+      expect(row.querySelector('[data-id^="evidence-"]')).toBeNull();
+      [
+        "missing-approval",
+        "missing-permit",
+        "missing-validate",
+        "missing-run",
+        "missing-verify"
+      ].forEach((id) => {
+        expect(row.querySelector(`[data-id="${id}"]`)).not.toBeNull();
+      });
+      expect(text(row.querySelector('[data-id="missing-permit"]'))).toBe(
+        "No permit file is linked"
+      );
+    });
+
+    it("draws a drill's chain stopping at the gate", async () => {
+      const element = await render({
+        governedTotal: 0,
+        runs: [drill({ runId: "202" })]
+      });
+      const row = q(element, '[data-id="drill"]');
+      expect(
+        Array.from(row.querySelectorAll("[data-step]")).map(
+          (step) => step.dataset.step
+        )
+      ).toEqual(["change", "scratch", "gate", "stopped"]);
+      expect(text(row.querySelector('[data-id="stopped"]'))).toBe(
+        "Did not run. The gate denied the change."
+      );
+      expect(row.querySelector('[data-step="stopped"] a')).toBeNull();
     });
 
     it("draws no evidence files for a deploy with no permit id or a run id that is not digits", async () => {
@@ -802,9 +867,9 @@ describe("c-governance-evidence", () => {
         ]
       });
       const rows = qa(element, '[data-id="deploy"]');
-      expect(rows[0].querySelector('[data-id="evidence-links"]')).toBeNull();
+      expect(rows[0].querySelector('[data-id^="evidence-"]')).toBeNull();
       const second = Array.from(
-        rows[1].querySelectorAll('[data-id="evidence-links"] a')
+        rows[1].querySelectorAll('[data-id^="evidence-"]')
       );
       expect(second.map((link) => link.dataset.id)).toEqual([
         "evidence-approval"
@@ -817,16 +882,14 @@ describe("c-governance-evidence", () => {
         runs: [drill({ runId: "202" })]
       });
       const row = q(element, '[data-id="drill"]');
-      const links = Array.from(
-        row.querySelectorAll('[data-id="evidence-links"] a')
-      );
+      const links = Array.from(row.querySelectorAll('[data-id^="evidence-"]'));
       expect(links.map((link) => link.dataset.id)).toEqual([
-        "evidence-permit",
-        "evidence-gate",
         "evidence-env-create",
-        "evidence-env-delete"
+        "evidence-env-delete",
+        "evidence-permit",
+        "evidence-gate"
       ]);
-      expect(text(links[0])).toBe("Deny, on GitHub, opens in a new tab");
+      expect(text(links[2])).toBe("Deny, on GitHub, opens in a new tab");
       expect(row.querySelector('[data-id="evidence-approval"]')).toBeNull();
     });
 

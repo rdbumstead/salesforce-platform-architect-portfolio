@@ -15,10 +15,22 @@
         claims yourself. Each control below links the file, test or run that
         proves it.
       </p>
-      <p data-id="no-certification">
-        This is not a certification, and nothing here says an auditor has signed
-        off. For each control I say what an IT auditor would test in change
-        management, and then I show the record.
+      <p class="callout" data-id="no-certification">
+        <svg
+          class="icon"
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+        >
+          <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span
+          >This is not a certification, and nothing here says an auditor has
+          signed off. For each control I say what an IT auditor would test in
+          change management, and then I show the record.</span
+        >
       </p>
       <p data-id="glassops-link">
         The release tool behind these controls is described on&#32;<a
@@ -47,15 +59,16 @@
         <template for:each={controls} for:item="control">
           <li
             key={control.key}
-            class="control"
+            class="control pf-panel"
             data-id="control"
             data-control={control.key}
           >
+            <span class="control-number">{control.number}</span>
             <h3 id={control.headingId} class="control-heading">
               {control.title}
             </h3>
             <p class="control-text" data-id="does">{control.does}</p>
-            <p class="control-text" data-id="audit">
+            <p class="control-audit" data-id="audit">
               <strong class="control-term">An auditor would test: </strong
               >{control.audit}
             </p>

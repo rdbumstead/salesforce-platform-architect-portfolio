@@ -1,10 +1,12 @@
 /**
  * @description       : The evidence list on the Governance page (Pillar F). Reads
  *                      GovernanceController.getGovernanceEvidence and draws the running total of
- *                      governed deploys, then each governed deploy (date, commit linked to GitHub,
- *                      permit id, approver, each check with its outcome, the tests and
- *                      coverage of the validation I ran in production before the deploy, and the
- *                      run link), then the drill runs the gate denied with the check that
+ *                      governed deploys as a number tile, then each governed deploy as its own
+ *                      chain of approval, permit, validate, deploy and verify (each step carries
+ *                      that deploy's record and a link to its proof, and a step with no proof
+ *                      says so, with the commit linked to GitHub, the tests and coverage of the
+ *                      validation I ran in production before the deploy, and the run link), then
+ *                      each check with its outcome, then the drill runs the gate denied with the check that
  *                      failed. A drill's id is a deny id, never a permit. A read that fails, a
  *                      total that cannot be read and a list with no rows are each said plainly,
  *                      and none of them draws a zero. The test figures come from the run's public validation
@@ -360,6 +362,32 @@ export function evidenceLinks(runId, permitId, workflow) {
   return links;
 }
 
+const FILE_KEYS = {
+  "evidence-approval": "approval",
+  "evidence-permit": "permit",
+  "evidence-gate": "gate",
+  "evidence-validate": "validate",
+  "evidence-verify": "verify",
+  "evidence-env-create": "envCreate",
+  "evidence-env-delete": "envDelete"
+};
+
+/**
+ * The links of a run keyed by the step that owns them, so a step draws its own proof and a step
+ * whose proof is missing can say so. A key with no link is left out and never filled in.
+ * @param {object[]} links the links from evidenceLinks
+ * @returns {object} links by approval, permit, gate, validate, verify, envCreate and envDelete
+ */
+export function evidenceFiles(links) {
+  const files = {};
+  (links || []).forEach((link) => {
+    if (FILE_KEYS[link.key]) {
+      files[FILE_KEYS[link.key]] = link;
+    }
+  });
+  return files;
+}
+
 /**
  * The checks of a run as rows, keeping only a rule with a known outcome.
  * @param {*} checks the list from the read
@@ -436,6 +464,7 @@ export function runView(run, index) {
     hasRunLink: url !== null,
     runLabel: `Open the run for commit ${short || "unknown"} on GitHub`,
     evidence,
+    files: evidenceFiles(evidence),
     hasEvidence: evidence.length > 0,
     exception: exception || [],
     hasException: exception !== null,
@@ -517,6 +546,11 @@ export default class GovernanceEvidence extends LightningElement {
     return this.runs
       .filter((run) => run && run.workflow === "drill")
       .map((run, index) => runView(run, index));
+  }
+
+  /** The drills the read carries as a count for the tile, or null when there are none. */
+  get drillCount() {
+    return this.drills.length > 0 ? countText(this.drills.length) : null;
   }
 
   get hasDrills() {
