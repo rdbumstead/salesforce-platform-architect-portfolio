@@ -1105,7 +1105,7 @@ Portfolio case studies.
 | **Hero Image**        | `Hero_Image_URL__c`         | URL            | 255    | No       | Main display image.                                                                                             |
 | **Live URL**          | `Live_URL__c`               | URL            | 255    | No       | Link to demo.                                                                                                   |
 | **Repository**        | `Repository_URL__c`         | URL            | 255    | No       | Link to code.                                                                                                   |
-| **Headline Source**   | `Headline_Metric_Source__c` | Picklist       | -      | No       | Where the card number is computed from: Employer Hub objects, API paths, AI providers or Apex tests.            |
+| **Headline Source**   | `Headline_Metric_Source__c` | Picklist       | -      | No       | Card number source: Employer Hub objects, API paths, AI providers, Apex tests, Production or GlassOps deploys.  |
 | **Case Metric**       | `Case_Metric__c`            | Text           | 24     | No       | The case study card's number as stored. Blank shows no number, never the Headline one.                          |
 | **Case Metric Label** | `Case_Metric_Label__c`      | Text           | 120    | No       | The card's label, which may hold `{n}`, `{coverage}`, `{total}` and `{recovery}` tokens.                        |
 | **Case Source**       | `Case_Metric_Source__c`     | Picklist       | -      | No       | Where the case card number is computed from: the Headline sources plus Production deploys and GlassOps deploys. |

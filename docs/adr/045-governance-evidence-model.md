@@ -11,7 +11,7 @@ It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the even
 
 - **A permit id alone is thin.** [ADR-044](044-glassops-makes-the-production-deploy.md) made GlassOps the gate for every production deploy with a metadata change. The diagram files and the manual full and destructive modes skip the gate and wait for the same approval. The deploy event carries the PERMIT id. A visitor who wants to check one deploy needs more: who approved it, and which rules the gate ran.
 - **The run log is the wrong place to keep it.** A GitHub run log shows that steps ran, and it ages out. The evidence should live with the deploy record in the org, where the site already reads its pipeline results.
-- **Retention is short.** The event handler keeps only the newest 60 `Pipeline_Run__c` rows per workflow to protect the Developer Edition's data storage. A count taken from the rows would fall as old rows were pruned.
+- **Retention is short.** The event handler keeps only the newest 60 `Pipeline_Run__c` rows per workflow to protect the Developer Edition's data storage. A count taken from the rows would fall as old rows were pruned. Since December 5, 2026 governed deploy rows, the deploy rows with a permit id, are kept apart up to the newest 200, so the evidence behind a governed deploy outlasts the everyday trim.
 - **A control is shown by what it blocks.** A page that lists only passing deploys proves little. The gate saying no is the evidence, and it needs a safe way to be produced and shown.
 - **No certification.** I hold no audit report and no framework mapping, and the page must not suggest one.
 
