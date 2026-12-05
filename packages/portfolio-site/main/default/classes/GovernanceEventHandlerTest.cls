@@ -1256,4 +1256,57 @@ private class GovernanceEventHandlerTest {
     Assert.isFalse(stored('deploy:g50'), 'The 201st newest governed row goes');
     Assert.isTrue(stored('deploy:g51'), 'The 200th newest governed row stays');
   }
+
+  // Events in one batch for the same run key: the last one wins, as toRuns keeps it.
+  @isTest
+  static void shouldCountOneDeployAndOneGovernedWhenAFailureThenAGovernedSuccessShareABatch() {
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        permitEvent('Failure', '950', 'P-950'),
+        permitEvent('Success', '950', 'P-950')
+      }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(1, runs().size(), 'One row for the run');
+    Assert.areEqual('Success', runs()[0].Status__c, 'The last event wins');
+    Assert.areEqual('P-950', runs()[0].Permit_Id__c, 'The permit is kept');
+    Assert.areEqual(1, deployTotal(), 'One deploy run');
+    Assert.areEqual(1, governedTotal(), 'One governed deploy');
+  }
+
+  @isTest
+  static void shouldCountOneDeployAndNoGovernedWhenAGovernedSuccessThenAFailureShareABatch() {
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        permitEvent('Success', '951', 'P-951'),
+        permitEvent('Failure', '951', 'P-951')
+      }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(1, runs().size(), 'One row for the run');
+    Assert.areEqual('Failure', runs()[0].Status__c, 'The last event wins');
+    Assert.isNull(runs()[0].Permit_Id__c, 'A failed run keeps no permit');
+    Assert.areEqual(1, deployTotal(), 'One deploy run');
+    Assert.areEqual(0, governedTotal(), 'No governed deploy');
+  }
+
+  @isTest
+  static void shouldCountOneDeployAndOneGovernedWhenTheSameEventArrivesTwiceInABatch() {
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        permitEvent('Success', '952', 'P-952'),
+        permitEvent('Success', '952', 'P-952')
+      }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(1, runs().size(), 'One row for the run');
+    Assert.areEqual(1, deployTotal(), 'One deploy run');
+    Assert.areEqual(1, governedTotal(), 'One governed deploy');
+  }
 }
