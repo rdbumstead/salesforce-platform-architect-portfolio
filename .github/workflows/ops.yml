@@ -20,8 +20,8 @@ on:
         type: choice
         options: [Portfolio]
   schedule:
-    # 15:00 UTC on the 5th of each month.
-    - cron: "0 15 5 * *"
+    # 15:17 UTC on the 6th of each month, off the top of the hour, when GitHub drops the most scheduled runs.
+    - cron: "17 15 6 * *"
 
 # The GitHub token only reads the repository and this run's environment approval.
 permissions:
