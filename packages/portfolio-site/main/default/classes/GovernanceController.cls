@@ -39,11 +39,18 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
   public static final Integer HEARTBEAT_HOURS = 26;
   public static final Integer CACHE_MINUTES = 30;
 
+  @TestVisible
   private static final List<String> WORKFLOWS = new List<String>{
     GovernanceEventHandler.WORKFLOW_DEPLOY,
     GovernanceEventHandler.WORKFLOW_HEARTBEAT,
     GovernanceEventHandler.WORKFLOW_SITE
   };
+  // Every row retention can keep for the checklist's workflows: 60 of each, plus the 200
+  // governed deploy rows kept apart from the deploy trim. Reading them all means the newest
+  // row of each workflow is always in the read, however many deploy rows are newer.
+  public static final Integer RUNS_LIMIT =
+    GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS +
+    GovernanceEventHandler.KEEP_PER_WORKFLOW * WORKFLOWS.size();
 
   @TestVisible
   private static Datetime nowOverride;
@@ -299,8 +306,9 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
 
   /**
    * @description The runs read as code: the deploy, heartbeat and site build runs, newest first, in
-   *              system mode. Query_Definition.GovernanceController_PipelineRuns ships equal
-   *              to it.
+   *              system mode, up to every row retention can keep for them (RUNS_LIMIT), so the
+   *              newest row of each workflow is always read.
+   *              Query_Definition.GovernanceController_PipelineRuns ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
   @TestVisible
@@ -311,7 +319,7 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
       )
       .filter('Workflow__c IN :workflows')
       .orderBy('Completed_At__c DESC NULLS LAST, CreatedDate DESC, Id DESC')
-      .rowLimit(200)
+      .rowLimit(RUNS_LIMIT)
       .mode(QueryDefinitions.Mode.SYSTEM_MODE)
       .binds(runBinds());
   }

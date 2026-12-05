@@ -597,4 +597,65 @@ private class GovernanceControllerTest {
     Assert.areEqual(1, evidence.governedTotal, 'The guest sees the total');
     Assert.areEqual(2, evidence.runs.size(), 'The guest sees both runs');
   }
+
+  @isTest
+  static void shouldReadEveryRowRetentionCanKeepForTheChecklistWorkflows() {
+    Integer retained =
+      GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS +
+      GovernanceEventHandler.KEEP_PER_WORKFLOW *
+      GovernanceController.WORKFLOWS.size();
+    Query_Definition__mdt record = Query_Definition__mdt.getInstance(
+      'GovernanceController_PipelineRuns'
+    );
+
+    Assert.isTrue(
+      GovernanceController.runsDefault().rowLimitValue >= retained,
+      'The code default reads every retained row'
+    );
+    Assert.isNotNull(record, 'The record ships');
+    Assert.isTrue(
+      record.Row_Limit__c >= retained,
+      'The record reads every retained row'
+    );
+  }
+
+  @isTest
+  static void shouldKeepEveryWorkflowWhenMoreThanTwoHundredDeployRowsAreNewer() {
+    List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>{
+      run('heartbeat', 'Success', 'h1', NOW.addHours(-30)),
+      run('site', 'Success', 's1', NOW.addHours(-30))
+    };
+    // 200 governed and 59 other deploy rows, every one newer than the heartbeat and the build.
+    for (Integer i = 0; i < 259; i++) {
+      Pipeline_Run__c deploy = run(
+        'deploy',
+        'Success',
+        'd' + i,
+        NOW.addMinutes(-i)
+      );
+      deploy.Permit_Id__c = i < GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS
+        ? 'P-' + i
+        : null;
+      rows.add(deploy);
+    }
+    insert rows;
+
+    Map<String, GovernanceController.ChecklistItem> items = load();
+
+    Assert.areEqual(
+      'd0',
+      items.get(GovernanceController.ITEM_DEPLOY).run.runId,
+      'The newest deploy'
+    );
+    Assert.areEqual(
+      'h1',
+      items.get(GovernanceController.ITEM_HEARTBEAT).run?.runId,
+      'The heartbeat is still read'
+    );
+    Assert.areEqual(
+      's1',
+      items.get(GovernanceController.ITEM_SITE).run?.runId,
+      'The site build is still read'
+    );
+  }
 }
