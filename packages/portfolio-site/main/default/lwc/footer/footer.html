@@ -5,14 +5,13 @@
         >&copy; {currentYear} Ryan Bumstead. {builtOn}</span
       >
 
-      <div class="metrics-head">
-        <p class="metrics-caption" data-id="metrics-caption">{captionText}</p>
-        <template lwc:if={recordedLabel}>
+      <template lwc:if={recordedLabel}>
+        <div class="metrics-head" data-id="metrics-head">
           <p class="metrics-caption" data-id="recorded-label">
             {recordedLabel}
           </p>
-        </template>
-      </div>
+        </div>
+      </template>
       <div class="metrics" data-id="metrics" onkeydown={handleKeydown}>
         <div class={chipsClass} data-id="chips">
           <c-view-source source-key="footer"></c-view-source>
