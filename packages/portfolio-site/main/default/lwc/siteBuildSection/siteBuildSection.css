@@ -67,29 +67,10 @@
   }
 }
 
-/* Three then two from 980px, on six tracks so the second row fills the width. Five across from 1280px. */
+/* Three across from 980px, so the six cards sit as two full rows of three. */
 @media (min-width: 980px) {
   .cards {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-
-  .card {
-    grid-column: span 2;
-  }
-
-  .card:nth-child(n + 4) {
-    grid-column: span 3;
-  }
-}
-
-@media (min-width: 80em) {
-  .cards {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-
-  .card,
-  .card:nth-child(n + 4) {
-    grid-column: span 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
