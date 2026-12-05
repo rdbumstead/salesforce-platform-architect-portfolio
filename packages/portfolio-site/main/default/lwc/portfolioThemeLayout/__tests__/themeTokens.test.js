@@ -61,7 +61,7 @@ const HOUSE = {
   "--pf-font-lead": "18px",
   "--pf-line-lead": "1.65",
   "--pf-font-caption": "14px",
-  "--pf-font-meta": "12px",
+  "--pf-font-meta": "13px",
   "--pf-control-height": "44px"
 };
 

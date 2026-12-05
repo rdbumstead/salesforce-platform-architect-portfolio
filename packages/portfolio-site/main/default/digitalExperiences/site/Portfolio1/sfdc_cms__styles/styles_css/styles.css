@@ -151,7 +151,7 @@
   /* A caption, hint or note under a figure or a control. */
   --pf-font-caption: 14px;
   /* Small print: a date, a count, the text inside a pill. */
-  --pf-font-meta: 12px;
+  --pf-font-meta: 13px;
 
   /* The touch target every control meets, in both directions (c/nativeControls). */
   --pf-control-height: 44px;

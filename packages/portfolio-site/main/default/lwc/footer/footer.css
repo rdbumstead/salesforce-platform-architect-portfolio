@@ -151,6 +151,18 @@
   }
 }
 
+/* On a phone the chips and the two source buttons take a 40 px tap height. The row wraps to
+   more lines, and its gaps stay as they are. */
+@media (max-width: 767.98px) {
+  .chips {
+    --tool-height: 40px;
+  }
+
+  .chip {
+    min-height: 40px;
+  }
+}
+
 .chip-chevron {
   flex: 0 0 auto;
   width: 6px;

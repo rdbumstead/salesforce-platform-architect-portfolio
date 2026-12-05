@@ -745,7 +745,7 @@ The style audits of 2026-11-15 found the same role drawn several ways: five pres
 | `--pf-font-body`, `--pf-line-body`                        | 16px, 1.6      | Running text                                                                                                         |
 | `--pf-font-lead`, `--pf-line-lead`                        | 18px, 1.65     | The sentences under a page title                                                                                     |
 | `--pf-font-caption`                                       | 14px           | A caption, hint or note                                                                                              |
-| `--pf-font-meta`                                          | 12px           | Small print, such as a date, a count or the text in a pill                                                           |
+| `--pf-font-meta`                                          | 13px           | Small print, such as a date, a count or the text in a pill                                                           |
 | `--pf-control-height`                                     | 44px           | The touch target every control meets both ways                                                                       |
 | `--pf-radius-pill`                                        | 999px          | The round ends of a pill. Buttons, toggles and fields stay at `--pf-radius-sm` (8px), panels at `--pf-radius` (12px) |
 

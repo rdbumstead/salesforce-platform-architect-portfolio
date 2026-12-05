@@ -28,7 +28,8 @@ import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import CERTIFICATION_BADGES from "@salesforce/resourceUrl/Certification_Badges";
 
 const HTTP_URL = /^https?:\/\//i;
-const DOT = " \u00B7\u00A0";
+// No break before the dot or after it, so the year never starts a line on its own.
+const DOT = "\u00A0\u00B7\u00A0";
 
 function clean(value) {
   return typeof value === "string" ? value.trim() : "";
