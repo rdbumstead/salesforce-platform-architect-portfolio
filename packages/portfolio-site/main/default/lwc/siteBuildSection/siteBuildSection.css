@@ -56,7 +56,7 @@
   gap: var(--pf-space-4);
 }
 
-/* Two columns from 640px, and the odd fifth card takes the whole second row so no slot is empty. */
+/* Two columns from 640px. A last card left alone on its row takes the whole row, so no slot is empty. */
 @media (min-width: 40em) and (max-width: 979px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

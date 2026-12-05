@@ -111,7 +111,7 @@
   font-size: 17px;
 }
 
-/* The tour is the hero's one primary button, on its own row above the architecture buttons. */
+/* The tour is the hero's one primary button, on its own row above the architecture button. */
 .tour-link {
   align-self: flex-start;
 }
