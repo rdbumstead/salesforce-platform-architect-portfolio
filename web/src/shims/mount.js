@@ -52,12 +52,26 @@ function reveal(root, stage) {
  * A block that renders nothing, such as a gallery with no assets, would still leave the 24 px
  * spacer under it. I watch each spaced block and mark it while it is 0 px tall, and the layout
  * CSS drops the spacer for a marked one. It follows the block if its content arrives later.
+ * I change the mark in the next frame, and only when it changes, because a layout change made
+ * inside the observer's own callback makes WebKit report a ResizeObserver loop as a page error.
  */
+let emptyWatch = null;
+
+function markEmpty(entries) {
+  requestAnimationFrame(() => {
+    for (const { target } of entries) {
+      const empty = target.offsetHeight === 0;
+      if (target.hasAttribute("data-empty") !== empty) {
+        target.toggleAttribute("data-empty", empty);
+      }
+    }
+  });
+}
+
 function dropSpacerWhenEmpty(element) {
   if (typeof ResizeObserver === "undefined") return;
-  new ResizeObserver(() => {
-    element.toggleAttribute("data-empty", element.offsetHeight === 0);
-  }).observe(element);
+  if (!emptyWatch) emptyWatch = new ResizeObserver(markEmpty);
+  emptyWatch.observe(element);
 }
 
 function placed(entry) {
