@@ -965,7 +965,7 @@ describe("c-governance-evidence", () => {
         "Check a permit yourself"
       );
       expect(text(block.querySelector('[data-id="check-files"]'))).toBe(
-        "Since this site moved to GlassOps v1.5.0 on December 5, 2026, every governed deploy puts two files on my public evidence release, on GitHub, opens in a new tab. <run>-permit.payload.json holds the exact bytes the gate signed, and <run>-permit.sigstore.json is the Sigstore bundle with the signature. Here <run> is the run id at the end of the deploy's run link, followed by the attempt number from a second attempt on. Download both and run this with cosign:"
+        "Since this site moved to GlassOps v1.5.0 on December 5, 2026, every governed deploy puts two files on my public evidence release, on GitHub, opens in a new tab. <run>-permit.payload.json holds the exact bytes the gate signed, and <run>-permit.sigstore.json is the Sigstore bundle with the signature. Here <run> is the deploy's run id, the number after /runs/ in its run link, followed by a hyphen and the attempt number from a second attempt on. Download both and run this with cosign:"
       );
       expect(block.querySelector('[data-id="check-command"]').textContent).toBe(
         PERMIT_CHECK_COMMAND
