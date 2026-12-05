@@ -62,13 +62,14 @@ private class JiraServiceTest {
   }
 
   @IsTest
-  static void shouldAskForOneHundredIssuesWhenSearching() {
-    Assert.areEqual(100, JiraService.MAX_RESULTS, 'The roadmap cap');
+  static void shouldAskForOnePageOfOneHundredWhenTheCapIsThreeHundred() {
+    Assert.areEqual(300, JiraService.MAX_RESULTS, 'The roadmap cap');
+    Assert.areEqual(100, JiraService.PAGE_SIZE, 'The page asked for');
     PagedMock mock = new PagedMock(new List<String>{ page(1, 3, null) });
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    JiraService.fetchRoadmap('SPAP');
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
     Test.stopTest();
 
     Map<String, Object> sent = (Map<String, Object>) JSON.deserializeUntyped(
@@ -76,6 +77,53 @@ private class JiraServiceTest {
     );
     Assert.areEqual(100, sent.get('maxResults'), 'maxResults');
     Assert.isFalse(sent.containsKey('nextPageToken'), 'No token on page 1');
+    Assert.areEqual(3, read.items.size(), 'Every issue Jira sent');
+    Assert.isFalse(read.moreAvailable, 'No token, nothing more');
+  }
+
+  @IsTest
+  static void shouldReachTheCapWhenJiraSendsFiftyAPage() {
+    List<String> bodies = new List<String>();
+    for (Integer p = 0; p < 7; p++) {
+      bodies.add(page(p * 50 + 1, 50, 'tok-' + (p + 2)));
+    }
+    PagedMock mock = new PagedMock(bodies);
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    Test.startTest();
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
+    Test.stopTest();
+
+    Assert.areEqual(300, read.items.size(), 'Six pages of fifty reach the cap');
+    Assert.areEqual(6, mock.requests.size(), 'No request past the cap');
+    Assert.areEqual('SPAP-1', read.items[0].key, 'Newest first, as Jira sent');
+    Assert.areEqual('SPAP-300', read.items[299].key, 'Order kept');
+    Assert.isTrue(read.moreAvailable, 'Jira sent a token for more');
+  }
+
+  @IsTest
+  static void shouldAskOnlyForWhatIsLeftWhenThePagesAreShort() {
+    PagedMock mock = new PagedMock(
+      new List<String>{
+        page(1, 90, 'tok-2'),
+        page(91, 90, 'tok-3'),
+        page(181, 90, 'tok-4'),
+        page(271, 30, null)
+      }
+    );
+    Test.setMock(HttpCalloutMock.class, mock);
+
+    Test.startTest();
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
+    Test.stopTest();
+
+    Assert.areEqual(300, read.items.size(), 'Four pages joined');
+    Assert.areEqual(4, mock.requests.size(), 'Four requests');
+    Map<String, Object> last = (Map<String, Object>) JSON.deserializeUntyped(
+      mock.requests[3]
+    );
+    Assert.areEqual(30, last.get('maxResults'), 'Only the thirty left');
+    Assert.isFalse(read.moreAvailable, 'The last page carried no token');
   }
 
   @IsTest
@@ -113,24 +161,28 @@ private class JiraServiceTest {
       mock.requests[1]
     );
     Assert.areEqual('tok-2', second.get('nextPageToken'), 'Token sent back');
-    Assert.areEqual(40, second.get('maxResults'), 'Only what is left');
+    Assert.areEqual(100, second.get('maxResults'), 'A full page again');
   }
 
   @IsTest
   static void shouldStopAtTheCapWhenMoreIssuesExist() {
     PagedMock mock = new PagedMock(
-      new List<String>{ page(1, 100, 'tok-2'), page(101, 100, 'tok-3') }
+      new List<String>{
+        page(1, 100, 'tok-2'),
+        page(101, 100, 'tok-3'),
+        page(201, 100, 'tok-4'),
+        page(301, 100, 'tok-5')
+      }
     );
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    List<DeliveryController.RoadmapItem> items = JiraService.fetchRoadmap(
-      'SPAP'
-    );
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
     Test.stopTest();
 
-    Assert.areEqual(100, items.size(), 'Never more than the cap');
-    Assert.areEqual(1, mock.requests.size(), 'No request past the cap');
+    Assert.areEqual(300, read.items.size(), 'Never more than the cap');
+    Assert.areEqual(3, mock.requests.size(), 'No request past the cap');
+    Assert.isTrue(read.moreAvailable, 'Jira had more than the read took');
   }
 
   @IsTest
@@ -139,7 +191,7 @@ private class JiraServiceTest {
     Test.setMock(HttpCalloutMock.class, mock);
 
     Test.startTest();
-    JiraService.fetchRoadmap('SPAP');
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
     Test.stopTest();
 
     Assert.areEqual(
@@ -147,6 +199,7 @@ private class JiraServiceTest {
       mock.requests.size(),
       'The page limit holds'
     );
+    Assert.isTrue(read.moreAvailable, 'Stopped with a token still to follow');
   }
 
   @IsTest
@@ -296,19 +349,19 @@ private class JiraServiceTest {
   static void shouldTrimAPageThatHoldsMoreThanTheCap() {
     Test.setMock(
       HttpCalloutMock.class,
-      new PagedMock(new List<String>{ page(1, 150, null) })
+      new PagedMock(new List<String>{ page(1, 350, null) })
     );
 
     Test.startTest();
-    List<DeliveryController.RoadmapItem> items = JiraService.fetchRoadmap(
-      'SPAP'
-    );
+    JiraService.RoadmapRead read = JiraService.readRoadmap('SPAP');
     Test.stopTest();
 
     Assert.areEqual(
       JiraService.MAX_RESULTS,
-      items.size(),
+      read.items.size(),
       'A page over the cap is cut to the cap'
     );
+    Assert.areEqual('SPAP-300', read.items[299].key, 'The newest kept');
+    Assert.isTrue(read.moreAvailable, 'The cut issues count as more');
   }
 }
