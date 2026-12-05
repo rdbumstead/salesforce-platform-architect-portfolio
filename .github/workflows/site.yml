@@ -11,7 +11,11 @@ name: Static Site (Cloudflare Pages)
 # Deploy to Production calls this after its deploy and smoke jobs, so the export runs against
 # the Apex it just deployed. A push to main that changes only web/ or this file runs it
 # directly. Component, resource and docs changes reach it through Deploy to Production, so a
-# change is never built twice or before its Apex is live. It also runs every 6 hours, on every
+# change is never built twice or before its Apex is live. A push that changes web/ and
+# packages/ together matches both filters, so the order job checks the push: when it touches
+# packages/ the direct build stands aside and Deploy to Production builds after its deploy.
+# Without that, a push that adds an export call failed here, because the export read
+# production before the deploy had added the call (log 1659). It also runs every 6 hours, on every
 # pull request that touches the site, and by hand.
 #
 # On main the deploy goes to the Pages production branch. Before cutover that is only the
@@ -23,6 +27,12 @@ name: Static Site (Cloudflare Pages)
 
 on:
   workflow_call:
+    inputs:
+      after_deploy:
+        description: "True when Deploy to Production calls this after its deploy. The order job then always builds."
+        type: boolean
+        required: false
+        default: true
   push:
     branches: [main]
     paths:
@@ -53,8 +63,50 @@ env:
   PAGES_PROJECT: ryanbumstead
 
 jobs:
+  # Decides whether this run builds. Only a direct push to main can stand aside: when the push
+  # changes anything under packages/, Deploy to Production runs for the same push and builds
+  # the site after its deploy, so building here first would read production before the new
+  # Apex is live. A call from Deploy to Production, a pull request, the schedule and a run by
+  # hand always build. When the push range cannot be read, it builds, as before this job.
+  order:
+    name: Build now or after the deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      defer: ${{ steps.check.outputs.defer }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'push' && inputs.after_deploy != true
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the push for package changes
+        id: check
+        env:
+          EVENT: ${{ github.event_name }}
+          AFTER_DEPLOY: ${{ inputs.after_deploy == true }}
+          BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          defer=false
+          if [ "$EVENT" = "push" ] && [ "$AFTER_DEPLOY" != "true" ]; then
+            if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+              changed=$(git diff --name-only "$BEFORE" "$HEAD_SHA" -- packages/ | head -n 1)
+              if [ -n "$changed" ]; then
+                defer=true
+                echo "::notice title=Site build deferred::This push changes packages/ (first: $changed). Deploy to Production builds the site after its deploy."
+              fi
+            else
+              echo "::notice title=Site build::Could not read the push range, so the site builds now."
+            fi
+          fi
+          echo "defer=$defer" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build and deploy
+    needs: [order]
+    if: needs.order.outputs.defer != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
