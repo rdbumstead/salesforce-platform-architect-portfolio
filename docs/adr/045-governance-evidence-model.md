@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** In progress (SPAP-99). The fields and read are in [GovernanceController.cls](../../packages/portfolio-site/main/default/classes/GovernanceController.cls), the drills are in [drill.yml](../../.github/workflows/drill.yml) and the page is the `/governance` route. None of it is deployed to production yet.
+- **Build:** [Live](../../packages/portfolio-site/main/default/classes/GovernanceController.cls) since 2026-11-22. The fields and read are in [GovernanceController.cls](../../packages/portfolio-site/main/default/classes/GovernanceController.cls), the drills are in [drill.yml](../../.github/workflows/drill.yml) and the page is the `/governance` route. What shipped and when is under [What shipped](#what-shipped).
 
 It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the event model in [ADR-019](019-executable-governance-platform-events-for-documentation-logic.md).
 
@@ -47,6 +47,18 @@ It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the even
 - **Drill rows are pruned like any other.** They sit in the retention of their own workflow, and the page lists those still held.
 - **The static site shows the list as of its last build,** and the page says so.
 - **A GlassOps change can change the checks.** The rule names on the page are whatever the pinned release writes in the PERMIT.
+
+## What shipped
+
+Each pull request below is merged to `main`, and each date is its merge in UTC.
+
+- **PR 221, 2026-11-22.** The Governance pillar: the approver and gate check fields, the read, the `/governance` page and the drill workflow. Its Deploy to Production run, 44971680225, deployed it through GlassOps. The live smoke after it failed. The next run, 44983332293 for PR 223, passed every job the same day.
+- **PR 222, 2026-11-22.** Each drill keeps its signed deny as evidence. The three drills, `failing-test`, `low-coverage` and `no-approval`, ran on 2026-11-22 UTC after it merged (runs 44977656725, 44978612499 and 44976681695), and each passed, which a drill does only on the right deny (point 5).
+- **PR 234, 2026-12-02.** Each governed deploy and each drill copies its files to the public `governance-evidence` release, and each row on `/governance` links them (point 9).
+- **PR 236, 2026-12-03.** The tests and coverage on each deploy row come from the public validate file (point 10).
+- **PR 240, 2026-12-04.** The Salesforce site publish runs as a governed GlassOps operation (`ops.yml`). A publish is not a deploy, so it adds no row and does not change the total.
+- **PR 252, 2026-12-05.** The gate signs the production PERMIT with Sigstore in place of HMAC (point 9).
+- **PR 255, 2026-12-05.** Every GlassOps workflow moves to `v1.5.0`, and each governed deploy now also publishes `<run>-permit.payload.json` and `<run>-permit.sigstore.json`, the signed payload and its bundle, with `<run>-index.json`, where `<run>` is the run id with the attempt added from the second attempt on. That closes the gap point 9 names: a visitor can now check a Sigstore PERMIT with `cosign verify-blob`, as [Maintenance Guide §3.13](../guides/05-Maintenance-Guide.md#313-operating-the-glassops-production-deploy) sets out. Its Deploy to Production run, 47530986233, was the first to publish them. Runs from before `v1.5.0` have no payload or bundle file.
 
 ## Related
 
