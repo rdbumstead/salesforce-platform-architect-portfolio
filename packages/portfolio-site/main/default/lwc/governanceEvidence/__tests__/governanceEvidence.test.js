@@ -849,7 +849,7 @@ describe("c-governance-evidence", () => {
         )
       ).toEqual(["change", "scratch", "gate", "stopped"]);
       expect(text(row.querySelector('[data-id="stopped"]'))).toBe(
-        "Did not run. The gate denied the change."
+        "None. A drill never deploys, and a deny gives no permit to deploy with."
       );
       expect(row.querySelector('[data-step="stopped"] a')).toBeNull();
     });
