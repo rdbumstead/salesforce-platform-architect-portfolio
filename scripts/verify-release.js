@@ -1030,6 +1030,24 @@ async function verify(options, reader, now = () => Date.now()) {
             continue;
           }
           const sjobs = await jobsOf(reader, repo, run);
+          // A push that changes packages/ leaves the build to Deploy to Production (the order
+          // job in site.yml). That run published nothing by design, so it gives no verdict,
+          // and the deploy run's own site jobs must carry the line.
+          const order = sjobs.find((j) =>
+            /Build now or after the deploy$/.test(j.name)
+          );
+          const build = sjobs.find((j) => /Build and deploy$/.test(j.name));
+          if (
+            order &&
+            order.conclusion === "success" &&
+            build &&
+            build.conclusion === "skipped"
+          ) {
+            evidence.push(
+              `site run ${run.id} attempt ${run.run_attempt} left the build to the deploy run`
+            );
+            continue;
+          }
           const r = published(
             sjobs,
             `site run ${run.id} attempt ${run.run_attempt}`

@@ -317,6 +317,82 @@ test("near miss: an org deploy whose site did not publish never passes", async (
   );
 });
 
+/** Adds a direct push run of site.yml that left its build to the deploy run (the order job). */
+function addDeferredSiteRun(fixture, runId) {
+  const runsKey = keyOf(fixture, "runs?head_sha");
+  const list = fixture.calls[runsKey].value.workflow_runs;
+  list.push({
+    id: runId,
+    name: "Static Site (Cloudflare Pages)",
+    path: ".github/workflows/site.yml",
+    event: "push",
+    status: "completed",
+    conclusion: "success",
+    head_sha: list[0].head_sha,
+    run_attempt: 1,
+    created_at: list[0].created_at
+  });
+  fixture.calls[
+    `gh:repos/rdbumstead/salesforce-platform-architect-portfolio/actions/runs/${runId}/attempts/1/jobs?per_page=100`
+  ] = {
+    value: {
+      jobs: [
+        {
+          name: "Build now or after the deploy",
+          status: "completed",
+          conclusion: "success",
+          steps: []
+        },
+        {
+          name: "Build and deploy",
+          status: "completed",
+          conclusion: "skipped",
+          steps: []
+        },
+        {
+          name: "Smoke the deployed site",
+          status: "completed",
+          conclusion: "skipped",
+          steps: []
+        },
+        {
+          name: "Publish the site event",
+          status: "completed",
+          conclusion: "success",
+          steps: []
+        }
+      ]
+    }
+  };
+}
+
+test("a direct site run that left its build to the deploy gives no verdict, and the deploy's site jobs carry the line", async () => {
+  const f = load(FILES.clean);
+  addDeferredSiteRun(f, 990000000001);
+  const result = await run(f, RUN_CLEAN);
+  const site = by(result, "site.build");
+  assert.strictEqual(site.status, "pass", site.evidence);
+  assert.match(
+    site.evidence,
+    /site run 990000000001 attempt 1 left the build to the deploy run/
+  );
+  assert.doesNotMatch(site.evidence, /site run 990000000001 attempt 1: build/);
+  assert.strictEqual(by(result, "runs").status, "pass");
+  assert.strictEqual(result.verdict, "pass");
+});
+
+test("near miss: a deferred site run never passes when the deploy run published nothing", async () => {
+  const f = load(FILES.clean);
+  addDeferredSiteRun(f, 990000000002);
+  const jobsKey = keyOf(f, "/jobs?", "44983332293", "attempts/1");
+  f.calls[jobsKey].value.jobs = f.calls[jobsKey].value.jobs.filter(
+    (x) => !/^site \//.test(x.name)
+  );
+  const site = by(await run(f, RUN_CLEAN), "site.build");
+  assert.strictEqual(site.status, "fail", site.evidence);
+  assert.match(site.evidence, /left the build to the deploy run/);
+});
+
 test("near miss: a missing approver never passes", async () => {
   const f = load(FILES.clean);
   editRow(f, (row) => {
