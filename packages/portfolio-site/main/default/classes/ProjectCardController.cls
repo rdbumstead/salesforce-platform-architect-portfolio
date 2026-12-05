@@ -20,9 +20,10 @@
  *                      resources, the AI providers the fallback chain has switched on (the
  *                      local template is the fallback, not a provider, so it is never counted),
  *                      the passed test count of the newest successful Pipeline_Run__c with a
- *                      test count, or the successful runs among the retained deploy runs (the
- *                      Pipeline_Run__c rows of the deploy workflow). That source
- *                      also fills {total}, all retained deploy runs, and {recovery}, a clause
+ *                      test count, or the successful runs among the newest 60 deploy runs (the
+ *                      Pipeline_Run__c rows of the deploy workflow, newest by time, whatever
+ *                      they carry). That source also fills {total}, the runs in that window,
+ *                      and {recovery}, a clause
  *                      on how fast failures were fixed, empty when there are none or the
  *                      latest is not fixed yet. GlassOps deploys is the running total of
  *                      production deploys that went through GlassOps, summed from the
@@ -545,16 +546,18 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   }
 
   /**
-   * @description Reads the retained deploy runs, the Pipeline_Run__c rows whose Workflow__c is
-   *              deploy (the workflow that deploys to production, the rows
-   *              PortfolioStatsController uses as the floor of deploys recorded). n is the successful
-   *              runs, total is every retained run, and recovery is the clause that tells how
-   *              fast the failures were fixed.
+   * @description Reads one window of deploy runs: the newest KEEP_PER_WORKFLOW
+   *              Pipeline_Run__c rows whose Workflow__c is deploy, by time, governed or not.
+   *              Governed rows are kept longer than the others, so reading every retained row
+   *              would mix two periods. n is the successful runs in the window, total is the
+   *              runs in it, and recovery is the clause that tells how fast the failures were
+   *              fixed.
    * @return Computed The counts, never null.
    */
   private static Computed productionDeploys() {
-    List<Pipeline_Run__c> runs = new ProjectCardSelector()
-      .selectProductionDeploys();
+    List<Pipeline_Run__c> runs = oldestFirst(
+      new ProjectCardSelector().selectProductionDeploys()
+    );
     Computed computed = new Computed();
     computed.total = runs.size();
     computed.n = 0;
@@ -578,6 +581,25 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
       ? recoveryClause(failureCount(runs), slowest)
       : '';
     return computed;
+  }
+
+  // The window arrives newest first. The rate walks it oldest first, with runs that have no
+  // completion time last, as the read ordered them before it became a window.
+  private static List<Pipeline_Run__c> oldestFirst(
+    List<Pipeline_Run__c> newestFirst
+  ) {
+    List<Pipeline_Run__c> timed = new List<Pipeline_Run__c>();
+    List<Pipeline_Run__c> untimed = new List<Pipeline_Run__c>();
+    for (Integer i = newestFirst.size() - 1; i >= 0; i--) {
+      Pipeline_Run__c run = newestFirst[i];
+      if (run.Completed_At__c == null) {
+        untimed.add(run);
+      } else {
+        timed.add(run);
+      }
+    }
+    timed.addAll(untimed);
+    return timed;
   }
 
   private static Integer failureCount(List<Pipeline_Run__c> runs) {
@@ -798,9 +820,10 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   }
 
   /**
-   * @description The retained deploy runs as code: status and times, oldest first, system
-   *              mode. It is PortfolioStatsController's deploy runs read with the fields the
-   *              success rate needs. Query_Definition.ProjectCardController_ProductionDeploys
+   * @description The newest KEEP_PER_WORKFLOW deploy runs as code: status and times, newest
+   *              first in the order retention trims by, system mode. Every row in it is still
+   *              retained, because a row among the newest 60 deploy rows is among the newest of
+   *              its own retention group too. Query_Definition.ProjectCardController_ProductionDeploys
    *              ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
@@ -811,7 +834,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         'Status__c, Completed_At__c, CreatedDate'
       )
       .filter('Workflow__c = :workflow')
-      .orderBy('Completed_At__c ASC NULLS LAST, CreatedDate ASC, Id ASC')
+      .orderBy('Completed_At__c DESC NULLS LAST, CreatedDate DESC, Id DESC')
+      .rowLimit(GovernanceEventHandler.KEEP_PER_WORKFLOW)
       .mode(QueryDefinitions.Mode.SYSTEM_MODE)
       .binds(deployBinds());
   }
