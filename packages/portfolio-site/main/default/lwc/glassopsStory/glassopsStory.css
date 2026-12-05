@@ -132,13 +132,10 @@
   background-color: var(--pf-surface);
 }
 
-/* The gate is marked by an accent bar along its top and its label, not by a full accent border
-   and fill, which read as a selected card. Nothing in the chain is interactive. The padding
-   drops by the extra 3 px of the bar, so its text lines up with the steps beside it. */
+/* I mark the gate only with its accent label and the outlined permit pill. Its card keeps the
+   same border and fill as the steps beside it, so nothing reads as selected. */
 .step-gate {
   flex-grow: 1.3;
-  border-top: 4px solid var(--pf-accent);
-  padding-top: calc(var(--pf-space-3) - 3px);
 }
 
 .step-number {

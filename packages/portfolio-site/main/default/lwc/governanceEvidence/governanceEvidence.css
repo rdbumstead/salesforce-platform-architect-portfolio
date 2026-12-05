@@ -139,13 +139,6 @@
   background-color: var(--pf-surface);
 }
 
-/* The same mark as the GlassOps chain: an accent bar along the top and the label, with no accent
-   fill or full border, so the card does not look selected. */
-.step-gate {
-  border-top: 4px solid var(--pf-accent);
-  padding-top: calc(var(--pf-space-3) - 3px);
-}
-
 .step-stopped {
   border-style: dashed;
 }
