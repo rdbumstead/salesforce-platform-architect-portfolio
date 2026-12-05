@@ -44,20 +44,26 @@
 
 .stat {
   min-width: 0;
-  padding: var(--pf-space-3);
+  padding: var(--pf-space-4);
   border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius-sm);
+  border-radius: var(--pf-radius);
 }
 
 .value {
   display: grid;
   margin: 0;
   font-family: var(--pf-font-mono);
-  font-size: 1.75rem;
+  font-size: 36px;
   font-weight: 600;
   line-height: 1.2;
   color: var(--pf-text);
   font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767.98px) {
+  .value {
+    font-size: 30px;
+  }
 }
 
 /* The real number and the counting copy share one grid cell, so nothing shifts. */

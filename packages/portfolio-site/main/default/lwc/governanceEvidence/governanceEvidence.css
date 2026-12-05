@@ -9,11 +9,15 @@
  * c/sectionHeading and the Outcome label from c/storyLabel above it. Each run is a bordered card
  * with its facts in a definition list. An outcome is a c/pill with a word in it, so it never
  * rests on colour alone. Long ids and hashes break anywhere, so a card never grows wider than a
- * phone. The shared SLDS reset removes list markers and margins, so they are set here. A link is
- * at least 24 px tall.
+ * phone. The shared SLDS reset removes list markers and margins, so they are set here. Under
+ * 768 px an evidence link is at least 40 px tall, with 8 px between stacked links. Wider, it is at
+ * least 24 px tall.
  */
 :host {
   display: block;
+  /* I define the gate tint here as well as in glassopsStory, because a custom property set on one
+     component's host does not reach another component's shadow tree. */
+  --story-tint: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-surface));
 }
 
 .evidence {
@@ -21,7 +25,6 @@
   font-family: var(--pf-font-sans);
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
-  margin-bottom: var(--pf-space-4);
 }
 
 .evidence-heading {
@@ -33,7 +36,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--pf-space-4);
-  margin: 0 0 var(--pf-space-3);
+  margin: 0 0 var(--pf-space-4);
 }
 
 .stat {
@@ -172,7 +175,7 @@
 .step-record {
   max-width: 100%;
   padding: 2px var(--pf-space-2);
-  border-radius: var(--pf-radius-pill);
+  border-radius: var(--pf-radius-sm);
   background-color: var(--pf-chip);
   color: var(--pf-chip-text);
   font-size: 12px;
@@ -206,7 +209,7 @@
   display: flex;
   flex-direction: column;
   margin: auto 0 0;
-  padding: 0;
+  padding: var(--pf-space-1) 0 0;
   list-style: none;
   max-width: 100%;
 }
@@ -218,18 +221,21 @@
   color: var(--pf-muted);
 }
 
+/* The muted grey is 4.39:1 on the gate tint, just under 4.5, so I use the body colour for the
+   labels in the gate step. */
+.step-gate .step-fact-label,
+.step-gate .step-missing {
+  color: var(--pf-body);
+}
+
 .runs-drills {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--pf-space-4);
 }
 
 .runs-drills .run {
   margin: 0;
-}
-
-.runs-drills .steps {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .checks {
@@ -363,9 +369,22 @@
     padding: var(--pf-space-3);
   }
 
-  .steps,
-  .runs-drills .steps {
+  .steps {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .evidence-link:link,
+  .evidence-link:visited {
+    min-height: 40px;
+  }
+
+  .note-link.evidence-link:link,
+  .note-link.evidence-link:visited {
+    min-height: 0;
+  }
+
+  .step-links li + li {
+    margin-top: var(--pf-space-2);
   }
 
   .stats {
