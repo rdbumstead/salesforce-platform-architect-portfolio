@@ -26,8 +26,10 @@
  *                      The first time a deploy run is stored at all, whatever its status, the
  *                      handler also adds one to the running total of production deploys
  *                      recorded, so the Delivery page's count keeps rising after retention
- *                      trims the rows. A replay finds the stored row and is never counted
- *                      again. When that counter cannot be written the run is still stored and
+ *                      trims the rows. A replay finds the stored row and is not counted
+ *                      again. A replayed event for a run that retention has already trimmed is
+ *                      stored and counted again, in both totals, as the governed total always
+ *                      was. When that counter cannot be written the run is still stored and
  *                      the write failure is logged, because losing the run would cost more
  *                      than one missed count.
  *                      Each batch of events adds to each counter in one write.
