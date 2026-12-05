@@ -156,8 +156,9 @@ export default class GovernanceStory extends LightningElement {
   }
 
   get controls() {
-    return CONTROLS.map((control) => ({
+    return CONTROLS.map((control, position) => ({
       ...control,
+      number: `Control ${position + 1}`,
       headingId: `control-${control.key}`,
       proofs: control.proofs.map((proof, index) => ({
         ...proof,
