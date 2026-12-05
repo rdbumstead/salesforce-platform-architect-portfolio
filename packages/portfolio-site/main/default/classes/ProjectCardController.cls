@@ -17,10 +17,11 @@
  *                      A card whose Headline_Metric_Source__c (or Case_Metric_Source__c) is set
  *                      gets its number computed from a live source: the Employer Hub object
  *                      count from the ERD's describe, the paths in the SAPI_Spec and PAPI_Spec
- *                      resources, the providers the AI fallback chain has switched on, the
- *                      passed test count of the newest successful Pipeline_Run__c with a test
- *                      count, or the successful runs among the retained deploy runs (the
- *                      runs PortfolioStatsController counts as deploys recorded). That source
+ *                      resources, the AI providers the fallback chain has switched on (the
+ *                      local template is the fallback, not a provider, so it is never counted),
+ *                      the passed test count of the newest successful Pipeline_Run__c with a
+ *                      test count, or the successful runs among the retained deploy runs (the
+ *                      Pipeline_Run__c rows of the deploy workflow). That source
  *                      also fills {total}, all retained deploy runs, and {recovery}, a clause
  *                      on how fast failures were fixed, empty when there are none or the
  *                      latest is not fixed yet. GlassOps deploys is the running total of
@@ -30,7 +31,9 @@
  *                      replaces the first number in the stored metric and fills the label's
  *                      {n} token ({coverage} too for Apex tests). When a source fails, the
  *                      stored text is shown, and a label whose token cannot be filled hides the
- *                      headline, so a broken number never reaches the page.
+ *                      headline, so a broken number never reaches the page. When the AI
+ *                      providers are read and none is on, the headline is hidden rather than
+ *                      falling back to a stored count that is no longer true.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -83,6 +86,10 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   // Test seam: sources named here throw, so a test can prove the fallback.
   @TestVisible
   private static Set<String> failingSources = new Set<String>();
+
+  // Test seam: stands in for the provider rows, so a test can switch every provider off.
+  @TestVisible
+  private static List<ContentGenerationController.ProviderStatus> providersOverride;
 
   /**
    * @description The fixed shape of one card. Every value is null when its field is blank.
@@ -176,6 +183,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     // Production deploys only: every retained deploy run, and the recovery clause.
     private Integer total;
     private String recovery;
+    // True when the source was read and its answer means the headline must not show.
+    private Boolean hide = false;
   }
 
   /**
@@ -381,6 +390,9 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
       computed = computedBySource.get(source);
     }
 
+    if (computed != null && computed.hide) {
+      return headline;
+    }
     if (computed == null) {
       // Stored text only. A label that still holds a token cannot be shown.
       Boolean labelUsable = storedLabel == null || !hasToken(storedLabel);
@@ -423,6 +435,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         computed.n = countSpecPaths();
       } else if (source == SOURCE_AI_PROVIDERS) {
         computed.n = countProvidersOn();
+        // Only the template left: the stored count would overstate it, so no number shows.
+        computed.hide = computed.n == 0;
       } else if (source == SOURCE_APEX_TESTS) {
         computed = latestTestRun();
       } else if (source == SOURCE_PRODUCTION_DEPLOYS) {
@@ -433,8 +447,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         return null;
       }
       return computed != null &&
-        computed.n != null &&
-        computed.n > 0
+        (computed.hide || (computed.n != null && computed.n > 0))
         ? computed
         : null;
     } catch (Exception e) {
@@ -506,22 +519,34 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     return count;
   }
 
-  private static Integer countProvidersOn() {
+  // The providers switched on in the fallback chain. The local template always answers last, so
+  // it is the fallback and never counts as a provider.
+  @TestVisible
+  private static Integer countProvidersOn(
+    List<ContentGenerationController.ProviderStatus> rows
+  ) {
     Integer count = 0;
-    for (
-      ContentGenerationController.ProviderStatus row : ContentGenerationController.providerStatus()
-    ) {
-      if (row.state == ContentGenerationController.STATE_ON) {
+    for (ContentGenerationController.ProviderStatus row : rows) {
+      if (
+        row.state == ContentGenerationController.STATE_ON &&
+        row.provider != ContentGenerationController.PROVIDER_LOCAL
+      ) {
         count++;
       }
     }
     return count;
   }
 
+  private static Integer countProvidersOn() {
+    return countProvidersOn(
+      providersOverride ?? ContentGenerationController.providerStatus()
+    );
+  }
+
   /**
    * @description Reads the retained deploy runs, the Pipeline_Run__c rows whose Workflow__c is
    *              deploy (the workflow that deploys to production, the rows
-   *              PortfolioStatsController counts as deploys recorded). n is the successful
+   *              PortfolioStatsController uses as the floor of deploys recorded). n is the successful
    *              runs, total is every retained run, and recovery is the clause that tells how
    *              fast the failures were fixed.
    * @return Computed The counts, never null.
