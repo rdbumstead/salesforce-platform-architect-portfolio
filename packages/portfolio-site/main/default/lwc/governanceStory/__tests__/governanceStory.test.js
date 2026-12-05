@@ -172,12 +172,19 @@ describe("c-governance-story", () => {
     expect(body).not.toContain("Since November 21, 2026");
   });
 
-  it("says a permit is signed with a key only the production deploy environment holds", () => {
+  it("says a permit is signed with Sigstore and earlier permits with the environment's key", () => {
     const element = create();
     const body = text(q(element, '[data-control="gate"]'));
     expect(body).toContain(
-      "A permit is signed with a key only the production deploy environment holds, so I can check it and a visitor cannot."
+      "Since December 2026 a permit is signed with Sigstore under the identity of my deploy workflow on main, and the signature is written to Sigstore's public transparency log."
     );
+    expect(body).toContain(
+      "Earlier permits were signed with a key only the production deploy environment holds."
+    );
+    // Checking a Sigstore permit by hand needs the signed payload and the bundle, which the
+    // evidence release does not hold yet, so the page must not promise that anyone can.
+    expect(body).not.toContain("anyone can check");
+    expect(body).not.toContain("a visitor cannot");
   });
 
   it("asks the reader to open a permit, a validation result, a verify result and a drill's deny", () => {
