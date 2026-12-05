@@ -52,7 +52,7 @@ It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the even
 
 Each pull request below is merged to `main`, and each date is its merge in UTC.
 
-- **PR 221, 2026-11-22.** The Governance pillar: the approver and gate check fields, the read, the `/governance` page and the drill workflow. Its Deploy to Production run, 44971680225, deployed it through GlassOps. The live smoke after it failed. The next run, 44983332293 for PR 223, the same day, passed the plan, glassops, deploy, docs-cache, code-cache, smoke and site jobs, and skipped the smoke's report-failure job, which runs only after a failure.
+- **PR 221, 2026-11-22.** The Governance pillar: the approver and gate check fields, the read, the `/governance` page and the drill workflow. Its Deploy to Production run, 44971680225, deployed it through GlassOps. The live smoke after it failed. The next run, 44983332293 for PR 223, the same day, passed every job apart from the smoke's report-failure job, which was skipped because it runs only after a failure.
 - **PR 222, 2026-11-22.** Each drill keeps its signed deny as evidence. The three drills, `failing-test`, `low-coverage` and `no-approval`, ran on 2026-11-22 UTC after it merged (runs 44977656725, 44978612499 and 44976681695), and each passed, which a drill does only on the right deny (point 5).
 - **PR 234, 2026-12-02.** Each governed deploy and each drill copies its files to the public `governance-evidence` release, and each row on `/governance` links them (point 9).
 - **PR 236, 2026-12-03.** The tests and coverage on each deploy row come from the public validate file (point 10).
