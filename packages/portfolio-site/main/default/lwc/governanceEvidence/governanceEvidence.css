@@ -15,9 +15,6 @@
  */
 :host {
   display: block;
-  /* I define the gate tint here as well as in glassopsStory, because a custom property set on one
-     component's host does not reach another component's shadow tree. */
-  --story-tint: color-mix(in srgb, var(--pf-accent) 9%, var(--pf-surface));
 }
 
 .evidence {
@@ -142,9 +139,11 @@
   background-color: var(--pf-surface);
 }
 
+/* The same mark as the GlassOps chain: an accent bar along the top and the label, with no accent
+   fill or full border, so the card does not look selected. */
 .step-gate {
-  border: 2px solid var(--pf-accent);
-  background-color: var(--story-tint);
+  border-top: 4px solid var(--pf-accent);
+  padding-top: calc(var(--pf-space-3) - 3px);
 }
 
 .step-stopped {
@@ -219,13 +218,6 @@
   font-size: var(--pf-font-meta, 14px);
   font-style: italic;
   color: var(--pf-muted);
-}
-
-/* The muted grey is 4.39:1 on the gate tint, just under 4.5, so I use the body colour for the
-   labels in the gate step. */
-.step-gate .step-fact-label,
-.step-gate .step-missing {
-  color: var(--pf-body);
 }
 
 .runs-drills {

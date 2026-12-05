@@ -216,6 +216,16 @@
       </p>
       <ul class="outcomes" data-id="outcomes">
         <li>
+          On October 25, 2026 I made the design decision. It took 24 days from
+          there to the first production deploy.
+        </li>
+        <li>
+          From October 30 to November 7, 2026, before its first real deploy,
+          GlassOps ran in shadow beside the existing pipeline. In 23 compared
+          pull request runs it disagreed 0 times. Every compared run was a
+          passing change, so agreement on a failing change was not shown.
+        </li>
+        <li>
           On November 18, 2026 the first production deploy ran through the full
           chain. It deployed 46 components with a quick deploy from the bound
           validation, and verify confirmed 46 of 46.
@@ -226,15 +236,14 @@
           the merge quick deployed 20 components, and verify confirmed 20 of 20.
         </li>
         <li>
-          Before its first real deploy, GlassOps ran in shadow beside the
-          existing pipeline. In 23 compared pull request runs from October 30 to
-          November 7, 2026 it disagreed 0 times. Every compared run was a
-          passing change, so agreement on a failing change was not shown.
+          Releases: v1.0.0 and v1.0.1 on November 19, 2026, then v1.1.0. v1.1.0
+          adds opt in keyless signing, custom policy rules, a pull request
+          comment and telemetry export. v1.0.2 is v1.0.1 with one more gate
+          check: a failed validation is a signed deny. This site is pinned to
+          v1.4.0, which also runs the site's Apex tests after each deploy.
         </li>
-        <li>
-          It took 24 days from the design decision on October 25 to the first
-          production deploy.
-        </li>
+      </ul>
+      <ul class="outcome-facts" data-id="outcome-facts">
         <li>
           Each governed deploy needs my approval in a protected environment and
           carries a signed permit. Ten checks feed every deploy permit, from the
@@ -243,13 +252,6 @@
         <li>
           The tool is about 17,100 lines of Go with about 24,800 lines of tests
           across 740 test functions.
-        </li>
-        <li>
-          Releases: v1.0.0 and v1.0.1 on November 19, 2026, then v1.1.0. v1.1.0
-          adds opt in keyless signing, custom policy rules, a pull request
-          comment and telemetry export. v1.0.2 is v1.0.1 with one more gate
-          check: a failed validation is a signed deny. This site is pinned to
-          v1.4.0, which also runs the site's Apex tests after each deploy.
         </li>
       </ul>
     </section>
