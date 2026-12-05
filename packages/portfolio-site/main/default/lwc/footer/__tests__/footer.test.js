@@ -258,6 +258,49 @@ describe("c-footer", () => {
     expect(text).toContain(String(new Date().getFullYear()));
   });
 
+  describe("the copyright line on the Salesforce site", () => {
+    const year = new Date().getFullYear();
+    const SHORT = `© ${year} Ryan Bumstead. Built on Salesforce LWR.`;
+    const LIVE = `© ${year} Ryan Bumstead. Built on Salesforce LWR, with live readings below.`;
+    const line = (element) => q(element, '[data-id="copyright"]');
+
+    it("keeps the short form before the readings arrive", () => {
+      const element = createComponent();
+      expect(line(element).textContent).toBe(SHORT);
+    });
+
+    it("says live readings once a snapshot read at view time arrives, as one text node", async () => {
+      const element = createComponent();
+      await runIdle();
+      expect(line(element).textContent).toBe(LIVE);
+      expect(line(element).childNodes).toHaveLength(1);
+      expect(line(element).childNodes[0].nodeType).toBe(Node.TEXT_NODE);
+    });
+
+    it("keeps the short form when the read fails", async () => {
+      getSystemSnapshot.mockRejectedValue(new Error("boom"));
+      const element = createComponent();
+      await runIdle();
+      expect(line(element).textContent).toBe(SHORT);
+    });
+
+    it("keeps the short form for a recorded or a sample snapshot", async () => {
+      getSystemSnapshot.mockResolvedValue(
+        snapshot({ recorded: true, recordedAt: "2026-11-01T12:00:00.000Z" })
+      );
+      const recorded = createComponent();
+      await runIdle();
+      expect(line(recorded).textContent).toBe(SHORT);
+
+      getSystemSnapshot.mockResolvedValue(
+        snapshot({ recorded: true, recordedAt: "x", sample: true })
+      );
+      const sample = createComponent();
+      await runIdle();
+      expect(line(sample).textContent).toBe(SHORT);
+    });
+  });
+
   it("renders the profile links from the getLinks wire", async () => {
     const element = createComponent();
     getLinks.emit({

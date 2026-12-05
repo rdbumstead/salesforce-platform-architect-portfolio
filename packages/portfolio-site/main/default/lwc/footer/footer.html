@@ -1,9 +1,7 @@
 <template>
   <footer class="footer">
     <div class="footer__inner">
-      <span class="copyright"
-        >&copy; {currentYear} Ryan Bumstead. {builtOn}</span
-      >
+      <span class="copyright" data-id="copyright">{copyrightText}</span>
 
       <template lwc:if={recordedLabel}>
         <div class="metrics-head" data-id="metrics-head">

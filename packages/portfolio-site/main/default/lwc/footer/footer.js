@@ -62,7 +62,11 @@
  *                      On the static site, while the live reads switch says recorded, the
  *                      snapshot is the one the build captured, marked recorded with its capture
  *                      time. A label over the readings then gives the capture time, and it is
- *                      the only line there, so with live readings nothing sits over them. The GraphQL
+ *                      the only line there, so with live readings nothing sits over them.
+ *                      The copyright line says "with live readings below" only once a snapshot
+ *                      has arrived that is not recorded, which is a read made when the page was
+ *                      viewed. Before it arrives, for a recorded or sample copy, and when the
+ *                      read fails, the line keeps its short form. The GraphQL
  *                      item is a browser probe that the static build does not contain, so on
  *                      the static site, recorded or live, the footer never starts the probe and
  *                      shows no GraphQL line, instead of reading "unavailable" beside a full
@@ -92,6 +96,14 @@ import { IS_STATIC, localLabel, utcLabel } from "c/siteHost";
 export const BUILT_ON = IS_STATIC
   ? "Built from my Salesforce org."
   : "Built on Salesforce LWR.";
+
+/**
+ * The same line once the readings under it were read when the page was viewed. It is never
+ * used before the read answers, for a recorded or sample copy, or when the read failed.
+ */
+export const BUILT_ON_LIVE = IS_STATIC
+  ? "Built from my Salesforce org, with live readings below."
+  : "Built on Salesforce LWR, with live readings below.";
 
 /** The public repository, shared with c/docsViewer for its link to the decision records. */
 export const REPO_URL =
@@ -413,8 +425,15 @@ export default class Footer extends LightningElement {
     }
   }
 
-  get builtOn() {
-    return BUILT_ON;
+  /** True only when the readings shown were read as the page was viewed. */
+  get readingsLive() {
+    return this.snapshotLoaded && !this.snapshotRecorded;
+  }
+
+  /** The whole copyright line as one string, so it is one text node and reads as one sentence. */
+  get copyrightText() {
+    const builtOn = this.readingsLive ? BUILT_ON_LIVE : BUILT_ON;
+    return `© ${this.currentYear} Ryan Bumstead. ${builtOn}`;
   }
 
   get currentYear() {

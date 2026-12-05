@@ -3,7 +3,7 @@
  *                      IS_STATIC. The build leaves the GraphQL probe out on purpose, so the footer
  *                      must not start it. With a live (not recorded) snapshot there is no probe
  *                      element and no GraphQL line once the page is idle, and the other readings
- *                      still show.
+ *                      still show. The copyright line says live readings only for a live snapshot.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -87,5 +87,71 @@ describe("c-footer on the static site", () => {
     expect(root.querySelector('[data-id="metrics"]').textContent).not.toMatch(
       /GraphQL/
     );
+  });
+
+  describe("the copyright line", () => {
+    const year = new Date().getFullYear();
+    const SHORT = `© ${year} Ryan Bumstead. Built from my Salesforce org.`;
+    const LIVE = `© ${year} Ryan Bumstead. Built from my Salesforce org, with live readings below.`;
+
+    async function rendered() {
+      const element = createElement("c-footer", { is: Footer });
+      document.body.appendChild(element);
+      const before = element.shadowRoot.querySelector(
+        '[data-id="copyright"]'
+      ).textContent;
+      idleCallbacks.splice(0).forEach((callback) => callback());
+      for (let i = 0; i < 6; i++) {
+        await flushPromises();
+      }
+      return {
+        before,
+        line: element.shadowRoot.querySelector('[data-id="copyright"]'),
+        head: element.shadowRoot.querySelector('[data-id="metrics-head"]')
+      };
+    }
+
+    it("keeps the short form until a live snapshot arrives, then says live readings in one text node", async () => {
+      const { before, line, head } = await rendered();
+      expect(before).toBe(SHORT);
+      expect(line.textContent).toBe(LIVE);
+      expect(line.childNodes).toHaveLength(1);
+      expect(head).toBeNull();
+    });
+
+    it("keeps the short form and the capture label for a recorded snapshot", async () => {
+      getSystemSnapshot.mockResolvedValue({
+        recorded: true,
+        recordedAt: "2026-11-01T12:00:00.000Z",
+        orgQuotas: []
+      });
+      const { line, head } = await rendered();
+      expect(line.textContent).toBe(SHORT);
+      expect(head.textContent).toMatch(/^\s*From Salesforce · captured /);
+    });
+
+    it("keeps the short form for the sample snapshot of a preview build", async () => {
+      getSystemSnapshot.mockResolvedValue({
+        recorded: true,
+        recordedAt: "2026-11-01T12:00:00.000Z",
+        sample: true,
+        orgQuotas: []
+      });
+      const { line, head } = await rendered();
+      expect(line.textContent).toBe(SHORT);
+      expect(head.textContent.trim()).toBe(
+        "Sample readings for this preview build, not from Salesforce"
+      );
+    });
+
+    it("keeps the short form when the read fails or is unavailable", async () => {
+      getSystemSnapshot.mockRejectedValue({
+        status: 503,
+        body: { message: "unavailable" }
+      });
+      const { line, head } = await rendered();
+      expect(line.textContent).toBe(SHORT);
+      expect(head).toBeNull();
+    });
   });
 });
