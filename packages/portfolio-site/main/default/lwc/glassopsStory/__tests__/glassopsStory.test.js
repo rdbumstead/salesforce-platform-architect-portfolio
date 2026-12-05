@@ -209,6 +209,9 @@ describe("c-glassops-story", () => {
     expect(outcome).toContain("122 relevant tests with 0 failures");
     expect(outcome).toContain("23 compared pull request runs");
     expect(outcome).toContain("agreement on a failing change was not shown");
+    expect(outcome).toContain("Ten checks feed every deploy permit");
+    expect(outcome).toContain("nine of them can deny it");
+    expect(outcome).not.toContain("Seven built in rules");
     expect(outcome).toContain("24 days");
     expect(outcome).toContain("740 test functions");
     expect(outcome).toContain("pinned to v1.4.0");
