@@ -19,6 +19,14 @@
  *                      permit id is never counted again, whatever its replays carry. A drill
  *                      run keeps the deny id in the same field when its status is Denied, and
  *                      is never counted as a governed deploy, whatever it carries.
+ *                      The first time a deploy run is stored at all, whatever its status, the
+ *                      handler also adds one to the running total of production deploys
+ *                      recorded, so the Delivery page's count keeps rising after retention
+ *                      trims the rows. A replay finds the stored row and is never counted
+ *                      again. When that counter cannot be written the run is still stored and
+ *                      the write failure is logged, because losing the run would cost more
+ *                      than one missed count.
+ *                      Each batch of events adds to each counter in one write.
  *                      A deploy event may also carry the GitHub login that approved the
  *                      glassops-deploy environment (1 to 39 letters, digits or single hyphens,
  *                      else dropped) and the gate checks as a JSON array of at most 30 rule and
@@ -312,6 +320,7 @@ public with sharing class GovernanceEventHandler {
       throw new DmlException('Forced failure for the retry test');
     }
     countNewGovernedDeploys(changed, existingByKey);
+    countNewDeployRuns(changed, existingByKey);
     store.upsertRuns(changed);
     store.deleteRuns(beyondRetention(store.newestFirst(workflows)));
   }
@@ -334,12 +343,13 @@ public with sharing class GovernanceEventHandler {
 
   // Adds one to the running total for each deploy run that now has a permit id and had none before.
   // A drill row holds a deny id in the same field and is never counted.
-  // When the counter cannot be written, the run is stored without its permit id so a replay
-  // counts it. The counter write is in the event transaction, so a retry rolls it back.
+  // When the counter cannot be written, the runs are stored without their permit ids so a replay
+  // counts them. The counter write is in the event transaction, so a retry rolls it back.
   private static void countNewGovernedDeploys(
     List<Pipeline_Run__c> changed,
     Map<String, Pipeline_Run__c> existingByKey
   ) {
+    List<Pipeline_Run__c> newlyGoverned = new List<Pipeline_Run__c>();
     for (Pipeline_Run__c run : changed) {
       Pipeline_Run__c existing = existingByKey.get(run.Run_Key__c);
       Boolean alreadyCounted =
@@ -347,11 +357,46 @@ public with sharing class GovernanceEventHandler {
       if (
         run.Workflow__c == WORKFLOW_DEPLOY &&
         String.isNotBlank(run.Permit_Id__c) &&
-        !alreadyCounted &&
-        !UsageCounterWriter.record(UsageCounterWriter.KIND_GLASSOPS_DEPLOY)
+        !alreadyCounted
       ) {
-        run.Permit_Id__c = null;
+        newlyGoverned.add(run);
       }
+    }
+    if (
+      newlyGoverned.isEmpty() ||
+      UsageCounterWriter.record(
+        UsageCounterWriter.KIND_GLASSOPS_DEPLOY,
+        newlyGoverned.size()
+      )
+    ) {
+      return;
+    }
+    for (Pipeline_Run__c run : newlyGoverned) {
+      run.Permit_Id__c = null;
+    }
+  }
+
+  // Adds one to the running total of production deploys recorded for each deploy run stored for
+  // the first time, success or failure. A run already stored is never counted again.
+  private static void countNewDeployRuns(
+    List<Pipeline_Run__c> changed,
+    Map<String, Pipeline_Run__c> existingByKey
+  ) {
+    Integer newRuns = 0;
+    for (Pipeline_Run__c run : changed) {
+      if (
+        run.Workflow__c == WORKFLOW_DEPLOY &&
+        !existingByKey.containsKey(run.Run_Key__c)
+      ) {
+        newRuns++;
+      }
+    }
+    if (newRuns > 0) {
+      // record() logs its own failure. I store the runs either way.
+      UsageCounterWriter.record(
+        UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+        newRuns
+      );
     }
   }
 

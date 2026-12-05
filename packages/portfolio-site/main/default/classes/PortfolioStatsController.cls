@@ -1,8 +1,8 @@
 /**
  * @description       : Serves the numbers panel on the Delivery page. getStats() returns
- *                      counts only: testimonials approved, split by vibe, the deploy runs
- *                      recorded with the newest deploy's Apex and Jest tests run, tests passed
- *                      and coverage, the evaluator tokens issued with the day the first was
+ *                      counts only: testimonials approved, split by vibe, the production deploy
+ *                      runs recorded with the newest deploy's Apex and Jest tests run, tests
+ *                      passed and coverage, the evaluator tokens issued with the day the first was
  *                      issued, and the totals of cover letters written and API Lab requests
  *                      sent with the first day they were counted. Every count comes from a read of an Id and a few plain
  *                      fields through QueryDefinitions, and is counted here. No row, name,
@@ -11,6 +11,13 @@
  *                      The number of testimonials waiting for approval is not part of the
  *                      answer. A visitor has no use for it, and I read it in the
  *                      Testimonials Waiting Approval report.
+ *
+ *                      Deploy runs recorded is the larger of two numbers: the running total of
+ *                      Production_Deploy rows in Usage_Counter__c, which the deploy handler adds
+ *                      to the first time it stores a deploy run, and the deploy rows still
+ *                      retained in Pipeline_Run__c. Retention trims the rows, so the running
+ *                      total is what lets the number pass 60, and the row count keeps it from
+ *                      ever dropping below what the page showed before the total was seeded.
  *
  *                      Approved testimonials are read in user mode with sharing, the same rows
  *                      the testimonial wall shows. Pipeline_Run__c, API_Access_Request__c and
@@ -77,7 +84,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
     Stats stats = new Stats();
     stats.testimonialsApproved = approved.size();
     stats.testimonialsByVibe = byVibe(approved);
-    stats.deployRuns = selector.deployRuns().size();
+    Integer retainedDeployRuns = selector.deployRuns().size();
     List<API_Access_Request__c> tokens = selector.issuedTokens();
     stats.tokensIssued = tokens.size();
     stats.tokensSince = firstIssuedDay(tokens);
@@ -91,7 +98,8 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
       stats.latestJestPassed = latest[0].Jest_Tests_Passed__c?.intValue();
       stats.latestJestCoverage = latest[0].Jest_Coverage__c;
     }
-    addUsage(stats, selector.usageCounters());
+    Integer deployTotal = addUsage(stats, selector.usageCounters());
+    stats.deployRuns = Math.max(deployTotal, retainedDeployRuns);
     return stats;
   }
 
@@ -109,16 +117,20 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
   }
 
   // Totals by kind and the earliest day on any row. With no rows the totals are 0 and the
-  // day stays null, so the panel shows no month.
-  private static void addUsage(Stats stats, List<Usage_Counter__c> rows) {
+  // day stays null, so the panel shows no month. Returns the running total of production deploy
+  // runs recorded, 0 with none.
+  private static Integer addUsage(Stats stats, List<Usage_Counter__c> rows) {
     Decimal letters = 0;
     Decimal requests = 0;
+    Decimal deploys = 0;
     for (Usage_Counter__c row : rows) {
       Decimal count = row.Count__c ?? 0;
       if (row.Kind__c == UsageCounterWriter.KIND_COVER_LETTER) {
         letters += count;
       } else if (row.Kind__c == UsageCounterWriter.KIND_API_LAB_REQUEST) {
         requests += count;
+      } else if (row.Kind__c == UsageCounterWriter.KIND_PRODUCTION_DEPLOY) {
+        deploys += count;
       }
       if (
         row.Day__c != null &&
@@ -130,6 +142,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
     }
     stats.coverLettersWritten = letters.intValue();
     stats.apiLabRequests = requests.intValue();
+    return deploys.intValue();
   }
 
   // One entry per active vibe value, in picklist order, zero counts included. A row with no
@@ -191,7 +204,8 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
   }
 
   /**
-   * @description Recorded deploy runs as code: the Id only, system mode.
+   * @description Retained deploy runs as code: the Id only, system mode. The floor under the
+   *              running total of deploy runs recorded.
    *              Query_Definition.PortfolioStatsController_DeployRuns ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
@@ -240,7 +254,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
 
   /**
    * @description The usage counter rows as code: kind, day and count, system mode. One row
-   *              per kind per UTC day, so a year is about 730 rows.
+   *              per kind per UTC day, so a year of four kinds is under 1500 rows.
    *              Query_Definition.PortfolioStatsController_UsageCounters ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
@@ -328,6 +342,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
     public Integer testimonialsApproved;
     @AuraEnabled
     public List<VibeCount> testimonialsByVibe;
+    // Production deploy runs recorded: the running total, never less than the retained rows.
     @AuraEnabled
     public Integer deployRuns;
     @AuraEnabled

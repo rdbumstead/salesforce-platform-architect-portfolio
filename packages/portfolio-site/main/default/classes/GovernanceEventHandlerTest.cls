@@ -984,4 +984,71 @@ private class GovernanceEventHandlerTest {
     Assert.areEqual(1, GovernanceEventHandler.lastWriteCount, 'Checks change');
     Assert.areEqual(1, governedTotal(), 'Still counted once');
   }
+
+  private static Decimal deployTotal() {
+    Decimal total = 0;
+    for (Usage_Counter__c row : [
+      SELECT Count__c
+      FROM Usage_Counter__c
+      WHERE Kind__c = :UsageCounterWriter.KIND_PRODUCTION_DEPLOY
+    ]) {
+      total += row.Count__c;
+    }
+    return total;
+  }
+
+  @isTest
+  static void shouldCountEachNewDeployRunOnceWhateverItsStatus() {
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        event('deploy', 'Success', '901'),
+        event('deploy', 'Failure', '902'),
+        event('heartbeat', 'Success', '903'),
+        event('smoke', 'Failure', '904')
+      }
+    );
+    // A replay, a status change and a rerun on the same key are the same runs.
+    publishAndDeliver(
+      new List<Governance_Event__e>{
+        event('deploy', 'Success', '901'),
+        event('deploy', 'Success', '902')
+      }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(2, deployTotal(), 'Two deploy runs, each counted once');
+    Assert.areEqual(0, governedTotal(), 'No permit, nothing governed');
+  }
+
+  @isTest
+  static void shouldKeepCountingDeployRunsWhenRetentionDeletesThem() {
+    storedRuns('deploy', GovernanceEventHandler.KEEP_PER_WORKFLOW, 600);
+    Governance_Event__e oldest = event('deploy', 'Success', '910');
+    oldest.Completed_At__c = COMPLETED.addDays(-30);
+
+    Test.startTest();
+    publishAndDeliver(new List<Governance_Event__e>{ oldest });
+    Test.stopTest();
+
+    Assert.areEqual(
+      0,
+      [SELECT COUNT() FROM Pipeline_Run__c WHERE Run_Id__c = '910'],
+      'The counted run was pruned'
+    );
+    Assert.areEqual(1, deployTotal(), 'Pruning never lowers the total');
+  }
+
+  @isTest
+  static void shouldStoreTheRunWhenTheDeployCounterCannotBeWritten() {
+    UsageCounterWriter.failForTest = true;
+    Test.startTest();
+    publishAndDeliver(
+      new List<Governance_Event__e>{ event('deploy', 'Success', '920') }
+    );
+    Test.stopTest();
+
+    Assert.areEqual(1, runs().size(), 'The run is stored');
+    Assert.areEqual(0, deployTotal(), 'The missed count is only logged');
+  }
 }

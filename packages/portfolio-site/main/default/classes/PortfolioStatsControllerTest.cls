@@ -180,6 +180,107 @@ private class PortfolioStatsControllerTest {
     Assert.areEqual(2, stats.deployRuns, 'Heartbeat runs are not deploys');
   }
 
+  // The one time seed: the deploy runs recorded before the counter existed, on a row of its own
+  // with no day, so it never moves the month the panel shows for counting.
+  private static Usage_Counter__c deploySeed(Integer count) {
+    return new Usage_Counter__c(
+      Kind__c = UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      Key__c = UsageCounterWriter.KIND_PRODUCTION_DEPLOY + ':seed',
+      Count__c = count
+    );
+  }
+
+  private static List<Pipeline_Run__c> deployRows(Integer count) {
+    List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>();
+    for (Integer i = 0; i < count; i++) {
+      rows.add(run(DEPLOY, null, Datetime.now().addMinutes(-i)));
+    }
+    return rows;
+  }
+
+  @isTest
+  static void reportsTheRetainedRowsWhenTheyExceedTheRunningTotal() {
+    insert deployRows(60);
+    insert usage(
+      UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      Date.newInstance(2026, 12, 6),
+      2
+    );
+
+    User reader = adminReader();
+
+    Test.startTest();
+    PortfolioStatsController.Stats stats = statsAs(reader);
+    Test.stopTest();
+
+    Assert.areEqual(60, stats.deployRuns, 'Never below the retained rows');
+  }
+
+  @isTest
+  static void reportsTheRunningTotalWhenItPassesTheRetainedRows() {
+    insert deployRows(60);
+    insert new List<Usage_Counter__c>{
+      deploySeed(133),
+      usage(
+        UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+        Date.newInstance(2026, 12, 6),
+        2
+      ),
+      // Governed deploys are a total of their own and never add to this one.
+      usage(
+        UsageCounterWriter.KIND_GLASSOPS_DEPLOY,
+        Date.newInstance(2026, 12, 6),
+        31
+      )
+    };
+
+    User reader = adminReader();
+
+    Test.startTest();
+    PortfolioStatsController.Stats stats = statsAs(reader);
+    Test.stopTest();
+
+    Assert.areEqual(135, stats.deployRuns, 'The seed plus the counted days');
+  }
+
+  @isTest
+  static void addsDeployRunsCountedAfterTheSeedEndToEnd() {
+    insert deploySeed(133);
+    insert usage(
+      UsageCounterWriter.KIND_COVER_LETTER,
+      Date.newInstance(2026, 10, 26),
+      1
+    );
+    EventBus.publish(
+      new List<Governance_Event__e>{
+        new Governance_Event__e(
+          Workflow__c = DEPLOY,
+          Status__c = 'Success',
+          Run_Id__c = '9001'
+        ),
+        new Governance_Event__e(
+          Workflow__c = DEPLOY,
+          Status__c = 'Failure',
+          Run_Id__c = '9002'
+        )
+      }
+    );
+    Test.getEventBus().deliver();
+
+    User reader = adminReader();
+
+    Test.startTest();
+    PortfolioStatsController.Stats stats = statsAs(reader);
+    Test.stopTest();
+
+    Assert.areEqual(135, stats.deployRuns, 'The seed plus two new runs');
+    Assert.areEqual(
+      Date.newInstance(2026, 10, 26),
+      stats.countingSince,
+      'The seed has no day, so the month stays'
+    );
+  }
+
   @isTest
   static void readsTheNewestDeployWithATestResult() {
     Pipeline_Run__c older = run(DEPLOY, 900, Datetime.now().addDays(-3));
