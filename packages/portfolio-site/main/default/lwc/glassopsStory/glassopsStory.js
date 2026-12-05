@@ -1,10 +1,11 @@
 /**
  * @description       : The GlassOps story page: why I built a release pipeline of my own, the
  *                      calls I made and what has happened since. It opens with the code and docs
- *                      as buttons and the six step chain from plan to report, then keeps the
- *                      Context, Decision and Outcome format of the other story pages. The Outcome
- *                      draws number tiles. Two are fixed figures from the copy. Two more, the
- *                      governed deploy total and the drills the gate denied, are read live
+ *                      as buttons, a link to the Marketplace listing and the six step chain from
+ *                      plan to report, then keeps the Context, Decision and Outcome format of the
+ *                      other story pages. The Outcome draws number tiles. Two are fixed figures
+ *                      from the copy. Two more, the governed deploy total and the drills the gate
+ *                      denied, are read live
  *                      through GovernanceController.getGovernanceEvidence, the same read the
  *                      Governance page uses, along with the tests and coverage of the last
  *                      governed deploy when the read carries them. A read that fails or carries
@@ -27,7 +28,11 @@ import { IS_STATIC } from "c/siteHost";
 
 export const REPO_URL = "https://github.com/glassops-platform/glassops";
 export const DOCS_URL = "https://glassops-platform.github.io/glassops/";
+export const MARKETPLACE_URL =
+  "https://github.com/marketplace/actions/glassops-cli";
 export const RELEASES_URL = `${REPO_URL}/releases`;
+/** The passage on the Governance page that says how to check a permit with cosign. */
+export const PERMIT_CHECK_HASH = "#check-a-permit";
 
 /** The chain from plan to report, in order. The gate is the step that decides. */
 export const STEPS = Object.freeze([
@@ -203,12 +208,20 @@ export default class GlassopsStory extends LightningElement {
     return DOCS_URL;
   }
 
+  get marketplaceUrl() {
+    return MARKETPLACE_URL;
+  }
+
   get releasesUrl() {
     return RELEASES_URL;
   }
 
   get governanceUrl() {
     return `${basePath || ""}/governance`;
+  }
+
+  get permitCheckUrl() {
+    return `${this.governanceUrl}${PERMIT_CHECK_HASH}`;
   }
 
   get steps() {

@@ -16,7 +16,9 @@ import { createElement } from "@lwc/engine-dom";
 import GlassopsStory, {
   REPO_URL,
   DOCS_URL,
+  MARKETPLACE_URL,
   RELEASES_URL,
+  PERMIT_CHECK_HASH,
   STEPS,
   countText,
   lastTestedDeploy,
@@ -141,27 +143,31 @@ describe("c-glassops-story", () => {
     );
   });
 
-  it("links the repository and docs as buttons in new tabs, and the Governance page in place", () => {
+  it("links the repository, docs and Marketplace listing in new tabs, and the Governance page in place", () => {
     const element = create();
     const links = qa(element, '[data-id="links"] a');
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
       "https://github.com/glassops-platform/glassops",
       "https://glassops-platform.github.io/glassops/",
+      "https://github.com/marketplace/actions/glassops-cli",
       "/portfolio/governance"
     ]);
     expect(links.map(text)).toEqual([
       "View the code, opens in a new tab",
       "Read the docs, opens in a new tab",
+      "Get it on GitHub Marketplace, opens in a new tab",
       "See every governed deploy"
     ]);
     expect(REPO_URL).toBe(links[0].getAttribute("href"));
     expect(DOCS_URL).toBe(links[1].getAttribute("href"));
-    links.slice(0, 2).forEach((a) => {
+    expect(MARKETPLACE_URL).toBe(links[2].getAttribute("href"));
+    expect(links[2].dataset.id).toBe("marketplace-link");
+    links.slice(0, 3).forEach((a) => {
       expect(a.getAttribute("target")).toBe("_blank");
       expect(a.getAttribute("rel")).toBe("noopener noreferrer");
     });
-    expect(links[2].getAttribute("target")).toBeNull();
-    expect(qa(element, "a")).toHaveLength(4);
+    expect(links[3].getAttribute("target")).toBeNull();
+    expect(qa(element, "a")).toHaveLength(6);
   });
 
   it("lists the releases in version order and links the releases page for the rest", () => {
@@ -184,6 +190,20 @@ describe("c-glassops-story", () => {
     expect(words).toMatch(
       /Every release is on the releases page, opens in a new tab\.$/
     );
+  });
+
+  it("says permits are signed with Sigstore and links the Governance passage on checking one", () => {
+    const element = create();
+    const fact = q(element, '[data-id="permit-check"]');
+    expect(text(fact)).toBe(
+      "Since this site moved to v1.5.0, its permits are signed with Sigstore, and anyone can check one with cosign. The Governance page shows how to check a permit yourself."
+    );
+    const link = fact.querySelector('[data-id="permit-check-link"]');
+    expect(link.getAttribute("href")).toBe(
+      "/portfolio/governance#check-a-permit"
+    );
+    expect(PERMIT_CHECK_HASH).toBe("#check-a-permit");
+    expect(link.getAttribute("target")).toBeNull();
   });
 
   it("writes signed permit in lower case, and notes the docs write PERMIT once", () => {

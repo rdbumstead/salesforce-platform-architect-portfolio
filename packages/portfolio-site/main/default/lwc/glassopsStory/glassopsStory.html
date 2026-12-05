@@ -17,6 +17,16 @@
         data-id="docs-link"
         >Read the docs<span class="assistive">, opens in a new tab</span></a
       >
+      <a
+        class="button-link"
+        href={marketplaceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="marketplace-link"
+        >Get it on GitHub Marketplace<span class="assistive"
+          >, opens in a new tab</span
+        ></a
+      >
       <a class="button-link" href={governanceUrl} data-id="governance-link"
         >See every governed deploy</a
       >
@@ -258,6 +268,15 @@
           Each governed deploy needs my approval in a protected environment and
           carries a signed permit. Ten checks feed every deploy permit, from the
           org Id guard to a passed validation, and nine of them can deny it.
+        </li>
+        <li data-id="permit-check">
+          Since this site moved to v1.5.0, its permits are signed with Sigstore,
+          and anyone can check one with cosign. The Governance page shows&#32;<a
+            class="story-link"
+            href={permitCheckUrl}
+            data-id="permit-check-link"
+            >how to check a permit yourself</a
+          >.
         </li>
         <li>
           The tool is about 17,100 lines of Go with about 24,800 lines of tests
