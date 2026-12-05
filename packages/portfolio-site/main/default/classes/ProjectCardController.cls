@@ -1,6 +1,6 @@
 /**
  * @description       : Serves the home page's project reads.
- *                      getPillarCards returns one row per pillar letter, A to E, with the headline
+ *                      getPillarCards returns one row per pillar letter, A to F, with the headline
  *                      number and its label, the card image with its alternative text, and the
  *                      case study (Challenge, Solution, Business Value, Live and Source links). The
  *                      static c/pillarData still drives every pillar, so c/siteBuildSection merges
@@ -75,7 +75,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     'B',
     'C',
     'D',
-    'E'
+    'E',
+    'F'
   };
 
   // Test seam: when true each read throws the QueryException its catch turns into an
@@ -734,7 +735,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   }
 
   /**
-   * @description The card read as code: every field a card shows, for the five pillar
+   * @description The card read as code: every field a card shows, for the six pillar
    *              letters, in priority order, in system mode.
    *              Query_Definition.ProjectCardController_Cards ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
