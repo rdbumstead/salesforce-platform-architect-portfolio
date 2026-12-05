@@ -3,17 +3,18 @@
 
 // Runs on this machine the checks that the quality-check job in .github/workflows/pr.yml runs,
 // in the same order and with the same arguments, so a push does not fail in CI on a check that
-// never ran here.
+// never ran here. It also runs the pull request checks of the build job in
+// .github/workflows/site.yml, from web/, as the Static site steps.
 //
 //   node scripts/ci-local.js [--changed]   steps whose paths changed against origin/main (default)
-//   node scripts/ci-local.js --all         every step
+//   node scripts/ci-local.js --all         every step, including the ones marked allOnly
 //   node scripts/ci-local.js --list        the steps and whether each would run
 //
 // Changed means committed since the merge base with origin/main, plus staged, unstaged and
 // untracked files. Every selected step runs even after one fails, so one pass shows every
 // failure. A command that cannot run here is reported as SKIPPED and listed again in the
 // summary, never counted as a pass. scripts/ci-local.test.js fails when pr.yml gains a command
-// that no step here mirrors.
+// that no step here mirrors, and when a site.yml check step does.
 
 const fs = require("fs");
 const path = require("path");
@@ -24,11 +25,23 @@ const ROOT = path.resolve(__dirname, "..");
 const MERMAID_INSTALL =
   'PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0, then set MERMAID_CLI_DIR to that folder';
 
+// The paths that start site.yml on a pull request. The test keeps this list equal to the workflow's.
+const SITE_PATHS = [
+  "web/**",
+  "packages/portfolio-site/main/default/lwc/**",
+  "packages/portfolio-site/main/default/staticresources/**",
+  "packages/portfolio-site/main/default/digitalExperiences/**",
+  "docs/**",
+  ".github/workflows/site.yml"
+];
+
 /**
  * Each step has a name, the paths that make it relevant (globs, ** crosses folders, * does not)
  * and its commands. A command's `ci` text is the command line as pr.yml writes it, without any
- * leading environment setting. `local` marks a command CI does not list. `special` names a
- * command that needs more than a plain run.
+ * leading environment setting. `site` is the same for a site.yml build job command, which runs
+ * in `cwd` with `env` set as the workflow sets it. `local` marks a command CI does not list.
+ * `special` names a command that needs more than a plain run. A step marked `allOnly` runs only
+ * with --all, so the pre-push hook, which selects by changed files, never waits on it.
  */
 const STEPS = [
   {
@@ -184,6 +197,38 @@ const STEPS = [
       { ci: "node --test scripts/check-file-length.test.js" },
       { ci: "node scripts/check-file-length.js" }
     ]
+  },
+  {
+    // About 20 seconds. A failure in these stops the site check on a pull request, and the
+    // pr.yml steps above never ran them.
+    name: "Static site",
+    paths: SITE_PATHS,
+    commands: [
+      { site: "npm test", cwd: "web" },
+      { site: "node build/check-export-coverage.mjs", cwd: "web" },
+      {
+        site: "node build/build.mjs --fixtures",
+        cwd: "web",
+        env: { SITE_PREVIEW: "true" }
+      },
+      {
+        site: "node build/leak-scan.mjs dist",
+        cwd: "web",
+        env: { SITE_ALLOWED_EMAILS: "@ryanbumstead.com" }
+      }
+    ]
+  },
+  {
+    // About 12 minutes on every route, so only --all runs it. CI runs it on every pull request.
+    // It reads the dist folder the Static site step builds, so it runs after that step.
+    name: "Static site layout",
+    paths: SITE_PATHS,
+    allOnly: true,
+    commands: [
+      { site: "npm run check:overflow", cwd: "web" },
+      { site: "npm run check:showcase", cwd: "web" },
+      { site: "npm run check:alignment", cwd: "web" }
+    ]
   }
 ];
 
@@ -217,9 +262,14 @@ function matches(step, files) {
   return files.some((file) => patterns.some((p) => p.test(file)));
 }
 
-/** The steps a set of changed files selects. */
+/** The steps a set of changed files selects. A step marked allOnly is never selected this way. */
 function selectSteps(files, steps = STEPS) {
-  return steps.filter((step) => matches(step, files));
+  return steps.filter((step) => !step.allOnly && matches(step, files));
+}
+
+/** The command line a command runs. */
+function commandText(command) {
+  return command.ci || command.site || command.local;
 }
 
 function git(args) {
@@ -290,9 +340,9 @@ function checkEnv(base = process.env, extra = {}) {
   return env;
 }
 
-function exec(command, env) {
+function exec(command, env, cwd = ROOT) {
   const result = spawnSync(command, {
-    cwd: ROOT,
+    cwd,
     shell: true,
     encoding: "utf8",
     env: checkEnv(process.env, env),
@@ -306,7 +356,7 @@ function exec(command, env) {
 
 /** Runs one command. Returns { status: "PASS"|"FAIL"|"SKIPPED", output, note }. */
 function runCommand(command) {
-  const text = command.ci || command.local;
+  const text = commandText(command);
   const done = (result) => ({
     status: result.code === 0 ? "PASS" : "FAIL",
     output: result.output
@@ -375,6 +425,10 @@ function runCommand(command) {
     return done(exec(text, { PUPPETEER_EXECUTABLE_PATH: chrome }));
   }
 
+  if (command.cwd || command.env) {
+    return done(exec(text, command.env, path.join(ROOT, command.cwd || ".")));
+  }
+
   return done(exec(text));
 }
 
@@ -384,7 +438,7 @@ function runStep(step) {
   const skips = [];
   const outputs = [];
   for (const command of step.commands) {
-    const text = command.ci || command.local;
+    const text = commandText(command);
     const result = runCommand(command);
     if (result.status === "FAIL") {
       failed = true;
@@ -430,7 +484,7 @@ function main(argv) {
       console.log(
         `  ${selected.includes(step) ? "RUN " : "skip"}  ${step.name}`
       );
-      step.commands.forEach((c) => console.log(`          ${c.ci || c.local}`));
+      step.commands.forEach((c) => console.log(`          ${commandText(c)}`));
     });
     return 0;
   }
@@ -477,4 +531,11 @@ if (require.main === module) {
   process.exit(main(process.argv.slice(2)));
 }
 
-module.exports = { STEPS, globToRegExp, matches, selectSteps, checkEnv };
+module.exports = {
+  STEPS,
+  SITE_PATHS,
+  globToRegExp,
+  matches,
+  selectSteps,
+  checkEnv
+};
