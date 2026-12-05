@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for the Glass Box footer: the CI row with its four badges, the
- *                      readings row with its caption and View source, the metric groups in plain
+ *                      readings row with no caption and View source first, the metric groups in plain
  *                      words, and the links.
  *                      getLinks is a
  *                      mocked wire adapter, getSystemSnapshot a mocked imperative call, and
@@ -256,6 +256,49 @@ describe("c-footer", () => {
     const text = q(element, ".copyright").textContent;
     expect(text).toContain("Ryan Bumstead");
     expect(text).toContain(String(new Date().getFullYear()));
+  });
+
+  describe("the copyright line on the Salesforce site", () => {
+    const year = new Date().getFullYear();
+    const SHORT = `© ${year} Ryan Bumstead. Built on Salesforce LWR.`;
+    const LIVE = `© ${year} Ryan Bumstead. Built on Salesforce LWR, with live readings below.`;
+    const line = (element) => q(element, '[data-id="copyright"]');
+
+    it("keeps the short form before the readings arrive", () => {
+      const element = createComponent();
+      expect(line(element).textContent).toBe(SHORT);
+    });
+
+    it("says live readings once a snapshot read at view time arrives, as one text node", async () => {
+      const element = createComponent();
+      await runIdle();
+      expect(line(element).textContent).toBe(LIVE);
+      expect(line(element).childNodes).toHaveLength(1);
+      expect(line(element).childNodes[0].nodeType).toBe(Node.TEXT_NODE);
+    });
+
+    it("keeps the short form when the read fails", async () => {
+      getSystemSnapshot.mockRejectedValue(new Error("boom"));
+      const element = createComponent();
+      await runIdle();
+      expect(line(element).textContent).toBe(SHORT);
+    });
+
+    it("keeps the short form for a recorded or a sample snapshot", async () => {
+      getSystemSnapshot.mockResolvedValue(
+        snapshot({ recorded: true, recordedAt: "2026-11-01T12:00:00.000Z" })
+      );
+      const recorded = createComponent();
+      await runIdle();
+      expect(line(recorded).textContent).toBe(SHORT);
+
+      getSystemSnapshot.mockResolvedValue(
+        snapshot({ recorded: true, recordedAt: "x", sample: true })
+      );
+      const sample = createComponent();
+      await runIdle();
+      expect(line(sample).textContent).toBe(SHORT);
+    });
   });
 
   it("renders the profile links from the getLinks wire", async () => {
@@ -1041,18 +1084,17 @@ describe("c-footer", () => {
     });
   });
 
-  it("says in one caption what the readings are", () => {
+  it("draws no caption over the readings, so the copyright line sits right before them", () => {
     const element = createComponent();
-    const caption = q(element, '[data-id="metrics-caption"]');
-    expect(caption.textContent.trim()).toBe(
-      "Live readings from Salesforce and its integrations"
-    );
-    expect(caption.parentElement.nextElementSibling).toBe(
+    expect(q(element, '[data-id="metrics-caption"]')).toBeNull();
+    expect(q(element, '[data-id="metrics-head"]')).toBeNull();
+    expect(q(element, ".copyright").nextElementSibling).toBe(
       q(element, '[data-id="metrics"]')
     );
+    expect(q(element, ".footer").textContent).not.toMatch(/readings from/i);
   });
 
-  it("puts the chips first among the readings under the caption, CI chip first, with no row of its own", () => {
+  it("puts the chips first among the readings, CI chip first, with no row of its own", () => {
     const element = createComponent();
     const readings = q(element, '[data-id="metrics"]');
     expect(q(element, '[data-id="ci-row"]')).toBeNull();
@@ -1060,11 +1102,6 @@ describe("c-footer", () => {
     expect(readings.firstElementChild.querySelector("button").dataset.key).toBe(
       "ci"
     );
-    expect(
-      q(element, '[data-id="metrics-caption"]').compareDocumentPosition(
-        readings
-      ) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
   });
 
   it("keeps every chip in the one chip row, CI first, and one shared panel under it", async () => {
@@ -1477,8 +1514,13 @@ describe("c-footer", () => {
       const element = createComponent();
       await runIdle();
 
-      expect(q(element, '[data-id="metrics-caption"]').textContent).toBe(
-        "Readings from Salesforce and its integrations"
+      expect(q(element, '[data-id="metrics-caption"]')).toBeNull();
+      // The capture label is the only line over the readings.
+      expect(
+        q(element, '[data-id="metrics-head"]').querySelectorAll("p")
+      ).toHaveLength(1);
+      expect(q(element, '[data-id="metrics-head"]').nextElementSibling).toBe(
+        q(element, '[data-id="metrics"]')
       );
       // The site's one stamp format, in the visitor's zone with the zone shown.
       expect(q(element, '[data-id="recorded-label"]').textContent).toMatch(
@@ -1538,16 +1580,15 @@ describe("c-footer", () => {
       );
     });
 
-    it("keeps the live caption and the GraphQL unavailable line for a live snapshot", async () => {
+    it("draws nothing over the readings and keeps the GraphQL unavailable line for a live snapshot", async () => {
       getSystemSnapshot.mockResolvedValue(snapshot());
       const element = createComponent();
       await runIdle();
       graphql.emit({ errors: [{ message: "denied" }] });
       await flushPromises();
 
-      expect(q(element, '[data-id="metrics-caption"]').textContent).toBe(
-        "Live readings from Salesforce and its integrations"
-      );
+      expect(q(element, '[data-id="metrics-caption"]')).toBeNull();
+      expect(q(element, '[data-id="metrics-head"]')).toBeNull();
       expect(q(element, '[data-id="recorded-label"]')).toBeNull();
       await openGroup(element, "platform");
       expect(q(element, '[data-id="graphql"]').textContent).toBe(

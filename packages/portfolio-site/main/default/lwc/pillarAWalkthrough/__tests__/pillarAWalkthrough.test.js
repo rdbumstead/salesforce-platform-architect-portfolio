@@ -50,10 +50,10 @@ describe("c-pillar-a-walkthrough", () => {
     expect(WALKTHROUGH_STEPS[7]).toContain("partner's account");
   });
 
-  it("labels the walkthrough as the Decision, before its heading", () => {
+  it("labels the walkthrough as the Process, before its heading", () => {
     const element = build();
     const label = element.shadowRoot.querySelector("p.story-label");
-    expect(label.textContent.trim()).toBe("Decision");
+    expect(label.textContent.trim()).toBe("Process");
     expect(label.nextElementSibling.tagName).toBe("H2");
   });
 });

@@ -21,7 +21,8 @@
   padding: var(--pf-space-5) var(--pf-space-4) var(--pf-space-6);
 }
 
-/* The captions sit over the tooling row. Baseline, so two captions share a line when they fit. */
+/* The capture label of recorded readings sits over the tooling row. With live readings the
+   head is not drawn at all, so it leaves no gap. */
 .metrics-head {
   display: flex;
   flex: 1 1 100%;

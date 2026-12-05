@@ -548,5 +548,58 @@
         <p class="note" data-id="no-drills">No drill is on record yet.</p>
       </template>
     </template>
+
+    <div class="permit-check" data-id="permit-check">
+      <h3
+        class="group-heading check-heading"
+        id="check-heading"
+        tabindex="-1"
+        data-id="check-heading"
+      >
+        Check a permit yourself
+      </h3>
+      <p class="lead" data-id="check-files">
+        Since this site moved to GlassOps v1.5.0 on December 5, 2026, every
+        governed deploy puts two files on my public&#32;<a
+          class="evidence-link note-link"
+          href={evidenceReleaseUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-id="check-release-link"
+          >evidence release<span class="assistive"
+            >, on GitHub, opens in a new tab</span
+          ></a
+        >. <span class="mono">{permitPayloadFile}</span> holds the exact bytes
+        the gate signed, and <span class="mono">{permitBundleFile}</span> is the
+        Sigstore bundle with the signature. Here&#32;<span class="mono"
+          >{runPlaceholder}</span
+        >&#32;is the deploy's run id, the number after /runs/ in its run link,
+        followed by a hyphen and the attempt number from a second attempt on.
+        Download both and run this with cosign:
+      </p>
+      <pre
+        class="command"
+        data-id="check-command"
+      ><code class="mono">{permitCheckCommand}</code></pre>
+      <p class="lead" data-id="check-pass">
+        A pass prints Verified OK. It proves my deploy workflow on main signed
+        that permit and not one byte of it has changed since. A changed file, or
+        a signature from any other workflow or branch, fails.
+      </p>
+      <p class="lead" data-id="check-scope">
+        Deploys from before the move to v1.5.0 have no such files, so they
+        cannot be checked this way. Neither can the drills, which sign with a
+        throwaway key made in the run. The full steps are in&#32;<a
+          class="evidence-link note-link"
+          href={permitGuideUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-id="check-guide-link"
+          >my Maintenance Guide<span class="assistive"
+            >, on GitHub, opens in a new tab</span
+          ></a
+        >.
+      </p>
+    </div>
   </section>
 </template>

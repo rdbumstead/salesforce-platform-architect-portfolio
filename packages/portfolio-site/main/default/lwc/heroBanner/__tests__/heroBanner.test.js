@@ -402,7 +402,7 @@ describe("c-hero-banner", () => {
       window.sessionStorage.clear();
     });
 
-    it("is the primary button, in the proof panel before the architecture buttons, to the first stop, with the tour minutes", () => {
+    it("is the primary button, in the proof panel before the architecture button, to the first stop, with the tour minutes", () => {
       const element = render();
       const link = byId(element, "tour-link");
       expect(link.tagName).toBe("A");

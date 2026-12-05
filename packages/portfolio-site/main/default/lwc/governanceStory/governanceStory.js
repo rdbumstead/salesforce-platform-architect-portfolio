@@ -44,7 +44,7 @@ export const CONTROLS = Object.freeze([
   {
     key: "approval",
     title: "Approval before each governed deploy",
-    does: "A governed deploy waits in a protected GitHub environment named glassops-deploy. The key that signs the permit lives only there, so GlassOps deploys nothing until I approve the run. The diagram files deploy inside that approved job. The two manual modes skip GlassOps but wait in the same environment for my approval. The approver's GitHub login is stored with each governed deploy. For deploys before November 21, 2026 I filled the approver in later from the run's approval record, which each row links. That record names the approver and has no date. The date on a row is when the run completed.",
+    does: "A governed deploy waits in a protected GitHub environment named glassops-deploy. The job that signs the permit runs only in that environment, so GlassOps deploys nothing until I approve the run. The diagram files deploy inside that approved job. The two manual modes skip GlassOps but wait in the same environment for my approval. The approver's GitHub login is stored with each governed deploy. For deploys before November 21, 2026 I filled the approver in later from the run's approval record, which each row links. That record names the approver and has no date. The date on a row is when the run completed.",
     audit:
       "Pick a deploy from the list. Check that its run shows an approval, that the approver is named in the record, and that the GlassOps job cannot start without one. I am the only person on this project, so this shows a deliberate approval step with a record of it, not a second person.",
     proofs: [

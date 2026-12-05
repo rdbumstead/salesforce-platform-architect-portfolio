@@ -181,10 +181,18 @@ describe("c-governance-story", () => {
     expect(body).toContain(
       "Earlier permits were signed with a key only the production deploy environment holds."
     );
-    // Checking a Sigstore permit by hand needs the signed payload and the bundle, which the
-    // evidence release does not hold yet, so the page must not promise that anyone can.
-    expect(body).not.toContain("anyone can check");
     expect(body).not.toContain("a visitor cannot");
+  });
+
+  it("says the job that signs the permit runs only in the approval environment, not that a key lives there", () => {
+    const element = create();
+    const body = text(q(element, '[data-control="approval"]'));
+    expect(body).toContain(
+      "The job that signs the permit runs only in that environment, so GlassOps deploys nothing until I approve the run."
+    );
+    expect(body).not.toContain(
+      "The key that signs the permit lives only there"
+    );
   });
 
   it("asks the reader to open a permit, a validation result, a verify result and a drill's deny", () => {

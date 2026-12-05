@@ -17,6 +17,16 @@
         data-id="docs-link"
         >Read the docs<span class="assistive">, opens in a new tab</span></a
       >
+      <a
+        class="button-link"
+        href={marketplaceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-id="marketplace-link"
+        >Get it on GitHub Marketplace<span class="assistive"
+          >, opens in a new tab</span
+        ></a
+      >
       <a class="button-link" href={governanceUrl} data-id="governance-link"
         >See every governed deploy</a
       >
@@ -235,13 +245,22 @@
           v1.0.1. The pull request check ran 122 relevant tests with 0 failures,
           the merge quick deployed 20 components, and verify confirmed 20 of 20.
         </li>
-        <li>
-          Releases: v1.0.0 and v1.0.1 on November 19, 2026, then v1.1.0. v1.1.0
+        <li data-id="releases">
+          Releases: v1.0.0 and v1.0.1 on November 18, 2026. v1.0.2 is v1.0.1
+          with one more gate check: a failed validation is a signed deny. v1.1.0
           adds opt in keyless signing, custom policy rules, a pull request
-          comment and telemetry export. v1.0.2 is v1.0.1 with one more gate
-          check: a failed validation is a signed deny. This site is pinned to
-          v1.5.0, which also runs the site's Apex tests after each deploy and
-          packs each run's evidence.
+          comment and telemetry export. This site is pinned to v1.5.0, which
+          also runs the site's Apex tests after each deploy and packs each run's
+          evidence. Every release is on&#32;<a
+            class="story-link"
+            href={releasesUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-id="releases-link"
+            >the releases page<span class="assistive"
+              >, opens in a new tab</span
+            ></a
+          >.
         </li>
       </ul>
       <ul class="outcome-facts" data-id="outcome-facts">
@@ -249,6 +268,16 @@
           Each governed deploy needs my approval in a protected environment and
           carries a signed permit. Ten checks feed every deploy permit, from the
           org Id guard to a passed validation, and nine of them can deny it.
+        </li>
+        <li data-id="permit-check">
+          This site's permits are signed with Sigstore, and since it moved to
+          v1.5.0 anyone can check one with cosign. The Governance page
+          shows&#32;<a
+            class="story-link"
+            href={permitCheckUrl}
+            data-id="permit-check-link"
+            >how to check a permit yourself</a
+          >.
         </li>
         <li>
           The tool is about 17,100 lines of Go with about 24,800 lines of tests

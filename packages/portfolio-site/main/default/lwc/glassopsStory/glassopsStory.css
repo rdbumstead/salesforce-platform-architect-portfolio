@@ -346,6 +346,18 @@
   list-style: disc;
 }
 
+/* A link inside a sentence stays inline, so it keeps the line height of the text around it. */
+.story-link:link,
+.story-link:visited {
+  color: var(--pf-accent);
+  text-decoration: underline;
+}
+
+.story-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
 .assistive {
   position: absolute;
   width: 1px;

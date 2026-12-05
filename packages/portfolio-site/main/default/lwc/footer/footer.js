@@ -9,8 +9,9 @@
  *                      text link fallback when the image fails. The badges
  *                      come from the CI_BADGES array, so another is one more entry. GitHub issues a
  *                      badge per workflow, which is why the Postman sync is its own workflow.
- *                      Row two is the live readings. One caption sits over it, with View source
- *                      beside the caption (source key footer: this component and
+ *                      Row two is the readings. It has no caption, because the copyright line
+ *                      already says the site is built from my Salesforce org and each chip names
+ *                      itself. It starts with View source (source key footer: this component and
  *                      FooterController), then the Analytics events button (c-analytics-events, this visit's event
  *                      list) and a second View source for it (source key siteAnalytics: the
  *                      analytics service and that component). The readings are labelled groups, each a list named by
@@ -60,8 +61,12 @@
  *                      storage_panel_opened once.
  *                      On the static site, while the live reads switch says recorded, the
  *                      snapshot is the one the build captured, marked recorded with its capture
- *                      time. The caption then reads "Readings from Salesforce and its
- *                      integrations" and a label under it gives the capture time. The GraphQL
+ *                      time. A label over the readings then gives the capture time, and it is
+ *                      the only line there, so with live readings nothing sits over them.
+ *                      The copyright line says "with live readings below" only once a snapshot
+ *                      has arrived that is not recorded, which is a read made when the page was
+ *                      viewed. Before it arrives, for a recorded or sample copy, and when the
+ *                      read fails, the line keeps its short form. The GraphQL
  *                      item is a browser probe that the static build does not contain, so on
  *                      the static site, recorded or live, the footer never starts the probe and
  *                      shows no GraphQL line, instead of reading "unavailable" beside a full
@@ -91,6 +96,14 @@ import { IS_STATIC, localLabel, utcLabel } from "c/siteHost";
 export const BUILT_ON = IS_STATIC
   ? "Built from my Salesforce org."
   : "Built on Salesforce LWR.";
+
+/**
+ * The same line once the readings under it were read when the page was viewed. It is never
+ * used before the read answers, for a recorded or sample copy, or when the read failed.
+ */
+export const BUILT_ON_LIVE = IS_STATIC
+  ? "Built from my Salesforce org, with live readings below."
+  : "Built on Salesforce LWR, with live readings below.";
 
 /** The public repository, shared with c/docsViewer for its link to the decision records. */
 export const REPO_URL =
@@ -412,8 +425,15 @@ export default class Footer extends LightningElement {
     }
   }
 
-  get builtOn() {
-    return BUILT_ON;
+  /** True only when the readings shown were read as the page was viewed. */
+  get readingsLive() {
+    return this.snapshotLoaded && !this.snapshotRecorded;
+  }
+
+  /** The whole copyright line as one string, so it is one text node and reads as one sentence. */
+  get copyrightText() {
+    const builtOn = this.readingsLive ? BUILT_ON_LIVE : BUILT_ON;
+    return `© ${this.currentYear} Ryan Bumstead. ${builtOn}`;
   }
 
   get currentYear() {
@@ -430,12 +450,6 @@ export default class Footer extends LightningElement {
   /** True when the snapshot is the one the static build captured. */
   get snapshotRecorded() {
     return this.snapshot?.recorded === true;
-  }
-
-  get captionText() {
-    return this.snapshotRecorded
-      ? "Readings from Salesforce and its integrations"
-      : "Live readings from Salesforce and its integrations";
   }
 
   get recordedLabel() {
