@@ -170,7 +170,7 @@ describe("c-schema-visualizer objects mode", () => {
       "This section's data model"
     );
     expect(q(element, ".caption").textContent).toBe(
-      "The 3 objects this section reads, described live in 142 ms of server CPU."
+      "The 3 objects this section reads, described in 142 ms of server CPU."
     );
     expect(qa(element, ".object-item")).toHaveLength(3);
     expect(qa(element, "g.node")).toHaveLength(3);
@@ -210,7 +210,7 @@ describe("c-schema-visualizer objects mode", () => {
     getSchemaGraph.emit(PAYLOAD);
     await flushPromises();
     expect(qa(element, ".scope-button")).toHaveLength(2);
-    expect(q(element, ".erd-title").textContent).toBe("Data model, live");
+    expect(q(element, ".erd-title").textContent).toBe("Data model");
     expect(q(element, ".caption").textContent).toBe(
       "3 objects, described in 142 ms of server CPU"
     );

@@ -257,9 +257,7 @@ export default class SchemaVisualizer extends LightningElement {
   }
 
   get title() {
-    return this.isSectionView
-      ? "This section's data model"
-      : "Data model, live";
+    return this.isSectionView ? "This section's data model" : "Data model";
   }
 
   // A phone opened from a section's marker lists the section's objects and their direct
@@ -537,13 +535,13 @@ export default class SchemaVisualizer extends LightningElement {
           linked > 0
             ? `, with the ${linked === 1 ? "one object" : `${linked} objects`} it links to directly`
             : "";
-        return `${subject} this section reads ${verb} listed first${also}, described live in ${this.graph.cpuMs} ms of server CPU.`;
+        return `${subject} this section reads ${verb} listed first${also}, described in ${this.graph.cpuMs} ms of server CPU.`;
       }
-      return `${subject} this section reads, highlighted among the ${count} in the data model, described live in ${this.graph.cpuMs} ms of server CPU.`;
+      return `${subject} this section reads, highlighted among the ${count} in the data model, described in ${this.graph.cpuMs} ms of server CPU.`;
     }
     if (this.hasObjects) {
       const subject = count === 1 ? "The one object" : `The ${count} objects`;
-      return `${subject} this section reads, described live in ${this.graph.cpuMs} ms of server CPU.`;
+      return `${subject} this section reads, described in ${this.graph.cpuMs} ms of server CPU.`;
     }
     return `${count} ${objectWord}, described in ${this.graph.cpuMs} ms of server CPU`;
   }
