@@ -163,7 +163,7 @@
         template letter instead, and the panel below says which.
       </p>
 
-      <div class="loading-state slds-m-top_medium">
+      <div class={loadingStateClass}>
         <template lwc:if={isLoading}>
           <p class="elapsed" data-id="elapsed" aria-hidden="true">
             {elapsedText}
@@ -215,7 +215,7 @@
         </div>
       </div>
 
-      <div class="slds-m-top_medium">
+      <div lwc:if={hasOutcome} class="slds-m-top_medium">
         <p lwc:if={error} class="error-text" role="alert">{error}</p>
 
         <template lwc:if={hasResult}>

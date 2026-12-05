@@ -32,6 +32,14 @@
 .intro {
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
+  margin-bottom: var(--pf-space-3);
+}
+
+/* The two stacked fields get the 16 px the contact form uses. Side by side they share a row. */
+@media (max-width: 767.98px) {
+  .slds-col:not(:last-child) > .nc-field {
+    margin-bottom: var(--pf-space-4);
+  }
 }
 
 /* The same look as nc-label, which the description's visible label uses. */
