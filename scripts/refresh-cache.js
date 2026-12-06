@@ -17,9 +17,10 @@
 // since it started against the files configured in Source_File__mdt.
 //
 // REFRESH_CACHE_REHEARSAL=1 is for the scratch org rehearsal in pr.yml. A scratch org has no
-// GitHub token, so its job finishes with every read failed. In a rehearsal the counts are
-// printed and not checked. A rehearsal is refused on an org with no trial expiry date, which
-// production never has, so the switch cannot weaken a production run.
+// GitHub token, so its job finishes with every read failed, and its admin has no access to the
+// cache fields. A rehearsal runs the script and waits for the job, reads the expected count,
+// and stops there without reading the fresh count. A rehearsal is refused on an org with no
+// trial expiry date, which production never has, so the switch cannot weaken a production run.
 //
 // Each sf call runs with plain arguments and no shell, on Linux only. It prints plain lines and
 // exits:
@@ -170,8 +171,8 @@ function waitForJob(options, jobId, run, wait) {
   return status;
 }
 
-/** How many files the kind should have, and how many were read with status 200 since started. */
-function counts(options, started, run) {
+/** How many files the kind should have. */
+function expectedCount(options, run) {
   let expected;
   if (options.kind === "docs") {
     expected = query(
@@ -192,17 +193,21 @@ function counts(options, started, run) {
       (records || []).map((record) => String(record.Path__c || "").trim())
     ).size;
   }
+  return expected;
+}
+
+/** How many of the kind's files were read with status 200 since started. */
+function freshCount(options, started, run) {
   const scope =
     options.kind === "docs"
       ? "Path__c LIKE 'docs/%'"
       : "(NOT Path__c LIKE 'docs/%')";
-  const fresh = query(
+  return query(
     options,
     `SELECT COUNT() FROM Source_Cache__c WHERE ${scope} AND (NOT Path__c LIKE '%#part-%') AND Last_Status__c = '200' AND Checked_At__c >= ${started}`,
     run,
     "The fresh row count"
   ).totalSize;
-  return { expected, fresh };
 }
 
 /** Refuses a rehearsal on an org with no trial expiry date, which every production org is. */
@@ -238,17 +243,20 @@ function refresh(options, deps = {}) {
   if (status !== "Completed")
     throw new RefreshError("The refresh job did not complete.");
 
-  const { expected, fresh } = counts(options, started, run);
+  const expected = expectedCount(options, run);
+  // A scratch org has no GitHub token, so every read fails there, and its admin has no access
+  // to the cache fields, so the fresh count cannot even be read. A rehearsal stops here.
+  if (options.rehearsal) {
+    log(
+      `refresh-cache: a rehearsal, ${expected} ${options.kind} files configured. A scratch org has no GitHub token, so the fresh count is not read.`
+    );
+    return;
+  }
+  const fresh = freshCount(options, started, run);
   log(
     `refresh-cache: ${options.kind} files read with status 200 since ${started}: ${fresh} of ${expected}.`
   );
   if (fresh === expected) return;
-  if (options.rehearsal) {
-    log(
-      "refresh-cache: a rehearsal, and a scratch org has no GitHub token, so the count is not checked."
-    );
-    return;
-  }
   throw new RefreshError(
     `Not every ${options.kind} file was refreshed. The circuit breaker may be open or GitHub may have failed. The cache keeps its last good content.`
   );

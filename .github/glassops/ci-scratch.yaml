@@ -28,8 +28,7 @@ test:
 # scripts/publish-site.test.js reads the first step. On a PR the drawings step deploys the
 # committed placeholder, since nothing is drawn here. A scratch org has no GitHub token, so
 # pr.yml runs the two cache steps as a rehearsal: the job runs to the end and the fresh count
-# is printed, not checked. scripts/publish-site.test.js checks that every run text matches
-# prod.yaml.
+# is not read. scripts/publish-site.test.js checks that every run text matches prod.yaml.
 pipelines:
   publish:
     - step: exec

@@ -227,19 +227,22 @@ test("a query that fails exits 2 with its message", () => {
   assert.ok(lines.some((l) => l.includes("INVALID_FIELD")));
 });
 
-test("a rehearsal on a scratch org prints a short count and passes", () => {
+test("a rehearsal on a scratch org runs the job, reads the expected count and stops", () => {
   const { code, lines, calls } = runMain(
     ["--kind", "docs"],
     fakeSf({ fresh: 0, expiry: "2026-12-07" }),
     { SF_TARGET_ORG: "glassops", REFRESH_CACHE_REHEARSAL: "1" }
   );
   assert.strictEqual(code, EXIT.OK);
-  assert.ok(lines.some((l) => l.includes("0 of 2")));
-  assert.ok(lines.some((l) => l.includes("a rehearsal")));
-  assert.strictEqual(
-    queries(calls)[0],
-    "SELECT TrialExpirationDate FROM Organization"
+  assert.ok(
+    lines.some((l) => l.includes("a rehearsal, 2 docs files configured"))
   );
+  const soql = queries(calls);
+  assert.strictEqual(soql[0], "SELECT TrialExpirationDate FROM Organization");
+  assert.ok(calls.some((args) => args[0] === "apex"));
+  assert.ok(soql.some((q) => q.startsWith("SELECT Status FROM AsyncApexJob")));
+  // A scratch admin cannot read the cache fields, so the fresh count is never queried.
+  assert.ok(!soql.some((q) => q.includes("Source_Cache__c")));
 });
 
 test("a rehearsal is refused on an org with no trial expiry date, and nothing runs", () => {

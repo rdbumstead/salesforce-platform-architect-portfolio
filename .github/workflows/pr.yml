@@ -272,9 +272,9 @@ jobs:
           # committed placeholder here, the governance event, and the docs and code cache
           # refreshes, which production runs as operations. Each proves its script works inside a
           # GlassOps session before the merge. The event's values are this PR run's. A scratch
-          # org has no GitHub token, so the cache steps run as a rehearsal: the refresh job runs
-          # to the end and the fresh count is printed, not checked. The script refuses a
-          # rehearsal on any org that is not a scratch org.
+          # org has no GitHub token and its admin cannot read the cache fields, so the cache steps
+          # run as a rehearsal: the refresh job runs to the end and the fresh count is not read.
+          # The script refuses a rehearsal on any org that is not a scratch org.
           export EVENT_STATUS=Success EVENT_RUN_ID="$GITHUB_RUN_ID" EVENT_SHA="$GITHUB_SHA"
           export EVENT_RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           export REFRESH_CACHE_REHEARSAL=1
