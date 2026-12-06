@@ -31,16 +31,15 @@
 //                         PERMIT
 //
 // An approver or gate checks in a bad shape are left out with a warning, and the event is still
-// published. Any other bad value stops it. An empty value counts as not set, because a GitHub expression with no value gives "". It
-// POSTs the event with `sf api request rest`, the body in a file, and prints one plain line.
-// It exits:
+// published. Any other bad value stops it. An empty value counts as not set, because a GitHub
+// expression with no value gives "". It POSTs the event with `sf api request rest`, the JSON
+// body passed as the --body value with no shell on Linux, as the old inline step did. A file
+// path given there is sent as the body text itself, not read. It prints one plain line and
+// exits:
 //   0  the event was published
 //   2  the publish call failed or its answer could not be read
 //   4  an argument or a value is wrong, and nothing was sent
 
-const fs = require("fs");
-const os = require("os");
-const path = require("path");
 const { spawnSync } = require("child_process");
 
 const EXIT = Object.freeze({ OK: 0, READ_FAILED: 2, USAGE: 4 });
@@ -193,9 +192,11 @@ function gateChecks(text) {
 function runSf(args) {
   const windows = process.platform === "win32";
   // On Windows sf is a .cmd file, which Node runs only through a shell. Every argument here is
-  // checked plain or is a temp file path, so double quotes around one with a space are enough.
+  // checked plain or is the JSON body built from checked values, so wrapping one in double
+  // quotes, with its own double quotes escaped for Node's argument parser, is enough for cmd.
+  // CI runs on Linux, with no shell.
   const quoted = args.map((arg) =>
-    /^[A-Za-z0-9_./\\@:=-]+$/.test(arg) ? arg : `"${arg}"`
+    /^[A-Za-z0-9_./@:=-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`
   );
   const result = spawnSync(
     windows ? `sf ${quoted.join(" ")}` : "sf",
@@ -226,33 +227,20 @@ function jsonFrom(text, what) {
   }
 }
 
-/** POSTs the event. The body goes in a temp file, so no shell or quoting ever touches it. */
-function publish(options, fields, { run = runSf, writeBody, removeBody } = {}) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "governance-event-"));
-  const file = path.join(dir, "body.json");
-  (writeBody || ((f, text) => fs.writeFileSync(f, text)))(
-    file,
-    JSON.stringify(fields)
-  );
-  let result;
-  try {
-    result = run([
-      "api",
-      "request",
-      "rest",
-      `/services/data/v${options.apiVersion}/sobjects/Governance_Event__e`,
-      "--method",
-      "POST",
-      "--body",
-      file,
-      "--target-org",
-      options.targetOrg
-    ]);
-  } finally {
-    (removeBody || ((d) => fs.rmSync(d, { recursive: true, force: true })))(
-      dir
-    );
-  }
+/** POSTs the event with its JSON body as the --body value. */
+function publish(options, fields, { run = runSf } = {}) {
+  const result = run([
+    "api",
+    "request",
+    "rest",
+    `/services/data/v${options.apiVersion}/sobjects/Governance_Event__e`,
+    "--method",
+    "POST",
+    "--body",
+    JSON.stringify(fields),
+    "--target-org",
+    options.targetOrg
+  ]);
   const body = jsonFrom(result.stdout, "The publish call");
   if (Array.isArray(body)) {
     const first = body[0] || {};

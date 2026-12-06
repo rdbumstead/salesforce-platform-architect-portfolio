@@ -25,7 +25,10 @@ const BASE = {
   EVENT_SHA: SHA
 };
 
-/** A fake sf that keeps each call and the body file's text at the time of the call. */
+/**
+ * A fake sf that keeps each call and parses its --body value. The body must be the JSON text
+ * itself: sf api request rest sends a file path given there as the body, it does not read it.
+ */
 function fakeSf(
   stdout = JSON.stringify({
     id: "e00fj0000000001AAA",
@@ -35,8 +38,8 @@ function fakeSf(
 ) {
   const calls = [];
   const run = (args) => {
-    const file = args[args.indexOf("--body") + 1];
-    calls.push({ args, body: JSON.parse(fs.readFileSync(file, "utf8")), file });
+    const text = args[args.indexOf("--body") + 1];
+    calls.push({ args, body: JSON.parse(text) });
     return { status: 1, stdout, stderr: "" };
   };
   return { run, calls };
@@ -210,7 +213,7 @@ test("an unrounded coverage figure is kept as it came", () => {
   assert.strictEqual(fields.Jest_Coverage__c, 88.123456);
 });
 
-test("it POSTs the body from a file to the event resource with the session's org, and removes the file", () => {
+test("it POSTs the JSON body itself to the event resource with the session's org", () => {
   const sf = fakeSf();
   const { code, lines, calls } = runMain(
     { ...BASE, EVENT_PERMIT_ID: "p1" },
@@ -218,7 +221,9 @@ test("it POSTs the body from a file to the event resource with the session's org
   );
   assert.strictEqual(code, EXIT.OK);
   assert.strictEqual(calls.length, 1);
-  const { args, body, file } = calls[0];
+  const { args, body } = calls[0];
+  assert.strictEqual(args[6], "--body");
+  assert.match(args[7], /^\{"Workflow__c":"deploy","Status__c":"Success",/);
   assert.deepStrictEqual(args.slice(0, 6), [
     "api",
     "request",
@@ -229,7 +234,6 @@ test("it POSTs the body from a file to the event resource with the session's org
   ]);
   assert.deepStrictEqual(args.slice(-2), ["--target-org", "glassops-session"]);
   assert.strictEqual(body.Permit_Id__c, "p1");
-  assert.strictEqual(fs.existsSync(file), false);
   assert.match(
     lines[0],
     /^Published a Success event for run 123456 under PERMIT p1 \(e00fj0000000001AAA\)\.$/
