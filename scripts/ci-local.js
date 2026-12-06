@@ -99,8 +99,12 @@ const STEPS = [
       "scripts/refresh-*-cache.apex",
       ".github/glassops/prod.yaml",
       ".github/glassops/ci-scratch.yaml",
+      ".github/glassops/heartbeat.yaml",
+      ".github/glassops/smoke-report.yaml",
       ".github/workflows/deploy.yml",
-      ".github/workflows/pr.yml"
+      ".github/workflows/pr.yml",
+      ".github/workflows/keep-alive.yml",
+      ".github/workflows/smoke.yml"
     ],
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },

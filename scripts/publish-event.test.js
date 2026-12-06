@@ -291,7 +291,7 @@ test("prod.yaml declares publish-event as a scheduled-ok write on prod with this
   });
 });
 
-test("deploy.yml gates and runs publish-event in the events job, one of the four that may sign", () => {
+test("deploy.yml gates and runs publish-event in the events job, and grants id-token only where needed", () => {
   const deploy = read(".github/workflows/deploy.yml");
   const start = deploy.indexOf("\n  events:\n");
   assert.ok(start > 0, "deploy.yml has an events job");
@@ -301,7 +301,114 @@ test("deploy.yml gates and runs publish-event in the events job, one of the four
   assert.match(job, /op publish-event --config "\$GLASSOPS_CONFIG"/);
   assert.match(job, /id-token: write/);
   // Only the glassops job, the events job and the two cache jobs sign under deploy.yml's
-  // identity. scripts/refresh-cache.test.js checks the cache jobs.
+  // identity, and the smoke job grants it to smoke.yml, which signs as itself.
+  // scripts/refresh-cache.test.js checks the cache jobs.
   const signers = deploy.match(/id-token: write/g) || [];
-  assert.strictEqual(signers.length, 4);
+  assert.strictEqual(signers.length, 5);
+});
+
+// The heartbeat and the smoke Failure event run this script as operations in configs of their
+// own, each signed as its own workflow on main, because one config takes one signing identity.
+const REPO = "rdbumstead/salesforce-platform-architect-portfolio";
+const OWN_CONFIGS = [
+  {
+    config: ".github/glassops/heartbeat.yaml",
+    workflow: ".github/workflows/keep-alive.yml",
+    job: "heartbeat",
+    operation: "heartbeat",
+    username: "SFDX_INTEGRATION_USERNAME",
+    eventWorkflow: "heartbeat",
+    status: "Success"
+  },
+  {
+    config: ".github/glassops/smoke-report.yaml",
+    workflow: ".github/workflows/smoke.yml",
+    job: "report-failure",
+    operation: "publish-event",
+    username: "SFDX_USERNAME",
+    eventWorkflow: "smoke",
+    status: "Failure"
+  }
+];
+
+/** One job of a workflow, from its key to the next job key. */
+function jobText(text, name) {
+  const start = text.indexOf(`\n  ${name}:\n`);
+  assert.ok(start > 0, `a ${name} job`);
+  const next = text.slice(start + 1).search(/\n {2}[a-z_-]+:\n/);
+  return text.slice(start, next < 0 ? undefined : start + 1 + next);
+}
+
+for (const own of OWN_CONFIGS) {
+  test(`${own.config} signs as ${own.workflow} and runs this script as ${own.operation}`, () => {
+    const config = read(own.config);
+    assert.ok(
+      config.includes(`\n      username: $${own.username}\n`),
+      `the target logs in as $${own.username}`
+    );
+    assert.match(config, /\n {2}permit:\n {4}signing: sigstore\n/);
+    assert.ok(
+      config.includes(
+        `identity: https://github.com/${REPO}/${own.workflow}@refs/heads/main\n`
+      ),
+      "the identity is the workflow that runs the gate, on main"
+    );
+    assert.ok(config.includes(`repository: ${REPO}\n`));
+    // permit_ttl sets only a deploy PERMIT's lifetime, so an operations config leaves it out.
+    assert.doesNotMatch(config, /permit_ttl/);
+    const block = config.match(
+      new RegExp(`\\noperations:\\n {2}${own.operation}:\\n((?: {4}.+\\n)+)`)
+    );
+    assert.ok(block, `${own.config} declares operations.${own.operation}`);
+    const fields = Object.fromEntries(
+      block[1]
+        .trim()
+        .split("\n")
+        .map((line) => line.trim().split(/:\s+/))
+    );
+    assert.deepStrictEqual(fields, {
+      target: "prod",
+      run: "node scripts/publish-event.js",
+      writes: "true",
+      schedule_ok: "true"
+    });
+  });
+
+  test(`${own.workflow} gates and runs ${own.operation} with no runner login`, () => {
+    const workflow = read(own.workflow);
+    assert.ok(
+      workflow.includes(`\n  GLASSOPS_CONFIG: ${own.config}\n`),
+      "the workflow points GLASSOPS_CONFIG at its own config"
+    );
+    assert.doesNotMatch(
+      workflow,
+      /setup-salesforce-action|sf org login|sf data create/
+    );
+    const job = jobText(workflow, own.job);
+    assert.match(job, /id-token: write/);
+    assert.match(job, new RegExp(`OPERATION: ${own.operation}\\n`));
+    assert.match(job, new RegExp(`EVENT_WORKFLOW: ${own.eventWorkflow}\\n`));
+    assert.match(job, new RegExp(`EVENT_STATUS: ${own.status}\\n`));
+    assert.match(job, /gate --ops "\$OPERATION" --config "\$GLASSOPS_CONFIG"/);
+    assert.match(
+      job,
+      /"\$\{OP\[@\]\}" op "\$OPERATION" --config "\$GLASSOPS_CONFIG"/
+    );
+    // The op's docker command alone carries the event's values, and the gate's alone the
+    // sign in token.
+    assert.ok(
+      job.includes(
+        'OP=("${G[@]:0:3}" -e EVENT_WORKFLOW -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA "${G[@]:3}")'
+      )
+    );
+    // Only the job that runs the gate may sign.
+    assert.strictEqual((workflow.match(/id-token: write/g) || []).length, 1);
+  });
+}
+
+test("deploy.yml's smoke job grants smoke.yml every scope its jobs need", () => {
+  const job = jobText(read(".github/workflows/deploy.yml"), "smoke");
+  assert.match(job, /uses: \.\/\.github\/workflows\/smoke\.yml/);
+  for (const scope of ["contents: read", "actions: read", "id-token: write"])
+    assert.ok(job.includes(scope), scope);
 });

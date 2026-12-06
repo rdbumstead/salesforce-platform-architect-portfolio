@@ -5,119 +5,91 @@ on:
     - cron: "0 8 * * *"
   workflow_dispatch:
 
-# The GitHub token only reads the repository. The heartbeat uses the Salesforce secrets.
+# The GitHub token only reads the repository. The heartbeat job adds what its signed PERMIT
+# needs.
 permissions:
   contents: read
+
+env:
+  # GlassOps v1.5.0, pinned by digest and never by tag, the same image as deploy.yml.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f3d44d7a3e1b09f55a0d3a285d3494d1c350b4b00a95d7272164e3ed9513cdf8
+  GLASSOPS_CONFIG: .github/glassops/heartbeat.yaml
 
 jobs:
   heartbeat:
     name: Salesforce Org Heartbeat
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    outputs:
-      was_frozen: ${{ steps.check-freeze.outputs.frozen }}
+    # contents reads the checkout. actions reads this run's approvals, which the operations
+    # PERMIT records as evidence on a run by hand. id-token signs the PERMIT.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
 
     steps:
+      # The full history, so the PERMIT can name the commit that last changed heartbeat.yaml.
       - name: Checkout Repository
         uses: actions/checkout@v4
-
-      - name: Setup Salesforce CLI
-        uses: rdbumstead/setup-salesforce-action@v2
         with:
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_INTEGRATION_USERNAME }}
-          alias: "portfolio"
-          node_version: "26"
+          fetch-depth: 0
 
-      - name: Execute Heartbeat Query
+      # The heartbeat operation in heartbeat.yaml. GlassOps logs in to production as the
+      # integration user, checks the org's Id, and publishes the heartbeat's Governance event
+      # under an operations PERMIT signed as this workflow on main. That login and write keep
+      # the org active. A failed login or publish fails the run, and GitHub emails me. The
+      # container runs as root, so .glassops/ is root owned. Nothing later writes there.
+      - name: Heartbeat
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_INTEGRATION_USERNAME: ${{ secrets.SFDX_INTEGRATION_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPERATION: heartbeat
+          EVENT_WORKFLOW: heartbeat
+          EVENT_STATUS: Success
+          EVENT_RUN_ID: ${{ github.run_id }}
+          EVENT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
-          echo "Running org heartbeat query..."
-          sf data query \
-            --query "SELECT Id FROM User LIMIT 1" \
-            --target-org portfolio
-
-      - name: Check Portfolio Owner Status
-        id: check-freeze
-        continue-on-error: true
-        run: |
-          echo "Checking portfolio owner account status..."
-
-          FROZEN_STATUS=$(sf data query \
-            --query "SELECT IsFrozen FROM UserLogin WHERE UserId IN (SELECT Id FROM User WHERE Username = '${{ secrets.SFDX_USERNAME }}')" \
-            --json \
-            --target-org portfolio \
-            | jq -r '.result.records[0].IsFrozen // "unknown"')
-
-          echo "frozen=$FROZEN_STATUS" >> $GITHUB_OUTPUT
-
-          if [ "$FROZEN_STATUS" = "true" ]; then
-            echo "::warning::Portfolio owner account is FROZEN - attempting recovery"
-          elif [ "$FROZEN_STATUS" = "false" ]; then
-            echo "Portfolio owner account is active"
-          else
-            echo "::warning::Could not determine freeze status"
+          # The guard's expected org Id comes from a secret, never from a login result.
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID is not set, so the heartbeat cannot be gated or run."
+             exit 1
           fi
 
-      - name: Attempt to Unfreeze Portfolio Owner
-        if: steps.check-freeze.outputs.frozen == 'true'
-        continue-on-error: true
-        run: |
-          echo "Generating Apex recovery script..."
+          G=(docker run --rm
+             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_INTEGRATION_USERNAME -e SF_PORTFOLIO_ORG_ID
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_SHA
+             -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
+             -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          # The gate alone gets the sign in token's request URL and token, for cosign in the
+          # container. The operation alone gets the event's values.
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+          OP=("${G[@]:0:3}" -e EVENT_WORKFLOW -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA "${G[@]:3}")
+          C=(--results-dir ".glassops/results/$OPERATION")
 
-          cat <<EOF > unfreeze_owner.apex
-          try {
-              String targetUsername = '${{ secrets.SFDX_USERNAME }}';
-              System.debug('Heartbeat recovery for user: ' + targetUsername);
+          set +e
+          "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${OP[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             OP_EXIT=$?
+          fi
+          set -e
 
-              List<User> users = [SELECT Id FROM User WHERE Username = :targetUsername LIMIT 1];
-
-              if (users.isEmpty()) {
-                  System.debug('WARN: Target user not found.');
-                  return;
-              }
-
-              List<UserLogin> logins = [SELECT Id, IsFrozen FROM UserLogin WHERE UserId = :users[0].Id LIMIT 1];
-              
-              if (!logins.isEmpty()) {
-                  SObject genericUl = (SObject)logins[0];
-                  
-                  if ((Boolean)genericUl.get('IsFrozen')) {
-                      genericUl.put('IsFrozen', false);
-                      update genericUl;
-                      System.debug('SUCCESS: User was unfrozen.');
-                  } else {
-                      System.debug('INFO: User already active.');
-                  }
-              }
-
-          } catch (Exception e) {
-              System.debug('WARNING: Unable to unfreeze user. Error: ' + e.getMessage());
-          }
-          EOF
-
-          echo "Executing Apex recovery..."
-          sf apex run --file unfreeze_owner.apex --target-org portfolio || true
-
-      - name: Publish Governance Event
-        if: success()
-        continue-on-error: true
-        run: |
-          sf data create record \
-            --sobject Governance_Event__e \
-            --values "Workflow__c=heartbeat Status__c=Success Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --target-org portfolio
-
-      # Only reaches the org when the failure came after sign in, which is when the
-      # Delivery checklist can show it.
-      - name: Publish Failure Event
-        if: failure()
-        continue-on-error: true
-        run: |
-          sf data create record \
-            --sobject Governance_Event__e \
-            --values "Workflow__c=heartbeat Status__c=Failure Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --target-org portfolio
+          echo "Gate exit $GATE_EXIT, op exit $OP_EXIT."
+          jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none")"' ".glassops/results/$OPERATION/gate.json" 2>/dev/null || echo "No gate result."
+          jq -r '.checks[]? | "  gate \(.name): \(.status) \(.detail // "")"' ".glassops/results/$OPERATION/gate.json" 2>/dev/null || true
+          jq -r '.checks[]? | "  op \(.name): \(.status) \(.detail // "")"' ".glassops/results/$OPERATION/op.$OPERATION.json" 2>/dev/null || true
+          if [ "$GATE_EXIT" != "0" ] || [ "$OP_EXIT" != "0" ]; then
+             echo "::error::The heartbeat did not finish (gate exit $GATE_EXIT, op exit $OP_EXIT)."
+             exit 1
+          fi
 
   heartbeat-status:
     if: always()
@@ -130,19 +102,9 @@ jobs:
           echo "## Org Heartbeat Status" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
-          # Check Job Status
           if [ "${{ needs.heartbeat.result }}" = "success" ]; then
              echo "**Connectivity**: Online" >> $GITHUB_STEP_SUMMARY
           else
              echo "**Connectivity**: Flatline (Error Detected)" >> $GITHUB_STEP_SUMMARY
              exit 1
-          fi
-
-          # Check Recovery Logic (using Job Outputs)
-          WAS_FROZEN="${{ needs.heartbeat.outputs.was_frozen }}"
-
-          if [ "$WAS_FROZEN" == "true" ]; then
-             echo "**Account Status**: Was Frozen (Recovery Attempted)" >> $GITHUB_STEP_SUMMARY
-          else
-             echo "**Account Status**: Active" >> $GITHUB_STEP_SUMMARY
           fi

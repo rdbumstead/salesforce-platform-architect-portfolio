@@ -1,0 +1,33 @@
+# GlassOps config for the Failure event of the Live Smoke Test (smoke.yml's report-failure job).
+# When the smoke fails on the production site, the publish-event operation records it as a
+# smoke Governance_Event__e, logged in by GlassOps as the admin. smoke.yml runs on its own
+# schedule, by hand, and called from deploy.yml. In every case on main the gate signs as
+# smoke.yml on main, because a called workflow signs under its own file, so this file's
+# identity covers all three. The reviewed config on main is the approval (schedule_ok), so a
+# run needs no Approve click and no PERMIT key. The values travel in EVENT_* variables. Values
+# are $VAR names only. GlassOps reads them from the container's environment.
+# scripts/publish-event.test.js checks this file and the report-failure job.
+version: 1
+provider: salesforce
+targets:
+  prod:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: prod
+    branch: main
+    auth:
+      method: jwt
+      username: $SFDX_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+policy:
+  permit:
+    signing: sigstore
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/smoke.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+    repository: rdbumstead/salesforce-platform-architect-portfolio
+operations:
+  publish-event:
+    target: prod
+    run: node scripts/publish-event.js
+    writes: true
+    schedule_ok: true
