@@ -34,6 +34,12 @@ on:
 permissions:
   contents: read
 
+env:
+  # GlassOps v1.5.0, pinned by digest and never by tag, the same image as deploy.yml. Only the
+  # report-failure job uses it.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f3d44d7a3e1b09f55a0d3a285d3494d1c350b4b00a95d7272164e3ed9513cdf8
+  GLASSOPS_CONFIG: .github/glassops/smoke-report.yaml
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -105,32 +111,83 @@ jobs:
           path: smoke.json
           if-no-files-found: ignore
 
-  # Outside the container, as before, so the Salesforce sign in runs where it always has.
   # Only a check of the production site reports. A run by hand against another site, such as
-  # a scratch org's, writes nothing to production.
+  # a scratch org's, writes nothing to production. The event is the publish-event operation in
+  # smoke-report.yaml, gated and run by GlassOps in its container as deploy.yml's events job
+  # does, so the runner never signs in to production. The PERMIT is signed as this workflow on
+  # main whether the daily schedule, a run by hand or Deploy to Production started it.
+  # Deploy to Production's smoke job grants the permissions below, because a called job can
+  # have no more than its caller gives it.
   report-failure:
     needs: [smoke]
     if: failure() && (inputs.site_base == '' || inputs.site_base == 'https://ryanbumstead.com')
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # contents reads the checkout. actions reads this run's approvals, which the operations
+    # PERMIT records as evidence on a run by hand. id-token signs the PERMIT.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     steps:
-      - name: Sign In For The Failure Event
-        continue-on-error: true
-        uses: rdbumstead/setup-salesforce-action@v2
+      # The full history, so the PERMIT can name the commit that last changed smoke-report.yaml.
+      - uses: actions/checkout@v4
         with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          alias: "portfolio"
+          fetch-depth: 0
 
       # On the daily schedule the row's key is smoke:<this run's id>.
       # Called from Deploy to Production, github.run_id is that deploy's run, so the row's key
-      # is smoke:<the deploy's run id>, beside the deploy's own row.
+      # is smoke:<the deploy's run id>, beside the deploy's own row. The container runs as
+      # root, so .glassops/ is root owned. Nothing later writes there.
       - name: Publish Smoke Failure Event
         continue-on-error: true
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPERATION: publish-event
+          EVENT_WORKFLOW: smoke
+          EVENT_STATUS: Failure
+          EVENT_RUN_ID: ${{ github.run_id }}
+          EVENT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT_SHA: ${{ github.sha }}
         run: |
-          sf data create record \
-            --sobject Governance_Event__e \
-            --values "Workflow__c=smoke Status__c=Failure Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --target-org portfolio
+          # The guard's expected org Id comes from a secret, never from a login result.
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID is not set, so the event cannot be gated or published."
+             exit 1
+          fi
+
+          G=(docker run --rm
+             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_SHA
+             -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
+             -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          # The gate alone gets the sign in token's request URL and token, for cosign in the
+          # container. The operation alone gets the event's values.
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+          OP=("${G[@]:0:3}" -e EVENT_WORKFLOW -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA "${G[@]:3}")
+          C=(--results-dir ".glassops/results/$OPERATION")
+
+          set +e
+          "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${OP[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             OP_EXIT=$?
+          fi
+          set -e
+
+          echo "Gate exit $GATE_EXIT, op exit $OP_EXIT."
+          jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none")"' ".glassops/results/$OPERATION/gate.json" 2>/dev/null || echo "No gate result."
+          jq -r '.checks[]? | "  gate \(.name): \(.status) \(.detail // "")"' ".glassops/results/$OPERATION/gate.json" 2>/dev/null || true
+          jq -r '.checks[]? | "  op \(.name): \(.status) \(.detail // "")"' ".glassops/results/$OPERATION/op.$OPERATION.json" 2>/dev/null || true
+          if [ "$GATE_EXIT" != "0" ] || [ "$OP_EXIT" != "0" ]; then
+             echo "::warning::The smoke Failure event was not recorded (gate exit $GATE_EXIT, op exit $OP_EXIT). Production is unchanged by this."
+             exit 1
+          fi

@@ -1,0 +1,34 @@
+# GlassOps config for the daily org heartbeat (keep-alive.yml). The heartbeat is the heartbeat
+# operation: GlassOps logs in to production as the integration user, checks the org, and the
+# operation publishes the heartbeat's Governance_Event__e. That login and write are the org
+# activity the heartbeat exists for. The integration user is this target's default login on
+# purpose, because gate --ops logs in with the default login, and the heartbeat must not depend
+# on the admin login. The gate signs each operations PERMIT with Sigstore under keep-alive.yml on
+# main, so no other workflow can sign one from this file. The reviewed config on main is the
+# approval (schedule_ok), so a run needs no Approve click and no PERMIT key. The values travel
+# in EVENT_* variables. Values are $VAR names only. GlassOps reads them from the container's
+# environment. scripts/publish-event.test.js checks this file and the heartbeat job.
+version: 1
+provider: salesforce
+targets:
+  prod:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: prod
+    branch: main
+    auth:
+      method: jwt
+      username: $SFDX_INTEGRATION_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+policy:
+  permit:
+    signing: sigstore
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/keep-alive.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+    repository: rdbumstead/salesforce-platform-architect-portfolio
+operations:
+  heartbeat:
+    target: prod
+    run: node scripts/publish-event.js
+    writes: true
+    schedule_ok: true
