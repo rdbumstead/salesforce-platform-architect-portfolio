@@ -188,21 +188,21 @@ function gateChecks(text) {
   return JSON.stringify(parsed);
 }
 
-/** Runs sf with plain arguments and no shell. Returns { status, stdout, stderr }. */
+/**
+ * Runs sf with plain arguments and no shell. Returns { status, stdout, stderr }. It runs on
+ * Linux only, in CI and in the GlassOps container. On Windows sf is a .cmd file that Node runs
+ * only through a shell, and the JSON body cannot pass through cmd safely, so it refuses there
+ * rather than quote it.
+ */
 function runSf(args) {
-  const windows = process.platform === "win32";
-  // On Windows sf is a .cmd file, which Node runs only through a shell. Every argument here is
-  // checked plain or is the JSON body built from checked values, so wrapping one in double
-  // quotes, with its own double quotes escaped for Node's argument parser, is enough for cmd.
-  // CI runs on Linux, with no shell.
-  const quoted = args.map((arg) =>
-    /^[A-Za-z0-9_./@:=-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`
-  );
-  const result = spawnSync(
-    windows ? `sf ${quoted.join(" ")}` : "sf",
-    windows ? [] : args,
-    { encoding: "utf8", shell: windows, maxBuffer: 10 * 1024 * 1024 }
-  );
+  if (process.platform === "win32")
+    throw new ReadError(
+      "this script runs on Linux only, because the JSON body cannot pass through cmd safely."
+    );
+  const result = spawnSync("sf", args, {
+    encoding: "utf8",
+    maxBuffer: 10 * 1024 * 1024
+  });
   return {
     status: result.status,
     stdout: result.stdout || "",
