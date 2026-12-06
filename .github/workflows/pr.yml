@@ -67,12 +67,14 @@ jobs:
 
       # The site publish, the reserve check and the drawings deploy run in production as GlassOps
       # exec steps under the deploy's PERMIT, which binds their run texts, and the governance
-      # event runs as an operation. These tests cover the scripts and that each run text matches
-      # in prod.yaml, ci-scratch.yaml, the deploy gate and the scratch rehearsal.
-      - name: Site Publish and Event Scripts
+      # event and the two cache refreshes run as operations. These tests cover the scripts and
+      # that each run text matches in prod.yaml, ci-scratch.yaml, the deploy gate and the
+      # scratch rehearsal.
+      - name: Site Publish, Event and Cache Scripts
         run: |
           node --test scripts/publish-site.test.js
           node --test scripts/publish-event.test.js
+          node --test scripts/refresh-cache.test.js
 
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
@@ -267,15 +269,19 @@ jobs:
 
           # The other steps the production deploy runs logged in by GlassOps, with the same run
           # texts (ci-scratch.yaml): the API reserve check, the drawings deploy, which deploys the
-          # committed placeholder here, and the governance event, which production runs as the
-          # publish-event operation. Each proves its script works inside a GlassOps session
-          # before the merge. The event's values are this PR run's.
+          # committed placeholder here, the governance event, and the docs and code cache
+          # refreshes, which production runs as operations. Each proves its script works inside a
+          # GlassOps session before the merge. The event's values are this PR run's. A scratch
+          # org has no GitHub token and its admin cannot read the cache fields, so the cache steps
+          # run as a rehearsal: the refresh job runs to the end and the fresh count is not read.
+          # The script refuses a rehearsal on any org that is not a scratch org.
           export EVENT_STATUS=Success EVENT_RUN_ID="$GITHUB_RUN_ID" EVENT_SHA="$GITHUB_SHA"
           export EVENT_RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          for STEP in reserve drawings event; do
+          export REFRESH_CACHE_REHEARSAL=1
+          for STEP in reserve drawings event docs-cache code-cache; do
             set +e
             docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
-              -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA \
+              -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA -e REFRESH_CACHE_REHEARSAL \
               -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
               run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/$STEP" --ci local
             STEP_EXIT=$?

@@ -291,7 +291,7 @@ test("prod.yaml declares publish-event as a scheduled-ok write on prod with this
   });
 });
 
-test("deploy.yml gates and runs publish-event in the events job, which alone may sign", () => {
+test("deploy.yml gates and runs publish-event in the events job, one of the four that may sign", () => {
   const deploy = read(".github/workflows/deploy.yml");
   const start = deploy.indexOf("\n  events:\n");
   assert.ok(start > 0, "deploy.yml has an events job");
@@ -300,7 +300,8 @@ test("deploy.yml gates and runs publish-event in the events job, which alone may
   assert.match(job, /gate --ops publish-event --config "\$GLASSOPS_CONFIG"/);
   assert.match(job, /op publish-event --config "\$GLASSOPS_CONFIG"/);
   assert.match(job, /id-token: write/);
-  // Only the glassops job and the events job sign under deploy.yml's identity.
+  // Only the glassops job, the events job and the two cache jobs sign under deploy.yml's
+  // identity. scripts/refresh-cache.test.js checks the cache jobs.
   const signers = deploy.match(/id-token: write/g) || [];
-  assert.strictEqual(signers.length, 2);
+  assert.strictEqual(signers.length, 4);
 });
