@@ -65,11 +65,14 @@ jobs:
           node --test scripts/api-reserve.test.js
           node --test scripts/export-needs-production.test.js
 
-      # The site publish runs in production as a GlassOps exec step under the deploy's PERMIT,
-      # which binds its run text. These tests cover the script and that the run text matches in
-      # prod.yaml, ci-scratch.yaml and the deploy gate.
-      - name: Site Publish Script
-        run: node --test scripts/publish-site.test.js
+      # The site publish, the reserve check and the drawings deploy run in production as GlassOps
+      # exec steps under the deploy's PERMIT, which binds their run texts, and the governance
+      # event runs as an operation. These tests cover the scripts and that each run text matches
+      # in prod.yaml, ci-scratch.yaml, the deploy gate and the scratch rehearsal.
+      - name: Site Publish and Event Scripts
+        run: |
+          node --test scripts/publish-site.test.js
+          node --test scripts/publish-event.test.js
 
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
@@ -261,6 +264,29 @@ jobs:
             echo "::error::The scratch site publish did not finish (glassops run publish exit $PUBLISH_EXIT: 1 the publish failed or timed out, 2 GlassOps refused the step or could not log in)."
             exit 1
           fi
+
+          # The other steps the production deploy runs logged in by GlassOps, with the same run
+          # texts (ci-scratch.yaml): the API reserve check, the drawings deploy, which deploys the
+          # committed placeholder here, and the governance event, which production runs as the
+          # publish-event operation. Each proves its script works inside a GlassOps session
+          # before the merge. The event's values are this PR run's.
+          export EVENT_STATUS=Success EVENT_RUN_ID="$GITHUB_RUN_ID" EVENT_SHA="$GITHUB_SHA"
+          export EVENT_RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for STEP in reserve drawings event; do
+            set +e
+            docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+              -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA \
+              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+              run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/$STEP" --ci local
+            STEP_EXIT=$?
+            set -e
+            jq -r --arg s "$STEP" '"Scratch \($s): status \(.status), exit \(.facts["exec.exit_code"] // "none"), token revoked \(.facts["exec.token_revoked"] // "unknown")"' ".glassops/results/$STEP/exec.1.json" 2>/dev/null \
+              || echo "The $STEP step wrote no result."
+            if [ $STEP_EXIT -ne 0 ]; then
+              echo "::error::The scratch $STEP step did not pass (glassops run $STEP exit $STEP_EXIT: 1 the command failed, 2 GlassOps refused the step or could not log in)."
+              exit 1
+            fi
+          done
 
       # Validates the PR's delta against production, check only, through GlassOps, the tool that
       # makes the production deploy after the merge (ADR-044). It plans the delta against

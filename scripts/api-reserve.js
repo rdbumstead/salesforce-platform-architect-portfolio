@@ -5,17 +5,20 @@
 // softly, when less than the reserve kept for the public site is left (my decision).
 //
 //   node scripts/api-reserve.js --target-org <alias> [--reserve 0.4] [--need-scratch-org]
+//   SF_TARGET_ORG=<alias> node scripts/api-reserve.js [--reserve 0.4]
 //   SF_ACCESS_TOKEN=... SF_INSTANCE_URL=... node scripts/api-reserve.js [--reserve 0.4]
 //
-//   --target-org <alias>   read the limits through `sf org list limits` for that org
+//   --target-org <alias>   read the limits through `sf org list limits` for that org. Default
+//                          SF_TARGET_ORG, which a GlassOps exec step with a target sets to its
+//                          own login
 //   --reserve <value>      a share of the daily cap (0.4 is 40 percent) or a whole number of
 //                          requests. Default 0.4
 //   --need-scratch-org     also needs one daily and one active scratch org left
 //   --api-version <v>      the REST version for the token read. Default 62.0
 //   --label <text>         a short name for the job, put in front of the line
 //
-// With no --target-org, the read uses SF_ACCESS_TOKEN and SF_INSTANCE_URL from the
-// environment and calls the REST limits resource, /services/data/v<version>/limits.
+// With no --target-org and no SF_TARGET_ORG, the read uses SF_ACCESS_TOKEN and SF_INSTANCE_URL
+// from the environment and calls the REST limits resource, /services/data/v<version>/limits.
 // Either way it is one GET of that resource, which Salesforce counts as one API request.
 //
 // It prints one plain line and exits:
@@ -315,8 +318,9 @@ async function main(argv, deps = {}) {
   let decision;
   try {
     let limits;
-    if (options.targetOrg) {
-      limits = readWithCli({ targetOrg: options.targetOrg, run });
+    const targetOrg = options.targetOrg || env.SF_TARGET_ORG;
+    if (targetOrg) {
+      limits = readWithCli({ targetOrg, run });
     } else if (env.SF_ACCESS_TOKEN && env.SF_INSTANCE_URL) {
       limits = await readWithToken({
         token: env.SF_ACCESS_TOKEN,

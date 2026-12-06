@@ -191,3 +191,76 @@ test("the publish run text is the same in prod.yaml, ci-scratch.yaml and the dep
   );
   assert.match(prod, /^node scripts\/publish-site\.js$/);
 });
+
+test("the scratch rehearsal runs the same text as production for every step and the event", () => {
+  const steps = (file, target) => {
+    const text = read(file).replace(/\r\n/g, "\n");
+    const block = text.slice(text.indexOf("\npipelines:\n"));
+    return Object.fromEntries(
+      [
+        ...block.matchAll(
+          new RegExp(
+            `\\n {2}([a-z]+):\\n {4}- step: exec\\n {6}run: (.+)\\n {6}target: ${target}(?=\\n)`,
+            "g"
+          )
+        )
+      ].map((m) => [m[1], m[2].trim()])
+    );
+  };
+  const prod = steps(".github/glassops/prod.yaml", "prod");
+  const scratch = steps(".github/glassops/ci-scratch.yaml", "ci-scratch");
+  assert.deepStrictEqual(Object.keys(scratch), [
+    "publish",
+    "reserve",
+    "drawings",
+    "event"
+  ]);
+  for (const name of ["publish", "reserve", "drawings"])
+    assert.strictEqual(scratch[name], prod[name], name);
+  const op = read(".github/glassops/prod.yaml")
+    .replace(/\r\n/g, "\n")
+    .match(/\n {2}publish-event:\n(?: {4}.+\n)*? {4}run: (.+)\n/);
+  assert.ok(op, "prod.yaml declares publish-event with a run");
+  assert.strictEqual(scratch.event, op[1].trim());
+  const pr = read(".github/workflows/pr.yml");
+  assert.match(pr, /for STEP in reserve drawings event; do/);
+  assert.match(
+    pr,
+    /run "\$STEP" --config \.github\/glassops\/ci-scratch\.yaml --results-dir "\.glassops\/results\/\$STEP"/
+  );
+});
+
+test("every exec step in prod.yaml has its run text in deploy.yml and is bound at the gate", () => {
+  const prod = read(".github/glassops/prod.yaml").replace(/\r\n/g, "\n");
+  const deploy = read(".github/workflows/deploy.yml").replace(/\r\n/g, "\n");
+  const block = prod.slice(prod.indexOf("\npipelines:\n"));
+  const steps = [
+    ...block.matchAll(
+      /\n {2}([a-z]+):\n {4}- step: exec\n {6}run: (.+)\n {6}target: prod(?=\n)/g
+    )
+  ];
+  assert.deepStrictEqual(
+    steps.map((m) => m[1]),
+    ["publish", "reserve", "drawings"]
+  );
+  const gate = deploy.match(
+    /gate --target prod --config "\$GLASSOPS_CONFIG"((?: --exec-command "\$[A-Z_]+")+)/
+  );
+  assert.ok(gate, "deploy.yml gates with --exec-command");
+  for (const [, name, run] of steps) {
+    const variable = `GLASSOPS_${name.toUpperCase()}_RUN`;
+    const env = deploy.match(new RegExp(`^ {2}${variable}: (.+)$`, "m"));
+    assert.ok(env, `deploy.yml sets ${variable}`);
+    assert.strictEqual(env[1].trim(), run.trim(), `${name} run text`);
+    assert.ok(
+      gate[1].includes(`--exec-command "$${variable}"`),
+      `${name} is bound at the gate`
+    );
+    assert.match(
+      deploy,
+      new RegExp(
+        `run ${name} --config "\\$GLASSOPS_CONFIG" --results-dir \\.glassops/results/${name}`
+      )
+    );
+  }
+});
