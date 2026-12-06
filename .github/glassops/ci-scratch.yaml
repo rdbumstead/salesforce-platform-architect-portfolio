@@ -21,13 +21,15 @@ targets:
 test:
   coverage:
     org_min: 90
-# The production exec steps (prod.yaml) and the publish-event operation's command, each with
+# The production exec steps (prod.yaml) and the commands of its three operations, each with
 # the same run text, against the scratch org, so a PR proves the scripts, the GlassOps login
 # and the token revoke before the merge. An ephemeral target needs no PERMIT, so the bindings
 # and the operations PERMIT are proven by the production deploy. publish stays first, because
 # scripts/publish-site.test.js reads the first step. On a PR the drawings step deploys the
-# committed placeholder, since nothing is drawn here. scripts/publish-site.test.js checks that
-# every run text matches prod.yaml.
+# committed placeholder, since nothing is drawn here. A scratch org has no GitHub token, so
+# pr.yml runs the two cache steps as a rehearsal: the job runs to the end and the fresh count
+# is printed, not checked. scripts/publish-site.test.js checks that every run text matches
+# prod.yaml.
 pipelines:
   publish:
     - step: exec
@@ -44,4 +46,12 @@ pipelines:
   event:
     - step: exec
       run: node scripts/publish-event.js
+      target: ci-scratch
+  docs-cache:
+    - step: exec
+      run: node scripts/refresh-cache.js --kind docs
+      target: ci-scratch
+  code-cache:
+    - step: exec
+      run: node scripts/refresh-cache.js --kind code
       target: ci-scratch

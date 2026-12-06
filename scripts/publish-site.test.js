@@ -192,7 +192,7 @@ test("the publish run text is the same in prod.yaml, ci-scratch.yaml and the dep
   assert.match(prod, /^node scripts\/publish-site\.js$/);
 });
 
-test("the scratch rehearsal runs the same text as production for every step and the event", () => {
+test("the scratch rehearsal runs the same text as production for every step and operation", () => {
   const steps = (file, target) => {
     const text = read(file).replace(/\r\n/g, "\n");
     const block = text.slice(text.indexOf("\npipelines:\n"));
@@ -200,7 +200,7 @@ test("the scratch rehearsal runs the same text as production for every step and 
       [
         ...block.matchAll(
           new RegExp(
-            `\\n {2}([a-z]+):\\n {4}- step: exec\\n {6}run: (.+)\\n {6}target: ${target}(?=\\n)`,
+            `\\n {2}([a-z-]+):\\n {4}- step: exec\\n {6}run: (.+)\\n {6}target: ${target}(?=\\n)`,
             "g"
           )
         )
@@ -213,17 +213,31 @@ test("the scratch rehearsal runs the same text as production for every step and 
     "publish",
     "reserve",
     "drawings",
-    "event"
+    "event",
+    "docs-cache",
+    "code-cache"
   ]);
   for (const name of ["publish", "reserve", "drawings"])
     assert.strictEqual(scratch[name], prod[name], name);
-  const op = read(".github/glassops/prod.yaml")
-    .replace(/\r\n/g, "\n")
-    .match(/\n {2}publish-event:\n(?: {4}.+\n)*? {4}run: (.+)\n/);
-  assert.ok(op, "prod.yaml declares publish-event with a run");
-  assert.strictEqual(scratch.event, op[1].trim());
+  // Each scratch step that stands in for an operation runs that operation's run text.
+  const prodText = read(".github/glassops/prod.yaml").replace(/\r\n/g, "\n");
+  const operations = {
+    event: "publish-event",
+    "docs-cache": "refresh-docs-cache",
+    "code-cache": "refresh-code-cache"
+  };
+  for (const [step, operation] of Object.entries(operations)) {
+    const op = prodText.match(
+      new RegExp(`\\n {2}${operation}:\\n(?: {4}.+\\n)*? {4}run: (.+)\\n`)
+    );
+    assert.ok(op, `prod.yaml declares ${operation} with a run`);
+    assert.strictEqual(scratch[step], op[1].trim(), step);
+  }
   const pr = read(".github/workflows/pr.yml");
-  assert.match(pr, /for STEP in reserve drawings event; do/);
+  assert.match(
+    pr,
+    /for STEP in reserve drawings event docs-cache code-cache; do/
+  );
   assert.match(
     pr,
     /run "\$STEP" --config \.github\/glassops\/ci-scratch\.yaml --results-dir "\.glassops\/results\/\$STEP"/

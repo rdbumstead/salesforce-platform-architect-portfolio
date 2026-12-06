@@ -56,6 +56,20 @@ operations:
     run: node scripts/publish-event.js
     writes: true
     schedule_ok: true
+  # The docs-cache and code-cache jobs in deploy.yml run these the same way, gate --ops and then
+  # op, after a push to main that changes docs/ or packages/. Each queues a forced read of its
+  # files from GitHub, waits for the job and checks every file came back with status 200.
+  # scripts/refresh-cache.test.js checks these blocks and both jobs.
+  refresh-docs-cache:
+    target: prod
+    run: node scripts/refresh-cache.js --kind docs
+    writes: true
+    schedule_ok: true
+  refresh-code-cache:
+    target: prod
+    run: node scripts/refresh-cache.js --kind code
+    writes: true
+    schedule_ok: true
 # Exec steps that run logged in to prod by GlassOps under the deploy's PERMIT. The gate binds
 # each run text through --exec-command (the GLASSOPS_*_RUN values in deploy.yml), so they must
 # match byte for byte, and the tree check makes sure each script is the one committed at the

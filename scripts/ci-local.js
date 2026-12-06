@@ -91,10 +91,12 @@ const STEPS = [
     ]
   },
   {
-    name: "Site publish and event scripts",
+    name: "Site publish, event and cache scripts",
     paths: [
       "scripts/publish-site*",
       "scripts/publish-event*",
+      "scripts/refresh-cache*",
+      "scripts/refresh-*-cache.apex",
       ".github/glassops/prod.yaml",
       ".github/glassops/ci-scratch.yaml",
       ".github/workflows/deploy.yml",
@@ -102,7 +104,8 @@ const STEPS = [
     ],
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },
-      { ci: "node --test scripts/publish-event.test.js" }
+      { ci: "node --test scripts/publish-event.test.js" },
+      { ci: "node --test scripts/refresh-cache.test.js" }
     ]
   },
   {
