@@ -52,9 +52,11 @@ env:
   # GlassOps moves this tag to the commit it deployed, only after a deploy succeeds. A failed
   # deploy leaves it where it was, so the next run deploys those changes again.
   GLASSOPS_TAG: glassops/deployed/prod
-  # The run text of the publish exec step in prod.yaml. The gate binds it to the PERMIT, so it
-  # must match prod.yaml byte for byte (scripts/publish-site.test.js checks it).
+  # The run texts of the exec steps in prod.yaml's pipelines. The gate binds each to the PERMIT,
+  # so they must match prod.yaml byte for byte (scripts/publish-site.test.js checks them).
   GLASSOPS_PUBLISH_RUN: node scripts/publish-site.js
+  GLASSOPS_RESERVE_RUN: node scripts/api-reserve.js --label GlassOps
+  GLASSOPS_DRAWINGS_RUN: sf project deploy start --target-org "$SF_TARGET_ORG" --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30
 
 jobs:
   # Pushes and manual delta runs go through GlassOps. The plan needs no login and no
@@ -140,20 +142,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
+      # Node for the Mermaid render on the runner. Every login to production in this job is made
+      # by GlassOps inside its container, so the runner itself never signs in.
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          alias: "portfolio"
-
-      # The validate runs every local test in production, so keep the public site's share of
-      # the daily API requests, as the PR check does. A reached reserve stops the deploy here,
-      # before anything is sent. Run the workflow again by hand in delta mode later.
-      - name: Check the API Reserve
-        run: node scripts/api-reserve.js --target-org portfolio --label "GlassOps deploy"
+          node-version: "26"
 
       # The container runs as root, so .glassops/ is root owned. Later steps read it and never
       # write into it.
@@ -200,6 +194,7 @@ jobs:
           PLAN_STATUS=$(jq -r '.status // empty' .glassops/results/plan.json 2>/dev/null)
           VALIDATE_EXIT=none
           GATE_EXIT=none
+          RESERVE_EXIT=none
           DEPLOY_EXIT=none
           VERIFY_EXIT=none
           if [ $PLAN_EXIT -eq 0 ] && [ "$PLAN_STATUS" = "pass" ]; then
@@ -208,15 +203,25 @@ jobs:
           fi
           # Exit 1 is a validate that ran and failed, which the gate still records as a deny.
           # Exit 2 is a tool, login, guard or check only error, and leaves nothing to gate.
-          # --exec-command binds the publish step's run text to the PERMIT, so Publish the Site
-          # below can log in to prod under it and under nothing else.
+          # Each --exec-command binds one exec step's run text to the PERMIT, so the reserve
+          # check, the drawings deploy and the site publish can log in to prod under it and
+          # nothing else can.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN"
+             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN"
              GATE_EXIT=$?
+          fi
+          # The deploy may run every local test in production again when it cannot quick deploy,
+          # so the public site's share of the daily API requests is checked between the gate and
+          # the deploy, logged in by GlassOps under the PERMIT. Exit 2 at the reserve stops the
+          # deploy, so production does not change. Run the workflow again by hand in delta mode later.
+          # Its own results directory keeps run.json from clearing the earlier results.
+          if [ "$GATE_EXIT" = "0" ]; then
+             "${G[@]}" run reserve --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/reserve
+             RESERVE_EXIT=$?
           fi
           # deploy verifies the PERMIT itself before it logs in, and quick deploys the bound
           # validation when Salesforce accepts it.
-          if [ "$GATE_EXIT" = "0" ]; then
+          if [ "$GATE_EXIT" = "0" ] && [ "$RESERVE_EXIT" = "0" ]; then
              "${G[@]}" deploy --target prod --config "$GLASSOPS_CONFIG"
              DEPLOY_EXIT=$?
           fi
@@ -246,7 +251,7 @@ jobs:
           set -e
 
           [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
-          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), validate exit $VALIDATE_EXIT, gate exit $GATE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
+          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), validate exit $VALIDATE_EXIT, gate exit $GATE_EXIT, reserve exit $RESERVE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
           if [ -f .glassops/permit.json ]; then
              jq -r '"PERMIT \(.id // "none"): allow \(.allow), expires \(.expires_at // "unknown")",
                "separation of duties: \(.separation_of_duties.mode // "none"), approver \(.separation_of_duties.approver // "none")",
@@ -264,11 +269,11 @@ jobs:
              echo "**GlassOps**: the plan here found no changes, so nothing was deployed" >> $GITHUB_STEP_SUMMARY
              exit 0
           fi
-          if [ "$VALIDATE_EXIT" = "0" ] && [ "$GATE_EXIT" = "0" ] && [ "$DEPLOY_EXIT" = "0" ] && [ "$VERIFY_EXIT" = "0" ]; then
+          if [ "$VALIDATE_EXIT" = "0" ] && [ "$GATE_EXIT" = "0" ] && [ "$RESERVE_EXIT" = "0" ] && [ "$DEPLOY_EXIT" = "0" ] && [ "$VERIFY_EXIT" = "0" ]; then
              echo "**GlassOps**: deployed under PERMIT, and verify passed" >> $GITHUB_STEP_SUMMARY
           else
              echo "::error::GlassOps did not end in a verified deploy. See this step's log."
-             echo "**GlassOps**: no verified deploy (validate $VALIDATE_EXIT, gate $GATE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
+             echo "**GlassOps**: no verified deploy (validate $VALIDATE_EXIT, gate $GATE_EXIT, reserve $RESERVE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
              exit 1
           fi
 
@@ -297,12 +302,27 @@ jobs:
 
       # A delta carries only files git changed, and the drawings are never committed, so the drawn
       # resource deploys on its own after each governed deploy. It runs only when the render wrote
-      # its manifest, and a failure warns without failing the run.
+      # its manifest, and a failure warns without failing the run. The deploy is the drawings
+      # exec step in prod.yaml, logged in to prod by GlassOps under this run's PERMIT, which binds
+      # its run text. The render writes only untracked files, so the tree check still passes.
       - name: Deploy Mermaid Drawings
         if: always() && steps.glassops.outputs.deployed == 'true' && hashFiles('packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams/manifest.json') != ''
         continue-on-error: true
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GLASSOPS_PERMIT_KEY: ${{ secrets.GLASSOPS_PERMIT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          sf project deploy start --target-org portfolio --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30 || { echo "::warning::The Mermaid drawings did not deploy. The site shows each diagram's source until the next governed deploy."; exit 1; }
+          docker run --rm \
+            -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY \
+            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
+            -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            run drawings --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/drawings \
+            || { echo "::warning::The Mermaid drawings did not deploy. The site shows each diagram's source until the next governed deploy."; exit 1; }
 
       # A deploy changes the site's components but visitors see the last published copy, so the
       # site is published after every verified deploy and the smoke checks what was just shipped.
@@ -417,14 +437,26 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          alias: "portfolio"
+          node-version: "26"
+
+      # Break glass runs on plain sf with its own login and nothing from GlassOps, so a fix can
+      # still ship when GlassOps cannot run. The key file lives only for the login and is never
+      # in the workspace.
+      - name: Install sf and Log In
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+        run: |
+          npm install --global --no-audit --no-fund @salesforce/cli
+          sf --version
+          KEY="$RUNNER_TEMP/jwt.key"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$SFDX_JWT_KEY" > "$KEY")
+          sf org login jwt --client-id "$SFDX_CLIENT_ID" --jwt-key-file "$KEY" --username "$SFDX_USERNAME" --instance-url https://login.salesforce.com --alias portfolio --set-default
 
       # Full mode deploys the whole source, the drawings folder included, so the drawings are drawn
       # first. A failed render leaves only the committed placeholder, and the deploy goes on.
@@ -474,9 +506,18 @@ jobs:
           sf project deploy start --source-dir packages --target-org portfolio --wait 60
           echo "deployed=true" >> "$GITHUB_OUTPUT"
 
+      # A governed deploy publishes the site in the glassops job, under its PERMIT. The break
+      # glass modes skip GlassOps, so they publish here with the same script on this job's
+      # login. A publish that ends in anything but Complete, or runs past five minutes, fails
+      # the run, and the events job then records a Failure.
+      - name: Publish the Site
+        if: steps.execute.outputs.deployed == 'true'
+        run: node scripts/publish-site.js --target-org portfolio
+
   # Changes nothing in production by itself. It reads what the glassops or manual job did, then
-  # after a real deploy runs the tests, publishes the site and records the run. A failed or
-  # rejected deploy still publishes a Failure event.
+  # after a real deploy runs the tests. The events job records the run from its outputs, and a
+  # failed or rejected deploy still gets a Failure event there. Its only login is the one
+  # glassops test makes inside its container.
   deploy:
     needs: [plan, glassops, manual]
     if: always() && !cancelled()
@@ -484,23 +525,25 @@ jobs:
     timeout-minutes: 60
     outputs:
       deployed: ${{ steps.execute.outputs.deployed }}
+      tests_run: ${{ steps.tests.outputs.tests_run }}
+      tests_passed: ${{ steps.tests.outputs.tests_passed }}
+      coverage: ${{ steps.tests.outputs.coverage }}
+      jest_run: ${{ steps.jest.outputs.jest_run }}
+      jest_passed: ${{ steps.jest.outputs.jest_passed }}
+      jest_coverage: ${{ steps.jest.outputs.jest_coverage }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          alias: "portfolio"
+          node-version: "26"
 
       # Writes deployed=true only when metadata was actually deployed, so a skipped deploy
-      # publishes no Success event and runs no tests. A failed plan, glassops or manual job fails
-      # this step, so the Failure event below is published.
+      # records no Success event and runs no tests. A failed plan, glassops or manual job fails
+      # this step, so the events job records a Failure.
       - name: Execute Deployment
         id: execute
         env:
@@ -620,67 +663,100 @@ jobs:
              echo "::warning::$((RAN - PASSED)) Jest tests failed after the deploy."
           fi
 
-      # A governed deploy publishes the site in the glassops job, under its PERMIT. The break
-      # glass full and destructive modes skip GlassOps, so they publish here with the same
-      # script on this job's login. A publish that ends in anything but Complete, or runs past
-      # five minutes, fails the run.
-      - name: Publish the Site (Break Glass Modes)
-        if: steps.execute.outputs.deployed == 'true' && (inputs.deployment_mode == 'full' || inputs.deployment_mode == 'destructive')
-        run: node scripts/publish-site.js --target-org portfolio
+  # Records the run as a Governance_Event__e: a Success after a real deploy, with the test
+  # figures and, for a governed deploy, its PERMIT, approver and gate checks, or a Failure when
+  # the deploy job failed. It publishes through the publish-event operation in prod.yaml: gate
+  # --ops makes an operations PERMIT, signed with Sigstore under deploy.yml on main, and op runs
+  # the script logged in by GlassOps under it. The reviewed config is the approval, so there is
+  # no second gate click and no PERMIT key. Beside the glassops job, this job alone may request
+  # the token that signs, and it installs no packages, so no package code shares a job that can
+  # sign. A failure here warns and changes nothing in production. Only the record is missing.
+  events:
+    needs: [glassops, deploy]
+    if: always() && !cancelled() && (needs.deploy.result == 'failure' || (needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # contents reads the checkout. actions reads this run's approvals, which the operations
+    # PERMIT records as evidence when it finds one. id-token signs the PERMIT.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    steps:
+      # The full history, so the PERMIT can name the commit that last changed prod.yaml.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
+      # The container runs as root, so .glassops/ is root owned. Nothing later writes there.
       - name: Publish Governance Event
-        if: success() && steps.execute.outputs.deployed == 'true'
         continue-on-error: true
         env:
-          GATE_CHECKS: ${{ needs.glassops.outputs.gate_checks }}
-        run: |
-          VALUES="Workflow__c=deploy Status__c=Success Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-
-          if [ -n "${{ steps.tests.outputs.tests_run }}" ]; then
-             VALUES="$VALUES Tests_Run__c=${{ steps.tests.outputs.tests_run }} Tests_Passed__c=${{ steps.tests.outputs.tests_passed }} Org_Coverage__c=${{ steps.tests.outputs.coverage }}"
-          fi
-
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_STATUS: ${{ needs.deploy.result == 'success' && 'Success' || 'Failure' }}
+          EVENT_RUN_ID: ${{ github.run_id }}
+          EVENT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          EVENT_SHA: ${{ github.sha }}
+          EVENT_TESTS_RUN: ${{ needs.deploy.outputs.tests_run }}
+          EVENT_TESTS_PASSED: ${{ needs.deploy.outputs.tests_passed }}
+          EVENT_COVERAGE: ${{ needs.deploy.outputs.coverage }}
+          EVENT_JEST_RUN: ${{ needs.deploy.outputs.jest_run }}
+          EVENT_JEST_PASSED: ${{ needs.deploy.outputs.jest_passed }}
+          EVENT_JEST_COVERAGE: ${{ needs.deploy.outputs.jest_coverage }}
           # Set only when GlassOps deployed this run under a PERMIT, so a full or destructive run
-          # by hand never counts as a governed deploy.
-          if [ "${{ needs.glassops.outputs.deployed }}" = "true" ] && [ -n "${{ needs.glassops.outputs.permit_id }}" ]; then
-             VALUES="$VALUES Permit_Id__c=${{ needs.glassops.outputs.permit_id }}"
-             if [ -n "${{ needs.glassops.outputs.approver }}" ]; then
-                VALUES="$VALUES Approver__c=${{ needs.glassops.outputs.approver }}"
-             fi
-          else
-             GATE_CHECKS=""
-          fi
-
-          if [ -n "${{ steps.jest.outputs.jest_run }}" ]; then
-             VALUES="$VALUES Jest_Tests_Run__c=${{ steps.jest.outputs.jest_run }} Jest_Tests_Passed__c=${{ steps.jest.outputs.jest_passed }}"
-             if [ -n "${{ steps.jest.outputs.jest_coverage }}" ]; then
-                VALUES="$VALUES Jest_Coverage__c=${{ steps.jest.outputs.jest_coverage }}"
-             fi
-          fi
-
-          if [ -n "$GATE_CHECKS" ]; then
-             # sf data create record reads a value that looks like JSON as JSON, so the checks
-             # travel as a text value in a REST body. No value holds a space, so the pairs split.
-             BODY=$(jq -n -c --arg v "$VALUES" --arg c "$GATE_CHECKS" '($v | split(" ") | map(split("=") | {(.[0]): (.[1:] | join("="))}) | add) + {Gate_Checks__c: $c}')
-             sf api request rest /services/data/v62.0/sobjects/Governance_Event__e \
-               --method POST \
-               --body "$BODY" \
-               --target-org portfolio
-          else
-             sf data create record \
-               --sobject Governance_Event__e \
-               --values "$VALUES" \
-               --target-org portfolio
-          fi
-
-      - name: Publish Failure Event
-        if: failure()
-        continue-on-error: true
+          # by hand never counts as a governed deploy. The script drops the approver and the
+          # checks when there is no PERMIT.
+          EVENT_PERMIT_ID: ${{ needs.glassops.outputs.deployed == 'true' && needs.glassops.outputs.permit_id || '' }}
+          EVENT_APPROVER: ${{ needs.glassops.outputs.approver }}
+          EVENT_GATE_CHECKS: ${{ needs.glassops.outputs.gate_checks }}
         run: |
-          sf data create record \
-            --sobject Governance_Event__e \
-            --values "Workflow__c=deploy Status__c=Failure Run_Id__c=${{ github.run_id }} Run_Url__c=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} Commit_Sha__c=${{ github.sha }} Completed_At__c=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            --target-org portfolio
+          # The guard's expected org Id comes from a secret, never from a login result.
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID is not set, so the event cannot be gated or published."
+             exit 1
+          fi
+          echo "Recording a $EVENT_STATUS event for run $EVENT_RUN_ID${EVENT_PERMIT_ID:+ under PERMIT $EVENT_PERMIT_ID}."
+
+          G=(docker run --rm
+             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_SHA
+             -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
+             -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          # The gate alone gets the sign in token's request URL and token, for cosign in the
+          # container. The operation alone gets the event's values.
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+          OP=("${G[@]:0:3}"
+              -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA
+              -e EVENT_TESTS_RUN -e EVENT_TESTS_PASSED -e EVENT_COVERAGE
+              -e EVENT_JEST_RUN -e EVENT_JEST_PASSED -e EVENT_JEST_COVERAGE
+              -e EVENT_PERMIT_ID -e EVENT_APPROVER -e EVENT_GATE_CHECKS
+              "${G[@]:3}")
+          C=(--results-dir .glassops/results/events)
+
+          set +e
+          "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${OP[@]}" op publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+             OP_EXIT=$?
+          fi
+          set -e
+
+          echo "Gate exit $GATE_EXIT, op exit $OP_EXIT."
+          jq -r '"gate: status \(.status), allow \(.facts["gate.allow"]), permit \(.facts["gate.permit_id"] // "none"), kind \(.facts["gate.kind"] // "none")"' .glassops/results/events/gate.json 2>/dev/null || echo "No gate result."
+          jq -r '.checks[]? | "  gate \(.name): \(.status) \(.detail // "")"' .glassops/results/events/gate.json 2>/dev/null || true
+          jq -r '.checks[]? | "  op \(.name): \(.status) \(.detail // "")"' .glassops/results/events/op.publish-event.json 2>/dev/null || true
+          if [ "$GATE_EXIT" != "0" ] || [ "$OP_EXIT" != "0" ]; then
+             echo "::warning::The $EVENT_STATUS event for this run was not recorded (gate exit $GATE_EXIT, op exit $OP_EXIT). Production is unchanged by this."
+             exit 1
+          fi
 
   # Checks the live site read only after a deploy that changed production. It waits for the
   # site job, so on a push it reads the static site built from this deploy, and a new route is
@@ -858,11 +934,13 @@ jobs:
           fi
 
   # The static site reads the org after the deploy and both cache refreshes, so its export runs
-  # against the Apex, documents and code that just went live. It runs before the live smoke,
-  # which then checks the site it built. Static Site (Cloudflare Pages) builds a fixture site
-  # until its own secrets are set.
+  # against the Apex, documents and code that just went live. It also waits for the events job,
+  # so the run's governance row is in the org before the export reads it, but it does not
+  # depend on that job's result, because a missing row must not stop the site. It runs before
+  # the live smoke, which then checks the site it built. Static Site (Cloudflare Pages) builds a
+  # fixture site until its own secrets are set.
   site:
-    needs: [deploy, docs-cache, code-cache]
+    needs: [deploy, docs-cache, code-cache, events]
     if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure'
     uses: ./.github/workflows/site.yml
     secrets: inherit

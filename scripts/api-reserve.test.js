@@ -258,6 +258,40 @@ test("alias mode calls sf org list limits with the alias and trusts the JSON, no
   );
 });
 
+test("with no --target-org it reads through SF_TARGET_ORG, the login a GlassOps exec step sets", async () => {
+  const calls = [];
+  const run = (file, args) => {
+    calls.push([file, ...args]);
+    return {
+      status: 0,
+      stdout: JSON.stringify({ status: 0, result: cliRows(9000) })
+    };
+  };
+  const h = harness({
+    run,
+    env: { ...TOKEN_ENV, SF_TARGET_ORG: "glassops-session" },
+    fetch: () => assert.fail("no fetch expected")
+  });
+  assert.strictEqual(
+    await main(["--label", "GlassOps deploy"], h.deps),
+    EXIT.OK
+  );
+  assert.deepStrictEqual(calls, [
+    [
+      "sf",
+      "org",
+      "list",
+      "limits",
+      "--target-org",
+      "glassops-session",
+      "--json"
+    ]
+  ]);
+  const h2 = harness({ run, env: { SF_TARGET_ORG: "glassops-session" } });
+  assert.strictEqual(await main(["--target-org", "other"], h2.deps), EXIT.OK);
+  assert.strictEqual(calls[1][5], "other");
+});
+
 test("alias mode maps an sf limit refusal to reached and other errors to a read failure", async () => {
   const refuse = () => ({
     status: 1,

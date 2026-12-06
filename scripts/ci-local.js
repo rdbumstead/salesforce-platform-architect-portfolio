@@ -91,14 +91,19 @@ const STEPS = [
     ]
   },
   {
-    name: "Site publish script",
+    name: "Site publish and event scripts",
     paths: [
       "scripts/publish-site*",
+      "scripts/publish-event*",
       ".github/glassops/prod.yaml",
       ".github/glassops/ci-scratch.yaml",
-      ".github/workflows/deploy.yml"
+      ".github/workflows/deploy.yml",
+      ".github/workflows/pr.yml"
     ],
-    commands: [{ ci: "node --test scripts/publish-site.test.js" }]
+    commands: [
+      { ci: "node --test scripts/publish-site.test.js" },
+      { ci: "node --test scripts/publish-event.test.js" }
+    ]
   },
   {
     name: "Internal references",

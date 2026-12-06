@@ -43,12 +43,38 @@ salesforce:
   # The level production gets today. A validation that ran tests can be quick deployed later.
   test_level: { prod: RunLocalTests }
   deploy: { quick: prefer }
-# Publishes the site after a verified deploy, logged in to prod by GlassOps under the same
-# PERMIT. The gate binds this run text through --exec-command (GLASSOPS_PUBLISH_RUN in
-# deploy.yml), so the two must match byte for byte, and the tree check makes sure the script
-# is the one committed at the PERMIT's commit. scripts/publish-site.test.js checks the match.
+# Publishes the Governance_Event__e record of each Deploy to Production run, a success, a
+# failure or a run by hand, from the events job in deploy.yml. That job runs gate --ops and then
+# op, so the event needs no deploy PERMIT, and a failed or refused deploy can still be recorded.
+# The PERMIT binds the run text and the values travel in EVENT_* variables. The reviewed config
+# on main is the approval (schedule_ok), so it asks for no second gate click, and it is signed
+# with Sigstore under deploy.yml on main like every PERMIT made from this file.
+# scripts/publish-event.test.js checks this block and the events job.
+operations:
+  publish-event:
+    target: prod
+    run: node scripts/publish-event.js
+    writes: true
+    schedule_ok: true
+# Exec steps that run logged in to prod by GlassOps under the deploy's PERMIT. The gate binds
+# each run text through --exec-command (the GLASSOPS_*_RUN values in deploy.yml), so they must
+# match byte for byte, and the tree check makes sure each script is the one committed at the
+# PERMIT's commit. scripts/publish-site.test.js checks the match. publish stays first, because
+# that test reads the first step.
+#   publish   publishes the site after a verified deploy
+#   reserve   the API reserve check, between the gate and the deploy. Exit 2 at the reserve
+#             stops the deploy before production changes
+#   drawings  deploys the drawn Mermaid resource after verify, so verify never sees it
 pipelines:
   publish:
     - step: exec
       run: node scripts/publish-site.js
+      target: prod
+  reserve:
+    - step: exec
+      run: node scripts/api-reserve.js --label GlassOps
+      target: prod
+  drawings:
+    - step: exec
+      run: sf project deploy start --target-org "$SF_TARGET_ORG" --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30
       target: prod

@@ -21,11 +21,27 @@ targets:
 test:
   coverage:
     org_min: 90
-# The production publish step (prod.yaml) with the same run text, against the scratch org, so
-# a PR proves the script, the GlassOps login and the token revoke before the merge. An
-# ephemeral target needs no PERMIT, so the binding itself is proven by the production deploy.
+# The production exec steps (prod.yaml) and the publish-event operation's command, each with
+# the same run text, against the scratch org, so a PR proves the scripts, the GlassOps login
+# and the token revoke before the merge. An ephemeral target needs no PERMIT, so the bindings
+# and the operations PERMIT are proven by the production deploy. publish stays first, because
+# scripts/publish-site.test.js reads the first step. On a PR the drawings step deploys the
+# committed placeholder, since nothing is drawn here. scripts/publish-site.test.js checks that
+# every run text matches prod.yaml.
 pipelines:
   publish:
     - step: exec
       run: node scripts/publish-site.js
+      target: ci-scratch
+  reserve:
+    - step: exec
+      run: node scripts/api-reserve.js --label GlassOps
+      target: ci-scratch
+  drawings:
+    - step: exec
+      run: sf project deploy start --target-org "$SF_TARGET_ORG" --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30
+      target: ci-scratch
+  event:
+    - step: exec
+      run: node scripts/publish-event.js
       target: ci-scratch
