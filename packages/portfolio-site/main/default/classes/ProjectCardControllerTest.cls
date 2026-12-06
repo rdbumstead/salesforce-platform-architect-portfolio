@@ -409,18 +409,79 @@ private class ProjectCardControllerTest {
     Assert.areEqual(0, none, 'No paths block, no paths');
   }
 
+  private static ContentGenerationController.ProviderStatus provider(
+    String name,
+    String state
+  ) {
+    ContentGenerationController.ProviderStatus row = new ContentGenerationController.ProviderStatus();
+    row.provider = name;
+    row.state = state;
+    return row;
+  }
+
+  private static List<ContentGenerationController.ProviderStatus> chain(
+    String agentforceState,
+    String geminiState
+  ) {
+    return new List<ContentGenerationController.ProviderStatus>{
+      provider(
+        ContentGenerationController.PROVIDER_AGENTFORCE,
+        agentforceState
+      ),
+      provider(ContentGenerationController.PROVIDER_GEMINI, geminiState),
+      provider(
+        ContentGenerationController.PROVIDER_LOCAL,
+        ContentGenerationController.STATE_ON
+      )
+    };
+  }
+
   @IsTest
-  static void shouldCountTheProvidersSwitchedOnWhenSourceIsAiProviders() {
-    Integer expected = 0;
-    for (
-      ContentGenerationController.ProviderStatus status : ContentGenerationController.providerStatus()
-    ) {
-      if (status.state == ContentGenerationController.STATE_ON) {
-        expected++;
-      }
-    }
+  static void shouldCountTwoProvidersAndNotTheTemplateWhenAgentforceAndGeminiAreOn() {
+    Assert.areEqual(
+      2,
+      ProjectCardController.countProvidersOn(
+        chain(
+          ContentGenerationController.STATE_ON,
+          ContentGenerationController.STATE_ON
+        )
+      ),
+      'Agentforce and Gemini count, the local template does not'
+    );
+  }
+
+  @IsTest
+  static void shouldCountOnlyTheProvidersLeftOnWhenOneIsOff() {
+    Assert.areEqual(
+      1,
+      ProjectCardController.countProvidersOn(
+        chain(
+          ContentGenerationController.STATE_OFF,
+          ContentGenerationController.STATE_ON
+        )
+      ),
+      'Gemini alone'
+    );
+    Assert.areEqual(
+      0,
+      ProjectCardController.countProvidersOn(
+        chain(
+          ContentGenerationController.STATE_NOT_BUILT,
+          ContentGenerationController.STATE_OFF
+        )
+      ),
+      'The template alone counts as no provider'
+    );
+  }
+
+  @IsTest
+  static void shouldShowTwoAiProvidersOnTheCardWhenAgentforceAndGeminiAreOn() {
+    AgentforceService.configOverridden = true;
+    AgentforceService.configOverride = new AI_Provider_Config__mdt(
+      Enabled__c = true
+    );
     Project__c row = sourced('D', ProjectCardController.SOURCE_AI_PROVIDERS);
-    row.Headline_Metric__c = '9 AI providers';
+    row.Headline_Metric__c = '3 AI providers';
     row.Headline_Metric_Label__c = LABEL;
     insert row;
 
@@ -428,11 +489,57 @@ private class ProjectCardControllerTest {
     ProjectCardController.PillarCard card = onlyCard();
     Test.stopTest();
 
-    Assert.isTrue(expected > 0, 'Gemini and the local template are on');
     Assert.areEqual(
-      expected + ' AI providers',
+      '2 AI providers',
       card.headlineMetric,
-      'Computed'
+      'Computed, no template'
+    );
+    Assert.areEqual(
+      ProjectCardController.SOURCE_AI_PROVIDERS,
+      card.headlineSource,
+      'Named source'
+    );
+  }
+
+  @IsTest
+  static void shouldHideTheAiHeadlineWhenNoProviderIsOn() {
+    ProjectCardController.providersOverride = chain(
+      ContentGenerationController.STATE_OFF,
+      ContentGenerationController.STATE_OFF
+    );
+    Project__c row = sourced('D', ProjectCardController.SOURCE_AI_PROVIDERS);
+    row.Headline_Metric__c = '2 AI providers';
+    row.Headline_Metric_Label__c = LABEL;
+    insert row;
+
+    Test.startTest();
+    ProjectCardController.PillarCard card = onlyCard();
+    Test.stopTest();
+
+    Assert.isNull(card.headlineMetric, 'No stale stored count');
+    Assert.isNull(card.headlineLabel, 'No label without its number');
+    Assert.isNull(card.headlineSource, 'No source named');
+  }
+
+  @IsTest
+  static void shouldFallBackToTheStoredAiCountWhenTheProvidersCannotBeRead() {
+    ProjectCardController.failingSources.add(
+      ProjectCardController.SOURCE_AI_PROVIDERS
+    );
+    Project__c row = sourced('D', ProjectCardController.SOURCE_AI_PROVIDERS);
+    row.Headline_Metric__c = '2 AI providers';
+    row.Headline_Metric_Label__c = LABEL;
+    insert row;
+
+    Test.startTest();
+    ProjectCardController.PillarCard card = onlyCard();
+    Test.stopTest();
+
+    Assert.areEqual('2 AI providers', card.headlineMetric, 'Stored text');
+    Assert.areEqual(
+      ProjectCardController.SOURCE_STORED,
+      card.headlineSource,
+      'Stored source'
     );
   }
 
@@ -521,5 +628,96 @@ private class ProjectCardControllerTest {
       asGuest.contains('The challenge.'),
       'Case study for the guest'
     );
+  }
+
+  private static void insertGovernedDay(Integer dayOffset, Integer count) {
+    Date day = Date.newInstance(2026, 11, 1).addDays(dayOffset);
+    insert new Usage_Counter__c(
+      Kind__c = UsageCounterWriter.KIND_GLASSOPS_DEPLOY,
+      Day__c = day,
+      Key__c = 'Glassops_Deploy:' + String.valueOf(day),
+      Count__c = count
+    );
+  }
+
+  private static List<Project__c> fivePillars() {
+    List<Project__c> rows = new List<Project__c>();
+    for (String letter : new List<String>{ 'A', 'B', 'C', 'D', 'E' }) {
+      Project__c row = project('Pillar ' + letter, letter, true, 1);
+      row.Headline_Metric__c = '5 things';
+      row.Headline_Metric_Label__c = 'stored for ' + letter;
+      rows.add(row);
+    }
+    return rows;
+  }
+
+  private static Project__c governanceProject() {
+    Project__c row = sourced(
+      'F',
+      ProjectCardController.SOURCE_GLASSOPS_DEPLOYS
+    );
+    row.Headline_Metric__c = '1 deploy';
+    row.Headline_Metric_Label__c = '{n} production deploys went through GlassOps under a signed permit';
+    return row;
+  }
+
+  @IsTest
+  static void shouldReturnAPillarFCardWithTheGovernedTotalWhenTheSourceIsGlassopsDeploys() {
+    insertGovernedDay(0, 20);
+    insertGovernedDay(1, 11);
+    insert governanceProject();
+
+    Test.startTest();
+    ProjectCardController.PillarCard card = onlyCard();
+    Test.stopTest();
+
+    Assert.areEqual('F', card.pillar, 'Pillar F has a card');
+    Assert.areEqual('31 deploy', card.headlineMetric, 'The governed total');
+    Assert.areEqual(
+      '31 production deploys went through GlassOps under a signed permit',
+      card.headlineLabel,
+      'The token is filled'
+    );
+    Assert.areEqual(
+      ProjectCardController.SOURCE_GLASSOPS_DEPLOYS,
+      card.headlineSource,
+      'Named source'
+    );
+  }
+
+  @IsTest
+  static void shouldKeepCardsAToEUnchangedWhenAPillarFRowIsAdded() {
+    insertGovernedDay(0, 31);
+    insert fivePillars();
+    String withoutF = JSON.serialize(ProjectCardController.getPillarCards());
+    insert governanceProject();
+
+    Test.startTest();
+    List<ProjectCardController.PillarCard> cards = ProjectCardController.getPillarCards();
+    Test.stopTest();
+
+    Assert.areEqual(6, cards.size(), 'Six letters, six cards');
+    Assert.areEqual('F', cards[5].pillar, 'F comes last');
+    cards.remove(5);
+    Assert.areEqual(
+      withoutF,
+      JSON.serialize(cards),
+      'A to E are the same with and without the F row'
+    );
+    Assert.areEqual(
+      new List<String>{ 'A', 'B', 'C', 'D', 'E' },
+      lettersOf(cards),
+      'In letter order'
+    );
+  }
+
+  private static List<String> lettersOf(
+    List<ProjectCardController.PillarCard> cards
+  ) {
+    List<String> letters = new List<String>();
+    for (ProjectCardController.PillarCard card : cards) {
+      letters.add(card.pillar);
+    }
+    return letters;
   }
 }

@@ -24,11 +24,11 @@
         <field>Order_By__c</field>
         <value
       xsi:type="xsd:string"
-    >Completed_At__c ASC NULLS LAST, CreatedDate ASC, Id ASC</value>
+    >Completed_At__c DESC NULLS LAST, CreatedDate DESC, Id DESC</value>
     </values>
     <values>
         <field>Row_Limit__c</field>
-        <value xsi:type="xsd:double">50000</value>
+        <value xsi:type="xsd:double">60</value>
     </values>
     <values>
         <field>Access_Mode__c</field>
@@ -42,6 +42,6 @@
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >The retained deploy runs of the production workflow, oldest first, for the Production deploys metric source.</value>
+    >The newest 60 deploy runs of the production workflow, newest first, for the Production deploys metric source.</value>
     </values>
 </CustomMetadata>

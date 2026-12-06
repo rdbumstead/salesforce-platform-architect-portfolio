@@ -4,7 +4,7 @@
     <compactLayoutAssignment>SYSTEM</compactLayoutAssignment>
     <deploymentStatus>Deployed</deploymentStatus>
     <description
-  >The Pipeline Run object keeps the newest 60 GitHub Actions runs per workflow, written only by the Governance Event trigger. It records Workflow, Status, Run Id, Run URL, Commit SHA, Completed At and Run Key (unique, external ID). Commonly used for the Delivery page checklist and pipeline audits.</description>
+  >The Pipeline Run object keeps the newest 60 GitHub Actions runs per workflow, and in the deploy workflow keeps the newest 200 runs with a permit id apart from those 60, written only by the Governance Event trigger. It records Workflow, Status, Run Id, Run URL, Commit SHA, Completed At and Run Key (unique, external ID). Commonly used for the Delivery page checklist and pipeline audits.</description>
     <enableActivities>false</enableActivities>
     <enableBulkApi>true</enableBulkApi>
     <enableFeeds>false</enableFeeds>

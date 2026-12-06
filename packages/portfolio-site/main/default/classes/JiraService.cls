@@ -24,9 +24,25 @@ public with sharing class JiraService {
 
   public static final String DEFAULT_PROJECT_KEY = 'SPAP';
   public static final String ROADMAP_LABEL = 'portfolio-roadmap';
-  public static final Integer MAX_RESULTS = 100;
-  /** A safety stop on pages, so a token that never ends cannot loop the callouts. */
-  public static final Integer MAX_PAGES = 5;
+  /** The most issues one read keeps. */
+  public static final Integer MAX_RESULTS = 300;
+  /** The most issues one request asks for. Jira may send fewer and a token for the rest. */
+  public static final Integer PAGE_SIZE = 100;
+  /**
+   * A safety stop on pages, so a token that never ends cannot loop the callouts. Ten pages
+   * reach MAX_RESULTS as long as Jira sends at least 30 issues a page, under its documented
+   * default page of 50.
+   */
+  public static final Integer MAX_PAGES = 10;
+
+  /**
+   * @description One roadmap read: the issues kept, newest updated first, and whether Jira
+   *              held more than the read took.
+   */
+  public class RoadmapRead {
+    public List<DeliveryController.RoadmapItem> items;
+    public Boolean moreAvailable;
+  }
   public static final List<String> FIELDS = new List<String>{
     'summary',
     'status',
@@ -68,16 +84,28 @@ public with sharing class JiraService {
   /**
    * @description Runs the roadmap search and maps the issues.
    * @param projectKey A Jira project key, for example SPAP.
-   *              Atlassian documents a page of up to 5000 issues but may return fewer
-   *              when fields are requested, so the search follows nextPageToken until
-   *              MAX_RESULTS issues are read, the last page arrives or MAX_PAGES is hit.
    * @return List<DeliveryController.RoadmapItem> At most MAX_RESULTS issues.
-   * @throws JiraServiceException When the key is invalid, the status is not 200 or the body
-   *                              holds no issue list.
+   * @throws JiraServiceException As readRoadmap.
    */
   public static List<DeliveryController.RoadmapItem> fetchRoadmap(
     String projectKey
   ) {
+    return readRoadmap(projectKey).items;
+  }
+
+  /**
+   * @description Runs the roadmap search and maps the issues, newest updated first as the
+   *              JQL orders them. Each request asks for PAGE_SIZE or what is left, whichever
+   *              is smaller. Atlassian documents a page of up to 5000 issues but may return
+   *              fewer when fields are requested, so the search follows nextPageToken until
+   *              MAX_RESULTS issues are read, the last page arrives or MAX_PAGES is hit.
+   * @param projectKey A Jira project key, for example SPAP.
+   * @return RoadmapRead At most MAX_RESULTS issues. moreAvailable is true when Jira sent a
+   *                     token for another page or more issues than the read kept.
+   * @throws JiraServiceException When the key is invalid, the status is not 200 or the body
+   *                              holds no issue list.
+   */
+  public static RoadmapRead readRoadmap(String projectKey) {
     if (
       String.isBlank(projectKey) || !PROJECT_KEY.matcher(projectKey).matches()
     ) {
@@ -87,8 +115,9 @@ public with sharing class JiraService {
     String pageToken = null;
     Integer pages = 0;
     do {
+      Integer wanted = Math.min(PAGE_SIZE, MAX_RESULTS - items.size());
       HttpResponse response = new Http()
-        .send(searchRequest(projectKey, MAX_RESULTS - items.size(), pageToken));
+        .send(searchRequest(projectKey, wanted, pageToken));
       if (response.getStatusCode() != 200) {
         throw new JiraServiceException('HTTP ' + response.getStatusCode());
       }
@@ -100,10 +129,13 @@ public with sharing class JiraService {
       items.size() < MAX_RESULTS &&
       pages < MAX_PAGES
     );
+    RoadmapRead read = new RoadmapRead();
+    read.moreAvailable = pageToken != null || items.size() > MAX_RESULTS;
     while (items.size() > MAX_RESULTS) {
       items.remove(items.size() - 1);
     }
-    return items;
+    read.items = items;
+    return read;
   }
 
   private static HttpRequest searchRequest(

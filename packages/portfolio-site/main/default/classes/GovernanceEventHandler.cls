@@ -2,8 +2,12 @@
  * @description       : Stores Governance_Event__e messages as Pipeline_Run__c rows.
  *                      Each event is upserted on Run_Key__c,
  *                      which is "<workflow>:<run id>", so a replayed event never adds a row and an
- *                      identical replay writes nothing. Only the newest 60 rows per workflow are
- *                      kept. Events with an unknown workflow or status, or no run id, are skipped.
+ *                      identical replay writes nothing. I keep the newest 60 rows of each
+ *                      workflow. In the deploy workflow I keep governed rows apart: a deploy
+ *                      row with a permit id is trimmed only past the newest 200 governed rows,
+ *                      and a deploy row without one past the newest 60 of its own kind, so
+ *                      everyday trimming never removes the evidence behind a governed deploy.
+ *                      Events with an unknown workflow or status, or no run id, are skipped.
  *                      The known workflows are deploy, heartbeat, smoke (the live site check
  *                      that runs after a production deploy), site (the static site build) and
  *                      drill (a rehearsal that GlassOps denied on purpose). The known statuses
@@ -19,6 +23,16 @@
  *                      permit id is never counted again, whatever its replays carry. A drill
  *                      run keeps the deny id in the same field when its status is Denied, and
  *                      is never counted as a governed deploy, whatever it carries.
+ *                      The first time a deploy run is stored at all, whatever its status, the
+ *                      handler also adds one to the running total of production deploys
+ *                      recorded, so the Delivery page's count keeps rising after retention
+ *                      trims the rows. A replay finds the stored row and is not counted
+ *                      again. A replayed event for a run that retention has already trimmed is
+ *                      stored and counted again, in both totals, as the governed total always
+ *                      was. When that counter cannot be written the run is still stored and
+ *                      the write failure is logged, because losing the run would cost more
+ *                      than one missed count.
+ *                      Each batch of events adds to each counter in one write.
  *                      A deploy event may also carry the GitHub login that approved the
  *                      glassops-deploy environment (1 to 39 letters, digits or single hyphens,
  *                      else dropped) and the gate checks as a JSON array of at most 30 rule and
@@ -45,6 +59,7 @@ public with sharing class GovernanceEventHandler {
   public static final Integer MAX_RULE_LENGTH = 100;
   public static final Integer MAX_APPROVER_LENGTH = 39;
   public static final Integer KEEP_PER_WORKFLOW = 60;
+  public static final Integer KEEP_GOVERNED_DEPLOYS = 200;
   @TestVisible
   private static final Integer MAX_RETRIES = 2;
 
@@ -76,6 +91,8 @@ public with sharing class GovernanceEventHandler {
     '[A-Za-z0-9_.:-]{1,64}'
   );
   private static final String RUN_URL_PREFIX = 'https://github.com/';
+  // A retention group name no workflow can have, since workflows hold no colon.
+  private static final String GOVERNED_GROUP = 'deploy:governed';
   private static final Pattern SHA_PATTERN = Pattern.compile(
     '[A-Za-z0-9]{1,40}'
   );
@@ -90,7 +107,8 @@ public with sharing class GovernanceEventHandler {
 
   /**
    * @description Entry point for GovernanceEventTrigger. Upserts one row per valid event and
-   *              prunes each touched workflow to the newest 60 rows. A failed save is retried
+   *              prunes each touched workflow to the newest 60 rows, with governed deploy rows
+   *              kept to the newest 200 of their own. A failed save is retried
    *              by the event bus up to MAX_RETRIES times, then the error is rethrown.
    * @param events The event messages delivered to the trigger.
    */
@@ -312,6 +330,7 @@ public with sharing class GovernanceEventHandler {
       throw new DmlException('Forced failure for the retry test');
     }
     countNewGovernedDeploys(changed, existingByKey);
+    countNewDeployRuns(changed, existingByKey);
     store.upsertRuns(changed);
     store.deleteRuns(beyondRetention(store.newestFirst(workflows)));
   }
@@ -334,12 +353,13 @@ public with sharing class GovernanceEventHandler {
 
   // Adds one to the running total for each deploy run that now has a permit id and had none before.
   // A drill row holds a deny id in the same field and is never counted.
-  // When the counter cannot be written, the run is stored without its permit id so a replay
-  // counts it. The counter write is in the event transaction, so a retry rolls it back.
+  // When the counter cannot be written, the runs are stored without their permit ids so a replay
+  // counts them. The counter write is in the event transaction, so a retry rolls it back.
   private static void countNewGovernedDeploys(
     List<Pipeline_Run__c> changed,
     Map<String, Pipeline_Run__c> existingByKey
   ) {
+    List<Pipeline_Run__c> newlyGoverned = new List<Pipeline_Run__c>();
     for (Pipeline_Run__c run : changed) {
       Pipeline_Run__c existing = existingByKey.get(run.Run_Key__c);
       Boolean alreadyCounted =
@@ -347,11 +367,46 @@ public with sharing class GovernanceEventHandler {
       if (
         run.Workflow__c == WORKFLOW_DEPLOY &&
         String.isNotBlank(run.Permit_Id__c) &&
-        !alreadyCounted &&
-        !UsageCounterWriter.record(UsageCounterWriter.KIND_GLASSOPS_DEPLOY)
+        !alreadyCounted
       ) {
-        run.Permit_Id__c = null;
+        newlyGoverned.add(run);
       }
+    }
+    if (
+      newlyGoverned.isEmpty() ||
+      UsageCounterWriter.record(
+        UsageCounterWriter.KIND_GLASSOPS_DEPLOY,
+        newlyGoverned.size()
+      )
+    ) {
+      return;
+    }
+    for (Pipeline_Run__c run : newlyGoverned) {
+      run.Permit_Id__c = null;
+    }
+  }
+
+  // Adds one to the running total of production deploys recorded for each deploy run stored for
+  // the first time, success or failure. A run already stored is never counted again.
+  private static void countNewDeployRuns(
+    List<Pipeline_Run__c> changed,
+    Map<String, Pipeline_Run__c> existingByKey
+  ) {
+    Integer newRuns = 0;
+    for (Pipeline_Run__c run : changed) {
+      if (
+        run.Workflow__c == WORKFLOW_DEPLOY &&
+        !existingByKey.containsKey(run.Run_Key__c)
+      ) {
+        newRuns++;
+      }
+    }
+    if (newRuns > 0) {
+      // record() logs its own failure. I store the runs either way.
+      UsageCounterWriter.record(
+        UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+        newRuns
+      );
     }
   }
 
@@ -374,20 +429,31 @@ public with sharing class GovernanceEventHandler {
       existing.Jest_Coverage__c == incoming.Jest_Coverage__c;
   }
 
-  // Rows arrive grouped by workflow, newest first, so everything past the 60th of a group goes.
+  // Rows arrive grouped by workflow, newest first. Governed deploy rows are counted in a group of
+  // their own, so everything past the 200th governed deploy row and past the 60th of every other
+  // group goes.
+  @TestVisible
   private static List<Pipeline_Run__c> beyondRetention(
     List<Pipeline_Run__c> rows
   ) {
     List<Pipeline_Run__c> extra = new List<Pipeline_Run__c>();
-    Map<String, Integer> seenByWorkflow = new Map<String, Integer>();
+    Map<String, Integer> seenByGroup = new Map<String, Integer>();
     for (Pipeline_Run__c row : rows) {
-      Integer seen = (seenByWorkflow.get(row.Workflow__c) ?? 0) + 1;
-      seenByWorkflow.put(row.Workflow__c, seen);
-      if (seen > KEEP_PER_WORKFLOW) {
+      Boolean governed = isGoverned(row);
+      String retentionGroup = governed ? GOVERNED_GROUP : row.Workflow__c;
+      Integer seen = (seenByGroup.get(retentionGroup) ?? 0) + 1;
+      seenByGroup.put(retentionGroup, seen);
+      if (seen > (governed ? KEEP_GOVERNED_DEPLOYS : KEEP_PER_WORKFLOW)) {
         extra.add(row);
       }
     }
     return extra;
+  }
+
+  // The same rule GovernanceController uses to pick governed deploys: a deploy row with a permit id.
+  private static Boolean isGoverned(Pipeline_Run__c row) {
+    return row.Workflow__c == WORKFLOW_DEPLOY &&
+      String.isNotBlank(row.Permit_Id__c);
   }
 
   /**
@@ -427,7 +493,7 @@ public with sharing class GovernanceEventHandler {
 
     private List<Pipeline_Run__c> newestFirst(Set<String> workflows) {
       return [
-        SELECT Id, Workflow__c
+        SELECT Id, Workflow__c, Permit_Id__c
         FROM Pipeline_Run__c
         WHERE Workflow__c IN :workflows
         WITH SYSTEM_MODE

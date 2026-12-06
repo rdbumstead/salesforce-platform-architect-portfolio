@@ -743,6 +743,82 @@ private class ProjectCardControllerHomeTest {
     );
   }
 
+  private static Pipeline_Run__c governedRunAt(
+    String runId,
+    Datetime completedAt
+  ) {
+    Pipeline_Run__c row = deployRunAt(runId, 'Success', completedAt);
+    row.Permit_Id__c = 'P-' + runId;
+    return row;
+  }
+
+  @IsTest
+  static void shouldRateOnlyTheNewestSixtyDeployRunsWhenGovernedRowsAreKeptLonger() {
+    List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>();
+    // Older than the window: 170 governed successes and 30 other runs with three failures.
+    for (Integer i = 0; i < 170; i++) {
+      rows.add(governedRunAt('old-g' + i, T0.addDays(-10).addMinutes(i)));
+    }
+    for (Integer i = 0; i < 30; i++) {
+      rows.add(
+        deployRunAt(
+          'old-u' + i,
+          Math.mod(i, 10) == 0 ? 'Failure' : 'Success',
+          T0.addDays(-5).addMinutes(i)
+        )
+      );
+    }
+    // The newest 60: 30 governed successes and 30 other runs, with two failures that the next
+    // governed deploy fixes 3 minutes later.
+    for (Integer i = 0; i < 30; i++) {
+      rows.add(governedRunAt('new-g' + i, T0.addMinutes(i * 10)));
+    }
+    for (Integer i = 0; i < 30; i++) {
+      Boolean failed = i == 5 || i == 20;
+      rows.add(
+        deployRunAt(
+          'new-u' + i,
+          failed ? 'Failure' : 'Success',
+          T0.addMinutes(i * 10 + (failed ? 7 : 5))
+        )
+      );
+    }
+    insert rows;
+
+    Test.startTest();
+    ProjectCardController.CaseStudy card = deliveryCard(RATE_LABEL);
+    Test.stopTest();
+
+    Assert.areEqual('58', card.headlineMetric, 'Successes in the window only');
+    Assert.areEqual(
+      'of the last 60 production deploys succeeded, and every failure was fixed by the next deploy, the slowest in 3 minutes',
+      card.headlineLabel,
+      'Total and recovery from the newest 60 only'
+    );
+  }
+
+  @IsTest
+  static void shouldWalkARunWithNoCompletionTimeLastAsBefore() {
+    Pipeline_Run__c untimed = deployRun('2', 'Success');
+    untimed.Completed_At__c = null;
+    insert new List<Pipeline_Run__c>{
+      deployRunAt('1', 'Failure', T0),
+      untimed
+    };
+
+    Test.startTest();
+    ProjectCardController.CaseStudy card = deliveryCard(RATE_LABEL);
+    Test.stopTest();
+
+    Assert.areEqual('1', card.headlineMetric, 'One success');
+    Assert.isTrue(
+      card.headlineLabel.startsWith(
+        'of the last 2 production deploys succeeded, and the one failure was fixed by the next deploy'
+      ),
+      'The untimed success comes after the failure: ' + card.headlineLabel
+    );
+  }
+
   @IsTest
   static void shouldWriteTheRecoveryClauseInMinutesUnder120AndHoursFrom() {
     Assert.areEqual(

@@ -1,6 +1,6 @@
 /**
  * @description       : Serves the home page's project reads.
- *                      getPillarCards returns one row per pillar letter, A to E, with the headline
+ *                      getPillarCards returns one row per pillar letter, A to F, with the headline
  *                      number and its label, the card image with its alternative text, and the
  *                      case study (Challenge, Solution, Business Value, Live and Source links). The
  *                      static c/pillarData still drives every pillar, so c/siteBuildSection merges
@@ -17,11 +17,13 @@
  *                      A card whose Headline_Metric_Source__c (or Case_Metric_Source__c) is set
  *                      gets its number computed from a live source: the Employer Hub object
  *                      count from the ERD's describe, the paths in the SAPI_Spec and PAPI_Spec
- *                      resources, the providers the AI fallback chain has switched on, the
- *                      passed test count of the newest successful Pipeline_Run__c with a test
- *                      count, or the successful runs among the retained deploy runs (the
- *                      runs PortfolioStatsController counts as deploys recorded). That source
- *                      also fills {total}, all retained deploy runs, and {recovery}, a clause
+ *                      resources, the AI providers the fallback chain has switched on (the
+ *                      local template is the fallback, not a provider, so it is never counted),
+ *                      the passed test count of the newest successful Pipeline_Run__c with a
+ *                      test count, or the successful runs among the newest 60 deploy runs (the
+ *                      Pipeline_Run__c rows of the deploy workflow, newest by time, whatever
+ *                      they carry). That source also fills {total}, the runs in that window,
+ *                      and {recovery}, a clause
  *                      on how fast failures were fixed, empty when there are none or the
  *                      latest is not fixed yet. GlassOps deploys is the running total of
  *                      production deploys that went through GlassOps, summed from the
@@ -30,7 +32,9 @@
  *                      replaces the first number in the stored metric and fills the label's
  *                      {n} token ({coverage} too for Apex tests). When a source fails, the
  *                      stored text is shown, and a label whose token cannot be filled hides the
- *                      headline, so a broken number never reaches the page.
+ *                      headline, so a broken number never reaches the page. When the AI
+ *                      providers are read and none is on, the headline is hidden rather than
+ *                      falling back to a stored count that is no longer true.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -72,7 +76,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     'B',
     'C',
     'D',
-    'E'
+    'E',
+    'F'
   };
 
   // Test seam: when true each read throws the QueryException its catch turns into an
@@ -83,6 +88,10 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   // Test seam: sources named here throw, so a test can prove the fallback.
   @TestVisible
   private static Set<String> failingSources = new Set<String>();
+
+  // Test seam: stands in for the provider rows, so a test can switch every provider off.
+  @TestVisible
+  private static List<ContentGenerationController.ProviderStatus> providersOverride;
 
   /**
    * @description The fixed shape of one card. Every value is null when its field is blank.
@@ -173,9 +182,11 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     private Integer n;
     private Integer coverage;
     private Integer jest;
-    // Production deploys only: every retained deploy run, and the recovery clause.
+    // Production deploys only: the newest 60 deploy runs, and the recovery clause.
     private Integer total;
     private String recovery;
+    // True when the source was read and its answer means the headline must not show.
+    private Boolean hide = false;
   }
 
   /**
@@ -381,6 +392,9 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
       computed = computedBySource.get(source);
     }
 
+    if (computed != null && computed.hide) {
+      return headline;
+    }
     if (computed == null) {
       // Stored text only. A label that still holds a token cannot be shown.
       Boolean labelUsable = storedLabel == null || !hasToken(storedLabel);
@@ -423,6 +437,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         computed.n = countSpecPaths();
       } else if (source == SOURCE_AI_PROVIDERS) {
         computed.n = countProvidersOn();
+        // Only the template left: the stored count would overstate it, so no number shows.
+        computed.hide = computed.n == 0;
       } else if (source == SOURCE_APEX_TESTS) {
         computed = latestTestRun();
       } else if (source == SOURCE_PRODUCTION_DEPLOYS) {
@@ -433,8 +449,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         return null;
       }
       return computed != null &&
-        computed.n != null &&
-        computed.n > 0
+        (computed.hide || (computed.n != null && computed.n > 0))
         ? computed
         : null;
     } catch (Exception e) {
@@ -506,29 +521,43 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     return count;
   }
 
-  private static Integer countProvidersOn() {
+  // The providers switched on in the fallback chain. The local template always answers last, so
+  // it is the fallback and never counts as a provider.
+  @TestVisible
+  private static Integer countProvidersOn(
+    List<ContentGenerationController.ProviderStatus> rows
+  ) {
     Integer count = 0;
-    for (
-      ContentGenerationController.ProviderStatus row : ContentGenerationController.providerStatus()
-    ) {
-      if (row.state == ContentGenerationController.STATE_ON) {
+    for (ContentGenerationController.ProviderStatus row : rows) {
+      if (
+        row.state == ContentGenerationController.STATE_ON &&
+        row.provider != ContentGenerationController.PROVIDER_LOCAL
+      ) {
         count++;
       }
     }
     return count;
   }
 
+  private static Integer countProvidersOn() {
+    return countProvidersOn(
+      providersOverride ?? ContentGenerationController.providerStatus()
+    );
+  }
+
   /**
-   * @description Reads the retained deploy runs, the Pipeline_Run__c rows whose Workflow__c is
-   *              deploy (the workflow that deploys to production, the rows
-   *              PortfolioStatsController counts as deploys recorded). n is the successful
-   *              runs, total is every retained run, and recovery is the clause that tells how
-   *              fast the failures were fixed.
+   * @description Reads one window of deploy runs: the newest KEEP_PER_WORKFLOW
+   *              Pipeline_Run__c rows whose Workflow__c is deploy, by time, governed or not.
+   *              Governed rows are kept longer than the others, so reading every retained row
+   *              would mix two periods. n is the successful runs in the window, total is the
+   *              runs in it, and recovery is the clause that tells how fast the failures were
+   *              fixed.
    * @return Computed The counts, never null.
    */
   private static Computed productionDeploys() {
-    List<Pipeline_Run__c> runs = new ProjectCardSelector()
-      .selectProductionDeploys();
+    List<Pipeline_Run__c> runs = oldestFirst(
+      new ProjectCardSelector().selectProductionDeploys()
+    );
     Computed computed = new Computed();
     computed.total = runs.size();
     computed.n = 0;
@@ -552,6 +581,25 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
       ? recoveryClause(failureCount(runs), slowest)
       : '';
     return computed;
+  }
+
+  // The window arrives newest first. The rate walks it oldest first, with runs that have no
+  // completion time last, as the read ordered them before it became a window.
+  private static List<Pipeline_Run__c> oldestFirst(
+    List<Pipeline_Run__c> newestFirst
+  ) {
+    List<Pipeline_Run__c> timed = new List<Pipeline_Run__c>();
+    List<Pipeline_Run__c> untimed = new List<Pipeline_Run__c>();
+    for (Integer i = newestFirst.size() - 1; i >= 0; i--) {
+      Pipeline_Run__c run = newestFirst[i];
+      if (run.Completed_At__c == null) {
+        untimed.add(run);
+      } else {
+        timed.add(run);
+      }
+    }
+    timed.addAll(untimed);
+    return timed;
   }
 
   private static Integer failureCount(List<Pipeline_Run__c> runs) {
@@ -709,7 +757,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   }
 
   /**
-   * @description The card read as code: every field a card shows, for the five pillar
+   * @description The card read as code: every field a card shows, for the six pillar
    *              letters, in priority order, in system mode.
    *              Query_Definition.ProjectCardController_Cards ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
@@ -772,9 +820,10 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   }
 
   /**
-   * @description The retained deploy runs as code: status and times, oldest first, system
-   *              mode. It is PortfolioStatsController's deploy runs read with the fields the
-   *              success rate needs. Query_Definition.ProjectCardController_ProductionDeploys
+   * @description The newest KEEP_PER_WORKFLOW deploy runs as code: status and times, newest
+   *              first in the order retention trims by, system mode. Every row in it is still
+   *              retained, because a row among the newest 60 deploy rows is among the newest of
+   *              its own retention group too. Query_Definition.ProjectCardController_ProductionDeploys
    *              ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
@@ -785,7 +834,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         'Status__c, Completed_At__c, CreatedDate'
       )
       .filter('Workflow__c = :workflow')
-      .orderBy('Completed_At__c ASC NULLS LAST, CreatedDate ASC, Id ASC')
+      .orderBy('Completed_At__c DESC NULLS LAST, CreatedDate DESC, Id DESC')
+      .rowLimit(GovernanceEventHandler.KEEP_PER_WORKFLOW)
       .mode(QueryDefinitions.Mode.SYSTEM_MODE)
       .binds(deployBinds());
   }

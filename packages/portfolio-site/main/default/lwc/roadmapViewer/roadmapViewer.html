@@ -59,6 +59,9 @@
     </template>
 
     <template lwc:if={showBoard}>
+      <template lwc:if={limitNote}>
+        <p class="limit-note" data-id="limit-note">{limitNote}</p>
+      </template>
       <template lwc:if={isPhone}>
         <div
           class="nc-tablist roadmap-tabs"

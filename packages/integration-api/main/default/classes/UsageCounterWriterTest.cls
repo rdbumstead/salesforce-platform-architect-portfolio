@@ -1,7 +1,7 @@
 /**
  * @description       : Unit tests for UsageCounterWriter: a new day's row, the same day's row
  *                      incremented, two kinds kept apart, a lost race on the first insert,
- *                      and every failure swallowed and logged.
+ *                      several counted in one write, and every failure swallowed and logged.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -257,5 +257,49 @@ private class UsageCounterWriterTest {
     Assert.areEqual(1, stored.size(), 'One row');
     Assert.areEqual('Glassops_Deploy:2026-10-26', stored[0].Key__c, 'Key');
     Assert.areEqual('Glassops_Deploy', stored[0].Kind__c, 'Kind');
+  }
+
+  @IsTest
+  static void shouldAddAnAmountInOneWriteWhenCountingSeveral() {
+    UsageCounterWriter.nowOverride = DAY_ONE;
+
+    Test.startTest();
+    Boolean first = UsageCounterWriter.record(
+      UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      3
+    );
+    Boolean second = UsageCounterWriter.record(
+      UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      2
+    );
+    Test.stopTest();
+
+    Assert.isTrue(first && second, 'Both written');
+    List<Usage_Counter__c> stored = rows();
+    Assert.areEqual(1, stored.size(), 'One row for the day');
+    Assert.areEqual(
+      'Production_Deploy:2026-10-26',
+      stored[0].Key__c,
+      'Key of the new kind'
+    );
+    Assert.areEqual(5, stored[0].Count__c, 'Three then two');
+  }
+
+  @IsTest
+  static void shouldWriteNothingWhenTheAmountIsBelowOne() {
+    Test.startTest();
+    Boolean zero = UsageCounterWriter.record(
+      UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      0
+    );
+    Boolean none = UsageCounterWriter.record(
+      UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      null
+    );
+    Test.stopTest();
+
+    Assert.isFalse(zero, 'Zero is skipped');
+    Assert.isFalse(none, 'Null is skipped');
+    Assert.areEqual(0, rows().size(), 'No row');
   }
 }

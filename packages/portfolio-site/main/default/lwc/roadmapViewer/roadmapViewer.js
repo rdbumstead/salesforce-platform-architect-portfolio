@@ -27,6 +27,8 @@
  *                      The tour's "Show me" for stop E opens the In Progress tab and moves focus to
  *                      its tab on a phone, or to the In Progress column heading otherwise.
  *                      The c-view-source control is the last item of the title row, at the right.
+ *                      Above the board one plain line says so when the board holds fewer issues
+ *                      than were read from Jira, or Jira had more than the reader took.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -115,6 +117,25 @@ function epicsFirst(cards) {
 function updatedTime(item) {
   const time = Date.parse(item.updatedAt);
   return Number.isNaN(time) ? 0 : time;
+}
+
+// One plain line when the board shows fewer issues than the reader took from Jira, or when
+// the reader stopped at its limit with more waiting. Empty in the normal case, and for a row
+// stored before the feed carried itemsRead and moreAvailable.
+export function limitNoteText(shown, itemsRead, moreAvailable) {
+  const read = Number.isInteger(itemsRead) ? itemsRead : null;
+  const more = moreAvailable === true;
+  const cut = read !== null && shown < read;
+  if (!cut && !more) {
+    return "";
+  }
+  if (cut && more) {
+    return `Showing the newest ${shown} of ${read} issues read. Jira holds more.`;
+  }
+  if (cut) {
+    return `Showing the newest ${shown} of ${read} issues.`;
+  }
+  return `Showing the newest ${shown} issues. Jira holds more.`;
 }
 
 // A whole number of 1 or more from the feed, else COLUMN_LIMIT.
@@ -266,6 +287,17 @@ export default class RoadmapViewer extends LightningElement {
 
   get emptyText() {
     return EMPTY_TEXT;
+  }
+
+  get limitNote() {
+    if (!this.showBoard) {
+      return "";
+    }
+    return limitNoteText(
+      this.items.length,
+      this.feed.itemsRead,
+      this.feed.moreAvailable
+    );
   }
 
   get columns() {

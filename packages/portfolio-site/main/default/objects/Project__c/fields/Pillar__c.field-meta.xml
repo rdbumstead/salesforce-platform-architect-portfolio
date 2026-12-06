@@ -35,6 +35,11 @@
                 <default>false</default>
                 <label>E</label>
             </value>
+            <value>
+                <fullName>F</fullName>
+                <default>false</default>
+                <label>F</label>
+            </value>
         </valueSetDefinition>
     </valueSet>
 </CustomField>
