@@ -4,6 +4,13 @@
 # ----------------------
 # Runs the checks the quality-check job in pr.yml runs, for the files this push changes
 # against origin/main. See scripts/ci-local.js. Run "npm run ci:local -- --all" for every step.
+# First it refuses a branch whose name carries no SPAP key, so Jira links the branch from its
+# first push (scripts/check-jira-key.js). A branch with no story starts with no-jira/.
+
+if ! node scripts/check-jira-key.js --pre-push; then
+  echo "[ERROR] Jira key check failed. Rename the branch before pushing."
+  exit 1
+fi
 
 echo "[INFO] Running CI checks for the changed files (scripts/ci-local.js)..."
 if ! node scripts/ci-local.js --changed; then
