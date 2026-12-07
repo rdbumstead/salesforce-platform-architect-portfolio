@@ -44,7 +44,7 @@ test("this site's origin comes off a link and other origins stay", () => {
     linkKey("https://github.com/x", "http://127.0.0.1:5000"),
     "https://github.com/x"
   );
-  assert.equal(linkKey("javascript:void(0)", ""), "");
+  assert.equal(linkKey("  ", ""), "");
 });
 
 test("a route's record is the sorted union of its reads", () => {

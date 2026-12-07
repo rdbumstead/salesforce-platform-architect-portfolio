@@ -83,7 +83,7 @@ export function steady(text) {
 /** A link target without this site's own origin, so a local and a live build compare. */
 export function linkKey(href, base) {
   const value = String(href || "").trim();
-  if (!value || value.startsWith("javascript:")) return "";
+  if (!value) return "";
   return base && value.startsWith(base)
     ? value.slice(base.length) || "/"
     : value;
