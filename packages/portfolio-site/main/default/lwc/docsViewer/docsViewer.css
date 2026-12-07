@@ -198,6 +198,7 @@
 }
 
 .doc-list-cards .doc-list-link {
+  flex-direction: row;
   flex-wrap: wrap;
   align-content: flex-start;
   align-items: baseline;
@@ -248,6 +249,7 @@
   border-width: 0 0 1px;
   border-radius: 0;
   background-color: transparent;
+  flex-direction: row;
   flex-wrap: wrap;
   gap: 0.125rem var(--pf-space-3, 0.75rem);
 }
