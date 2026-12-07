@@ -13,9 +13,6 @@
       <p class="docs-lead">
         How this site is designed and why. Start with the Executive Overview.
       </p>
-      <div class="docs-build">
-        <c-site-build-section></c-site-build-section>
-      </div>
       <template lwc:if={hasDocs}>
         <template for:each={groups} for:item="group">
           <section key={group.key} class="doc-group" data-group={group.key}>
@@ -23,7 +20,7 @@
               <h2 class="doc-group-title section-heading section-heading-panel">
                 {group.label}
               </h2>
-              <ul class="doc-list" aria-label={group.label}>
+              <ul class="doc-list doc-list-cards" aria-label={group.label}>
                 <template for:each={group.items} for:item="item">
                   <li key={item.key} class="doc-list-item">
                     <a class="doc-list-link" href={item.href}>
@@ -46,14 +43,9 @@
                 ontoggle={handleGroupToggle}
               >
                 <summary class="doc-group-summary">
-                  <span class="doc-group-title">{group.label}</span>
-                  <span class="doc-group-count">{group.countLabel}</span>
+                  <span class="doc-group-title">{group.summaryLabel}</span>
                 </summary>
-                <ul
-                  lwc:if={group.isExpanded}
-                  class="doc-list"
-                  aria-label={group.label}
-                >
+                <ul class="doc-list doc-list-compact" aria-label={group.label}>
                   <template for:each={group.items} for:item="item">
                     <li key={item.key} class="doc-list-item">
                       <a class="doc-list-link" href={item.href}>
@@ -88,6 +80,9 @@
       <template lwc:else>
         <p class="docs-note" role="status">Loading the documents.</p>
       </template>
+      <div class="docs-build">
+        <c-site-build-section></c-site-build-section>
+      </div>
     </template>
 
     <template lwc:if={showDoc}>

@@ -276,7 +276,7 @@ describe("c-docs-viewer list", () => {
     );
   });
 
-  it("reads the title and lead, then the build section, then the document groups, with one h1", async () => {
+  it("reads the title and lead, then the document groups, then the build section, with one h1", async () => {
     const el = await create({});
     const root = shadow(el);
     const order = [
@@ -286,13 +286,13 @@ describe("c-docs-viewer list", () => {
     ].map((node) => node.tagName.toLowerCase() + "." + (node.className || ""));
     expect(order[0]).toBe("h1.docs-title");
     expect(order[1]).toBe("p.docs-lead");
-    expect(order[2]).toBe("c-site-build-section.");
-    expect(order[3]).toBe("section.doc-group");
+    expect(order[2]).toBe("section.doc-group");
+    expect(order[order.length - 1]).toBe("c-site-build-section.");
     expect(root.querySelectorAll("h1").length).toBe(1);
     expect(root.querySelectorAll("c-site-build-section").length).toBe(1);
   });
 
-  it("groups the list into Start here, Specifications and Decisions, with decisions closed", async () => {
+  it("groups the list into Start here, Specifications and Decisions, with decisions closed but in the page", async () => {
     const docs = [
       { key: "executive-overview", title: "Executive Overview", path: "a" },
       { key: "program-charter", title: "Program Charter", path: "b" },
@@ -315,20 +315,22 @@ describe("c-docs-viewer list", () => {
       "Systems Architecture Specification",
       "Guardrails"
     ]);
-    expect(names(groups[2])).toEqual([]);
+    expect(names(groups[2])).toEqual(["Four", "Five"]);
     const decisions = groups[2].querySelector("details.doc-group-details");
     expect(decisions).not.toBeNull();
     expect(decisions.open).toBe(false);
-    // A closed group draws no rows, so no link in it can be reached or announced.
-    expect(groups[2].querySelectorAll(".doc-list-link")).toHaveLength(0);
+    // A closed group keeps its rows in the page, so page search and the prerender hold them.
+    expect(groups[2].querySelectorAll(".doc-list-link")).toHaveLength(2);
+    expect(groups[2].querySelector(".doc-list-compact")).not.toBeNull();
+    expect(groups[0].querySelector(".doc-list-cards")).not.toBeNull();
     decisions.open = true;
     decisions.dispatchEvent(new CustomEvent("toggle"));
     await flush();
     expect(
       shadow(el).querySelectorAll('[data-group="decisions"] .doc-list-link')
     ).toHaveLength(2);
-    expect(groups[2].querySelector(".doc-group-count").textContent).toBe(
-      "2 records"
+    expect(groups[2].querySelector(".doc-group-summary").textContent).toBe(
+      "Decisions, 2 records"
     );
     expect(groups[0].querySelector("details")).toBeNull();
     // Every document still opens from its row.

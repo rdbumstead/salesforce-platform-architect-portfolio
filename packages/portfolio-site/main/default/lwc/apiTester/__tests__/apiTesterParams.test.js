@@ -537,7 +537,7 @@ describe("c-api-tester version picker", () => {
     chooseVersion(element, "v1");
     await flush();
     const notice = $(element, "p.version-notice");
-    expect(notice.textContent).toContain("v1 is deprecated");
+    expect(notice.textContent).toContain("v1 reached its sunset");
     expect(notice.textContent).toContain("Sunset");
 
     chooseVersion(element, "v2");

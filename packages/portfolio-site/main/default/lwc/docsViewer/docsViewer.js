@@ -419,7 +419,7 @@ export default class DocsViewer extends LightningElement {
         isExpanded: Boolean(this.openedGroups[group.key]),
         isDecisions: group.key === "decisions",
         items: members,
-        countLabel: `${members.length} ${members.length === 1 ? "record" : "records"}`
+        summaryLabel: `${group.label}, ${members.length} ${members.length === 1 ? "record" : "records"}`
       };
     }).filter((group) => group.items.length > 0);
   }

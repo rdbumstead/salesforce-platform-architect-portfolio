@@ -613,7 +613,7 @@ describe("c-api-reference", () => {
         "true"
       );
       const notice = query(element, "p.version-notice").textContent;
-      expect(notice).toContain("v1 is deprecated");
+      expect(notice).toContain("v1 reached its sunset");
       expect(notice).toContain("410 Gone");
       openButton(element).click();
       await flushPromises();
