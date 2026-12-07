@@ -63,7 +63,7 @@ export const JEST_GROUPS = [
   },
   {
     name: "Skills, graphs and resume",
-    tests: 273
+    tests: 270
   },
   {
     name: "Contact and testimonial forms",

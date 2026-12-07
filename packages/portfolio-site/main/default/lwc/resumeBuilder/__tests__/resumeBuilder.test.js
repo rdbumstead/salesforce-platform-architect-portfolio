@@ -1531,53 +1531,16 @@ describe("c-resume-builder", () => {
     );
   });
 
-  it("places View source with the resumeBuilder key in the card's title row", () => {
-    // The test card mock has no actions slot, so the slotted control is read from the template.
-    const template = require("fs").readFileSync(
-      require("path").join(__dirname, "..", "resumeBuilder.html"),
-      "utf8"
-    );
-    expect(template).toMatch(
-      /<div slot="actions" class="card-actions">\s*<c-view-source\s+source-key="resumeBuilder"/
-    );
+  it("places View source and the live data marker in the settings rail", () => {
     const element = createComponent();
-    expect(query(element, ".card-tools")).toBeNull();
-  });
-
-  it("places the live data marker beside View source with the resume definitions", () => {
-    const template = require("fs").readFileSync(
-      require("path").join(__dirname, "..", "resumeBuilder.html"),
-      "utf8"
-    );
-    expect(template).toMatch(
-      /<\/c-view-source>\s*<c-data-source\s+source-keys="ResumeController_Roles,/
-    );
-    expect(template).toContain("ResumeController_Education");
-  });
-
-  it("moves View source and the marker into the card body below 1024 px", () => {
-    const original = window.matchMedia;
-    window.matchMedia = jest.fn((media) => ({
-      matches: media === "(max-width: 1023px)",
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn()
-    }));
-    try {
-      const element = createComponent();
-      const row = query(element, ".card-actions_body");
-      expect(row).not.toBeNull();
-      expect(row.querySelector("c-view-source").sourceKey).toBe(
-        "resumeBuilder"
-      );
-      expect(row.querySelector("c-data-source")).not.toBeNull();
-    } finally {
-      window.matchMedia = original;
-    }
-  });
-
-  it("keeps the card body free of the pair on a wide screen", () => {
-    const element = createComponent();
-    expect(query(element, ".card-actions_body")).toBeNull();
+    const row = query(element, ".rail-tools");
+    expect(row).not.toBeNull();
+    expect(row.querySelector("c-view-source").sourceKey).toBe("resumeBuilder");
+    const marker = row.querySelector("c-data-source");
+    expect(marker).not.toBeNull();
+    expect(marker.sourceKeys).toContain("ResumeController_Roles");
+    expect(marker.sourceKeys).toContain("ResumeController_Education");
+    expect(query(element, ".card-actions")).toBeNull();
   });
 });
 
