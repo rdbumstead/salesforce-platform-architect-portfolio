@@ -17,9 +17,9 @@
 // tour's own links and buttons. TOUR below must follow LIVE_PILLARS in c/pillarData, which
 // scripts/check-smoke-routes.js checks.
 //
-// The footer check, once per engine and size: on the home page every footer group has a chip
-// in one row, no group starts open on the phone size and only CI starts open on the desktop
-// size, and pressing each chip opens its group in the panel and pressing it again closes it.
+// The footer check, once per engine and size: on the home page the four CI badges are there,
+// Details starts closed, pressing it shows every group in the panel and pressing it again
+// hides them.
 // It runs only when SMOKE_FOOTER_CHECK is "1". It is off by default because the deploy workflow runs this
 // script against the live site right after the Salesforce deploy, while that site still serves
 // the old footer, and the site build waits on that run. Turn it on once the new footer is live
@@ -706,10 +706,9 @@ async function checkRow(browser, engine, route, viewport) {
 }
 
 /**
- * The footer's chips on the home page. Each group has a chip (a button with aria-expanded) in
- * one row, and the open group's readings show in one panel under it. The chips must be there,
- * start in the default state for the size (none open on a phone, only CI open on a desktop),
- * open their group in the panel when pressed and close it when pressed again.
+ * The footer's System health on the home page: the four CI badges, then one Details button
+ * that shows every group in one panel. Details must start closed, show the panel with at least
+ * one group when pressed and hide it when pressed again.
  * @param {object} browser the Playwright browser
  * @param {object} viewport one of VIEWPORTS
  * @returns {Promise<object>} the row without its browser name
@@ -718,7 +717,7 @@ async function footerOnce(browser, viewport) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height }
   });
-  const result = { route: "footer", pass: false, groups: {} };
+  const result = { route: "footer", pass: false };
   try {
     await prepare(context);
     const page = await context.newPage();
@@ -726,13 +725,10 @@ async function footerOnce(browser, viewport) {
       waitUntil: "domcontentloaded",
       timeout: NAVIGATION_TIMEOUT_MS
     });
-    const chips = page.locator("c-footer .chips button.chip");
-    await chips
-      .first()
-      .waitFor({ state: "attached", timeout: COMPONENT_TIMEOUT_MS });
-    // The late groups come with the snapshot, so give it a moment, then check what is there.
+    const toggle = page.locator('c-footer [data-id="details-toggle"]').first();
+    await toggle.waitFor({ state: "attached", timeout: COMPONENT_TIMEOUT_MS });
+    // The groups come with the snapshot, so give it a moment, then check what is there.
     await page.waitForTimeout(SETTLE_MS);
-    const count = await chips.count();
     const problems = [];
     // The footer text shares the brand's left edge and its top rule runs the full width, on both
     // hosts and at every width.
@@ -758,43 +754,32 @@ async function footerOnce(browser, viewport) {
         `footer rule is not full width: ${Math.round(ruleBox.x)} and ${Math.round(ruleBox.width)}`
       );
     }
-    const keyOf = (chip) => chip.evaluate((el) => el.dataset.key);
-    const isOpen = (chip) =>
-      chip.evaluate((el) => el.getAttribute("aria-expanded") === "true");
-    const regionCount = (key) =>
-      page.locator(`c-footer [data-id="panel"] [data-group="${key}"]`).count();
-    const starts = [];
-    for (let i = 0; i < count; i++) {
-      starts.push(await isOpen(chips.nth(i)));
+    const badges = await page.locator('c-footer [data-id="ci-badge"]').count();
+    if (badges !== 4) {
+      problems.push(`${badges} CI badges, not 4`);
     }
-    for (let i = 0; i < count; i++) {
-      const chip = chips.nth(i);
-      const group = await keyOf(chip);
-      const start = starts[i];
-      const expectedOpen = viewport.name !== "phone" && group === "ci";
-      await chip.scrollIntoViewIfNeeded();
-      // Settle the group to closed first, so the press below opens it.
-      if (await isOpen(chip)) {
-        await chip.click();
-      }
-      await chip.click();
-      const afterOpen =
-        (await isOpen(chip)) && (await regionCount(group)) === 1;
-      await chip.click();
-      const afterClose =
-        !(await isOpen(chip)) && (await regionCount(group)) === 0;
-      result.groups[group] = { start, toggled: afterOpen && afterClose };
-      if (start !== expectedOpen) {
-        problems.push(`${group} starts ${start ? "open" : "closed"}`);
-      }
-      if (!result.groups[group].toggled) {
-        problems.push(`${group} does not open its panel and close it`);
-      }
+    const panel = page.locator('c-footer [data-id="panel"]').first();
+    const isOpen = () =>
+      toggle.evaluate((el) => el.getAttribute("aria-expanded") === "true");
+    result.start = await isOpen();
+    if (result.start) {
+      problems.push("Details starts open");
+      await toggle.click();
     }
-    if (count === 0) {
-      problems.push("no footer chip");
-    } else if (!result.groups.ci) {
-      problems.push("no CI chip");
+    await toggle.scrollIntoViewIfNeeded();
+    await toggle.click();
+    result.groups = await page
+      .locator('c-footer [data-id="panel"] [data-group]')
+      .count();
+    const shown = (await isOpen()) && (await panel.isVisible());
+    await toggle.click();
+    const hidden = !(await isOpen()) && !(await panel.isVisible());
+    result.toggled = shown && hidden;
+    if (!result.toggled) {
+      problems.push("Details does not show the panel and hide it again");
+    }
+    if (result.groups === 0) {
+      problems.push("no group under Details");
     }
     if (problems.length) {
       result.problems = problems;
