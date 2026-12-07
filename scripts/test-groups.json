@@ -134,6 +134,7 @@
         "portfolioThemeLayout/*",
         "tourBar/*",
         "tourShowMe/*",
+        "sectionJump/*",
         "heroBanner/*",
         "footer/*",
         "careerLine/*",
