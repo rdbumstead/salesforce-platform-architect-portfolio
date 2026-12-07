@@ -1,0 +1,106 @@
+<template>
+  <header class="case">
+    <template lwc:if={eyebrowText}>
+      <p class="case-eyebrow">{eyebrowText}</p>
+    </template>
+    <h1 class="case-heading">{headingText}</h1>
+    <template lwc:if={leadText}>
+      <p class="case-lead">{leadText}</p>
+    </template>
+    <template lwc:if={hasPoints}>
+      <button
+        type="button"
+        class="points-toggle"
+        aria-expanded={pointsExpandedText}
+        data-id="points-toggle"
+        onclick={handlePointsToggle}
+      >
+        {pointsToggleLabel}
+      </button>
+      <ul class={pointsClass} data-id="points">
+        <template for:each={pointItems} for:item="point">
+          <li key={point.key}>{point.text}</li>
+        </template>
+      </ul>
+    </template>
+
+    <template lwc:if={showStats}>
+      <ul class={statsClass} data-id="stats">
+        <template for:each={statItems} for:item="stat">
+          <li key={stat.key} class="stat" data-id="stat">
+            <p class="stat-value">{stat.value}</p>
+            <p class="stat-label">{stat.label}</p>
+          </li>
+        </template>
+      </ul>
+    </template>
+
+    <template lwc:if={hasMeta}>
+      <ul class="meta" data-id="meta">
+        <template for:each={metaItems} for:item="item">
+          <li key={item.key} class="meta-item">
+            <template lwc:if={item.hasLabel}
+              ><span class="meta-label">{item.label}</span>&#32;</template
+            >{item.value}
+          </li>
+        </template>
+      </ul>
+    </template>
+
+    <template lwc:if={hasActions}>
+      <p class="actions" data-id="actions">
+        <template for:each={actionItems} for:item="item">
+          <a
+            key={item.key}
+            class={item.className}
+            href={item.href}
+            target={item.target}
+            rel={item.rel}
+            data-id="action"
+            >{item.label}<template lwc:if={item.external}
+              ><span class="assistive">, opens in a new tab</span></template
+            ></a
+          >
+        </template>
+      </p>
+    </template>
+
+    <template lwc:if={designHref}>
+      <p class="design">
+        <a class="design-link" href={designHref} data-id="design-link"
+          >{designText}</a
+        >
+      </p>
+    </template>
+
+    <template lwc:if={hasPills}>
+      <nav class="toc" aria-label="On this page" data-id="contents">
+        <button
+          type="button"
+          class="toc-toggle"
+          aria-expanded={expandedText}
+          aria-controls="contents-list"
+          data-id="contents-toggle"
+          onclick={handleToggle}
+        >
+          {toggleLabel}
+        </button>
+        <ul id="contents-list" class={contentsClass}>
+          <template for:each={pills} for:item="pill">
+            <li key={pill.key}>
+              <button
+                type="button"
+                class="toc-pill"
+                data-id="contents-pill"
+                data-slug={pill.slug}
+                onclick={handlePill}
+              >
+                {pill.label}
+              </button>
+            </li>
+          </template>
+        </ul>
+      </nav>
+    </template>
+  </header>
+</template>

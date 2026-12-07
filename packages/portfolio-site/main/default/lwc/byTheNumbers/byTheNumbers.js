@@ -25,6 +25,7 @@
  * @Created           : 10/24/2026
  **/
 import { LightningElement, wire } from "lwc";
+import { onSectionJump, revealSection } from "c/sectionJump";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import { isReduced } from "c/motionPreference";
 import { APEX_GROUPS, JEST_GROUPS, COUNTED_ON } from "./testGroups";
@@ -168,6 +169,7 @@ export default class ByTheNumbers extends LightningElement {
 
   observer;
   frame;
+  _offSectionJump;
   watching = false;
 
   @wire(getStats)
@@ -188,7 +190,17 @@ export default class ByTheNumbers extends LightningElement {
     }
   }
 
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     this.stopWatching();
     if (this.frame && typeof window.cancelAnimationFrame === "function") {
       window.cancelAnimationFrame(this.frame);

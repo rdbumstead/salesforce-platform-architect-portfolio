@@ -143,6 +143,8 @@
         "homeTestimonials/*",
         "credentialsBand/*",
         "pageIntro/*",
+        "caseHeader/*",
+        "caseNext/*",
         "profileLinks/*",
         "siteHost/*",
         "siteBuildSection/*",

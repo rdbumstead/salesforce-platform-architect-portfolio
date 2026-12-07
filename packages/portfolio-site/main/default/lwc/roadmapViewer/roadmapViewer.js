@@ -39,6 +39,7 @@ import { LightningElement, wire } from "lwc";
 import getRoadmap from "@salesforce/apex/DeliveryController.getRoadmap";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
+import { onSectionJump, revealSection } from "c/sectionJump";
 import {
   isSimulating,
   setSimulating,
@@ -198,6 +199,9 @@ export default class RoadmapViewer extends LightningElement {
     });
     this.watchPhoneWidth();
     this.stopShowMe = onShowMe(TOUR_STOP, () => this.showInProgress());
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   // Opens the In Progress tab where there are tabs, then scrolls to and focuses the marked
@@ -208,6 +212,10 @@ export default class RoadmapViewer extends LightningElement {
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     if (this.stopShowMe) {
       this.stopShowMe();
       this.stopShowMe = undefined;

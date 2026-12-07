@@ -27,11 +27,16 @@
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-2-pillar-b-solution-architecture-nonprofit-literacy-platform",
-                        "eyebrow": "",
+                        "eyebrow": "Case study",
                         "heading": "Solution Architecture",
-                        "lead": "Solution architecture for a literacy nonprofit, from platform choice to build. In pre-sales I ran discovery, a demo and a decision matrix that scored three options, and the nonprofit chose NPSP with the Program Management Module. I then led the paid build, now in user acceptance testing."
+                        "lead": "Solution architecture for a literacy nonprofit, from platform choice to build. In pre-sales I ran discovery, a demo and a decision matrix that scored three options, and the nonprofit chose NPSP with the Program Management Module. I then led the paid build, now in user acceptance testing.",
+                        "stat1Value": "Free",
+                        "stat1Label": "licence cost, on the ten donated Power of Us licences",
+                        "statSource": "matrix",
+                        "meta": "Status=In user acceptance testing",
+                        "contents": "Client=client|Discovery=discovery|Matrix=matrix|Cost=cost|Design=design|Outcome=outcome|Revisit=revisit|Alternatives=alternatives|Decisions=decisions"
                       },
-                      "definition": "c:pageIntro",
+                      "definition": "c:caseHeader",
                       "id": "df3a3f51-58a8-4371-b0a1-c057baa18195",
                       "type": "component"
                     },
@@ -55,6 +60,14 @@
                       },
                       "definition": "c:storyDecisions",
                       "id": "ab3de327-e292-4cf2-a38f-5d935be45602",
+                      "type": "component"
+                    },
+                    {
+                      "attributes": {
+                        "current": "nonprofit-solutions"
+                      },
+                      "definition": "c:caseNext",
+                      "id": "ad507f20-f23a-4949-bffd-cf63d1fa6c2f",
                       "type": "component"
                     }
                   ],

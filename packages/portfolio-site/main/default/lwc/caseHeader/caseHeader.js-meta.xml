@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Case Header</masterLabel>
+    <description
+  >The opening block of a case study page: the heading, lead, up to three figures, a meta line, action links and the contents pills.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property
+        name="eyebrow"
+        type="String"
+        label="Eyebrow"
+        description="Short line above the heading."
+      />
+            <property
+        name="heading"
+        type="String"
+        label="Heading"
+        description="The page's one top level heading."
+      />
+            <property
+        name="lead"
+        type="String"
+        label="Lead"
+        description="The opening paragraph."
+      />
+            <property
+        name="points"
+        type="String"
+        label="Bullet points"
+        description="Short bullets under the lead, separated by a vertical bar. None when blank."
+      />
+            <property
+        name="designLabel"
+        type="String"
+        label="Design link text"
+        description="Text of the design link. Read the design when blank."
+      />
+            <property
+        name="designUrl"
+        type="String"
+        label="Design link URL"
+        description="An https address, a site path starting with a slash, or an anchor. No link when blank."
+      />
+            <property
+        name="stat1Value"
+        type="String"
+        label="Figure 1 value"
+        description="The first figure, for example 8. Blank when a live source fills it."
+      />
+            <property
+        name="stat1Label"
+        type="String"
+        label="Figure 1 label"
+        description="What the first figure counts."
+      />
+            <property
+        name="stat2Value"
+        type="String"
+        label="Figure 2 value"
+        description="The second figure. Blank when a live source fills it."
+      />
+            <property
+        name="stat2Label"
+        type="String"
+        label="Figure 2 label"
+        description="What the second figure counts."
+      />
+            <property
+        name="stat3Value"
+        type="String"
+        label="Figure 3 value"
+        description="The third figure. Blank when a live source fills it."
+      />
+            <property
+        name="stat3Label"
+        type="String"
+        label="Figure 3 label"
+        description="What the third figure counts."
+      />
+            <property
+        name="statSource"
+        type="String"
+        label="Live figure source"
+        description="One of matrix, delivery, glassops or schema. Fills the figures that source reads. Blank for none."
+      />
+            <property
+        name="meta"
+        type="String"
+        label="Meta line"
+        description="Label=value pairs separated by a vertical bar. A part with no equals sign shows as plain text."
+      />
+            <property
+        name="actions"
+        type="String"
+        label="Action links"
+        description="Label=address pairs separated by a vertical bar. The first is the main button and the second a secondary button."
+      />
+            <property
+        name="contents"
+        type="String"
+        label="Contents pills"
+        description="Label=section name pairs separated by a vertical bar, in the order shown."
+      />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

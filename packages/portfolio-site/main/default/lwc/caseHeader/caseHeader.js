@@ -1,0 +1,459 @@
+/**
+ * @description       : The opening block of a case study page. It carries what c/pageIntro shows
+ *                      (eyebrow, the page's one h1, a lead, bullet points and a "Read the design"
+ *                      link) and adds up to three figures, a meta line, a row of action links and
+ *                      the contents pills. Every value is a builder property, so the copy lives in
+ *                      the page's view. The figures are static text from the view, or live
+ *                      readings the page already makes: the decision matrix at its starting
+ *                      weights, the stats the Delivery page shows, the governed deploy evidence or
+ *                      the data model's object count. A reading that cannot be made draws no
+ *                      figure and never a zero in its place. The contents pills are buttons that
+ *                      ask whichever component holds a section to show it, through c/sectionJump.
+ *                      On a phone the pills sit behind one "On this page" control and the bullet
+ *                      points behind one "What this page shows" control. Both stay in the page.
+ *                      Pairs are written Label=value and separated by a vertical bar. Links are
+ *                      shown only when they are an https address or a site path.
+ * @author            : Ryan Bumstead
+ * @githubRepo        : https://github.com/rdbumstead
+ * @portfolio         : https://ryanbumstead.com
+ * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
+ * @Created           : 12/07/2026
+ **/
+import { LightningElement, api } from "lwc";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
+import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
+import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
+import { jumpTo } from "c/sectionJump";
+import { toDesignHref, toPoints } from "c/pageIntro";
+
+/** The stat slots each live source fills. Every other slot comes from the view. */
+export const LIVE_SLOTS = Object.freeze({
+  matrix: [2, 3],
+  delivery: [1, 2, 3],
+  glassops: [1, 2],
+  schema: [2]
+});
+
+/** The highest score an option can earn on one criterion. */
+export const MAX_SCORE = 5;
+
+function clean(value) {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/**
+ * Splits a Label=value list into pairs. A part with no equals sign is a value with no label.
+ * @param {string} value the property, parts separated by a vertical bar
+ * @returns {Array<{label: string, value: string}>} the pairs in order
+ */
+export function toPairs(value) {
+  return clean(value)
+    .split("|")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const at = part.indexOf("=");
+      return at < 0
+        ? { label: "", value: part }
+        : { label: part.slice(0, at).trim(), value: part.slice(at + 1).trim() };
+    })
+    .filter((pair) => pair.value);
+}
+
+/**
+ * A whole number of zero or more as text with thousands separators, or null.
+ * @param {*} value the count
+ * @returns {string|null} the text
+ */
+export function countText(value) {
+  return Number.isInteger(value) && value >= 0
+    ? value.toLocaleString("en-US")
+    : null;
+}
+
+/**
+ * The weighted totals of the matrix at my starting weights, best first.
+ * @param {object} matrix the getMatrix payload
+ * @returns {{ranked: Array, max: number}|null} the options with a total, and the most any can score
+ */
+export function startingTotals(matrix) {
+  if (
+    !matrix ||
+    !Array.isArray(matrix.options) ||
+    !Array.isArray(matrix.criteria) ||
+    !Array.isArray(matrix.scores) ||
+    matrix.options.length === 0 ||
+    matrix.criteria.length === 0
+  ) {
+    return null;
+  }
+  const scores = new Map();
+  matrix.scores.forEach((s) =>
+    scores.set(`${s.optionName}|${s.criterionName}`, Number(s.score) || 0)
+  );
+  const ranked = matrix.options
+    .map((option, index) => ({
+      label: option.label,
+      index,
+      total: matrix.criteria.reduce(
+        (sum, c) =>
+          sum +
+          (Number(c.defaultWeight) || 0) *
+            (scores.get(`${option.developerName}|${c.developerName}`) || 0),
+        0
+      )
+    }))
+    .sort((a, b) => b.total - a.total || a.index - b.index);
+  const weights = matrix.criteria.reduce(
+    (sum, c) => sum + (Number(c.defaultWeight) || 0),
+    0
+  );
+  return { ranked, max: weights * MAX_SCORE };
+}
+
+/**
+ * The matrix figures for slots 2 and 3.
+ * @param {object} matrix the getMatrix payload
+ * @returns {object} slot number to figure
+ */
+export function matrixFigures(matrix) {
+  const totals = startingTotals(matrix);
+  if (!totals) {
+    return {};
+  }
+  const { ranked, max } = totals;
+  const lead = ranked[0];
+  const figures = {};
+  if (max > 0) {
+    let label = `${lead.label} at my starting weights`;
+    if (ranked.length > 1) {
+      const gap = lead.total - ranked[1].total;
+      label =
+        gap > 0
+          ? `${lead.label} at my starting weights, ${gap} ahead of ${ranked[1].label}`
+          : `${lead.label} and ${ranked[1].label} tie at my starting weights`;
+    }
+    figures[2] = { value: `${lead.total} of ${max}`, label };
+  }
+  figures[3] = {
+    value: `${ranked.length} ${ranked.length === 1 ? "option" : "options"}`,
+    label: `scored on ${matrix.criteria.length} ${
+      matrix.criteria.length === 1 ? "criterion" : "criteria"
+    }`
+  };
+  return figures;
+}
+
+/**
+ * The Delivery figures, worded as the By the numbers panel words them.
+ * @param {object} stats the getStats payload
+ * @returns {object} slot number to figure
+ */
+export function deliveryFigures(stats) {
+  const figures = {};
+  if (!stats || typeof stats !== "object") {
+    return figures;
+  }
+  const apex = countText(stats.latestTestsPassed);
+  const jest = countText(stats.latestJestPassed);
+  const deploys = countText(stats.deployRuns);
+  if (apex !== null) {
+    figures[1] = { value: apex, label: "Apex tests passed" };
+  }
+  if (jest !== null) {
+    figures[2] = { value: jest, label: "Jest tests passed" };
+  }
+  if (deploys !== null) {
+    figures[3] = { value: deploys, label: "Production deploys recorded" };
+  }
+  return figures;
+}
+
+/**
+ * The GlassOps figures: the governed deploys and the drills the gate denied. A drill count of
+ * zero draws nothing, as the story's own tiles do.
+ * @param {object} evidence the getGovernanceEvidence payload
+ * @returns {object} slot number to figure
+ */
+export function glassopsFigures(evidence) {
+  const figures = {};
+  if (!evidence || typeof evidence !== "object") {
+    return figures;
+  }
+  const total = countText(evidence.governedTotal);
+  if (total !== null) {
+    figures[1] = {
+      value: total,
+      label: "governed deploys, each with my approval"
+    };
+  }
+  if (Array.isArray(evidence.runs)) {
+    const drills = evidence.runs.filter(
+      (run) => run && run.workflow === "drill"
+    ).length;
+    if (drills > 0) {
+      figures[2] = {
+        value: countText(drills),
+        label: "drills denied on purpose, each a signed deny"
+      };
+    }
+  }
+  return figures;
+}
+
+/**
+ * The data model figure: how many objects the diagram draws.
+ * @param {object} graph the getSchemaGraph payload
+ * @returns {object} slot number to figure
+ */
+export function schemaFigures(graph) {
+  const count = graph && Array.isArray(graph.nodes) ? graph.nodes.length : -1;
+  const text = countText(count);
+  return text === null || count === 0
+    ? {}
+    : {
+        2: {
+          value: text,
+          label: "objects in the data model, read from the org"
+        }
+      };
+}
+
+const SOURCES = {
+  matrix: { read: () => getMatrix(), figures: matrixFigures },
+  delivery: { read: () => getStats(), figures: deliveryFigures },
+  glassops: { read: () => getGovernanceEvidence(), figures: glassopsFigures },
+  schema: {
+    read: () => getSchemaGraph({ scope: "employerHub" }),
+    figures: schemaFigures
+  }
+};
+
+export default class CaseHeader extends LightningElement {
+  @api eyebrow;
+  @api heading;
+  @api lead;
+  @api points;
+  @api designLabel;
+  @api designUrl;
+  @api stat1Value;
+  @api stat1Label;
+  @api stat2Value;
+  @api stat2Label;
+  @api stat3Value;
+  @api stat3Label;
+  @api statSource;
+  @api meta;
+  @api actions;
+  @api contents;
+
+  live = {};
+  settled = false;
+  contentsOpen = false;
+  pointsOpen = false;
+  connected = false;
+
+  connectedCallback() {
+    this.connected = true;
+    this.readLive();
+  }
+
+  disconnectedCallback() {
+    this.connected = false;
+  }
+
+  readLive() {
+    const source = SOURCES[clean(this.statSource)];
+    if (!source) {
+      this.settled = true;
+      return;
+    }
+    let pending;
+    try {
+      pending = Promise.resolve(source.read());
+    } catch (error) {
+      pending = Promise.reject(error);
+    }
+    pending
+      .then((data) => {
+        if (this.connected) {
+          this.live = source.figures(data);
+          this.settled = true;
+        }
+      })
+      .catch(() => {
+        if (this.connected) {
+          this.live = {};
+          this.settled = true;
+        }
+      });
+  }
+
+  get liveSlots() {
+    return LIVE_SLOTS[clean(this.statSource)] || [];
+  }
+
+  get statItems() {
+    const fixed = [
+      [this.stat1Value, this.stat1Label],
+      [this.stat2Value, this.stat2Label],
+      [this.stat3Value, this.stat3Label]
+    ];
+    const items = [];
+    fixed.forEach(([value, label], index) => {
+      const slot = index + 1;
+      const figure = this.liveSlots.includes(slot)
+        ? this.live[slot]
+        : { value: clean(value), label: clean(label) };
+      if (figure && figure.value) {
+        items.push({
+          key: `stat-${slot}`,
+          value: figure.value,
+          label: figure.label
+        });
+      }
+    });
+    return items;
+  }
+
+  get hasStats() {
+    return this.statItems.length > 0;
+  }
+
+  get statsPending() {
+    return !this.settled && this.liveSlots.length > 0;
+  }
+
+  get showStats() {
+    return this.hasStats || this.statsPending;
+  }
+
+  get statsClass() {
+    return this.statsPending ? "stats stats-pending" : "stats";
+  }
+
+  get eyebrowText() {
+    return clean(this.eyebrow);
+  }
+
+  get headingText() {
+    return clean(this.heading);
+  }
+
+  get leadText() {
+    return clean(this.lead);
+  }
+
+  get pointItems() {
+    return toPoints(this.points).map((text, index) => ({
+      key: `point-${index}`,
+      text
+    }));
+  }
+
+  get hasPoints() {
+    return this.pointItems.length > 0;
+  }
+
+  get designHref() {
+    return toDesignHref(this.designUrl);
+  }
+
+  get designText() {
+    return clean(this.designLabel) || "Read the design";
+  }
+
+  get metaItems() {
+    return toPairs(this.meta).map((pair, index) => ({
+      ...pair,
+      key: `meta-${index}`,
+      hasLabel: Boolean(pair.label)
+    }));
+  }
+
+  get hasMeta() {
+    return this.metaItems.length > 0;
+  }
+
+  get actionItems() {
+    return toPairs(this.actions)
+      .map((pair, index) => {
+        const href = toDesignHref(pair.value);
+        const external = href.startsWith("https://");
+        return {
+          key: `action-${index}`,
+          label: pair.label || pair.value,
+          href,
+          target: external ? "_blank" : undefined,
+          rel: external ? "noopener noreferrer" : undefined,
+          external,
+          className:
+            index === 0
+              ? "action action-primary"
+              : index === 1
+                ? "action action-secondary"
+                : "action action-link"
+        };
+      })
+      .filter((item) => item.href);
+  }
+
+  get hasActions() {
+    return this.actionItems.length > 0;
+  }
+
+  get pills() {
+    return toPairs(this.contents)
+      .filter((pair) => pair.label)
+      .map((pair, index) => ({
+        key: `pill-${index}`,
+        label: pair.label,
+        slug: pair.value
+      }));
+  }
+
+  get hasPills() {
+    return this.pills.length > 0;
+  }
+
+  get toggleLabel() {
+    return this.contentsOpen ? "Hide contents" : "On this page";
+  }
+
+  get pointsExpandedText() {
+    return this.pointsOpen ? "true" : "false";
+  }
+
+  get pointsToggleLabel() {
+    return this.pointsOpen
+      ? "Hide what this page shows"
+      : "What this page shows";
+  }
+
+  get pointsClass() {
+    return this.pointsOpen ? "case-points points-open" : "case-points";
+  }
+
+  handlePointsToggle() {
+    this.pointsOpen = !this.pointsOpen;
+  }
+
+  get expandedText() {
+    return this.contentsOpen ? "true" : "false";
+  }
+
+  get contentsClass() {
+    return this.contentsOpen ? "contents contents-open" : "contents";
+  }
+
+  handleToggle() {
+    this.contentsOpen = !this.contentsOpen;
+  }
+
+  handlePill(event) {
+    const slug = event.currentTarget.dataset.slug;
+    jumpTo(slug);
+    this.contentsOpen = false;
+  }
+}
