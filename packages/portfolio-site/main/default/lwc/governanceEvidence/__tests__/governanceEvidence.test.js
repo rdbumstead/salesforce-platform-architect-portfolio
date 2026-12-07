@@ -97,6 +97,20 @@ function drill(overrides = {}) {
 
 const flushPromises = () => new Promise((resolve) => process.nextTick(resolve));
 
+// The zone the row tests see as the browser's own, so a row's local time does not depend on
+// the machine that runs the tests. CI runs in UTC.
+const PINNED_ZONE = "America/New_York";
+const RealDateTimeFormat = Intl.DateTimeFormat;
+
+function pinZone(timeZone) {
+  return jest
+    .spyOn(Intl, "DateTimeFormat")
+    .mockImplementation(
+      (locale, options) =>
+        new RealDateTimeFormat(locale, { ...options, timeZone })
+    );
+}
+
 function create() {
   const element = createElement("c-governance-evidence", {
     is: GovernanceEvidence
@@ -907,13 +921,16 @@ describe("c-governance-evidence", () => {
 
   describe("the record rows", () => {
     let originalScroll;
+    let zoneSpy;
 
     beforeEach(() => {
       originalScroll = window.HTMLElement.prototype.scrollIntoView;
       window.HTMLElement.prototype.scrollIntoView = jest.fn();
+      zoneSpy = pinZone(PINNED_ZONE);
     });
 
     afterEach(() => {
+      zoneSpy.mockRestore();
       window.HTMLElement.prototype.scrollIntoView = originalScroll;
       window.location.hash = "";
     });
