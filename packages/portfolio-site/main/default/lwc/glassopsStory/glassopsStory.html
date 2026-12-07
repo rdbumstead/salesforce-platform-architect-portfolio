@@ -1,37 +1,5 @@
 <template>
   <article class="story">
-    <div class="actions" data-id="links">
-      <a
-        class="button button-primary"
-        href={repoUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-id="repo-link"
-        >View the code<span class="assistive">, opens in a new tab</span></a
-      >
-      <a
-        class="button button-secondary"
-        href={docsUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-id="docs-link"
-        >Read the docs<span class="assistive">, opens in a new tab</span></a
-      >
-      <a
-        class="button-link"
-        href={marketplaceUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        data-id="marketplace-link"
-        >Get it on GitHub Marketplace<span class="assistive"
-          >, opens in a new tab</span
-        ></a
-      >
-      <a class="button-link" href={governanceUrl} data-id="governance-link"
-        >See every governed deploy</a
-      >
-    </div>
-
     <section class="chain" data-section="chain" aria-labelledby="chain-heading">
       <div class="chain-head">
         <h2
@@ -45,10 +13,58 @@
       <ol class="steps" data-id="steps">
         <template for:each={steps} for:item="step">
           <li key={step.key} class={step.className} data-step={step.key}>
-            <span class="step-number">{step.label}</span>
-            <span class="step-name">{step.name}</span>
-            <span class="step-text">{step.text}</span>
-            <span class="step-record">{step.record}</span>
+            <button
+              type="button"
+              class="step-button"
+              aria-expanded={step.expanded}
+              data-key={step.key}
+              data-id="step-button"
+              onclick={handleStep}
+            >
+              <span class="step-number">{step.label}</span>
+              <span class="step-name">{step.name}</span>
+              <span class="step-text">{step.text}</span>
+              <span class="step-record">{step.record}</span>
+            </button>
+            <div
+              class={step.panelClass}
+              data-id="step-panel"
+              data-key={step.key}
+              onbeforematch={handleBeforeMatch}
+            >
+              <p class="panel-line" data-id="panel-checks">
+                <span class="panel-label">What it checks</span
+                >&#32;{step.checks}
+              </p>
+              <p class="panel-line" data-id="panel-hands">
+                <span class="panel-label">What it hands on</span
+                >&#32;{step.hands}
+              </p>
+              <p class="panel-line" data-id="panel-latest">
+                <span class="panel-label">Latest governed deploy</span
+                >&#32;{step.latest.text}
+              </p>
+              <ul
+                lwc:if={step.latest.hasLinks}
+                class="panel-links"
+                data-id="panel-links"
+              >
+                <template for:each={step.latest.links} for:item="link">
+                  <li key={link.key}>
+                    <a
+                      class="story-link"
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-id="panel-link"
+                      >{link.label}<span class="assistive"
+                        >, on GitHub, opens in a new tab</span
+                      ></a
+                    >
+                  </li>
+                </template>
+              </ul>
+            </div>
           </li>
         </template>
       </ol>
@@ -192,14 +208,19 @@
           </p>
         </div>
       </div>
-      <p class="go-reasons" data-id="go-reasons">
-        I wrote it in Go. It is the language most cloud tooling is written in,
-        and the tools GlassOps works with for policy and signing are Go projects
-        too. It is type safe, and its standard library is strong. It also
-        compiles to one binary for any platform with no runtime to install,
-        which keeps the tool independent of any one CI system and leaves room to
-        add providers beyond Salesforce.
-      </p>
+      <details class="fold" data-id="go-fold">
+        <summary class="fold-summary" data-id="go-summary">
+          Why I wrote it in Go
+        </summary>
+        <p class="go-reasons" data-id="go-reasons">
+          I wrote it in Go. It is the language most cloud tooling is written in,
+          and the tools GlassOps works with for policy and signing are Go
+          projects too. It is type safe, and its standard library is strong. It
+          also compiles to one binary for any platform with no runtime to
+          install, which keeps the tool independent of any one CI system and
+          leaves room to add providers beyond Salesforce.
+        </p>
+      </details>
     </section>
 
     <section
@@ -269,21 +290,31 @@
           carries a signed permit. Ten checks feed every deploy permit, from the
           org Id guard to a passed validation, and nine of them can deny it.
         </li>
-        <li data-id="permit-check">
-          This site's permits are signed with Sigstore, and since it moved to
-          v1.5.0 anyone can check one with cosign. The Governance page
-          shows&#32;<a
-            class="story-link"
-            href={permitCheckUrl}
-            data-id="permit-check-link"
-            >how to check a permit yourself</a
-          >.
-        </li>
-        <li>
-          The tool is about 17,100 lines of Go with about 24,800 lines of tests
-          across 740 test functions.
-        </li>
       </ul>
+      <details class="fold" data-id="outcome-more">
+        <summary class="fold-summary" data-id="outcome-more-summary">
+          More on the permits and the tool
+        </summary>
+        <ul
+          class="outcome-facts outcome-facts-folded"
+          data-id="outcome-facts-more"
+        >
+          <li data-id="permit-check">
+            This site's permits are signed with Sigstore, and since it moved to
+            v1.5.0 anyone can check one with cosign. The Governance page
+            shows&#32;<a
+              class="story-link"
+              href={permitCheckUrl}
+              data-id="permit-check-link"
+              >how to check a permit yourself</a
+            >.
+          </li>
+          <li>
+            The tool is about 17,100 lines of Go with about 24,800 lines of
+            tests across 740 test functions.
+          </li>
+        </ul>
+      </details>
     </section>
   </article>
 </template>

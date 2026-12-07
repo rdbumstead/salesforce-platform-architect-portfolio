@@ -33,12 +33,9 @@ import GovernanceEvidence, {
   approvalsUrl,
   evidenceLinks,
   evidenceFiles,
-  PERMIT_CHECK_HASH,
-  PERMIT_CHECK_COMMAND,
-  PERMIT_PAYLOAD_FILE,
-  PERMIT_BUNDLE_FILE,
-  EVIDENCE_RELEASE_URL,
-  PERMIT_GUIDE_URL
+  RECORD_HASH,
+  RECORD_DRAWN_EVENT,
+  EVIDENCE_RELEASE_URL
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { showMe } from "c/tourShowMe";
@@ -908,21 +905,7 @@ describe("c-governance-evidence", () => {
     });
   });
 
-  describe("checking a permit yourself", () => {
-    const GUIDE = join(
-      __dirname,
-      "..",
-      "..",
-      "..",
-      "..",
-      "..",
-      "..",
-      "..",
-      "docs",
-      "guides",
-      "05-Maintenance-Guide.md"
-    );
-    const passage = (element) => q(element, '[data-id="permit-check"]');
+  describe("the record rows", () => {
     let originalScroll;
 
     beforeEach(() => {
@@ -935,74 +918,150 @@ describe("c-governance-evidence", () => {
       window.location.hash = "";
     });
 
-    it("copies the cosign command and the file names exactly from the Maintenance Guide", () => {
-      const guide = readFileSync(GUIDE, "utf8");
-      const section = guide.slice(
-        guide.indexOf("**Checking a PERMIT with cosign.**")
+    const manyDeploys = (n) =>
+      Array.from({ length: n }, (_, i) =>
+        deploy({
+          runId: `r${i + 1}`,
+          permitId: `p${i + 1}`,
+          completedAt: new Date(Date.UTC(2026, 10, 30 - i, 12)).toISOString()
+        })
       );
-      expect(section.length).toBeLessThan(guide.length);
-      expect(section).toContain(`\`${PERMIT_CHECK_COMMAND}\``);
-      expect(section).toContain(`\`${PERMIT_PAYLOAD_FILE}\``);
-      expect(section).toContain(`\`${PERMIT_BUNDLE_FILE}\``);
-      expect(section).toContain(
-        "Runs from before the move to `v1.5.0` have no payload or bundle file."
-      );
-      expect(guide).toContain(
-        "### 3.13 Operating the GlassOps Production Deploy"
-      );
-      expect(PERMIT_GUIDE_URL).toBe(
-        "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/blob/main/docs/guides/05-Maintenance-Guide.md#313-operating-the-glassops-production-deploy"
-      );
-      expect(EVIDENCE_RELEASE_URL).toBe(
-        "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/tag/governance-evidence"
-      );
-    });
 
-    it("says which files to download, shows the command, what a pass proves and which deploys it covers", async () => {
-      const element = await render({ governedTotal: 1, runs: [deploy()] });
-      const block = passage(element);
-      expect(text(block.querySelector('[data-id="check-heading"]'))).toBe(
-        "Check a permit yourself"
-      );
-      expect(text(block.querySelector('[data-id="check-files"]'))).toBe(
-        "Since this site moved to GlassOps v1.5.0 on December 5, 2026, every governed deploy puts two files on my public evidence release, on GitHub, opens in a new tab. <run>-permit.payload.json holds the exact bytes the gate signed, and <run>-permit.sigstore.json is the Sigstore bundle with the signature. Here <run> is the deploy's run id, the number after /runs/ in its run link, followed by a hyphen and the attempt number from a second attempt on. Download both and run this with cosign:"
-      );
-      expect(block.querySelector('[data-id="check-command"]').textContent).toBe(
-        PERMIT_CHECK_COMMAND
-      );
-      expect(text(block.querySelector('[data-id="check-pass"]'))).toBe(
-        "A pass prints Verified OK. It proves my deploy workflow on main signed that permit and not one byte of it has changed since. A changed file, or a signature from any other workflow or branch, fails."
-      );
-      expect(text(block.querySelector('[data-id="check-scope"]'))).toBe(
-        "Deploys from before the move to v1.5.0 have no such files, so they cannot be checked this way. Neither can the drills, which sign with a throwaway key made in the run. The full steps are in my Maintenance Guide, on GitHub, opens in a new tab."
-      );
-      const release = block.querySelector('[data-id="check-release-link"]');
-      const guide = block.querySelector('[data-id="check-guide-link"]');
-      expect(release.getAttribute("href")).toBe(EVIDENCE_RELEASE_URL);
-      expect(guide.getAttribute("href")).toBe(PERMIT_GUIDE_URL);
-      [release, guide].forEach((link) => {
-        expect(link.getAttribute("target")).toBe("_blank");
-        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    it("draws every deploy and every drill as a native details row, with only the newest deploy open", async () => {
+      const element = await render({
+        governedTotal: 3,
+        runs: [...manyDeploys(3), drill()]
+      });
+      const folds = qa(element, '[data-id="run-fold"]');
+      expect(folds).toHaveLength(4);
+      folds.forEach((fold) => expect(fold.tagName).toBe("DETAILS"));
+      expect(folds.map((fold) => fold.open)).toEqual([
+        true,
+        false,
+        false,
+        false
+      ]);
+      folds.forEach((fold) => {
+        expect(fold.firstElementChild.tagName).toBe("SUMMARY");
       });
     });
 
-    it("comes after the drills, and stays when the read is loading or fails", async () => {
-      const loading = create();
-      expect(passage(loading)).not.toBeNull();
-      getGovernanceEvidence.error();
-      await flushPromises();
-      expect(q(loading, '[data-id="error"]')).not.toBeNull();
-      expect(passage(loading)).not.toBeNull();
-      const element = await render({ governedTotal: 1, runs: [drill()] });
-      const drills = q(element, '[data-id="drills"]');
-      expect(
-        drills.compareDocumentPosition(passage(element)) &
-          Node.DOCUMENT_POSITION_FOLLOWING
-      ).toBeTruthy();
+    it("keeps the chain of a closed row in the DOM, so its text can be found", async () => {
+      const element = await render({
+        governedTotal: 2,
+        runs: manyDeploys(2)
+      });
+      const second = qa(element, '[data-id="run-fold"]')[1];
+      expect(second.open).toBe(false);
+      expect(second.querySelectorAll("[data-step]")).toHaveLength(5);
     });
 
-    it("scrolls to the passage and focuses its heading once the record is drawn, when the address names it", async () => {
-      window.location.hash = PERMIT_CHECK_HASH;
+    it("puts the date, result, commit, run id, approver, tests and coverage in a deploy summary as plain text", async () => {
+      const element = await render({ governedTotal: 1, runs: [deploy()] });
+      const summary = q(element, '[data-id="run-summary"]');
+      expect(text(summary)).toBe(
+        "Nov 20, 2026, 4:40 PM EST Success a1b2c3d Run d1 Approver seed-owner 1687 run, 0 failed 99.1% coverage"
+      );
+      expect(summary.querySelector("a")).toBeNull();
+      expect(text(summary.querySelector('[data-id="status"]'))).toBe("Success");
+    });
+
+    it("says not recorded in a summary for a missing approver, commit or run id", async () => {
+      const element = await render({
+        governedTotal: 1,
+        runs: [
+          deploy({
+            approver: null,
+            commitSha: null,
+            runId: null,
+            validateTestsRun: null,
+            validateCoverage: null
+          })
+        ]
+      });
+      const summary = text(q(element, '[data-id="run-summary"]'));
+      expect(summary).toContain("not recorded");
+      expect(summary).toContain("Approver not recorded");
+      expect(summary).not.toContain("coverage");
+    });
+
+    it("puts a drill's date, result, commit, run id and failed check in its summary, closed", async () => {
+      const element = await render({ governedTotal: 1, runs: [drill()] });
+      const fold = q(element, '[data-id="run-fold"]');
+      expect(fold.open).toBe(false);
+      expect(text(fold.querySelector('[data-id="run-summary"]'))).toBe(
+        "Nov 21, 2026, 6:30 AM EST Denied a1b2c3d Run x1 Failed check coverage_min"
+      );
+    });
+
+    it("marks the rows that have an exception note and keeps the note in the row", async () => {
+      const element = await render({
+        governedTotal: 3,
+        runs: [
+          deploy({ runId: "d1" }),
+          deploy({ runId: "44971680225" }),
+          deploy({ runId: "44860971341" })
+        ]
+      });
+      const folds = qa(element, '[data-id="run-fold"]');
+      expect(qa(element, '[data-id="summary-exception"]')).toHaveLength(2);
+      expect(
+        folds[0].querySelector('[data-id="summary-exception"]')
+      ).toBeNull();
+      expect(
+        text(folds[1].querySelector('[data-id="summary-exception"]'))
+      ).toBe("Exception note");
+      expect(folds[1].querySelector('[data-id="exception"]')).not.toBeNull();
+    });
+
+    it("says it shows the newest N of the total, and links the evidence release, when the list is partial", async () => {
+      const element = await render({
+        governedTotal: 230,
+        runs: manyDeploys(3)
+      });
+      const note = q(element, '[data-id="partial-note"]');
+      expect(text(note)).toContain(
+        "Showing the newest 3 of 230 governed deploys."
+      );
+      const link = note.querySelector('[data-id="partial-release-link"]');
+      expect(link.getAttribute("href")).toBe(EVIDENCE_RELEASE_URL);
+      expect(link.getAttribute("target")).toBe("_blank");
+      expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    });
+
+    it("draws no partial note when every governed deploy is drawn, or when the total is unreadable", async () => {
+      const full = await render({ governedTotal: 3, runs: manyDeploys(3) });
+      expect(q(full, '[data-id="partial-note"]')).toBeNull();
+      const unread = await render({
+        governedTotal: null,
+        runs: manyDeploys(3)
+      });
+      expect(q(unread, '[data-id="partial-note"]')).toBeNull();
+    });
+
+    it("draws 200 deploys without a cap in the page", async () => {
+      const element = await render({
+        governedTotal: 200,
+        runs: manyDeploys(200)
+      });
+      expect(qa(element, '[data-id="deploy"]')).toHaveLength(200);
+      expect(qa(element, '[data-id="run-fold"][open]')).toHaveLength(1);
+    });
+
+    it("opens the row that holds the tour's run link before it shows it", async () => {
+      Element.prototype.scrollIntoView = jest.fn();
+      const element = await render({
+        governedTotal: 2,
+        runs: [deploy({ runUrl: null }), deploy({ runId: "b" })]
+      });
+      const folds = qa(element, '[data-id="run-fold"]');
+      expect(folds[1].open).toBe(false);
+      expect(showMe("F")).toBe(true);
+      expect(folds[1].open).toBe(true);
+    });
+
+    it("scrolls to the record heading and focuses it once the record is drawn, when the address names it", async () => {
+      window.location.hash = RECORD_HASH;
       const element = create();
       await flushPromises();
       expect(
@@ -1010,7 +1069,7 @@ describe("c-governance-evidence", () => {
       ).not.toHaveBeenCalled();
       getGovernanceEvidence.emit({ governedTotal: 1, runs: [deploy()] });
       await flushPromises();
-      const heading = q(element, '[data-id="check-heading"]');
+      const heading = q(element, '[data-id="record-heading"]');
       expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(
         1
       );
@@ -1024,24 +1083,33 @@ describe("c-governance-evidence", () => {
       expect(
         window.HTMLElement.prototype.scrollIntoView
       ).not.toHaveBeenCalled();
-      window.location.hash = PERMIT_CHECK_HASH;
+      window.location.hash = RECORD_HASH;
       window.dispatchEvent(new CustomEvent("hashchange"));
       expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(
         1
       );
       expect(element.shadowRoot.activeElement).toBe(
-        q(element, '[data-id="check-heading"]')
+        q(element, '[data-id="record-heading"]')
       );
     });
 
-    it("stops listening for the hash once it leaves the page", async () => {
+    it("tells the page once the record is drawn, and stops listening for the hash after it leaves", async () => {
+      const heard = jest.fn();
+      document.addEventListener(RECORD_DRAWN_EVENT, heard);
       const element = await render({ governedTotal: 1, runs: [deploy()] });
+      expect(heard).toHaveBeenCalledTimes(1);
+      document.removeEventListener(RECORD_DRAWN_EVENT, heard);
       document.body.removeChild(element);
-      window.location.hash = PERMIT_CHECK_HASH;
+      window.location.hash = RECORD_HASH;
       window.dispatchEvent(new CustomEvent("hashchange"));
       expect(
         window.HTMLElement.prototype.scrollIntoView
       ).not.toHaveBeenCalled();
+    });
+
+    it("no longer draws the passage on checking a permit, which lives in the story", async () => {
+      const element = await render({ governedTotal: 1, runs: [deploy()] });
+      expect(q(element, '[data-id="permit-check"]')).toBeNull();
     });
   });
 

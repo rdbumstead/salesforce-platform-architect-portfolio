@@ -1,13 +1,18 @@
 /**
- * @description       : The static half of the Governance page (Pillar F): why production change
- *                      needs proof, and the six controls in front of it. Each control says what
- *                      it does, what an IT auditor would test and which file, test or decision
- *                      record proves it, and every proof is a link. The page claims no
- *                      certification and says so. The Context and Decision labels follow the
- *                      other story pages. The evidence list that makes the Outcome is the child
- *                      component c:governanceEvidence, and Alternatives considered and Related
- *                      decisions come from c:storyDecisions under the governance story key. The
- *                      copy lives here and is a draft until I approve it.
+ * @description       : The static half of the Governance page (Pillar F): the six controls in
+ *                      front of production and the passage on checking a permit yourself. Each
+ *                      control says what it does, what an IT auditor would test and which file,
+ *                      test or decision record proves it, and every proof is a link. The opening
+ *                      lines say why production change needs proof, and the page lead says it
+ *                      claims no certification. From 720 px the auditor text and the proofs sit
+ *                      in a native details under each control. On a phone each control title is a
+ *                      button inside its heading that opens the whole card, and a closed card is
+ *                      hidden until found, so in page search can still open it. The passage on
+ *                      checking a permit is a details that opens when the address ends in
+ *                      #check-a-permit. The evidence list is the component c:governanceEvidence,
+ *                      placed above this one, and Alternatives considered and Related decisions
+ *                      come from c:storyDecisions under the governance story key. The copy lives
+ *                      here and is a draft until I approve it.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -17,6 +22,18 @@
 import { LightningElement } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import { REPO_URL } from "c/footer";
+import {
+  EVIDENCE_RELEASE_URL,
+  PERMIT_BUNDLE_FILE,
+  PERMIT_CHECK_COMMAND,
+  PERMIT_CHECK_HASH,
+  PERMIT_GUIDE_URL,
+  PERMIT_PAYLOAD_FILE,
+  RECORD_DRAWN_EVENT
+} from "c/governanceEvidence";
+
+/** Under 720 px a control title is a button and the card opens as a whole. */
+export const PHONE_QUERY = "(max-width: 719.98px)";
 
 /**
  * The file on the main branch of this repository, as a link target.
@@ -151,8 +168,118 @@ export const CONTROLS = Object.freeze([
 ]);
 
 export default class GovernanceStory extends LightningElement {
+  isPhone = false;
+  openKeys = {};
+  phoneQuery;
+  phoneListener;
+  boundHashChange = () => this.revealPermitCheck();
+  boundRecordDrawn = () => this.revealPermitCheck();
+
+  connectedCallback() {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function"
+    ) {
+      this.phoneQuery = window.matchMedia(PHONE_QUERY);
+      this.isPhone = Boolean(this.phoneQuery && this.phoneQuery.matches);
+      this.phoneListener = (event) => {
+        this.isPhone = Boolean(event.matches);
+      };
+      if (typeof this.phoneQuery.addEventListener === "function") {
+        this.phoneQuery.addEventListener("change", this.phoneListener);
+      } else if (typeof this.phoneQuery.addListener === "function") {
+        this.phoneQuery.addListener(this.phoneListener);
+      }
+    }
+    window.addEventListener("hashchange", this.boundHashChange);
+    document.addEventListener(RECORD_DRAWN_EVENT, this.boundRecordDrawn);
+    this.pendingReveal = true;
+  }
+
+  disconnectedCallback() {
+    if (this.phoneQuery && this.phoneListener) {
+      if (typeof this.phoneQuery.removeEventListener === "function") {
+        this.phoneQuery.removeEventListener("change", this.phoneListener);
+      } else if (typeof this.phoneQuery.removeListener === "function") {
+        this.phoneQuery.removeListener(this.phoneListener);
+      }
+    }
+    window.removeEventListener("hashchange", this.boundHashChange);
+    document.removeEventListener(RECORD_DRAWN_EVENT, this.boundRecordDrawn);
+  }
+
+  renderedCallback() {
+    // A closed phone card is hidden until found. The attribute is set here because a template
+    // binding can only write the boolean form.
+    this.template
+      .querySelectorAll('[data-id="control-panel"]')
+      .forEach((panel) => {
+        if (this.openKeys[panel.dataset.key]) {
+          panel.removeAttribute("hidden");
+        } else {
+          panel.setAttribute("hidden", "until-found");
+        }
+      });
+    if (this.pendingReveal) {
+      this.pendingReveal = false;
+      this.revealPermitCheck();
+    }
+  }
+
+  handleToggle(event) {
+    const key = event.currentTarget.dataset.key;
+    this.openKeys = { ...this.openKeys, [key]: !this.openKeys[key] };
+  }
+
+  /** A search that finds text inside a closed card opens the card. */
+  handleBeforeMatch(event) {
+    const key = event.currentTarget.dataset.key;
+    this.openKeys = { ...this.openKeys, [key]: true };
+  }
+
+  /** Opens the passage on checking a permit, scrolls to it and focuses its heading when the address names it. */
+  revealPermitCheck() {
+    if (window.location.hash !== PERMIT_CHECK_HASH) {
+      return;
+    }
+    const heading = this.template.querySelector('[data-id="check-heading"]');
+    const fold = this.template.querySelector('[data-id="permit-check"]');
+    if (!heading || !fold) {
+      return;
+    }
+    fold.open = true;
+    if (typeof heading.scrollIntoView === "function") {
+      heading.scrollIntoView({ block: "start" });
+    }
+    heading.focus();
+  }
+
   get glassopsHref() {
     return `${basePath || ""}/glassops`;
+  }
+
+  get evidenceReleaseUrl() {
+    return EVIDENCE_RELEASE_URL;
+  }
+
+  get permitGuideUrl() {
+    return PERMIT_GUIDE_URL;
+  }
+
+  get permitPayloadFile() {
+    return PERMIT_PAYLOAD_FILE;
+  }
+
+  get permitBundleFile() {
+    return PERMIT_BUNDLE_FILE;
+  }
+
+  get runPlaceholder() {
+    return "<run>";
+  }
+
+  get permitCheckCommand() {
+    return PERMIT_CHECK_COMMAND;
   }
 
   get controls() {
@@ -160,6 +287,7 @@ export default class GovernanceStory extends LightningElement {
       ...control,
       number: `Control ${position + 1}`,
       headingId: `control-${control.key}`,
+      expanded: this.openKeys[control.key] ? "true" : "false",
       proofs: control.proofs.map((proof, index) => ({
         ...proof,
         key: `${control.key}-proof-${index + 1}`,

@@ -16,8 +16,15 @@
  *                      GitHub login. The first run link is the tour's anchor for stop F. On the
  *                      static site the list is as of the last build, and the page says so. A run
  *                      I have written an exception note for shows that note under its checks.
- *                      Last comes a passage on checking a permit yourself with cosign, and an
- *                      address ending in #check-a-permit scrolls to it and focuses its heading.
+ *                      Every deploy and every drill is a native details row. Its summary holds
+ *                      the date, the result, the short commit, the run id, the approver, the
+ *                      tests and coverage and a marker for an exception note, all as plain text,
+ *                      and it opens to the chain. The newest deploy is open. The read carries up
+ *                      to 200 deploys, and when the total is larger the page says it shows the
+ *                      newest N of the total and links the evidence release. An address ending
+ *                      in #governed-deploys scrolls to the record heading and focuses it. The
+ *                      passage on checking a permit yourself now lives in c/governanceStory,
+ *                      which imports its text constants from here.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -42,6 +49,10 @@ const REPO_PATH = "rdbumstead/salesforce-platform-architect-portfolio";
 const EVIDENCE_BASE = `${GITHUB_HOST}${REPO_PATH}/releases/download/governance-evidence/`;
 const APPROVALS_BASE = `https://api.github.com/repos/${REPO_PATH}/actions/runs/`;
 
+/** The document event the record sends once it is drawn, so a passage below it can scroll again. */
+export const RECORD_DRAWN_EVENT = "portfolio-governance-record-drawn";
+/** The address that opens this page at the record heading. */
+export const RECORD_HASH = "#governed-deploys";
 /** The address that opens this page at the passage on checking a permit. */
 export const PERMIT_CHECK_HASH = "#check-a-permit";
 /** The public release that holds every run's evidence files. */
@@ -467,12 +478,17 @@ export function runView(run, index) {
     commitHref: commitUrl(sha),
     hasCommitLink: commitUrl(sha) !== null,
     id: id || "not recorded",
+    runIdText: text(run.runId) || "not recorded",
+    isOpen: false,
     approver: approver || "not recorded",
     approverHref: approverUrl(approver),
     hasApproverLink: approverUrl(approver) !== null,
     checks,
     hasChecks: checks.length > 0,
     failedRules: failed.map((check) => check.rule).join(", "),
+    failedText: failed.length
+      ? failed.map((check) => check.rule).join(", ")
+      : "not recorded",
     hasFailed: failed.length > 0,
     tests: testsText(run.validateTestsRun, run.validateTestsFailed),
     hasTests: testsText(run.validateTestsRun, run.validateTestsFailed) !== "",
@@ -496,21 +512,47 @@ export default class GovernanceEvidence extends LightningElement {
   hasError = false;
   stopShowMe;
   pendingReveal = false;
-  boundHashChange = () => this.revealPermitCheck();
+  boundHashChange = () => this.revealRecord();
+  deployViews = [];
+  drillViews = [];
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data, error }) {
     if (data) {
       this.evidence = data;
       this.hasError = false;
+      this.buildViews();
     } else if (error) {
       this.evidence = undefined;
       this.hasError = true;
+      this.deployViews = [];
+      this.drillViews = [];
+    }
+  }
+
+  /** The rows are worked out once per read, because the page can carry 200 of them. */
+  buildViews() {
+    const runs = this.runs;
+    this.deployViews = runs
+      .filter((run) => run && run.workflow === "deploy")
+      .map((run, index) => runView(run, index));
+    this.drillViews = runs
+      .filter((run) => run && run.workflow === "drill")
+      .map((run, index) => runView(run, index));
+    const first = this.deployViews.find((view) => view.hasRunLink);
+    if (first) {
+      first.tourAnchor = "true";
+    }
+    if (this.deployViews.length > 0) {
+      this.deployViews[0].isOpen = true;
     }
   }
 
   connectedCallback() {
-    this.stopShowMe = onShowMe(TOUR_STOP, () => revealAnchor(this.template));
+    this.stopShowMe = onShowMe(TOUR_STOP, () => {
+      this.openAnchorRow();
+      revealAnchor(this.template);
+    });
     window.addEventListener("hashchange", this.boundHashChange);
     this.pendingReveal = true;
   }
@@ -523,20 +565,21 @@ export default class GovernanceEvidence extends LightningElement {
     window.removeEventListener("hashchange", this.boundHashChange);
   }
 
-  // I wait until the record is drawn, because the list above the passage moves it down.
+  // I wait until the record is drawn, because the tiles above it move it down.
   renderedCallback() {
     if (this.pendingReveal && !this.isLoading) {
       this.pendingReveal = false;
-      this.revealPermitCheck();
+      this.revealRecord();
+      document.dispatchEvent(new CustomEvent(RECORD_DRAWN_EVENT));
     }
   }
 
-  /** Scrolls to the passage on checking a permit and focuses its heading when the address names it. */
-  revealPermitCheck() {
-    if (window.location.hash !== PERMIT_CHECK_HASH) {
+  /** Scrolls to the record heading and focuses it when the address names it. */
+  revealRecord() {
+    if (window.location.hash !== RECORD_HASH) {
       return;
     }
-    const heading = this.template.querySelector('[data-id="check-heading"]');
+    const heading = this.template.querySelector('[data-id="record-heading"]');
     if (!heading) {
       return;
     }
@@ -546,28 +589,20 @@ export default class GovernanceEvidence extends LightningElement {
     heading.focus();
   }
 
+  /** Opens the row that holds the tour's run link, so the link is visible when it is shown. */
+  openAnchorRow() {
+    const anchor = this.template.querySelector("[data-tour-anchor]");
+    let node = anchor ? anchor.parentElement : null;
+    while (node) {
+      if (node.tagName === "DETAILS") {
+        node.open = true;
+      }
+      node = node.parentElement;
+    }
+  }
+
   get evidenceReleaseUrl() {
     return EVIDENCE_RELEASE_URL;
-  }
-
-  get permitGuideUrl() {
-    return PERMIT_GUIDE_URL;
-  }
-
-  get permitPayloadFile() {
-    return PERMIT_PAYLOAD_FILE;
-  }
-
-  get permitBundleFile() {
-    return PERMIT_BUNDLE_FILE;
-  }
-
-  get runPlaceholder() {
-    return "<run>";
-  }
-
-  get permitCheckCommand() {
-    return PERMIT_CHECK_COMMAND;
   }
 
   get isLoading() {
@@ -593,14 +628,17 @@ export default class GovernanceEvidence extends LightningElement {
   }
 
   get deploys() {
-    const views = this.runs
-      .filter((run) => run && run.workflow === "deploy")
-      .map((run, index) => runView(run, index));
-    const first = views.find((view) => view.hasRunLink);
-    if (first) {
-      first.tourAnchor = "true";
-    }
-    return views;
+    return this.deployViews;
+  }
+
+  /** True when the total is larger than the deploys the read carries. */
+  get isPartial() {
+    const total = this.evidence ? count(this.evidence.governedTotal) : null;
+    return total !== null && total > this.deployViews.length;
+  }
+
+  get deployCountText() {
+    return countText(this.deployViews.length);
   }
 
   /** True when any deploy carries the figures of its validation, so the note says where they come from. */
@@ -613,9 +651,7 @@ export default class GovernanceEvidence extends LightningElement {
   }
 
   get drills() {
-    return this.runs
-      .filter((run) => run && run.workflow === "drill")
-      .map((run, index) => runView(run, index));
+    return this.drillViews;
   }
 
   /** The drills the read carries as a count for the tile, or null when there are none. */
