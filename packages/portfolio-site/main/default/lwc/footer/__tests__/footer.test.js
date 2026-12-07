@@ -212,11 +212,11 @@ async function runIdle() {
   }
 }
 
-/** Opens one group in the shared panel, unless it is the open one already. */
-async function openGroup(element, key) {
-  const chip = element.shadowRoot.querySelector(`button[data-key="${key}"]`);
-  if (chip.getAttribute("aria-expanded") !== "true") {
-    chip.click();
+/** Opens Details, where every group shows its readings, unless it is open already. */
+async function openGroup(element) {
+  const toggle = element.shadowRoot.querySelector('[data-id="details-toggle"]');
+  if (toggle.getAttribute("aria-expanded") !== "true") {
+    toggle.click();
     await flushPromises();
   }
 }
@@ -755,22 +755,17 @@ describe("c-footer", () => {
   });
 
   describe("metric groups", () => {
-    const chips = (element) =>
-      all(element, ".chips button.chip").map((chip) => ({
-        chip,
-        key: chip.dataset.key,
-        label: chip.querySelector(".group-label").textContent.trim()
-      }));
+    const titles = (element) =>
+      all(element, ".panel .group-title").map((p) => p.textContent.trim());
 
-    // The ids the open group's list is named by, read from its own panel.
-    async function listIds(element, key) {
-      await openGroup(element, key);
-      const panel = q(element, `[data-group="${key}"]`);
-      const list = panel.querySelector("ul.group-list");
-      const chip = q(element, `button[data-key="${key}"]`);
+    // The ids in one group's list, read from its own panel.
+    function listIds(element, key) {
+      const group = q(element, `[data-group="${key}"]`);
+      const list = group.querySelector("ul.group-list");
+      const title = group.querySelector(".group-title");
       return {
-        panel,
-        labelled: list.getAttribute("aria-labelledby") === chip.id,
+        group,
+        labelled: list.getAttribute("aria-labelledby") === title.id,
         ids: Array.from(list.children).map(
           (li) =>
             li.dataset.id ||
@@ -793,21 +788,17 @@ describe("c-footer", () => {
       return element;
     }
 
-    it("shows five labelled chips in order once everything has loaded", async () => {
+    it("titles the groups under Details in order once everything has loaded", async () => {
       const element = await loadEverything();
-      expect(chips(element).map((c) => c.label)).toEqual([
-        "CI",
+      expect(titles(element)).toEqual([
         "Platform",
         "Integrations",
         "Daily quotas",
         "Request limits"
       ]);
-      expect(q(element, ".chips").nextElementSibling).toBe(
-        q(element, '[data-id="panel"]')
-      );
     });
 
-    it("marks the chips row as six when all six chips show", async () => {
+    it("adds Storage between the quotas and the limits once it is stored", async () => {
       getSystemSnapshot.mockResolvedValue(
         snapshot({
           integrations: INTEGRATIONS,
@@ -821,41 +812,31 @@ describe("c-footer", () => {
         data: { uiapi: { query: { Skill__c: { edges: [] } } } }
       });
       await flushPromises();
-      expect(chips(element)).toHaveLength(6);
-      expect(q(element, ".chips").classList.contains("chips--six")).toBe(true);
+      expect(titles(element)).toEqual([
+        "Platform",
+        "Integrations",
+        "Daily quotas",
+        "Storage",
+        "Request limits"
+      ]);
     });
 
-    it("leaves the chips row plain with five chips", async () => {
+    it("puts each metric in its group, each one a list item named by its title", async () => {
       const element = await loadEverything();
-      expect(chips(element)).toHaveLength(5);
-      expect(q(element, ".chips").classList.contains("chips--six")).toBe(false);
-    });
-
-    it("puts each metric in its group, each one a list item", async () => {
-      const element = await loadEverything();
-      const ci = await listIds(element, "ci");
-      expect(ci.panel.querySelector('[data-id="badge"]')).not.toBeNull();
-      expect(ci.panel.querySelector('[data-id="badge-site"]')).not.toBeNull();
-      expect(ci.panel.querySelector('[data-id="badge-smoke"]')).not.toBeNull();
-      expect(
-        ci.panel.querySelector('[data-id="badge-postman"]')
-      ).not.toBeNull();
-      expect(ci.ids).toEqual(["ci-badge", "ci-badge", "ci-badge", "ci-badge"]);
-      expect(ci.labelled).toBe(true);
-      expect((await listIds(element, "platform")).ids).toEqual(["graphql"]);
-      expect((await listIds(element, "integrations")).ids).toEqual([
+      expect(listIds(element, "platform").ids).toEqual(["graphql"]);
+      expect(listIds(element, "integrations").ids).toEqual([
         "provider",
         "provider",
         "provider",
         "integration",
         "integration"
       ]);
-      expect((await listIds(element, "quotas")).ids).toEqual([
+      expect(listIds(element, "quotas").ids).toEqual([
         "ai-requests",
         "quota",
         "quota"
       ]);
-      const limits = await listIds(element, "limits");
+      const limits = listIds(element, "limits");
       expect(limits.ids).toEqual(["limit", "limit", "limit"]);
       expect(limits.labelled).toBe(true);
       all(element, ".group-list > *").forEach((child) => {
@@ -863,52 +844,62 @@ describe("c-footer", () => {
       });
     });
 
-    it("draws the separators in CSS, so no group carries a separator in its text or as an extra list child", async () => {
+    it("keeps the four CI badges in their own list, outside Details", async () => {
       const element = await loadEverything();
-      for (const key of ["ci", "integrations", "quotas", "limits"]) {
-        await openGroup(element, key);
-        all(element, ".group-list").forEach((list) => {
-          expect(list.textContent).not.toMatch(/[|·•]/);
-          Array.from(list.children).forEach((li) => {
-            expect(li.tagName).toBe("LI");
-            expect(li.classList.contains("metric")).toBe(true);
-          });
+      const badges = q(element, '[data-id="badges"]');
+      expect(badges.tagName).toBe("UL");
+      expect(badges.getAttribute("aria-label")).toBe("CI workflows");
+      expect(Array.from(badges.children).map((li) => li.dataset.id)).toEqual([
+        "ci-badge",
+        "ci-badge",
+        "ci-badge",
+        "ci-badge"
+      ]);
+      expect(q(element, '[data-id="panel"]').contains(badges)).toBe(false);
+      expect(
+        ["badge", "badge-site", "badge-smoke", "badge-postman"].map((id) =>
+          Boolean(badges.querySelector(`[data-id="${id}"]`))
+        )
+      ).toEqual([true, true, true, true]);
+    });
+
+    it("draws the separators in CSS, so no list carries a separator in its text or as an extra child", async () => {
+      const element = await loadEverything();
+      all(element, ".group-list").forEach((list) => {
+        expect(list.textContent).not.toMatch(/[|·•]/);
+        Array.from(list.children).forEach((li) => {
+          expect(li.tagName).toBe("LI");
+          expect(li.classList.contains("metric")).toBe(true);
         });
-      }
+      });
     });
 
-    it("shows only CI before the page is idle", () => {
+    it("shows only the badges before the page is idle", () => {
       const element = createComponent();
-      expect(chips(element).map((c) => c.label)).toEqual(["CI"]);
+      expect(titles(element)).toEqual([]);
+      expect(q(element, '[data-id="headline"]')).toBeNull();
+      expect(all(element, '[data-id="ci-badge"]')).toHaveLength(4);
     });
 
-    it("shows the snapshot error under Platform and no empty chip when the call fails", async () => {
+    it("shows the snapshot error under Platform when the call fails", async () => {
       getSystemSnapshot.mockRejectedValue(new Error("boom"));
       const element = createComponent();
       await runIdle();
-      expect(chips(element).map((c) => c.label)).toEqual(["CI", "Platform"]);
-      expect((await listIds(element, "platform")).ids).toEqual([
-        "snapshot-error"
-      ]);
+      expect(titles(element)).toEqual(["Platform"]);
+      expect(listIds(element, "platform").ids).toEqual(["snapshot-error"]);
+      expect(q(element, '[data-id="headline"]')).toBeNull();
     });
 
     it("leaves Integrations out when the snapshot has no provider or breaker", async () => {
       getSystemSnapshot.mockResolvedValue(snapshot({ providers: [] }));
       const element = createComponent();
       await runIdle();
-      expect(chips(element).map((c) => c.label)).toEqual([
-        "CI",
-        "Daily quotas",
-        "Request limits"
-      ]);
+      expect(titles(element)).toEqual(["Daily quotas", "Request limits"]);
+      expect(q(element, '[data-id="headline-integrations"]')).toBeNull();
     });
   });
 
-  describe("collapsible groups", () => {
-    afterEach(() => {
-      delete window.matchMedia;
-    });
-
+  describe("headline and Details", () => {
     async function loaded() {
       getSystemSnapshot.mockResolvedValue(
         snapshot({
@@ -926,114 +917,82 @@ describe("c-footer", () => {
       return element;
     }
 
-    const expanded = (element) =>
-      Object.fromEntries(
-        all(element, ".chips button.chip").map((chip) => [
-          chip.dataset.key,
-          chip.getAttribute("aria-expanded")
-        ])
-      );
-    const chip = (element, key) => q(element, `button[data-key="${key}"]`);
+    const toggle = (element) => q(element, '[data-id="details-toggle"]');
     const press = (target, key) =>
       target.dispatchEvent(
         new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
       );
 
-    it("opens CI only on a desktop", async () => {
-      window.matchMedia = jest.fn(() => ({ matches: false }));
+    it("shows one reading from each group on the headline line", async () => {
       const element = await loaded();
-      expect(expanded(element)).toEqual({
-        ci: "true",
-        platform: "false",
-        integrations: "false",
-        quotas: "false",
-        storage: "false",
-        limits: "false"
-      });
-      expect(all(element, ".panel [data-group]")).toHaveLength(1);
-      expect(q(element, ".panel [data-group]").dataset.group).toBe("ci");
-    });
-
-    it("starts every group closed on a phone, with an empty panel", async () => {
-      window.matchMedia = jest.fn(() => ({ matches: true }));
-      const element = await loaded();
-      expect(window.matchMedia).toHaveBeenCalledWith("(max-width: 767.98px)");
-      expect(Object.values(expanded(element))).toEqual([
-        "false",
-        "false",
-        "false",
-        "false",
-        "false",
-        "false"
+      const headline = q(element, '[data-id="headline"]');
+      expect(headline.getAttribute("aria-label")).toBe("Headline readings");
+      expect(
+        Array.from(headline.children).map((li) => li.textContent.trim())
+      ).toEqual([
+        "API requests today: 739 of 5,000,000",
+        "Data 1 of 5 MB",
+        "Integrations: 3 of 5 on",
+        "Database queries: 3 of 100"
       ]);
-      expect(all(element, ".panel [data-group]")).toHaveLength(0);
     });
 
-    it("gives every chip its label and a count or status word", async () => {
-      const element = await loaded();
-      const text = (group) =>
-        q(element, `[data-id="status-${group}"]`).textContent.trim();
-      expect(text("ci")).toBe("4 workflows");
-      expect(text("platform")).toBe("live");
-      expect(text("integrations")).toBe("5 services");
-      expect(text("quotas")).toBe("3 readings");
-      expect(text("storage")).toBe("2 readings");
-      expect(text("limits")).toBe("3 readings");
-      all(element, ".chips button.chip").forEach((c) => {
-        expect(c.getAttribute("type")).toBe("button");
-        expect(c.getAttribute("aria-controls")).toContain(
-          `footer-panel-${c.dataset.key}`
-        );
-        expect(c.querySelector(".chip-chevron")).not.toBeNull();
-      });
-    });
-
-    it("says unavailable under Platform when the snapshot fails", async () => {
-      getSystemSnapshot.mockRejectedValue(new Error("boom"));
+    it("counts a paused provider as not on", async () => {
+      getSystemSnapshot.mockResolvedValue(
+        snapshot({
+          providers: [
+            {
+              provider: "Gemini",
+              state: "on",
+              circuitOpenUntil: "2026-10-23T14:05:00.000Z",
+              sortOrder: 1
+            },
+            { provider: "Local", state: "on", sortOrder: 2 }
+          ]
+        })
+      );
       const element = createComponent();
       await runIdle();
-      expect(q(element, '[data-id="status-platform"]').textContent).toBe(
-        "unavailable"
-      );
+      expect(
+        q(element, '[data-id="headline-integrations"]').textContent.trim()
+      ).toBe("Integrations: 1 of 2 on");
     });
 
-    it("opens one group at a time and closes it when its chip is pressed again", async () => {
-      window.matchMedia = jest.fn(() => ({ matches: true }));
+    it("keeps every headline reading in Details too", async () => {
       const element = await loaded();
-      chip(element, "quotas").click();
-      await flushPromises();
-      expect(expanded(element).quotas).toBe("true");
-      expect(q(element, ".panel [data-group]").dataset.group).toBe("quotas");
-      const region = q(element, '[data-group="quotas"]');
-      expect(region.getAttribute("role")).toBe("region");
-      expect(region.getAttribute("aria-labelledby")).toBe(
-        chip(element, "quotas").id
-      );
-
-      chip(element, "limits").click();
-      await flushPromises();
-      expect(expanded(element).quotas).toBe("false");
-      expect(expanded(element).limits).toBe("true");
-      expect(all(element, ".panel [data-group]")).toHaveLength(1);
-
-      chip(element, "limits").click();
-      await flushPromises();
-      expect(Object.values(expanded(element))).not.toContain("true");
-      expect(all(element, ".panel [data-group]")).toHaveLength(0);
+      const panel = q(element, '[data-id="panel"]').textContent;
+      expect(panel).toContain("API requests today: 739 of 5,000,000");
+      expect(panel).toContain("Data 1 of 5 MB");
+      expect(panel).toContain("Database queries: 3 of 100");
     });
 
-    it("closes on Escape from a chip and from inside the panel, and puts focus on the chip", async () => {
+    it("starts closed on every width, with the panel hidden", async () => {
       const element = await loaded();
-      press(chip(element, "ci"), "Escape");
-      await flushPromises();
-      expect(expanded(element).ci).toBe("false");
+      expect(toggle(element).getAttribute("aria-expanded")).toBe("false");
+      expect(toggle(element).getAttribute("aria-controls")).toBe(
+        q(element, '[data-id="panel"]').id
+      );
+      expect(q(element, '[data-id="panel"]').hidden).toBe(true);
+    });
 
-      chip(element, "quotas").click();
+    it("is the only control: no group has a button of its own", async () => {
+      const element = await loaded();
+      const health = q(element, '[data-id="health"]');
+      const buttons = Array.from(health.querySelectorAll("button")).map(
+        (b) => b.dataset.id
+      );
+      expect(buttons).toEqual(["details-toggle", "storage-toggle"]);
+      expect(health.querySelector("[data-key]:not(img)")).toBeNull();
+    });
+
+    it("closes on Escape from inside the panel and puts focus on Details", async () => {
+      const element = await loaded();
+      toggle(element).click();
       await flushPromises();
       press(q(element, '[data-id="ai-requests"]'), "Escape");
       await flushPromises();
-      expect(expanded(element).quotas).toBe("false");
-      expect(element.shadowRoot.activeElement).toBe(chip(element, "quotas"));
+      expect(toggle(element).getAttribute("aria-expanded")).toBe("false");
+      expect(element.shadowRoot.activeElement).toBe(toggle(element));
     });
 
     it("uses real buttons, so Enter and Space work with no key handler of ours", () => {
@@ -1042,36 +1001,33 @@ describe("c-footer", () => {
       expect(html).not.toMatch(/onkeypress|onkeyup/);
     });
 
-    it("keeps the storage panel's Escape to itself first, then closes the group", async () => {
+    it("keeps the storage panel's Escape to itself first, then closes Details", async () => {
       const element = await loaded();
-      await openGroup(element, "storage");
+      await openGroup(element);
       q(element, '[data-id="storage-toggle"]').click();
       await flushPromises();
       expect(q(element, '[data-id="storage-panel"]').hidden).toBe(false);
 
-      press(chip(element, "storage"), "Escape");
-      await flushPromises();
-      expect(expanded(element).storage).toBe("false");
-
-      await openGroup(element, "storage");
-      q(element, '[data-id="storage-toggle"]').click();
-      await flushPromises();
       press(q(element, '[data-id="storage-toggle"]'), "Escape");
       await flushPromises();
       expect(q(element, '[data-id="storage-panel"]').hidden).toBe(true);
-      expect(expanded(element).storage).toBe("true");
+      expect(toggle(element).getAttribute("aria-expanded")).toBe("true");
       expect(element.shadowRoot.activeElement).toBe(
         q(element, '[data-id="storage-toggle"]')
       );
+
+      press(q(element, '[data-id="storage-toggle"]'), "Escape");
+      await flushPromises();
+      expect(toggle(element).getAttribute("aria-expanded")).toBe("false");
     });
 
-    it("styles a chip so its text cannot be selected, with a focus ring", () => {
+    it("lays Details out in two columns, one on a phone, with no chip styles left", () => {
       const css = readFileSync(join(__dirname, "..", "footer.css"), "utf8");
-      expect(css).toMatch(/\.chip \{[^}]*user-select: none/);
-      expect(css).toMatch(/\.chip:focus-visible/);
       expect(css).toMatch(
-        /\.chip \{[^}]*min-height: var\(--pf-control-height, 44px\)/
+        /\.panel \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/
       );
+      expect(css).toMatch(/\.panel\[hidden\] \{[^}]*display: none/);
+      expect(css).not.toMatch(/\.chip/);
       expect(css).toMatch(
         /\.back-to-top \{[^}]*min-height: var\(--pf-control-height, 44px\)/
       );
@@ -1105,31 +1061,31 @@ describe("c-footer", () => {
     expect(who.contains(q(element, ".copyright"))).toBe(true);
   });
 
-  it("opens every group under its own title from Details, and closes them on a second press", async () => {
+  it("shows every group under its own title from Details, and hides them on a second press", async () => {
     getSystemSnapshot.mockResolvedValue(
       snapshot({ integrations: INTEGRATIONS, orgQuotas: ORG_QUOTAS })
     );
     const element = createComponent();
     await runIdle();
     const toggle = q(element, '[data-id="details-toggle"]');
+    const panel = q(element, '[data-id="panel"]');
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle.textContent).toBe("Details");
-    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
+    expect(toggle.textContent.trim()).toBe("Details");
+    expect(panel.hidden).toBe(true);
     toggle.click();
     await Promise.resolve();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(toggle.textContent).toBe("Hide details");
-    const titles = Array.from(
-      element.shadowRoot.querySelectorAll(".group-title")
-    ).map((p) => p.textContent);
-    const chips = Array.from(
-      element.shadowRoot.querySelectorAll(".chips button")
-    ).map((b) => b.querySelector(".group-label").textContent);
-    expect(titles).toEqual(chips);
+    expect(toggle.textContent.trim()).toBe("Hide details");
+    expect(panel.hidden).toBe(false);
+    expect(
+      Array.from(panel.querySelectorAll(".group-title")).map((p) =>
+        p.textContent.trim()
+      )
+    ).toEqual(["Integrations", "Daily quotas", "Request limits"]);
     toggle.click();
     await Promise.resolve();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
+    expect(panel.hidden).toBe(true);
   });
 
   it("closes Details on Escape and puts focus back on the Details button", async () => {
@@ -1146,30 +1102,14 @@ describe("c-footer", () => {
     expect(element.shadowRoot.activeElement).toBe(toggle);
   });
 
-  it("goes back to one group at a time when a chip is pressed while Details is open", async () => {
-    const element = createComponent();
-    await runIdle();
-    q(element, '[data-id="details-toggle"]').click();
-    await Promise.resolve();
-    q(element, '.chips button[data-key="ci"]').click();
-    await Promise.resolve();
-    expect(
-      q(element, '[data-id="details-toggle"]').getAttribute("aria-expanded")
-    ).toBe("false");
-    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
-  });
-
-  it("puts the chips first among the readings, CI chip first, with no row of its own", () => {
+  it("puts the CI badges first among the readings, with no row of their own", () => {
     const element = createComponent();
     const readings = q(element, '[data-id="metrics"]');
     expect(q(element, '[data-id="ci-row"]')).toBeNull();
-    expect(readings.firstElementChild.dataset.id).toBe("chips");
-    expect(readings.firstElementChild.querySelector("button").dataset.key).toBe(
-      "ci"
-    );
+    expect(readings.firstElementChild.dataset.id).toBe("badges");
   });
 
-  it("keeps every chip in the one chip row, CI first, and one shared panel under it", async () => {
+  it("puts the headline line between the badges and the one shared panel", async () => {
     getSystemSnapshot.mockResolvedValue(
       snapshot({ integrations: INTEGRATIONS, orgQuotas: ORG_QUOTAS })
     );
@@ -1177,10 +1117,10 @@ describe("c-footer", () => {
     await runIdle();
     const readings = q(element, '[data-id="metrics"]');
     expect(
-      Array.from(readings.querySelectorAll(".chips button")).map(
-        (b) => b.dataset.key
-      )
-    ).toEqual(["ci", "integrations", "quotas", "limits"]);
+      Array.from(readings.children)
+        .map((child) => child.dataset.id)
+        .slice(0, 3)
+    ).toEqual(["badges", "headline", "panel"]);
     expect(readings.querySelectorAll('[data-id="panel"]')).toHaveLength(1);
   });
 
@@ -1219,21 +1159,6 @@ describe("c-footer", () => {
     expect(labels).toEqual([undefined, "Analytics source"]);
   });
 
-  it("keeps Request limits on the tooling row with its count beside its label", async () => {
-    getSystemSnapshot.mockResolvedValue(snapshot({ orgQuotas: ORG_QUOTAS }));
-    const element = createComponent();
-    await runIdle();
-    const chip = q(element, '[data-id="chip-limits"]');
-    expect(chip.parentElement).toBe(q(element, '[data-id="chips"]'));
-    expect(chip.classList.contains("chip--limits")).toBe(true);
-    expect(chip.querySelector(".group-label").textContent).toBe(
-      "Request limits"
-    );
-    expect(chip.querySelector(".group-status").textContent).toMatch(
-      /^\d+ readings?$/
-    );
-  });
-
   it("declares c-view-source with the footer key in the template", () => {
     const html = readFileSync(
       join(__dirname, "..", "footer.html"),
@@ -1250,7 +1175,7 @@ describe("c-footer", () => {
 
   it("drops the bare deploy word beside the badge", () => {
     const element = createComponent();
-    const deploy = q(element, ".metric.ci-badge");
+    const deploy = q(element, ".ci-badge");
     expect(deploy.textContent.trim()).toBe("");
     expect(q(element, '[data-id="badge"]').getAttribute("alt")).toBe(
       "Production deploy status"
@@ -1274,51 +1199,45 @@ describe("c-footer", () => {
     );
   });
 
-  it("shows the quotas in the shared panel once their chip is pressed", async () => {
+  it("shows the quotas in the shared panel under their own title", async () => {
     const element = createComponent();
-    await runIdle();
     expect(q(element, '[data-group="quotas"]')).toBeNull();
-    await openGroup(element, "quotas");
+    await runIdle();
     const group = q(element, '[data-group="quotas"]');
     expect(group.parentElement).toBe(q(element, '[data-id="panel"]'));
-    expect(
-      q(element, 'button[data-key="quotas"] .group-label').textContent.trim()
-    ).toBe("Daily quotas");
+    expect(group.querySelector(".group-title").textContent.trim()).toBe(
+      "Daily quotas"
+    );
     expect(group.querySelector('[data-id="ai-requests"]')).not.toBeNull();
     expect(group.querySelector('[data-id="limit"]')).toBeNull();
   });
 
-  it("puts a storage chip of its own between the quotas and the limits", async () => {
+  it("puts a storage group of its own between the quotas and the limits", async () => {
     getSystemSnapshot.mockResolvedValue(snapshot({ storage: STORAGE }));
     const element = createComponent();
     await runIdle();
-    const chip = q(element, 'button[data-key="storage"]');
-    expect(chip.querySelector(".group-label").textContent.trim()).toBe(
+    const group = q(element, '[data-group="storage"]');
+    expect(group.querySelector(".group-title").textContent.trim()).toBe(
       "Storage"
     );
-    expect(chip.previousElementSibling.dataset.key).toBe("quotas");
-    expect(chip.nextElementSibling.dataset.key).toBe("limits");
-    await openGroup(element, "storage");
-    const group = q(element, '[data-group="storage"]');
+    expect(group.previousElementSibling.dataset.group).toBe("quotas");
+    expect(group.nextElementSibling.dataset.group).toBe("limits");
     expect(group.querySelector('[data-id="storage-toggle"]')).not.toBeNull();
     expect(group.querySelector('[data-id="storage-panel"]')).not.toBeNull();
   });
 
-  it("puts the governor limits in their own Request limits chip after the quotas", async () => {
+  it("puts the governor limits in their own Request limits group after the quotas", async () => {
     const element = createComponent();
     await runIdle();
-    const chip = q(element, 'button[data-key="limits"]');
-    expect(chip.querySelector(".group-label").textContent.trim()).toBe(
+    const group = q(element, '[data-group="limits"]');
+    expect(group.querySelector(".group-title").textContent.trim()).toBe(
       "Request limits"
     );
-    expect(chip.previousElementSibling.dataset.key).toBe("quotas");
-    await openGroup(element, "limits");
+    expect(group.previousElementSibling.dataset.group).toBe("quotas");
     expect(
-      Array.from(
-        q(element, '[data-group="limits"]').querySelectorAll(
-          '[data-id="limit"]'
-        )
-      ).map((n) => n.textContent.trim())
+      Array.from(group.querySelectorAll('[data-id="limit"]')).map((n) =>
+        n.textContent.trim()
+      )
     ).toEqual([
       expect.stringMatching(/^CPU time: /),
       expect.stringMatching(/^Memory: /),

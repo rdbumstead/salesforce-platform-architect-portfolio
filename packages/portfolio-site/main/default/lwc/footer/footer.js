@@ -1,41 +1,30 @@
 /**
- * @description       : Glass Box footer, in the same 1024 px column as the header: copyright,
- *                      two rows of status, and the footer links (Contact, Docs, then the profile
- *                      links from getLinks()) with Back to top. Skills and Testimonials are in the
- *                      header, not here.
- *                      Row one is CI, one labelled group of workflow badges in pipeline order: the
- *                      production deploy badge, the static site build badge, the Live Smoke Test
- *                      badge and the Postman Sync badge, each linking to its Actions page with a
- *                      text link fallback when the image fails. The badges
- *                      come from the CI_BADGES array, so another is one more entry. GitHub issues a
- *                      badge per workflow, which is why the Postman sync is its own workflow.
- *                      Row two is the readings. It has no caption, because the copyright line
- *                      already says the site is built from my Salesforce org and each chip names
- *                      itself. It starts with View source (source key footer: this component and
- *                      FooterController), then the Analytics events button (c-analytics-events, this visit's event
- *                      list) and a second View source for it (source key siteAnalytics: the
- *                      analytics service and that component). The readings are labelled groups, each a list named by
- *                      its visible label (Platform, Integrations, Daily quotas, Storage, Request
- *                      limits),
- *                      stacked on every width. Inside
- *                      a group the metrics are split by thin bars drawn in CSS only, clipped away
- *                      at the start of every line so none dangles when a row wraps, and absent
- *                      from the markup and the text. Platform holds the GraphQL timing, or the
- *                      snapshot error. Integrations holds the AI providers and the GitHub and
- *                      Jira connections, in plain words: "connected", or "paused" while a
- *                      circuit breaker holds calls back. Daily quotas holds AI requests today and
- *                      the daily org quotas. Request limits holds the governor limits of the
- *                      request that took the reading. They are separate groups, with Storage
- *                      between them, so each fits one row on a wide screen even when every number
- *                      is at its longest. Every number is grouped by thousands. Each group is a chip, a button in one
- *                      row, showing the label, a count or one status word (for example "3 readings"
- *                      or "live") and a chevron. One panel under the row shows the open group's
- *                      readings, one group at a time, and pressing the open chip closes it. On a
- *                      phone (width up to 767.98 px, read once when the footer connects, the same
- *                      width the stylesheet uses) nothing starts open. On a desktop only CI starts
- *                      open. Each chip has aria-expanded and aria-controls, the open group is a
- *                      region named by its chip, and Escape in the panel or on a chip closes the
- *                      group and returns focus to the chip.
+ * @description       : Glass Box footer, in the same column as the header, in three columns
+ *                      since the 2026-12-06 redesign (SPAP-128): who I am with the copyright line,
+ *                      System health, and the links (Contact, Docs, Testimonials, the profile links from
+ *                      getLinks()) with Back to top last. Skills is in the header, not here.
+ *                      System health starts with the CI badges, one list in pipeline order: the production
+ *                      deploy, the static site build, the Live Smoke Test and the Postman Sync, each linking
+ *                      to its Actions page with a text link fallback when the image fails. They come from
+ *                      the CI_BADGES array, so another is one more entry. GitHub issues a badge per
+ *                      workflow, which is why the Postman sync is its own workflow.
+ *                      Under the badges, once the snapshot has loaded, one headline line holds a reading
+ *                      from each group: the first daily quota, the data storage, how many integrations are
+ *                      on, and the database queries. A Details button is the only control. It opens one
+ *                      panel with every group under its own title (Platform, Integrations, Daily quotas,
+ *                      Storage, Request limits), two columns on a wide screen and one on a phone, so every
+ *                      reading is one press away. Escape closes it and puts focus back on the button.
+ *                      Inside a group the metrics are split by thin bars drawn in CSS only, clipped away
+ *                      at the start of every line so none dangles when a row wraps, and absent from the
+ *                      markup and the text. Platform holds the GraphQL timing, or the snapshot error.
+ *                      Integrations holds the AI providers and the GitHub and Jira connections, in plain
+ *                      words: "connected", or "paused" while a circuit breaker holds calls back. Daily
+ *                      quotas holds AI requests today and the daily org quotas. Request limits holds the
+ *                      governor limits of the request that took the reading. Every number is grouped by
+ *                      thousands. Under the readings sits the tools row: View source (source key footer:
+ *                      this component and FooterController), the Analytics events button
+ *                      (c-analytics-events, this visit's event list) and a second View source for it
+ *                      (source key siteAnalytics: the analytics service and that component).
  *                      Platform shows once it
  *                      has a line, the last groups once the telemetry from
  *                      FooterController.getSystemSnapshot() has loaded. The snapshot is requested
@@ -270,28 +259,6 @@ function pageViews(day) {
   return (day?.originPageViews || 0) + (day?.cachePageViews || 0);
 }
 
-/** The same width the stylesheet uses for phones. */
-export const PHONE_QUERY = "(max-width: 767.98px)";
-
-/**
- * The class list of a group chip.
- * @param {boolean} open Whether its group is the open one.
- * @returns {string} The classes.
- */
-function chipClass(open) {
-  return open ? "chip chip--open" : "chip";
-}
-
-/**
- * A count with its noun, for example "1 reading" or "3 readings".
- * @param {number} count The count.
- * @param {string} noun The singular noun.
- * @returns {string} The count and the noun, plural unless the count is 1.
- */
-export function countLabel(count, noun) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
 /**
  * Runs the callback once the page has loaded and the browser is idle. Safari has no
  * requestIdleCallback, so it falls back to a single zero delay timeout.
@@ -345,9 +312,6 @@ export default class Footer extends LightningElement {
   _quotaTracked = false;
   _storageTracked = false;
   storageOpen = false;
-  phone = false;
-  /** The one group whose readings show in the panel, or null. */
-  openGroup = null;
   /** True while Details shows every group's readings at once. */
   allOpen = false;
 
@@ -358,13 +322,6 @@ export default class Footer extends LightningElement {
   }
 
   connectedCallback() {
-    // Decided once, by width, so it follows the stylesheet's phone rule and a resize never
-    // reopens or closes a group the visitor has toggled. Every row shows its status, and
-    // Details opens all the readings (SPAP-128).
-    this.phone =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(PHONE_QUERY).matches;
-    this.openGroup = this.phone ? null : "ci";
     this.analyticsCount = recentEvents().length;
     this._stopAnalytics = onAnalyticsEvent(() => {
       this.analyticsCount = recentEvents().length;
@@ -481,40 +438,6 @@ export default class Footer extends LightningElement {
       : `GraphQL: live, ${this.graphqlMs} ms`;
   }
 
-  /**
-   * A row opens one group at a time. CI starts open on a desktop and nothing starts open on a
-   * phone. Details opens every group that has a row, each under its own title.
-   */
-  get ciOpen() {
-    return this.allOpen || this.openGroup === "ci";
-  }
-
-  get platformOpen() {
-    return (this.allOpen && this.showPlatform) || this.openGroup === "platform";
-  }
-
-  get integrationsOpen() {
-    return (
-      (this.allOpen && this.showIntegrations) ||
-      this.openGroup === "integrations"
-    );
-  }
-
-  get quotasOpen() {
-    return this.allOpen || this.openGroup === "quotas";
-  }
-
-  get storageGroupOpen() {
-    return (
-      (this.allOpen && Boolean(this.storageLine)) ||
-      this.openGroup === "storage"
-    );
-  }
-
-  get limitsOpen() {
-    return this.allOpen || this.openGroup === "limits";
-  }
-
   get detailsExpanded() {
     return String(this.allOpen);
   }
@@ -523,123 +446,66 @@ export default class Footer extends LightningElement {
     return this.allOpen ? "Hide details" : "Details";
   }
 
-  get ciExpanded() {
-    return String(this.ciOpen);
-  }
-
-  get platformExpanded() {
-    return String(this.platformOpen);
-  }
-
-  get integrationsExpanded() {
-    return String(this.integrationsOpen);
-  }
-
-  get quotasExpanded() {
-    return String(this.quotasOpen);
-  }
-
-  get storageGroupExpanded() {
-    return String(this.storageGroupOpen);
-  }
-
-  get limitsExpanded() {
-    return String(this.limitsOpen);
+  get panelHidden() {
+    return !this.allOpen;
   }
 
   /**
-   * How many chips the template renders: CI always, Platform when it has a reading, and the
-   * rest once the snapshot has loaded. Keep in step with the chips in footer.html.
+   * The short line under the badges: one reading from each group, in the order the groups
+   * sit under Details, so each item is also in the panel. Empty until the snapshot loads.
+   * @returns {Array<{key: string, dataId: string, label: string}>} The headline items.
    */
-  get chipCount() {
-    let count = 1;
-    if (this.showPlatform) {
-      count += 1;
+  get headlineItems() {
+    if (!this.snapshotLoaded) {
+      return [];
     }
-    if (this.snapshotLoaded) {
-      count += 2;
-      if (this.showIntegrations) {
-        count += 1;
-      }
-      if (this.storageLine) {
-        count += 1;
-      }
+    const items = [];
+    const quota = this.quotaRows[0];
+    if (quota) {
+      items.push({
+        key: "quota",
+        dataId: "headline-quota",
+        label: quota.label
+      });
     }
-    return count;
-  }
-
-  /**
-   * The chips row. Six chips (only the Salesforce site gets the Platform chip, the static site
-   * has at most five) get a modifier that lays them in two rows of three from 900 to 1065 px,
-   * where a plain wrap leaves one chip alone on a second row.
-   */
-  get chipsClass() {
-    return this.chipCount === 6 ? "chips chips--six" : "chips";
-  }
-
-  get ciChipClass() {
-    return chipClass(this.ciOpen);
-  }
-
-  get platformChipClass() {
-    return chipClass(this.platformOpen);
-  }
-
-  get integrationsChipClass() {
-    return chipClass(this.integrationsOpen);
-  }
-
-  get quotasChipClass() {
-    return chipClass(this.quotasOpen);
-  }
-
-  get storageChipClass() {
-    return chipClass(this.storageGroupOpen);
-  }
-
-  get limitsChipClass() {
-    return `${chipClass(this.limitsOpen)} chip--limits`;
-  }
-
-  get ciStatus() {
-    return countLabel(CI_BADGES.length, "workflow");
-  }
-
-  /** One status word for the Platform group, the problem first. */
-  get platformStatus() {
-    if (this.snapshotFailed || this.graphqlFailed) {
-      return "unavailable";
+    const data = storagePair(this.storage?.dataUsedMb, this.storage?.dataMaxMb);
+    if (data) {
+      items.push({
+        key: "storage",
+        dataId: "headline-storage",
+        label: `Data ${data}`
+      });
     }
-    return this.graphqlCached ? "cached" : "live";
+    const providers = Array.isArray(this.snapshot?.providers)
+      ? this.snapshot.providers
+      : [];
+    const integrations = Array.isArray(this.snapshot?.integrations)
+      ? this.snapshot.integrations
+      : [];
+    const total = providers.length + integrations.length;
+    if (total) {
+      const on =
+        providers.filter((row) => row.state === "on" && !row.circuitOpenUntil)
+          .length + integrations.filter((row) => !row.open).length;
+      items.push({
+        key: "integrations",
+        dataId: "headline-integrations",
+        label: `Integrations: ${formatNumber(on)} of ${formatNumber(total)} on`
+      });
+    }
+    const queries = this.limitRows.find((row) => row.key === "soql");
+    if (queries) {
+      items.push({
+        key: "limits",
+        dataId: "headline-limits",
+        label: queries.label
+      });
+    }
+    return items;
   }
 
-  get integrationsStatus() {
-    return countLabel(
-      this.providerRows.length + this.integrationRows.length,
-      "service"
-    );
-  }
-
-  get quotasStatus() {
-    return countLabel(
-      this.quotaRows.length + (this.showAiRequests ? 1 : 0),
-      "reading"
-    );
-  }
-
-  /** How many of the two stored figures, data and files, the snapshot holds. */
-  get storageStatus() {
-    const count = [
-      [this.storage?.dataUsedMb, this.storage?.dataMaxMb],
-      [this.storage?.fileUsedMb, this.storage?.fileMaxMb]
-    ].filter(
-      ([used, max]) => Number.isFinite(used) && Number.isFinite(max)
-    ).length;
-    return countLabel(count, "reading");
-  }
-
-  get limitsStatus() {
-    return countLabel(this.limitRows.length, "reading");
+  get hasHeadline() {
+    return this.headlineItems.length > 0;
   }
 
   get snapshotLoaded() {
@@ -831,29 +697,15 @@ export default class Footer extends LightningElement {
     }
   }
 
-  /** A chip opens its group in the panel, or closes it when it is already the open one. */
-  handleChipClick(event) {
-    const key = event.currentTarget?.dataset?.key;
-    if (!key) {
-      return;
-    }
-    this.storageOpen = false;
-    // From the all open view, a row press shows just that group.
-    const wasAll = this.allOpen;
-    this.allOpen = false;
-    this.openGroup = !wasAll && this.openGroup === key ? null : key;
-  }
-
   /** Details shows every group's readings at once, or closes them all again. */
   handleDetailsToggle() {
     this.storageOpen = false;
-    this.openGroup = null;
     this.allOpen = !this.allOpen;
   }
 
   /**
-   * Escape closes the storage detail first when it is open, then the open group, and puts
-   * focus back on that group's chip. Every other key is left to the browser.
+   * Escape closes the storage detail first when it is open, then Details, and puts focus
+   * back on the button that opened it. Every other key is left to the browser.
    * @param {KeyboardEvent} event The keydown from the readings block.
    */
   handleKeydown(event) {
@@ -871,14 +723,7 @@ export default class Footer extends LightningElement {
     if (this.allOpen) {
       this.allOpen = false;
       this.template.querySelector('[data-id="details-toggle"]')?.focus();
-      return;
     }
-    const key = this.openGroup;
-    if (!key) {
-      return;
-    }
-    this.openGroup = null;
-    this.template.querySelector(`button[data-key="${key}"]`)?.focus();
   }
 
   handleBackToTop() {

@@ -111,119 +111,49 @@
   font-size: 12px;
 }
 
-/* The rows: one per group, label on the left and its status on the right, two columns from
-   700 px. */
-.chips {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 22px;
-  font-family: var(--pf-font-sans);
-}
-
-/* A row is a button: its label, its status and a chevron. */
-.chip {
+/* The CI badges, one wrapping row that is always shown. Each badge is a flex item with no line
+   box of its own, so a wrapped row sits only the gap below the one above. */
+.badges {
   display: flex;
-  align-items: center;
-  gap: var(--pf-space-2);
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 var(--pf-space-1);
-  border: 0;
-  border-bottom: 1px solid var(--pf-border);
-  border-radius: 0;
-  background: transparent;
+  flex-wrap: wrap;
+  gap: var(--pf-space-1) var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ci-badge {
+  display: flex;
+}
+
+/* The headline line: one reading from each group, in the same bar split list as the groups. */
+.headline {
+  margin-top: var(--pf-space-2);
   color: var(--pf-body);
-  font: inherit;
-  font-family: var(--pf-font-sans);
-  font-size: 13.5px;
-  line-height: 1.4;
-  text-align: start;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.chip:hover,
-.chip--open {
-  color: var(--pf-accent);
-}
-
-.chip:hover .group-label,
-.chip--open .group-label {
-  color: var(--pf-accent);
-}
-
-.chip:focus-visible {
-  outline: 2px solid var(--pf-focus, var(--pf-accent));
-  outline-offset: 2px;
-}
-
-@media (min-width: 900px) {
-  .chip {
-    min-height: var(--pf-control-height, 44px);
-  }
-}
-
-.group-label {
-  color: var(--pf-text);
-  font-family: var(--pf-font-sans);
-  font-size: 13.5px;
-}
-
-.group-status {
-  margin-inline-start: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--pf-muted);
   font-family: var(--pf-font-sans);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 
-.chip-chevron {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  margin: -3px 2px 0 0;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  color: var(--pf-muted);
-  transform: rotate(-45deg);
-  transition: transform 120ms ease;
-}
-
-.chip--open .chip-chevron {
-  margin-top: -5px;
-  transform: rotate(45deg);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .chip-chevron {
-    transition: none;
-  }
-}
-
+/* Details: every group under its title, two columns from 700 px, one under. */
 .panel {
-  display: flow-root;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pf-space-4) 22px;
+  margin-top: var(--pf-space-3);
+  padding-top: var(--pf-space-3);
+  border-top: 1px solid var(--pf-border);
 }
 
-.panel:not(:empty) {
-  margin-top: var(--pf-space-3);
+.panel[hidden] {
+  display: none;
 }
 
 .metric-group {
   min-width: 0;
 }
 
-.metric-group + .metric-group {
-  margin-top: var(--pf-space-3);
-}
-
-/* The group's own name over its readings, shown only while Details has every group open. */
+/* The group's own name over its readings, and the name its list is labelled by. */
 .group-title {
   margin: 0 0 var(--pf-space-1);
   color: var(--pf-text);
@@ -437,9 +367,9 @@ a.target:hover,
   }
 }
 
-/* On a phone each group takes a full row, so its status keeps its room. */
+/* On a phone the groups under Details stack in one column. */
 @media (max-width: 699.98px) {
-  .chips {
+  .panel {
     grid-template-columns: minmax(0, 1fr);
   }
 }
