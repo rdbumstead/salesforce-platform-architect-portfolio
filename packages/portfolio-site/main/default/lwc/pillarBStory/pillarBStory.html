@@ -40,12 +40,7 @@
         map shows the naming trap early: "Program" means three different things
         across the options, so every conversation names which one.
       </p>
-      <div
-        class="table-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Lifecycle concepts table, scrolls sideways"
-      >
+      <div class="table-wrap">
         <table class="story-table stack-table lifecycle-table" role="table">
           <caption>
             Lifecycle concepts mapped to each option's objects
@@ -93,24 +88,6 @@
               </td>
             </tr>
             <tr role="row">
-              <th scope="row" role="rowheader">A class or cohort</th>
-              <td role="cell" data-label="NPSP and PMM">
-                Program Cohort, Service Schedule
-              </td>
-              <td role="cell" data-label="Education Cloud*">
-                Course Offering, Course Offering Schedule
-              </td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">A seat in the class</th>
-              <td role="cell" data-label="NPSP and PMM">Service Participant</td>
-              <td role="cell" data-label="Education Cloud*">
-                Course Offering Participant
-              </td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
-            <tr role="row">
               <th scope="row" role="rowheader">Attendance</th>
               <td role="cell" data-label="NPSP and PMM">
                 Service Delivery per session
@@ -123,54 +100,96 @@
                 Two places attendance could live
               </td>
             </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Assessment and gain</th>
-              <td role="cell" data-label="NPSP and PMM">
-                Custom Assessment object
-              </td>
-              <td role="cell" data-label="Education Cloud*">
-                Assessment, Course Offering Participant Result
-              </td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Employment outcome</th>
-              <td role="cell" data-label="NPSP and PMM">
-                Custom Employment object
-              </td>
-              <td role="cell" data-label="Education Cloud*">
-                Person Employment
-              </td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Referral partner</th>
-              <td role="cell" data-label="NPSP and PMM">
-                Custom Partner Referral object
-              </td>
-              <td role="cell" data-label="Education Cloud*">
-                Partnership Agreement, Partnership Person Placement
-              </td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
-            <tr role="row">
-              <th scope="row" role="rowheader">Volunteer tutor</th>
-              <td role="cell" data-label="NPSP and PMM">
-                Volunteers for Salesforce: Volunteer Job, Shift, Hours
-              </td>
-              <td role="cell" data-label="Education Cloud*">None</td>
-              <td role="cell" data-label="What to watch"></td>
-            </tr>
           </tbody>
         </table>
       </div>
+      <details class="lifecycle-more" data-id="lifecycle-more">
+        <summary class="lifecycle-more-summary">
+          Show the other six concepts
+        </summary>
+        <div class="table-wrap">
+          <table class="story-table stack-table lifecycle-table" role="table">
+            <caption>
+              Lifecycle concepts mapped to each option's objects, continued
+            </caption>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Concept</th>
+                <th scope="col" role="columnheader">NPSP and PMM</th>
+                <th scope="col" role="columnheader">Education Cloud*</th>
+                <th scope="col" role="columnheader">What to watch</th>
+              </tr>
+            </thead>
+            <tbody role="rowgroup">
+              <tr role="row">
+                <th scope="row" role="rowheader">A class or cohort</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Program Cohort, Service Schedule
+                </td>
+                <td role="cell" data-label="Education Cloud*">
+                  Course Offering, Course Offering Schedule
+                </td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+              <tr role="row">
+                <th scope="row" role="rowheader">A seat in the class</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Service Participant
+                </td>
+                <td role="cell" data-label="Education Cloud*">
+                  Course Offering Participant
+                </td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+              <tr role="row">
+                <th scope="row" role="rowheader">Assessment and gain</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Custom Assessment object
+                </td>
+                <td role="cell" data-label="Education Cloud*">
+                  Assessment, Course Offering Participant Result
+                </td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+              <tr role="row">
+                <th scope="row" role="rowheader">Employment outcome</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Custom Employment object
+                </td>
+                <td role="cell" data-label="Education Cloud*">
+                  Person Employment
+                </td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+              <tr role="row">
+                <th scope="row" role="rowheader">Referral partner</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Custom Partner Referral object
+                </td>
+                <td role="cell" data-label="Education Cloud*">
+                  Partnership Agreement, Partnership Person Placement
+                </td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+              <tr role="row">
+                <th scope="row" role="rowheader">Volunteer tutor</th>
+                <td role="cell" data-label="NPSP and PMM">
+                  Volunteers for Salesforce: Volunteer Job, Shift, Hours
+                </td>
+                <td role="cell" data-label="Education Cloud*">None</td>
+                <td role="cell" data-label="What to watch"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <p class="footnote">
         * Education Cloud names come from the published data model entity lists.
         They are not verified in an org.
       </p>
     </section>
 
-    <section class="story-section pf-panel" data-section="matrix">
+    <section class="story-section pf-panel" data-id="matrix-intro">
       <p class="story-label" data-id="part-label">Decision</p>
       <h2 class="story-heading section-heading">3. The decision matrix</h2>
       <p>
@@ -186,19 +205,14 @@
 
     <c-decision-matrix class="matrix-host"></c-decision-matrix>
 
-    <section class="story-section pf-panel" data-section="roi">
+    <section class="story-section pf-panel" data-section="cost">
       <p class="story-label" data-id="part-label">Decision</p>
       <h2 class="story-heading section-heading">4. Cost and effort</h2>
       <p>
         Cost is compared from public licence facts only. Effort is a relative
         band, not an estimate, and no client rates or totals appear here.
       </p>
-      <div
-        class="table-scroll"
-        tabindex="0"
-        role="region"
-        aria-label="Licence and effort table, scrolls sideways"
-      >
+      <div class="table-wrap">
         <table class="story-table stack-table cost-table" role="table">
           <caption>
             Licence model and implementation effort by option, from public
@@ -339,69 +353,73 @@
     <section class="story-section pf-panel" data-section="design">
       <p class="story-label" data-id="part-label">Decision</p>
       <h2 class="story-heading section-heading">5. Solution design</h2>
-      <figure class="architecture">
-        <a
-          class="architecture-link"
-          href={architectureImageUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img
-            class="architecture-image"
-            src={architectureImageUrl}
-            alt="Object model: NPSP Household Account and Contact, the Program Management Module objects from Program to Service Delivery, three custom objects on Contact for assessment, employment and partner referral, and Volunteers for Salesforce Volunteer Job, Shift and Hours."
-            width="1000"
-            height="660"
-            loading="lazy"
-          />
-          <span class="assistive">, opens full size in a new tab</span>
-        </a>
-        <figcaption>
-          Redrawn from public object names.
+      <div class="design-layout">
+        <figure class="architecture">
           <a
-            class="full-size-link"
+            class="architecture-link"
             href={architectureImageUrl}
             target="_blank"
             rel="noopener noreferrer"
-            >Open full size</a
           >
-        </figcaption>
-      </figure>
-      <h3 class="sub-heading section-heading section-heading-panel">
-        Architecture decisions
-      </h3>
-      <ul class="decisions">
-        <li>
-          Minimalist model: start with the fewest objects the staff can run, and
-          add only what reporting needs.
-        </li>
-        <li>
-          Household Accounts: each learner is a Contact in a Household Account,
-          the NPSP default.
-        </li>
-        <li>
-          Custom assessment and employment objects: Assessment, Employment and
-          Partner Referral are small custom objects on Contact, because the
-          program packages have no outcome objects.
-        </li>
-        <li>
-          Volunteers on Volunteers for Salesforce: a volunteer enters as a Lead,
-          becomes a Contact once confirmed, and jobs, shifts and hours live in
-          the package.
-        </li>
-        <li>
-          Outreach as Tasks: follow-ups and operational actions are standard
-          Tasks on the activity timeline, not a custom object.
-        </li>
-        <li>
-          Observations as Service Deliveries: a classroom observation is one
-          more service delivered, so it needs no object of its own.
-        </li>
-        <li>
-          Donations external: donor management was out of scope by agreement,
-          and the existing donor system keeps fundraising.
-        </li>
-      </ul>
+            <img
+              class="architecture-image"
+              src={architectureImageUrl}
+              alt="Object model: NPSP Household Account and Contact, the Program Management Module objects from Program to Service Delivery, three custom objects on Contact for assessment, employment and partner referral, and Volunteers for Salesforce Volunteer Job, Shift and Hours."
+              width="1000"
+              height="660"
+              loading="lazy"
+            />
+            <span class="assistive">, opens full size in a new tab</span>
+          </a>
+          <figcaption>
+            Redrawn from public object names.
+            <a
+              class="full-size-link"
+              href={architectureImageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              >Open full size</a
+            >
+          </figcaption>
+        </figure>
+        <div class="design-decisions">
+          <h3 class="sub-heading section-heading section-heading-panel">
+            Architecture decisions
+          </h3>
+          <ul class="decisions">
+            <li>
+              Minimalist model: start with the fewest objects the staff can run,
+              and add only what reporting needs.
+            </li>
+            <li>
+              Household Accounts: each learner is a Contact in a Household
+              Account, the NPSP default.
+            </li>
+            <li>
+              Custom assessment and employment objects: Assessment, Employment
+              and Partner Referral are small custom objects on Contact, because
+              the program packages have no outcome objects.
+            </li>
+            <li>
+              Volunteers on Volunteers for Salesforce: a volunteer enters as a
+              Lead, becomes a Contact once confirmed, and jobs, shifts and hours
+              live in the package.
+            </li>
+            <li>
+              Outreach as Tasks: follow-ups and operational actions are standard
+              Tasks on the activity timeline, not a custom object.
+            </li>
+            <li>
+              Observations as Service Deliveries: a classroom observation is one
+              more service delivered, so it needs no object of its own.
+            </li>
+            <li>
+              Donations external: donor management was out of scope by
+              agreement, and the existing donor system keeps fundraising.
+            </li>
+          </ul>
+        </div>
+      </div>
       <h3 class="sub-heading section-heading section-heading-panel">
         What we deliberately did not build
       </h3>

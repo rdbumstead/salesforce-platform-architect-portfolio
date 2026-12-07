@@ -26,6 +26,7 @@
 .story-section {
   color: var(--pf-body);
   margin-bottom: var(--pf-space-4);
+  scroll-margin-top: 88px;
 }
 
 .story-heading {
@@ -48,6 +49,15 @@
    the margin of a paragraph. The last one in a section gives its space to the section. */
 .story-section > p {
   margin: 0 0 var(--pf-space-3);
+}
+
+/* Story text holds about 75 characters a line. Tables, the figure and the cards keep the full
+   width. */
+.story-section > p,
+.facts,
+.decisions,
+.not-built {
+  max-width: 75ch;
 }
 
 .story-section > p:last-child {
@@ -89,16 +99,50 @@
   margin-bottom: var(--pf-space-1);
 }
 
-.table-scroll {
-  overflow-x: auto;
+/* Both tables fit their column from 600 px and stack into cards below it, so the wrapper never
+   scrolls and takes no focus. */
+.table-wrap {
   margin: var(--pf-space-3) 0;
 }
 
-/* The scroll region takes keyboard focus so it can be scrolled without a mouse (axe
-   scrollable-region-focusable). */
-.table-scroll:focus-visible {
-  outline: 2px solid var(--pf-focus);
+/* The six lifecycle rows that carry no note fold under the four that do. */
+.lifecycle-more {
+  margin: var(--pf-space-3) 0;
+}
+
+.lifecycle-more-summary {
+  min-height: 24px;
+  padding: var(--pf-space-2) 0;
+  color: var(--pf-accent);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.lifecycle-more-summary:focus-visible {
+  outline: 2px solid var(--pf-focus, var(--pf-accent));
   outline-offset: 2px;
+}
+
+.lifecycle-more .table-wrap {
+  margin-top: 0;
+}
+
+/* From 900 px the design figure sits beside its decisions. */
+.design-layout {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .design-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--pf-space-5);
+    align-items: start;
+  }
+
+  .design-decisions .sub-heading:first-child {
+    margin-top: 0;
+  }
 }
 
 .story-table {

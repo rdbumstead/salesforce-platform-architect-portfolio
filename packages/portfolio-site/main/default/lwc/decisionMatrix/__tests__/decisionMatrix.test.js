@@ -20,6 +20,7 @@ import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import { trackEvent } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { showMe } from "c/tourShowMe";
+import { jumpTo } from "c/sectionJump";
 
 jest.mock(
   "c/motionPreference",
@@ -441,5 +442,43 @@ describe("c-decision-matrix", () => {
 
     showMe("B");
     expect(anchor.focus).not.toHaveBeenCalled();
+  });
+
+  it("shows the ranking and the sensitivity line above the table", async () => {
+    const element = await createComponent();
+    const results = q(element, ".matrix-results");
+    const table = q(element, ".table-scroll");
+    expect(
+      results.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(q(element, '[data-id="sensitivity"]')).not.toBeNull();
+  });
+
+  it("answers a section jump for matrix by scrolling to and focusing it", async () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = await createComponent();
+      const section = q(element, '[data-section="matrix"]');
+      expect(section).not.toBeNull();
+      jumpTo("matrix");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+      expect(element.shadowRoot.activeElement).toBe(section);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("stops listening for section jumps once removed", async () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = await createComponent();
+      document.body.removeChild(element);
+      jumpTo("matrix");
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

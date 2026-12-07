@@ -19,6 +19,7 @@ import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
 import getObjectGraph from "@salesforce/apex/SchemaService.getObjectGraph";
 import { boundsOf, loadGraphEngine, layoutGraph } from "c/graphEngine";
 import { trackEvent, EVENTS } from "c/analyticsService";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const SCOPES = Object.freeze([
   { value: "employerHub", label: "Employer Hub" },
@@ -188,13 +189,22 @@ export default class SchemaVisualizer extends LightningElement {
     this.diagram = undefined;
   }
 
+  _offSectionJump;
+
   connectedCallback() {
     this.disconnected = false;
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
     this.isSmall = FORM_FACTOR === "Small" || this.isNarrowViewport();
   }
 
   disconnectedCallback() {
     this.disconnected = true;
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     this.stopWatching();
     this.engineRequested = false;
   }

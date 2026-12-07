@@ -12,6 +12,7 @@ import SchemaVisualizer from "c/schemaVisualizer";
 import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
 import { loadGraphEngine, layoutGraph } from "c/graphEngine";
 import { trackEvent } from "c/analyticsService";
+import { jumpTo } from "c/sectionJump";
 
 jest.mock(
   "@salesforce/apex/SchemaService.getSchemaGraph",
@@ -29,6 +30,12 @@ jest.mock(
     layoutGraph: jest.fn(),
     boundsOf: jest.requireActual("c/graphEngine").boundsOf
   }),
+  { virtual: true }
+);
+
+jest.mock(
+  "c/motionPreference",
+  () => ({ scrollBehavior: jest.fn(() => "auto") }),
   { virtual: true }
 );
 
@@ -398,5 +405,29 @@ describe("c-schema-visualizer type scale", () => {
         /font-size:\s*var\(--pf-font-panel, 20px\)/
       );
     });
+  });
+
+  it("marks data-model and answers a section jump by scrolling to and focusing it", () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = mount();
+      const section = element.shadowRoot.querySelector(
+        '[data-section="data-model"]'
+      );
+      expect(section).not.toBeNull();
+      jumpTo("data-model");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.activeElement).toBe(section);
+      document.body.removeChild(element);
+      jumpTo("data-model");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("reserves the diagram height so the page does not shift", () => {
+    expect(css).toMatch(/\.diagram \{[^}]*aspect-ratio:\s*2\.35 \/ 1/);
   });
 });

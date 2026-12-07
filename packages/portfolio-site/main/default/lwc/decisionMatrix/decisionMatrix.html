@@ -1,5 +1,9 @@
 <template>
-  <section class="matrix pf-panel" aria-label="Decision matrix">
+  <section
+    class="matrix pf-panel"
+    aria-label="Decision matrix"
+    data-section="matrix"
+  >
     <div class="card-header">
       <h3 class="card-title">Decision matrix</h3>
       <c-view-source source-key="decisionMatrix"></c-view-source>
@@ -23,6 +27,14 @@
         why it was given. A total is each weight times its score, added up per
         option. The leading option is tinted.
       </p>
+      <div class="matrix-results" aria-live="polite">
+        <p class="ranking" data-id="ranking">
+          <span class="result-label">Ranking:</span> {rankingText}
+        </p>
+        <p class="sensitivity" data-id="sensitivity">
+          <span class="result-label">Sensitivity:</span> {sensitivityText}
+        </p>
+      </div>
       <div class="table-scroll">
         <table class="matrix-table" role="table">
           <caption>
@@ -117,14 +129,6 @@
             </tr>
           </tfoot>
         </table>
-      </div>
-      <div class="matrix-results" aria-live="polite">
-        <p class="ranking" data-id="ranking">
-          <span class="result-label">Ranking:</span> {rankingText}
-        </p>
-        <p class="sensitivity" data-id="sensitivity">
-          <span class="result-label">Sensitivity:</span> {sensitivityText}
-        </p>
       </div>
       <button
         type="button"
