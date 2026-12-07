@@ -237,6 +237,20 @@
   }
 }
 
+/* Below 980 px a group with an odd number of cards gives its last card the whole row, so no
+   card sits alone beside an empty half row. From 980 px a group of three sits three across. */
+@media (min-width: 720px) and (max-width: 979.98px) {
+  .doc-list-cards > .doc-list-item:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 980px) {
+  .doc-list-cards:has(> .doc-list-item:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* The decision records are compact rows, one line each, so thirty or more stay easy to scan.
    Their badge column is narrower than the cards' and the row padding is tighter. */
 .doc-list-compact {
