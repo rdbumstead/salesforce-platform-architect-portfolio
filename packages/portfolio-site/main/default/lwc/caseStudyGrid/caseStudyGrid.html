@@ -52,28 +52,41 @@
                   </div>
                   <template lwc:if={card.hasHeadline}>
                     <p class="metric" data-id="metric">
-                      <span class="metric-kicker">Outcome&nbsp;</span>
                       <span class="metric-number">{card.headlineMetric}</span>
                       <span class="metric-label">{card.headlineLabel}</span>
                     </p>
                   </template>
                   <template lwc:if={card.myPart}>
-                    <p class="line" data-id="my-part">
-                      <span class="line-label">My part&nbsp;</span>
+                    <p class="line my-part" data-id="my-part">
                       <span class="line-text">{card.myPart}</span>
                     </p>
                   </template>
-                  <template lwc:if={card.contextLine}>
-                    <p class="line" data-id="context">
-                      <span class="line-label">Context&nbsp;</span>
-                      <span class="line-text">{card.contextLine}</span>
-                    </p>
-                  </template>
-                  <template lwc:if={card.decisionLine}>
-                    <p class="line" data-id="decision">
-                      <span class="line-label">Decision&nbsp;</span>
-                      <span class="line-text">{card.decisionLine}</span>
-                    </p>
+                  <template lwc:if={card.hasDetails}>
+                    <details class="detail" data-id="card-details">
+                      <summary
+                        class="detail-summary"
+                        data-id="card-details-toggle"
+                      >
+                        <span class="detail-summary-text"
+                          >Context and decision</span
+                        >
+                        <span class="visually-hidden">{card.detailsFor}</span>
+                      </summary>
+                      <div class="detail-body">
+                        <template lwc:if={card.contextLine}>
+                          <p class="line" data-id="context">
+                            <span class="line-label">Context&nbsp;</span>
+                            <span class="line-text">{card.contextLine}</span>
+                          </p>
+                        </template>
+                        <template lwc:if={card.decisionLine}>
+                          <p class="line" data-id="decision">
+                            <span class="line-label">Decision&nbsp;</span>
+                            <span class="line-text">{card.decisionLine}</span>
+                          </p>
+                        </template>
+                      </div>
+                    </details>
                   </template>
                   <div class="card-action">
                     <a
@@ -106,8 +119,7 @@
                   </template>
                   <h4 class="row-title">{card.title}</h4>
                   <template lwc:if={card.myPart}>
-                    <p class="line" data-id="my-part">
-                      <span class="line-label">My part&nbsp;</span>
+                    <p class="line my-part" data-id="my-part">
                       <span class="line-text">{card.myPart}</span>
                     </p>
                   </template>

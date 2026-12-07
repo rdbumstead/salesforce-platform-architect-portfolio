@@ -166,7 +166,14 @@ describe("c-view-source", () => {
 
     const button = $(element, ".view-source-button");
     expect(button.tagName).toBe("BUTTON");
-    expect(button.textContent.trim()).toBe("View source");
+    expect(button.querySelector(".glyph").textContent).toBe("");
+    expect(button.querySelector(".glyph").getAttribute("aria-hidden")).toBe(
+      "true"
+    );
+    expect(button.querySelector(".visually-hidden").textContent).toBe(
+      "View source"
+    );
+    expect(button.getAttribute("title")).toBe("View source");
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     expect($(element, ".dialog-body")).toBeNull();
   });
@@ -176,7 +183,7 @@ describe("c-view-source", () => {
     element.label = "   ";
     getSourceFiles.emit(FILES);
     await flush();
-    expect($(element, ".view-source-button").textContent.trim()).toBe(
+    expect($(element, ".view-source-button .visually-hidden").textContent).toBe(
       "View source"
     );
 
@@ -185,6 +192,19 @@ describe("c-view-source", () => {
     expect($(element, ".view-source-button").textContent.trim()).toBe(
       "View analytics source"
     );
+    expect($(element, ".glyph")).toBeNull();
+  });
+
+  it("draws the name as text for variant text", async () => {
+    const element = create();
+    element.variant = "text";
+    getSourceFiles.emit(FILES);
+    await flush();
+
+    const button = $(element, ".view-source-button");
+    expect(button.classList.contains("icon-button")).toBe(false);
+    expect($(element, ".glyph")).toBeNull();
+    expect(button.textContent.trim()).toBe("View source");
   });
 
   it("opens a labelled modal dialog and moves focus into it", async () => {

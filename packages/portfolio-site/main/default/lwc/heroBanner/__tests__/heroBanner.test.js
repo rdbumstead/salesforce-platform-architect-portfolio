@@ -148,7 +148,11 @@ describe("c-hero-banner", () => {
       );
       const name = element.shadowRoot.querySelector("h1");
       // Each sits in a slot that holds its height before the read lands.
-      expect(name.nextElementSibling).toBe(line.parentElement);
+      // The meta line and the name sit together in one block, so a phone can set the photo beside it.
+      const id = name.parentElement;
+      expect(id.classList.contains("hero-id")).toBe(true);
+      expect(name.previousElementSibling).toBe(byId(element, "hero-meta"));
+      expect(id.nextElementSibling).toBe(line.parentElement);
       expect(line.parentElement.nextElementSibling).toBe(value.parentElement);
       expect(value.parentElement.nextElementSibling).toBe(
         byId(element, "proof-panel")
@@ -199,7 +203,7 @@ describe("c-hero-banner", () => {
       expect(
         byId(element, "hero-value").parentElement.previousElementSibling
           .previousElementSibling
-      ).toBe(element.shadowRoot.querySelector("h1"));
+      ).toBe(element.shadowRoot.querySelector("h1").parentElement);
     });
 
     it("keeps the title line slot empty and the why line on the fallback before the header lands", () => {
@@ -569,7 +573,7 @@ describe("c-hero-banner view source", () => {
     }
   });
 
-  it("renders one View source control with the heroBanner key, after the profile links", () => {
+  it("renders one View source control with the heroBanner key, in the links row after the profile links", () => {
     const element = render();
     const controls = element.shadowRoot.querySelectorAll("c-view-source");
     expect(controls).toHaveLength(1);
@@ -580,5 +584,8 @@ describe("c-hero-banner view source", () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(controls[0].closest(".proof-panel")).toBeNull();
+    const row = element.shadowRoot.querySelector('[data-id="hero-links"]');
+    expect(row.contains(nav)).toBe(true);
+    expect(row.contains(controls[0])).toBe(true);
   });
 });

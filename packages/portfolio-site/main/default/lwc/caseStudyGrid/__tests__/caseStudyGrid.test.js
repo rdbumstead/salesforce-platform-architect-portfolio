@@ -1,7 +1,8 @@
 /**
  * @description       : Unit tests for caseStudyGrid: the heading and intro, four featured cards and
- *                      the More work rows in order, the labelled lines (Outcome, My part,
- *                      Context, Decision) each left out when blank, the thumbnail button only on a
+ *                      the More work rows in order, my part text, the Context and Decision
+ *                      lines inside one native details with the card title hidden in its summary,
+ *                      each left out when blank, the thumbnail button only on a
  *                      featured card with a figure key and only from 720px, the picture dialog
  *                      (open, Close, Escape, backdrop, focus, scroll lock), no status pill, a card with no safe
  *                      link hidden, at most eight cards, the case_study_link_followed event
@@ -264,7 +265,7 @@ describe("c-case-study-grid", () => {
     );
   });
 
-  it("names the project first: title, then client line, then the Outcome, then My part", async () => {
+  it("names the project first: title, then client line, then the number, then my part", async () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
@@ -284,17 +285,17 @@ describe("c-case-study-grid", () => {
     }
   });
 
-  it("labels the outcome and shows the number only with its label, and the client line only when set", async () => {
+  it("shows the number with its label and nothing before it, the number only with its label, and the number only with its label, and the client line only when set", async () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
     const [first, second, third] = cards(element);
     expect(text(first.querySelector('[data-id="metric"]'))).toBe(
-      "Outcome $0 software licence cost for 10 staff users"
+      "$0 software licence cost for 10 staff users"
     );
     expect(second.querySelector('[data-id="metric"]')).toBeNull();
     expect(text(third.querySelector('[data-id="metric"]'))).toBe(
-      "Outcome 1,000 Apex tests passing at the last successful deploy"
+      "1,000 Apex tests passing at the last successful deploy"
     );
     expect(text(first.querySelector('[data-id="client"]'))).toBe(
       "Adult literacy nonprofit · freelance · private"
@@ -338,13 +339,13 @@ describe("c-case-study-grid", () => {
     expect(element.shadowRoot.querySelector("span.tag")).toBeNull();
   });
 
-  it("shows My part, Context and Decision with their labels, trimmed, and leaves a blank line out", async () => {
+  it("shows my part with no label, Context and Decision with theirs inside one details, trimmed, and leaves a blank line out", async () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
     const [first, second] = cards(element);
     expect(text(first.querySelector('[data-id="my-part"]'))).toBe(
-      "My part Test my part"
+      "Test my part"
     );
     expect(text(first.querySelector('[data-id="context"]'))).toBe(
       "Context Test context"
@@ -352,10 +353,41 @@ describe("c-case-study-grid", () => {
     expect(text(first.querySelector('[data-id="decision"]'))).toBe(
       "Decision Test decision"
     );
-    ["my-part", "context", "decision"].forEach((id) => {
+    ["my-part", "context", "decision", "card-details"].forEach((id) => {
       expect(second.querySelector(`[data-id="${id}"]`)).toBeNull();
     });
     expect(text(second)).not.toMatch(/null|undefined|My part|Context/);
+    expect(text(first)).not.toMatch(/My part|Outcome/);
+  });
+
+  it("puts Context and Decision in one native details per card, closed, with the card title in its summary", async () => {
+    const element = render();
+    getHomeCaseStudies.emit(CARDS);
+    await flush();
+    const [first] = cards(element);
+    const details = first.querySelectorAll("details");
+    expect(details).toHaveLength(1);
+    expect(details[0].open).toBe(false);
+    const summary = details[0].querySelector("summary");
+    expect(summary.querySelector(".detail-summary-text").textContent).toBe(
+      "Context and decision"
+    );
+    const hidden = summary.querySelector(".visually-hidden");
+    expect(hidden.textContent.trim()).toBe(`for ${CARDS[0].title.trim()}`);
+    expect(details[0].querySelector('[data-id="context"]')).not.toBeNull();
+    expect(details[0].querySelector('[data-id="decision"]')).not.toBeNull();
+    // The control and the link are separate rows: the link is not inside the details.
+    expect(details[0].querySelector('[data-id="card-button"]')).toBeNull();
+  });
+
+  it("gives a card with only a decision line a details with only that line", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([{ ...CARDS[0], contextLine: null }]);
+    await flush();
+    const [first] = cards(element);
+    expect(first.querySelectorAll("details")).toHaveLength(1);
+    expect(first.querySelector('[data-id="context"]')).toBeNull();
+    expect(first.querySelector('[data-id="decision"]')).not.toBeNull();
   });
 
   it("draws a thumbnail only on a featured card with a figure key, from 720px", async () => {
@@ -670,9 +702,7 @@ describe("c-case-study-grid", () => {
       "4 providers in the chain"
     );
     expect(text(row.querySelector("h4"))).toBe("Project 5");
-    expect(text(row.querySelector('[data-id="my-part"]'))).toBe(
-      "My part Test my part"
-    );
+    expect(text(row.querySelector('[data-id="my-part"]'))).toBe("Test my part");
     expect(row.querySelector('[data-id="context"]')).toBeNull();
     expect(row.querySelector('[data-id="decision"]')).toBeNull();
     expect(row.querySelector('[data-id="figure"]')).toBeNull();
