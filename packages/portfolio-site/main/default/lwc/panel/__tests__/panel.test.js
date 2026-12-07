@@ -20,7 +20,7 @@ describe("c/panel", () => {
     const panel = CSS.match(/\.pf-panel\s*\{([^}]*)\}/)[1];
     expect(panel).toMatch(/background-color: var\(--pf-surface\)/);
     expect(panel).toMatch(/border: 1px solid var\(--pf-border\)/);
-    expect(panel).toMatch(/border-radius: var\(--pf-radius\)/);
+    expect(panel).toMatch(/border-radius: var\(--pf-radius-lg\)/);
     expect(panel).toMatch(/padding: var\(--pf-space-4\)/);
     expect(panel).toMatch(/box-shadow: none/);
   });

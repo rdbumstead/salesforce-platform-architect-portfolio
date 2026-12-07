@@ -7,7 +7,11 @@
         aria-labelledby="outcome-heading"
       >
         <p class="story-label" data-id="part-label">Outcome</p>
-        <h2 id="outcome-heading" class="extra-heading section-heading">
+        <h2
+          id="outcome-heading"
+          class="extra-heading section-heading"
+          data-section="where-it-stands"
+        >
           Where it stands
         </h2>
         <p class="outcome-text" data-id="outcome-text">{outcome}</p>
@@ -19,14 +23,25 @@
         data-id="alternatives"
         aria-labelledby="alternatives-heading"
       >
-        <h2 id="alternatives-heading" class="extra-heading section-heading">
+        <h2
+          id="alternatives-heading"
+          class="extra-heading section-heading"
+          data-section="alternatives"
+        >
           Alternatives considered
         </h2>
+        <template lwc:if={introText}>
+          <p class="intro" data-id="intro">{introText}</p>
+        </template>
         <ul class="alternatives">
           <template for:each={alternatives} for:item="item">
-            <li key={item.key} class="alternative" data-id="alternative">
-              <p class="option">{item.option}</p>
-              <p class="why">{item.why}</p>
+            <li key={item.key} class="alternative">
+              <details class="fold" data-id="alternative">
+                <summary class="fold-summary">
+                  <span class="option">{item.option}</span>
+                </summary>
+                <p class="why">{item.why}</p>
+              </details>
             </li>
           </template>
         </ul>
@@ -38,7 +53,11 @@
         data-id="related"
         aria-labelledby="related-heading"
       >
-        <h2 id="related-heading" class="extra-heading section-heading">
+        <h2
+          id="related-heading"
+          class="extra-heading section-heading"
+          data-section="decisions"
+        >
           Related decisions
         </h2>
         <ul class="related">

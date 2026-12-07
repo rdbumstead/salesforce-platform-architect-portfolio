@@ -14,6 +14,7 @@ import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
 import StoryDecisions from "c/storyDecisions";
 import { STORIES } from "../storyData";
+import { jumpTo } from "c/sectionJump";
 
 jest.mock(
   "c/footer",
@@ -151,6 +152,84 @@ describe("c-story-decisions", () => {
       (a) => a.dataset.adr
     );
     expect(numbers).toEqual(["008", "007", "019", "006", "044", "041"]);
+  });
+
+  it.each(KEYS)(
+    "folds each alternative of %s into a closed details with the option as its summary",
+    (key) => {
+      const element = create(key);
+      const folds = qa(element, 'details[data-id="alternative"]');
+      expect(folds).toHaveLength(STORIES[key].alternatives.length);
+      folds.forEach((fold, index) => {
+        expect(fold.open).toBe(false);
+        expect(text(fold.querySelector("summary"))).toBe(
+          STORIES[key].alternatives[index].option
+        );
+        expect(text(fold.querySelector(".why"))).toBe(
+          STORIES[key].alternatives[index].why
+        );
+      });
+    }
+  );
+
+  it("keeps the related decisions open as plain links, not folded", () => {
+    const element = create("delivery");
+    const related = element.shadowRoot.querySelector('[data-id="related"]');
+    expect(related.querySelector("details")).toBeNull();
+    expect(qa(element, '[data-id="adr-link"]')).toHaveLength(6);
+  });
+
+  it("draws the intro line under the Alternatives heading only when set", () => {
+    const plain = create("glassops");
+    expect(plain.shadowRoot.querySelector('[data-id="intro"]')).toBeNull();
+    const element = createElement("c-story-decisions", { is: StoryDecisions });
+    element.storyKey = "glassops";
+    element.intro = "  Four ways I could have built it.  ";
+    document.body.appendChild(element);
+    const intro = element.shadowRoot.querySelector('[data-id="intro"]');
+    expect(text(intro)).toBe("Four ways I could have built it.");
+    expect(intro.previousElementSibling.getAttribute("data-section")).toBe(
+      "alternatives"
+    );
+  });
+
+  it("marks the alternatives and decisions headings, and Where it stands for the hub", () => {
+    const hub = create("business-architecture");
+    ["where-it-stands", "alternatives", "decisions"].forEach((slug) => {
+      expect(
+        hub.shadowRoot.querySelectorAll(`h2[data-section="${slug}"]`)
+      ).toHaveLength(1);
+    });
+    const delivery = create("delivery");
+    expect(
+      delivery.shadowRoot.querySelector('[data-section="where-it-stands"]')
+    ).toBeNull();
+  });
+
+  it.each(["alternatives", "decisions", "where-it-stands"])(
+    "scrolls to and focuses %s when the contents list asks",
+    (slug) => {
+      const element = create("business-architecture");
+      const target = element.shadowRoot.querySelector(
+        `[data-section="${slug}"]`
+      );
+      target.scrollIntoView = jest.fn();
+      target.focus = jest.fn();
+      jumpTo(slug);
+      expect(target.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(target.focus).toHaveBeenCalledWith({ preventScroll: true });
+    }
+  );
+
+  it("stops listening for a jump once it is removed", () => {
+    const element = create("delivery");
+    const target = element.shadowRoot.querySelector(
+      '[data-section="decisions"]'
+    );
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("decisions");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 
   it.each([undefined, "", "   ", "unknown", "constructor", "__proto__"])(

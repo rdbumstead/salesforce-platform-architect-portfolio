@@ -34,6 +34,7 @@ import { LightningElement, wire } from "lwc";
 import getRecentCommits from "@salesforce/apex/DeliveryController.getRecentCommits";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isSimulating, onSimulatingChange } from "c/outageSimulation";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 const SHORT_SHA_LENGTH = 7;
 
@@ -253,9 +254,16 @@ export default class Changelog extends LightningElement {
     this.stopListening = onSimulatingChange((value) => {
       this.simulate = value;
     });
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     if (this.stopListening) {
       this.stopListening();
       this.stopListening = undefined;

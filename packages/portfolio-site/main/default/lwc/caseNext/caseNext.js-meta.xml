@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Case Next</masterLabel>
+    <description
+  >A card at the end of a case study page that links to the next case study.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property
+        name="current"
+        type="String"
+        label="This page"
+        description="The page this sits on: nonprofit-solutions, business-architecture, delivery or glassops."
+      />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

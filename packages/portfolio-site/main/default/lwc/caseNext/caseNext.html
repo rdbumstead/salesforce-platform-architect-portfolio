@@ -1,0 +1,10 @@
+<template>
+  <template lwc:if={hasNext}>
+    <a class="next pf-panel" href={href} data-id="next-case">
+      <span class="next-label">Next case study</span>
+      <span class="next-title">{title}</span>
+      <span class="next-text">{text}</span>
+      <span class="next-go" aria-hidden="true">Read it &rarr;</span>
+    </a>
+  </template>
+</template>

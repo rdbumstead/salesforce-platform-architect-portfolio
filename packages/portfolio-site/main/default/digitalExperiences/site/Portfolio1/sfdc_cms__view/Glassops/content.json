@@ -27,11 +27,17 @@
                       "attributes": {
                         "designLabel": "",
                         "designUrl": "",
-                        "eyebrow": "",
+                        "eyebrow": "Case study",
                         "heading": "GlassOps",
-                        "lead": "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result."
+                        "lead": "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
+                        "stat3Value": "0",
+                        "stat3Label": "disagreements in 23 shadow runs beside the old pipeline",
+                        "statSource": "glassops",
+                        "meta": "Written in=Go|Listed on=GitHub Marketplace",
+                        "actions": "View the code=https://github.com/glassops-platform/glassops|Read the docs=https://glassops-platform.github.io/glassops/|Get it on GitHub Marketplace=https://github.com/marketplace/actions/glassops-cli|See every governed deploy=/governance",
+                        "contents": "Chain=chain|Context=context|Decision=decision|Outcome=outcome|Alternatives=alternatives|Decisions=decisions"
                       },
-                      "definition": "c:pageIntro",
+                      "definition": "c:caseHeader",
                       "id": "fd322878-bde7-41ab-8cd3-11622a3a0ef8",
                       "type": "component"
                     },
@@ -46,6 +52,14 @@
                       },
                       "definition": "c:storyDecisions",
                       "id": "90df8723-18e4-4161-b237-4d6b83bb906a",
+                      "type": "component"
+                    },
+                    {
+                      "attributes": {
+                        "current": "glassops"
+                      },
+                      "definition": "c:caseNext",
+                      "id": "5dd81731-591e-48ba-a109-30f3dcda2023",
                       "type": "component"
                     }
                   ],

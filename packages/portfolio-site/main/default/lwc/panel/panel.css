@@ -5,7 +5,7 @@
  * components already have a class called panel of their own.
  *
  * A panel fills with --pf-surface, so in dark mode it lifts off the page background. It has a
- * 1 px --pf-border edge, the 12 px --pf-radius corner, 16 px of padding and no shadow. A
+ * 1 px --pf-border edge, the 16 px --pf-radius-lg corner, 16 px of padding and no shadow. A
  * component sets its own layout inside and keeps the box as it is.
  *
  * The subtle modifier fills with --pf-subtle instead and keeps 32 px of padding, so the call to
@@ -18,7 +18,7 @@
   background-color: var(--pf-surface);
   color: var(--pf-text);
   border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius);
+  border-radius: var(--pf-radius-lg);
   box-shadow: none;
 }
 

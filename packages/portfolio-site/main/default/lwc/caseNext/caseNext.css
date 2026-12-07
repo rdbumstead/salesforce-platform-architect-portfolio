@@ -1,0 +1,59 @@
+@import "c/panel";
+
+/*
+ * A card made of one link, so the whole card is the target. Colours, radii and spacing come only
+ * from the --pf- design tokens, so it follows the light and dark themes. The link rule outside
+ * this component sets no underline and outranks a plain class rule, so the rules repeat on :link
+ * and :visited.
+ */
+:host {
+  display: block;
+}
+
+.next:link,
+.next:visited {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-1);
+  margin-top: var(--pf-space-5);
+  min-height: 44px;
+  background-color: var(--pf-subtle);
+  color: var(--pf-body);
+  font-family: var(--pf-font-sans);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.next:hover {
+  border-color: var(--pf-accent);
+}
+
+.next:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.next-label {
+  color: var(--pf-accent);
+  font-size: var(--pf-font-meta, 13px);
+  font-weight: 600;
+}
+
+.next-title {
+  color: var(--pf-text);
+  font-size: var(--pf-font-panel, 20px);
+  line-height: var(--pf-line-panel, 1.3);
+  font-weight: var(--pf-weight-panel, 700);
+}
+
+.next-text {
+  color: var(--pf-body);
+  font-size: var(--pf-font-body, 16px);
+  line-height: var(--pf-line-body, 1.6);
+}
+
+.next-go {
+  margin-top: var(--pf-space-2);
+  color: var(--pf-accent);
+  font-weight: 600;
+}
