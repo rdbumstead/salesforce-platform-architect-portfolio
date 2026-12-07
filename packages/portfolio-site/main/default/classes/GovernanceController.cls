@@ -5,9 +5,9 @@
  *                      worked out from that evidence. An item passes only on evidence: no run
  *                      means NO_SIGNAL, a Failure means FAIL, and old evidence means STALE.
  *                      getGovernanceEvidence() serves the Governance page. It returns the running
- *                      total of governed deploys, the newest 25 governed deploy runs and every
- *                      drill run, newest first, each with its permit or deny id, approver, gate
- *                      checks and test results.
+ *                      total of governed deploys, every governed deploy run the org keeps (up to
+ *                      200) and every drill run, newest first, each with its permit or deny id,
+ *                      approver, gate checks and test results.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -24,7 +24,8 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
   private static final String EVIDENCE_FIELDS =
     'Workflow__c, Status__c, Run_Id__c, Run_Url__c, Commit_Sha__c, Completed_At__c, ' +
     'Permit_Id__c, Approver__c, Gate_Checks__c, Tests_Run__c, Tests_Passed__c, Org_Coverage__c';
-  public static final Integer DEPLOY_EVIDENCE_LIMIT = 25;
+  // Every governed deploy row retention keeps. The page folds each row, so none is left out.
+  public static final Integer DEPLOY_EVIDENCE_LIMIT = GovernanceEventHandler.KEEP_GOVERNED_DEPLOYS;
   public static final Integer DRILL_EVIDENCE_LIMIT = 100;
   public static final String ITEM_DEPLOY = 'deploy';
   public static final String ITEM_HEARTBEAT = 'heartbeat';
@@ -60,8 +61,10 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
   /**
    * @description The Governance page evidence. governedTotal is the running total of governed
    *              deploys, the same sum the GlassOps card shows, or null when it cannot be read.
-   *              runs holds the newest 25 deploy runs that carry a permit id and every drill
-   *              run, newest first. Cacheable and a read only, so the static export serves it.
+   *              runs holds every deploy run that carries a permit id, up to the 200 the org
+   *              keeps, and every drill run, newest first. When the total is larger than the
+   *              deploys in runs, the list is partial and the page says so. Cacheable and a
+   *              read only, so the static export serves it.
    * @return GovernanceEvidence The total and the runs.
    */
   @AuraEnabled(cacheable=true)
@@ -334,7 +337,7 @@ public with sharing class GovernanceController implements QueryDefinitions.Provi
 
   /**
    * @description The governed deploy runs as code: deploy runs that carry a permit id, newest
-   *              first, 25 of them, in system mode.
+   *              first, up to every governed deploy row retention keeps (200), in system mode.
    *              Query_Definition.GovernanceController_DeployEvidence ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */

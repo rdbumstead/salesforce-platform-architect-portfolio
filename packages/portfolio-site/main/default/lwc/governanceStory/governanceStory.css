@@ -5,7 +5,7 @@
 /*
  * Colours, fonts, radii and spacing come only from the --pf- design tokens, so the page follows
  * the light and dark themes. Each section is a c/panel box with the section size heading of
- * c/sectionHeading and a Context or Decision label from c/storyLabel above it. The shared SLDS
+ * c/sectionHeading and a Decision label from c/storyLabel above it. The shared SLDS
  * reset removes paragraph margins and list markers, so both are set here. The link rule outside
  * this component sets no underline and outranks a plain class rule, so the underline is
  * repeated on :link and :visited. Each control is a c/panel card in a grid that stacks under
@@ -32,34 +32,16 @@
   margin: 0 0 var(--pf-space-4);
 }
 
-.story-section > p:not(.story-label) {
+.intro {
+  max-width: 75ch;
+}
+
+.intro p {
   margin: 0 0 var(--pf-space-3);
 }
 
-.story-section > p:last-child {
+.intro p:last-child {
   margin-bottom: 0;
-}
-
-.callout {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--pf-space-2);
-  padding: var(--pf-space-3) var(--pf-space-4);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius-sm);
-  background-color: var(--pf-subtle);
-  color: var(--pf-text);
-}
-
-.icon {
-  flex-shrink: 0;
-  margin-top: 4px;
-  color: var(--pf-accent);
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 
 .controls {
@@ -100,7 +82,7 @@
 }
 
 .control-audit {
-  margin: 0;
+  margin: 0 0 var(--pf-space-2);
   padding: var(--pf-space-3);
   border-left: 3px solid var(--pf-accent);
   border-radius: var(--pf-radius-sm);
@@ -120,6 +102,112 @@
   list-style: none;
 }
 
+/* From 720 px the auditor text and the proofs fold under one line. */
+.audit-fold {
+  margin-top: auto;
+}
+
+.audit-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  min-height: var(--pf-control-height, 44px);
+  font-weight: 600;
+  color: var(--pf-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.audit-summary::-webkit-details-marker,
+.permit-summary::-webkit-details-marker {
+  display: none;
+}
+
+.audit-summary::after,
+.permit-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.audit-fold[open] > .audit-summary::after,
+.permit-check[open] > .permit-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.audit-summary:focus,
+.permit-summary:focus {
+  outline: none;
+}
+
+.audit-summary:focus-visible,
+.permit-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.audit-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-2);
+}
+
+/* On a phone the title is a button inside its heading, and it opens the whole card. */
+.control-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+}
+
+.control-toggle::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.control-toggle[aria-expanded="true"]::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.control-toggle:focus {
+  outline: none;
+}
+
+.control-toggle:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.control-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-2);
+}
+
 .story-link:link,
 .story-link:visited {
   display: inline-flex;
@@ -134,6 +222,84 @@
   outline-offset: 2px;
 }
 
+/*
+ * The passage on checking a permit. The command sits on the code pair of tokens and wraps
+ * anywhere, so all of it stays in view on a phone without a sideways scroll. Wrapping is only on
+ * screen, so a copy still gives one line. A file name breaks anywhere too.
+ */
+.permit-check {
+  margin-bottom: var(--pf-space-5);
+}
+
+.permit-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.permit-body {
+  margin-top: var(--pf-space-3);
+}
+
+.lead {
+  margin: 0 0 var(--pf-space-3);
+}
+
+.mono {
+  font-family: var(--pf-font-mono);
+  font-size: 0.8125rem;
+}
+
+.note-link.story-link:link,
+.note-link.story-link:visited {
+  display: inline;
+  min-height: 0;
+}
+
+.check-heading {
+  margin: 0;
+  font-size: var(--pf-font-lead, 18px);
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--pf-text);
+  scroll-margin-top: 88px;
+}
+
+.check-heading:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+/* Ligatures would draw -- and >- as one long dash, so a reader typing the command sees each
+   character as it is. */
+.permit-check .mono {
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+}
+
+.command {
+  margin: 0 0 var(--pf-space-3);
+  padding: var(--pf-space-3);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-code);
+  color: var(--pf-code-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-variant-ligatures: none;
+  text-shadow: none;
+}
+
+.command code {
+  background: none;
+  color: inherit;
+  line-height: 1.6;
+}
+
 .assistive {
   position: absolute;
   width: 1px;
@@ -146,7 +312,7 @@
   border: 0;
 }
 
-@media (max-width: 767.98px) {
+@media (max-width: 719.98px) {
   .controls {
     grid-template-columns: minmax(0, 1fr);
   }

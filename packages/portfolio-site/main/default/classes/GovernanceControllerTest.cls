@@ -488,9 +488,9 @@ private class GovernanceControllerTest {
   }
 
   @isTest
-  static void shouldCapGovernedDeploysAtTwentyFiveAndKeepEveryDrill() {
+  static void shouldReadEveryGovernedDeployUpToTwoHundredAndKeepEveryDrill() {
     List<Pipeline_Run__c> rows = new List<Pipeline_Run__c>();
-    for (Integer i = 0; i < 30; i++) {
+    for (Integer i = 0; i < 205; i++) {
       rows.add(
         evidenceRun('deploy', 'Success', 'c' + i, NOW.addHours(-i), 'P-' + i)
       );
@@ -506,12 +506,17 @@ private class GovernanceControllerTest {
 
     GovernanceController.GovernanceEvidence evidence = GovernanceController.getGovernanceEvidence();
 
-    Assert.areEqual(29, evidence.runs.size(), '25 deploys and 4 drills');
+    Assert.areEqual(204, evidence.runs.size(), '200 deploys and 4 drills');
     Integer deploys = 0;
     for (GovernanceController.EvidenceRun item : evidence.runs) {
       deploys += item.workflow == 'deploy' ? 1 : 0;
     }
-    Assert.areEqual(25, deploys, 'Deploys capped at 25');
+    Assert.areEqual(200, deploys, 'Deploys capped at the 200 the org keeps');
+    Assert.areEqual(
+      200,
+      GovernanceController.DEPLOY_EVIDENCE_LIMIT,
+      'The cap matches the rows retention keeps'
+    );
     Assert.areEqual('c0', evidence.runs[0].runId, 'The newest deploy leads');
   }
 

@@ -29,20 +29,20 @@
                         "designUrl": "",
                         "eyebrow": "",
                         "heading": "Governance",
-                        "lead": "How production change is controlled on this site, and the record that proves it. Each control links its source, and each deploy links the run behind it."
+                        "lead": "How production change is controlled on this site, and the record that proves it. Each control links its source, and each deploy links the run behind it. This is not a certification, and nothing here says an auditor has signed off."
                       },
                       "definition": "c:pageIntro",
                       "id": "c3a4752e-09f8-4332-a044-8ced48966b50",
                       "type": "component"
                     },
                     {
-                      "definition": "c:governanceStory",
-                      "id": "410d77ef-7e4c-430f-8f5a-cb2e05dd5df9",
+                      "definition": "c:governanceEvidence",
+                      "id": "607cc2d7-948a-4435-9a5a-31d564cdf563",
                       "type": "component"
                     },
                     {
-                      "definition": "c:governanceEvidence",
-                      "id": "607cc2d7-948a-4435-9a5a-31d564cdf563",
+                      "definition": "c:governanceStory",
+                      "id": "410d77ef-7e4c-430f-8f5a-cb2e05dd5df9",
                       "type": "component"
                     },
                     {
