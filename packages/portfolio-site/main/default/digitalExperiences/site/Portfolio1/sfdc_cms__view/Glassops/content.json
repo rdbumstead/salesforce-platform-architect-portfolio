@@ -34,7 +34,7 @@
                         "stat3Label": "disagreements in 23 shadow runs beside the old pipeline",
                         "statSource": "glassops",
                         "meta": "Written in=Go|Listed on=GitHub Marketplace",
-                        "actions": "View the code=https://github.com/glassops-platform/glassops|Read the docs=https://glassops-platform.github.io/glassops/|Get it on GitHub Marketplace=https://github.com/marketplace/actions/glassops-cli|See every governed deploy=/governance",
+                        "actions": "View the code=https://github.com/glassops-platform/glassops|Read the docs=https://glassops-platform.github.io/glassops/|Get it on GitHub Marketplace=https://github.com/marketplace/actions/glassops-cli|See every governed deploy=/governance#governed-deploys",
                         "contents": "Chain=chain|Context=context|Decision=decision|Outcome=outcome|Alternatives=alternatives|Decisions=decisions"
                       },
                       "definition": "c:caseHeader",
