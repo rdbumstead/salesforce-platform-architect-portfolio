@@ -129,6 +129,7 @@
    aria-pressed, and the dots draw in the current text colour so they follow it. On a phone
    the years and the evidence drop to a second line and stay visible. */
 .chip {
+  text-wrap: balance;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
