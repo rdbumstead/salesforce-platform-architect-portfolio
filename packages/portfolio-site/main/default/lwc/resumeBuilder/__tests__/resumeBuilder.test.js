@@ -1542,6 +1542,42 @@ describe("c-resume-builder", () => {
     expect(marker.sourceKeys).toContain("ResumeController_Education");
     expect(query(element, ".card-actions")).toBeNull();
   });
+
+  it("puts the rail tools after the export buttons and inside the settings panel", () => {
+    const element = createComponent();
+    const panel = query(element, ".config-panel");
+    expect(panel.querySelector(".rail-tools")).not.toBeNull();
+    expect(panel.querySelector(".actions")).not.toBeNull();
+    const kids = [...panel.children].map((node) => node.className);
+    expect(kids.indexOf("rail-tools")).toBeGreaterThan(
+      kids.findIndex((name) => name.includes("actions"))
+    );
+  });
+
+  it("keeps the Text version link and both toggles beside the rail tools", () => {
+    const element = createComponent();
+    expect(query(element, ".text-version")).not.toBeNull();
+    expect(element.shadowRoot.querySelectorAll(".toggle-input")).toHaveLength(
+      2
+    );
+  });
+
+  it("does not move the rail tools with the screen width", () => {
+    const original = window.matchMedia;
+    window.matchMedia = jest.fn((media) => ({
+      matches: media === "(max-width: 1023px)",
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn()
+    }));
+    try {
+      const element = createComponent();
+      expect(
+        element.shadowRoot.querySelectorAll(".rail-tools c-view-source")
+      ).toHaveLength(1);
+    } finally {
+      window.matchMedia = original;
+    }
+  });
 });
 
 describe("PDF title, file name and summary source", () => {
