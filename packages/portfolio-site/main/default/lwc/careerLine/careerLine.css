@@ -208,16 +208,25 @@
   font-size: 13px;
 }
 
+/* The employer rows sit in one rounded panel, with a hairline between them. */
 .rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  border-top: 1px solid var(--pf-border);
+  overflow: hidden;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-lg, 16px);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
 }
 
 .row {
-  border-bottom: 1px solid var(--pf-border);
+  border-top: 1px solid var(--pf-border);
   transition: background-color 160ms ease;
+}
+
+.row:first-child {
+  border-top: 0;
 }
 
 .row-head {
@@ -229,7 +238,7 @@
   align-items: start;
   width: 100%;
   margin: 0;
-  padding: 16px 0;
+  padding: 16px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -402,7 +411,7 @@
 }
 
 .panel-body {
-  padding: 0 0 20px 132px;
+  padding: 0 16px 20px 148px;
 }
 
 .roles {
@@ -537,20 +546,15 @@
   margin-top: var(--pf-space-5);
 }
 
-/* From 1025px the rows and their hover tint carry a little inner space. Below it the content sits
-   on the column edge, because the layout sets the gutter. */
+/* From 1025px the open and hovered row takes a tint. */
 @media (min-width: 64.0625em) {
   .row.is-hot,
   .row.is-open {
     background-color: var(--pf-subtle);
   }
 
-  .row-head {
-    padding-inline: 14px;
-  }
-
   .panel-body {
-    padding-left: 146px;
+    padding-left: 148px;
   }
 }
 
@@ -601,7 +605,7 @@
   }
 
   .panel-body {
-    padding-left: 0;
+    padding-left: 16px;
   }
 
   .career-foot .nc-button {

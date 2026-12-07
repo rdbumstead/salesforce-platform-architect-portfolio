@@ -23,13 +23,12 @@
  *                      is a region labelled by it and lists every role with its years and up to 3
  *                      highlights. The Earlier roles panel lists one line per role and a resume
  *                      link. Any number of rows can be open at once, and all start closed.
- *                      Expand all opens every row and reads Collapse all once all are open.
+ *                      There is no Expand all: each row opens on its own.
  *                      Hovering a bar or a row marks its pair. A panel reveals in 220 ms and not
  *                      at all when the system asks for reduced motion. There is no subtitle, since
  *                      the hero already says when the Salesforce work started.
  *                      Opening a row sends career_role_opened with its position (1 is the
- *                      newest). Expand all and Collapse all send career_timeline_toggled with
- *                      expanded. Renders nothing when the read fails or has no roles.
+ *                      newest). Renders nothing when the read fails or has no roles.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -757,19 +756,6 @@ export default class CareerLine extends LightningElement {
     return "Newest on the left. Bars are to scale.";
   }
 
-  get panelKeys() {
-    return this.stops.map((stop) => stop.key);
-  }
-
-  get allOpen() {
-    const keys = this.panelKeys;
-    return keys.length > 0 && keys.every((key) => this.openKeys.includes(key));
-  }
-
-  get expandAllLabel() {
-    return this.allOpen ? "Collapse all" : "Expand all";
-  }
-
   get careerClass() {
     return this.reduced ? "career career-still" : "career";
   }
@@ -885,11 +871,5 @@ export default class CareerLine extends LightningElement {
 
   handleCool() {
     this.hotKey = null;
-  }
-
-  handleExpandAll() {
-    const expanded = !this.allOpen;
-    this.openKeys = expanded ? this.panelKeys : [];
-    trackEvent(EVENTS.CAREER_TIMELINE_TOGGLED, { expanded });
   }
 }

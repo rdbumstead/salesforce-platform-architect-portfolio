@@ -222,26 +222,16 @@
   }
 }
 
-/* The Outcome follows the title and client line. Its "Outcome" label sets it apart, with no extra
-   margin, so the first two cards keep their number, title and "My part" on the first screen. */
+/* The number follows the title and client line, with its label on the same line when it fits,
+   so the first two cards keep their number, title and my part on the first screen. */
 .metric {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
 }
 
-.metric-kicker {
-  flex: 0 0 100%;
-  font-size: var(--pf-font-meta, 12px);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--pf-muted);
-}
-
+/* The number and its label are inline, so the label starts on the number's line and wraps
+   under it, and the number never stands alone on a row. */
 .metric-number {
+  margin-inline-end: 4px;
   font-size: 30px;
   line-height: 1.15;
   font-weight: 700;
@@ -288,6 +278,66 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--pf-muted);
+}
+
+/* Context and Decision share one native details. The summary is a row of its own, 44px tall,
+   and the link below it is another row, so the two never share a line at any width. */
+.detail {
+  margin: 0;
+}
+
+.detail-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--pf-accent);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.detail-summary::-webkit-details-marker {
+  display: none;
+}
+
+.detail-summary::after {
+  content: "+";
+  font-weight: 700;
+}
+
+.detail[open] > .detail-summary::after {
+  content: "\2212";
+}
+
+.detail-summary:hover .detail-summary-text {
+  text-decoration: underline;
+}
+
+.detail-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: var(--pf-space-2);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .card-action {
@@ -344,10 +394,6 @@
 
 .row-metric {
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
 }
 
 .row-metric .metric-number {
@@ -448,5 +494,13 @@
     to {
       opacity: 1;
     }
+  }
+}
+
+/* On the narrowest phones a long number such as "1,737 Apex tests" is smaller, so its
+   label still starts on the same line. */
+@media (max-width: 379.98px) {
+  .metric-number {
+    font-size: 22px;
   }
 }

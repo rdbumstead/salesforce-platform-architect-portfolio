@@ -1,0 +1,44 @@
+/**
+ * @description       : The home page's "Six pillars, one tour" list, between the case studies and
+ *                      the career line. One row for each live pillar from c/pillarData, in tour
+ *                      order: its letter, its page name, its one line summary and the minutes
+ *                      its tour stop asks for. Each row is one link to that pillar's page. A
+ *                      pillar marked in progress is left out, so every link goes to a page that
+ *                      is live. Under the list a secondary button starts the tour (c/tourBar
+ *                      startTour) and goes to its first stop as a plain link, the same as the
+ *                      hero's button. If the tour cannot start the link still opens that page.
+ * @author            : Ryan Bumstead
+ * @githubRepo        : https://github.com/rdbumstead
+ * @portfolio         : https://ryanbumstead.com
+ * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
+ * @Created           : 12/07/2026
+ **/
+import { LightningElement } from "lwc";
+import { LIVE_PILLARS, TOUR_MINUTES } from "c/pillarData";
+import { startTour, firstStopHref } from "c/tourBar";
+
+export const HEADING = "Six pillars, one tour";
+
+export default class PillarList extends LightningElement {
+  heading = HEADING;
+  intro =
+    "Each pillar is a page that shows one part of the job working in my org, from the data model to the release gate. The tour visits all of them, with one small task at each stop.";
+  tourHref = firstStopHref();
+  tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
+
+  get items() {
+    return LIVE_PILLARS.map((pillar) => ({
+      key: pillar.key,
+      letter: pillar.letter,
+      name: pillar.pageLabel,
+      summary: pillar.summary,
+      href: pillar.href,
+      minutesText: `${pillar.tourMinutes} min`
+    }));
+  }
+
+  // Starts the tour. The link's own address, the first stop, is then followed.
+  handleTourClick() {
+    startTour();
+  }
+}

@@ -1,6 +1,8 @@
 /**
  * @description       : The "View source" control. Placed once near
- *                      a showcase component's heading with a fixed source key. It reads the
+ *                      a showcase component's heading with a fixed source key. By default it is
+ *                      the small </> button, named "View source". A label or variant="text"
+ *                      draws the name as text instead. It reads the
  *                      component's files from SourceController.getSourceFiles, which serves a
  *                      cache only, and renders nothing when the key is unknown or the cache is
  *                      empty. Pressed, it opens a native modal dialog in the top layer, with
@@ -128,6 +130,12 @@ export default class ViewSource extends LightningElement {
   @api sourceKey;
   /** Text on the opening button. Blank gives "View source". */
   @api label;
+  /**
+   * How the button looks. The default draws the </> mark, with the button's name still in the
+   * markup for a screen reader. "text" draws the name as a quiet text button. A button with a
+   * label of its own is always drawn as text, because the mark could not tell two apart.
+   */
+  @api variant;
 
   files = [];
   isOpen = false;
@@ -150,6 +158,21 @@ export default class ViewSource extends LightningElement {
 
   get buttonLabel() {
     return (this.label || "").trim() || "View source";
+  }
+
+  get isIcon() {
+    return this.variant !== "text" && !(this.label || "").trim();
+  }
+
+  get buttonClass() {
+    return this.isIcon
+      ? "nc-button nc-button_ghost view-source-button icon-button"
+      : "nc-button nc-button_ghost view-source-button";
+  }
+
+  /** The name stays in the page for a screen reader and a search, hidden from sight with the mark. */
+  get labelClass() {
+    return this.isIcon ? "visually-hidden" : "label";
   }
 
   get hasFiles() {

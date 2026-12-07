@@ -12,7 +12,9 @@
  *                      constant below.
  *                      The profile links are GitHub, LinkedIn and Trailhead from my
  *                      Contact's stored URLs (each only when set and safe, in a new tab), then
- *                      Resume and API docs.
+ *                      Resume and API docs, with the </> View source button at the end of the
+ *                      same row. On a phone the photo sits beside the meta line and the name,
+ *                      and the outcome sentence is the hero's larger display line.
  *                      One outcome line sits under the headline: the value sentence from the
  *                      header read, so I tune it in the record, or the WHY_FALLBACK
  *                      constant when it is blank or missing. Beside it a proof panel says the site runs on Salesforce, shows one monospace line of

@@ -1,6 +1,6 @@
 /**
  * @description       : The home page's "Get in touch" line, the last section before the
- *                      footer. A heading, one sentence, an optional short note under it
+ *                      footer, drawn as a rounded call to action with a soft glow. A heading, one sentence, an optional short note under it
  *                      ("References available on request." by default, blank hides it) and a
  *                      link styled as a button that opens the /contact page, where the contact
  *                      form lives.

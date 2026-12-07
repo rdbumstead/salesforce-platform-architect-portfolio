@@ -1,0 +1,39 @@
+<template>
+  <div class="pillars">
+    <section class="section" aria-labelledby="pillars-heading">
+      <h2
+        id="pillars-heading"
+        class="section-heading"
+        data-id="pillars-heading"
+      >
+        {heading}
+      </h2>
+      <p class="intro" data-id="pillars-intro">{intro}</p>
+      <ol class="list" data-id="pillar-list">
+        <template for:each={items} for:item="item">
+          <li key={item.key} class="item" data-id="pillar">
+            <a class="pillar-link" href={item.href} data-id="pillar-link">
+              <span class="letter" aria-hidden="true">{item.letter}</span>
+              <span class="body">
+                <span class="name">{item.name}</span>
+                <span class="summary">{item.summary}</span>
+              </span>
+              <span class="minutes" data-id="pillar-minutes"
+                >{item.minutesText}</span
+              >
+            </a>
+          </li>
+        </template>
+      </ol>
+      <div class="actions">
+        <a
+          class="nc-button nc-button_secondary"
+          href={tourHref}
+          data-id="tour-link"
+          onclick={handleTourClick}
+          >{tourLabel} <span aria-hidden="true">→</span></a
+        >
+      </div>
+    </section>
+  </div>
+</template>
