@@ -11,7 +11,14 @@
  *                      governed deploy when the read carries them. A read that fails or carries
  *                      nothing usable draws no live tile and no zero, so the fixed figures stand
  *                      alone. On the static site the live figures are as of the last build, and
- *                      the page says so. The copy lives in the template and is mine to edit before
+ *                      the page says so. Each of the six chain steps is a button with
+ *                      aria-expanded. Its panel follows it in the markup and says what the step
+ *                      checks, the record it hands on and the real value from the latest governed
+ *                      deploy, with a link to that deploy's evidence file. One panel is open at a
+ *                      time, and a closed panel is hidden until found. The Go paragraph and the
+ *                      last two Outcome bullets sit in native details. A section is marked
+ *                      data-section so the page's contents list can jump to it. The code, docs,
+ *                      Marketplace and governance links live in the page's case header. The copy lives in the template and is mine to edit before
  *                      release. It names no client and no employer, and no org or deploy id.
  *                      Alternatives considered and Related decisions are drawn below it by
  *                      c/storyDecisions.
@@ -25,6 +32,16 @@ import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { IS_STATIC } from "c/siteHost";
+import { onSectionJump, revealSection } from "c/sectionJump";
+import { shortSha } from "c/smartChecklist";
+import {
+  EVIDENCE_RELEASE_URL,
+  commitUrl,
+  coverageText,
+  evidenceUrl,
+  safeRunUrl,
+  testsText
+} from "c/governanceEvidence";
 
 export const REPO_URL = "https://github.com/glassops-platform/glassops";
 export const DOCS_URL = "https://glassops-platform.github.io/glassops/";
@@ -40,37 +57,60 @@ export const STEPS = Object.freeze([
     key: "plan",
     name: "Plan",
     text: "Works out what changed",
-    record: "plan"
+    record: "plan",
+    checks:
+      "Which components this commit changes, so every later step works from the same list.",
+    hands:
+      "The plan. The gate checks it and the deploy applies exactly that plan and nothing else."
   },
   {
     key: "validate",
     name: "Validate",
     text: "Runs the tests, check only, against production",
-    record: "validation id"
+    record: "validation id",
+    checks:
+      "That the tests pass in a check only run against production, with the coverage the policy asks for.",
+    hands:
+      "The validation id. The gate binds it into the permit, so the deploy ships the change that was tested."
   },
   {
     key: "gate",
     name: "Gate",
     text: "Runs the policy rules and signs an allow or a deny",
-    record: "signed permit"
+    record: "signed permit",
+    checks:
+      "The policy rules. Ten checks feed every deploy permit, from the org Id guard to a passed validation, and nine of them can deny it.",
+    hands:
+      "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config."
   },
   {
     key: "deploy",
     name: "Deploy",
     text: "Refuses any org without a valid permit for this change",
-    record: "quick deploy"
+    record: "quick deploy",
+    checks:
+      "That a valid permit exists for this exact change and this org. Without one it stops.",
+    hands:
+      "The quick deploy of the validated change, run after my approval in a protected environment."
   },
   {
     key: "verify",
     name: "Verify",
     text: "Reads the org back and compares it with the plan",
-    record: "read back"
+    record: "read back",
+    checks:
+      "What the org holds after the deploy, read back and compared with the plan.",
+    hands: "The read back result, kept as a file for the run."
   },
   {
     key: "report",
     name: "Report",
     text: "Writes the run summary, and the evidence is published",
-    record: "evidence"
+    record: "evidence",
+    checks:
+      "That every earlier step left its record, so the summary has nothing missing.",
+    hands:
+      "The run summary, and the evidence files published to a public release."
   }
 ]);
 
@@ -89,6 +129,103 @@ export const FIXED_STATS = Object.freeze([
 ]);
 
 const GATE_KEY = "gate";
+
+/**
+ * The newest governed deploy in the read, or null. Its date decides, and a read in order wins
+ * a tie.
+ * @param {Array} runs the evidence runs
+ * @returns {object|null} the run
+ */
+export function latestDeploy(runs) {
+  const deploys = (Array.isArray(runs) ? runs : []).filter(
+    (run) => run && run.workflow === "deploy"
+  );
+  if (deploys.length === 0) {
+    return null;
+  }
+  const when = (run) => Date.parse(run.completedAt) || 0;
+  return deploys.reduce((best, run) => {
+    return when(run) > when(best) ? run : best;
+  });
+}
+
+function fileLink(runId, part, label) {
+  const href = evidenceUrl(runId, part);
+  return href ? { key: `file-${part}`, label, href } : null;
+}
+
+/**
+ * What a step's panel says about the latest governed deploy, drawn only from what the read
+ * carries. A figure the read does not carry is left out, and the file that holds it is linked.
+ * @param {string} key the step key
+ * @param {object|null} run the latest governed deploy
+ * @returns {object} { text, links, hasLinks }
+ */
+export function latestValue(key, run) {
+  if (!run) {
+    return {
+      text: "No governed deploy could be read just now.",
+      links: [],
+      hasLinks: false
+    };
+  }
+  const links = [];
+  let value = "";
+  const sha = shortSha(typeof run.commitSha === "string" ? run.commitSha : "");
+  if (key === "plan") {
+    value = sha ? `Commit ${sha}.` : "The commit is not recorded.";
+    const href = commitUrl(run.commitSha);
+    if (href) {
+      links.push({ key: "commit", label: `Open commit ${sha}`, href });
+    }
+  } else if (key === "validate") {
+    const parts = [
+      testsText(run.validateTestsRun, run.validateTestsFailed),
+      coverageText(run.validateCoverage)
+    ].filter(Boolean);
+    value = parts.length
+      ? `${parts.join(", ")}.`
+      : "The figures are in the validation result.";
+    links.push(fileLink(run.runId, "validate", "Open the validation result"));
+  } else if (key === "gate") {
+    const checks = Array.isArray(run.checks)
+      ? run.checks.filter((check) => check && check.rule && check.outcome)
+      : [];
+    const passed = checks.filter(
+      (check) =>
+        check.outcome === "pass" || check.outcome === "satisfied_by_approval"
+    ).length;
+    value = run.permitId
+      ? `Permit ${run.permitId}.`
+      : "No permit id is recorded.";
+    if (checks.length) {
+      value += ` ${passed} of ${checks.length} checks passed or were approved.`;
+    }
+    links.push(fileLink(run.runId, "permit", "Open the permit"));
+    links.push(fileLink(run.runId, "gate", "Open the gate checks"));
+  } else if (key === "deploy") {
+    const status = typeof run.status === "string" ? run.status.trim() : "";
+    const approver =
+      typeof run.approver === "string" ? run.approver.trim() : "";
+    value = `Run ${run.runId || "not recorded"}, ${status || "status not recorded"}, approver ${approver || "not recorded"}.`;
+    const href = safeRunUrl(run.runUrl);
+    if (href) {
+      links.push({ key: "run", label: "Open the run", href });
+    }
+  } else if (key === "verify") {
+    value = "The read back result is in the verify result file.";
+    links.push(fileLink(run.runId, "verify", "Open the verify result"));
+  } else if (key === "report") {
+    value = "The files for this run are on the evidence release.";
+    links.push({
+      key: "release",
+      label: "Open the evidence release",
+      href: EVIDENCE_RELEASE_URL
+    });
+  }
+  const kept = links.filter(Boolean);
+  return { text: value, links: kept, hasLinks: kept.length > 0 };
+}
 
 /**
  * A whole count of zero or more as text, or null for anything else. Written as plain digits, as
@@ -194,6 +331,46 @@ export function liveNoteText(evidence, isStatic) {
 
 export default class GlassopsStory extends LightningElement {
   evidence;
+  openKey = "";
+  _offSectionJump;
+
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
+  }
+
+  renderedCallback() {
+    // A closed step panel is hidden until found. The attribute is set here because a template
+    // binding can only write the boolean form.
+    this.template
+      .querySelectorAll('[data-id="step-panel"]')
+      .forEach((panel) => {
+        if (panel.dataset.key === this.openKey) {
+          panel.removeAttribute("hidden");
+        } else {
+          panel.setAttribute("hidden", "until-found");
+        }
+      });
+  }
+
+  /** One panel is open at a time. A second press on the open step closes it. */
+  handleStep(event) {
+    const key = event.currentTarget.dataset.key;
+    this.openKey = this.openKey === key ? "" : key;
+  }
+
+  /** A search that finds text inside a closed panel opens that panel. */
+  handleBeforeMatch(event) {
+    this.openKey = event.currentTarget.dataset.key;
+  }
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data, error }) {
@@ -225,12 +402,21 @@ export default class GlassopsStory extends LightningElement {
   }
 
   get steps() {
-    return STEPS.map((step, index) => ({
-      ...step,
-      label:
-        step.key === GATE_KEY ? `${index + 1} · the decision` : `${index + 1}`,
-      className: step.key === GATE_KEY ? "step step-gate" : "step"
-    }));
+    const run = latestDeploy(this.evidence && this.evidence.runs);
+    return STEPS.map((step, index) => {
+      const open = step.key === this.openKey;
+      return {
+        ...step,
+        label:
+          step.key === GATE_KEY
+            ? `${index + 1} · the decision`
+            : `${index + 1}`,
+        className: step.key === GATE_KEY ? "step step-gate" : "step",
+        expanded: open ? "true" : "false",
+        panelClass: open ? "step-panel step-panel-open" : "step-panel",
+        latest: latestValue(step.key, run)
+      };
+    });
   }
 
   get stats() {
