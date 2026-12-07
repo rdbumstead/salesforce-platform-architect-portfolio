@@ -159,6 +159,13 @@ function query(element, selector) {
   return element.shadowRoot.querySelector(selector);
 }
 
+/** Opens Show your work the way the browser does, by setting open and firing toggle. */
+function openWork(element) {
+  const details = query(element, "details.work-details");
+  details.open = true;
+  details.dispatchEvent(new CustomEvent("toggle"));
+}
+
 function setInput(element, selector, value) {
   const input = query(element, selector);
   input.value = value;
@@ -411,14 +418,19 @@ describe("c-cover-letter-generator", () => {
     const element = createComponent();
     await fillAndGenerate(element);
 
-    const toggle = query(element, "button.work-toggle");
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(query(element, '[data-id="work-panel"]')).toBeNull();
+    const details = query(element, "details.work-details");
+    expect(details.open).toBe(false);
+    expect(query(element, "summary.work-toggle").textContent).toBe(
+      "Show your work"
+    );
+    // The panel is always in the page, so find in page and the prerender hold its text.
+    expect(query(element, '[data-id="work-panel"]')).not.toBeNull();
 
-    toggle.click();
+    details.open = true;
+    details.dispatchEvent(new CustomEvent("toggle"));
     await flushPromises();
 
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(details.open).toBe(true);
     expect(query(element, '[data-id="work-provider"]').textContent).toBe(
       "Gemini"
     );
@@ -448,7 +460,7 @@ describe("c-cover-letter-generator", () => {
     generateCoverLetter.mockResolvedValue(LOCAL_RESULT);
     const element = createComponent();
     await fillAndGenerate(element);
-    query(element, "button.work-toggle").click();
+    openWork(element);
     await flushPromises();
 
     expect(query(element, '[data-id="prompt"]')).toBeNull();
@@ -738,7 +750,7 @@ describe("c-cover-letter-generator", () => {
     generateCoverLetter.mockResolvedValue(UNREACHABLE_RESULT);
     const element = createComponent();
     await fillAndGenerate(element);
-    query(element, "button.work-toggle").click();
+    openWork(element);
     await flushPromises();
 
     const attempts = Array.from(
@@ -1317,6 +1329,25 @@ describe("c-cover-letter-generator example postings", () => {
       element.shadowRoot.querySelectorAll("button.sample-button")
     );
   }
+
+  it("puts the examples before the fields and keeps Generate at the start edge", async () => {
+    const element = await withSamples();
+    const samples = query(element, '[data-id="samples"]');
+    const company = query(element, "input.company-input");
+    expect(
+      samples.compareDocumentPosition(company) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const split = query(element, ".generator-split");
+    expect(
+      split.querySelector(".generator-form .generate-button")
+    ).not.toBeNull();
+    expect(split.querySelector(".generator-output")).not.toBeNull();
+    expect(query(element, '[data-id="sheet-empty"]')).not.toBeNull();
+    expect(
+      query(element, ".generate-button").parentElement.className
+    ).not.toContain("slds-text-align_right");
+  });
 
   it("shows no example buttons until the read gives examples", async () => {
     const element = createComponent();
