@@ -16,6 +16,7 @@ import ProjectAssetGallery, { resolveAssetUrl } from "c/projectAssetGallery";
 import { graphql } from "lightning/uiGraphQLApi";
 import { trackEvent } from "c/analyticsService";
 import { showMe } from "c/tourShowMe";
+import { jumpTo } from "c/sectionJump";
 
 // config/jest.config.js maps every lightning/* import to one universal mock, so the
 // factory keeps it as the default export and adds a test wire adapter for graphql.
@@ -33,6 +34,15 @@ jest.mock(
       gql: jest.fn()
     };
   },
+  { virtual: true }
+);
+
+jest.mock(
+  "c/motionPreference",
+  () => ({
+    isReduced: jest.fn(() => false),
+    scrollBehavior: jest.fn(() => "auto")
+  }),
   { virtual: true }
 );
 
@@ -485,11 +495,62 @@ describe("c-project-asset-gallery", () => {
       );
     });
 
+    it("lays the cards out two by two on a phone", () => {
+      expect(css).toMatch(
+        /@media \(max-width: 599\.98px\) \{[\s\S]*\.assets \{[^}]*repeat\(2, minmax\(0, 1fr\)\)/
+      );
+      expect(css).toMatch(/scroll-margin-top:\s*88px/);
+    });
+
     it("never dims a picture: no overlay, no blend, no filter and no opacity", () => {
       expect(css).not.toMatch(/\.image-link::after/);
       expect(css).not.toMatch(/mix-blend-mode/);
       expect(css).not.toMatch(/filter:/);
       expect(css).not.toMatch(/opacity:/);
+    });
+  });
+
+  describe("section jump", () => {
+    let original;
+    beforeEach(() => {
+      // An earlier test leaves an undefined scrollIntoView on HTMLElement, which would
+      // shadow the one set on Element here.
+      delete HTMLElement.prototype.scrollIntoView;
+      original = Element.prototype.scrollIntoView;
+      Element.prototype.scrollIntoView = jest.fn();
+    });
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original;
+    });
+
+    it("marks process-maps for Pillar A, scrolls to it and focuses it", async () => {
+      const element = await mountLoaded();
+      graphql.emit({ data: PAYLOAD, errors: undefined });
+      await flushPromises();
+      const section = q(element, '[data-section="process-maps"]');
+      expect(section).not.toBeNull();
+      jumpTo("process-maps");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.activeElement).toBe(section);
+    });
+
+    it("carries no process-maps mark for another pillar", async () => {
+      const element = await mountLoaded({
+        pillar: "B",
+        heading: "Process maps and dashboards"
+      });
+      graphql.emit({ data: PAYLOAD, errors: undefined });
+      await flushPromises();
+      expect(q(element, "[data-section]")).toBeNull();
+    });
+
+    it("stops listening once removed", async () => {
+      const element = await mountLoaded();
+      graphql.emit({ data: PAYLOAD, errors: undefined });
+      await flushPromises();
+      document.body.removeChild(element);
+      jumpTo("process-maps");
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     });
   });
 });

@@ -14,6 +14,7 @@
 .erd {
   font-family: var(--pf-font-sans);
   overflow-wrap: anywhere;
+  scroll-margin-top: 88px;
 }
 
 .erd-header {
@@ -89,6 +90,9 @@
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius-sm);
   min-height: 240px;
+  /* Holds the height of the drawn diagram (about 467 px at 1280) while it is drawn, so the
+     page below does not move when the picture arrives. */
+  aspect-ratio: 2.35 / 1;
 }
 
 .diagram-svg {

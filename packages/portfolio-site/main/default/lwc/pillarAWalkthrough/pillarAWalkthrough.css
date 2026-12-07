@@ -13,6 +13,7 @@
 }
 
 .walkthrough {
+  scroll-margin-top: 88px;
   color: var(--pf-body);
   font-family: var(--pf-font-sans);
   font-size: var(--pf-font-body, 16px);

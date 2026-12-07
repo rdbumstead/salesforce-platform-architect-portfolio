@@ -7,6 +7,13 @@
  **/
 import { createElement } from "@lwc/engine-dom";
 import PillarAWalkthrough, { WALKTHROUGH_STEPS } from "c/pillarAWalkthrough";
+import { jumpTo } from "c/sectionJump";
+
+jest.mock(
+  "c/motionPreference",
+  () => ({ scrollBehavior: jest.fn(() => "auto") }),
+  { virtual: true }
+);
 
 function build() {
   const element = createElement("c-pillar-a-walkthrough", {
@@ -55,5 +62,25 @@ describe("c-pillar-a-walkthrough", () => {
     const label = element.shadowRoot.querySelector("p.story-label");
     expect(label.textContent.trim()).toBe("Process");
     expect(label.nextElementSibling.tagName).toBe("H2");
+  });
+
+  it("marks walkthrough and answers a section jump by scrolling to and focusing it", () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = build();
+      const section = element.shadowRoot.querySelector(
+        '[data-section="walkthrough"]'
+      );
+      expect(section).not.toBeNull();
+      jumpTo("walkthrough");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.activeElement).toBe(section);
+      document.body.removeChild(element);
+      jumpTo("walkthrough");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 });

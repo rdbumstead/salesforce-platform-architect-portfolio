@@ -20,6 +20,7 @@ import { LightningElement, api } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 const PILLAR_PATTERN = /^[A-E]$/;
 const HTTP_PATTERN = /^https?:\/\//i;
@@ -107,18 +108,26 @@ export default class ProjectAssetGallery extends LightningElement {
   _cancelDeferred;
   _loadStarted = false;
   _revealPending = false;
+  _offSectionJump;
 
   // The tour's stop A names the first image link. The same gallery sits on the Solution
   // Architecture page too, and it answers stop A only. If the data has not been requested
   // yet, the stop starts the load and reveals the link once the cards are on the page.
   connectedCallback() {
     this.stopShowMe = onShowMe("A", () => this.handleShowMe());
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
     if (this.validPillar) {
       this._cancelDeferred = whenIdleAfterLoad(() => this.loadData());
     }
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     if (this._cancelDeferred) {
       this._cancelDeferred();
       this._cancelDeferred = undefined;
@@ -134,6 +143,15 @@ export default class ProjectAssetGallery extends LightningElement {
       this._revealPending = false;
       revealAnchor(this.template);
     }
+  }
+
+  /**
+   * The Business Architecture page jumps to its process maps by name. The same gallery sits on
+   * the Nonprofit solutions page for Pillar B, which has no such section, so only Pillar A
+   * carries the mark.
+   */
+  get sectionSlug() {
+    return this.pillar === "A" ? "process-maps" : undefined;
   }
 
   get validPillar() {

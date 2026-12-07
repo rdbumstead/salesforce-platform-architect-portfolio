@@ -13,6 +13,16 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
 import PillarBStory from "c/pillarBStory";
+import { jumpTo } from "c/sectionJump";
+
+jest.mock(
+  "c/motionPreference",
+  () => ({
+    scrollBehavior: jest.fn(() => "auto"),
+    isReduced: jest.fn(() => false)
+  }),
+  { virtual: true }
+);
 
 const HEADINGS = [
   "1. The client",
@@ -51,7 +61,7 @@ describe("c-pillar-b-story", () => {
   it("gives both tables a caption and header cells with scope", () => {
     const element = createComponent();
     const tables = qa(element, "table");
-    expect(tables).toHaveLength(2);
+    expect(tables).toHaveLength(3);
     tables.forEach((table) => {
       expect(text(table.querySelector("caption")).length).toBeGreaterThan(0);
       expect(table.querySelectorAll('th[scope="col"]').length).toBeGreaterThan(
@@ -64,7 +74,7 @@ describe("c-pillar-b-story", () => {
     expect(text(tables[0].querySelector("caption"))).toBe(
       "Lifecycle concepts mapped to each option's objects"
     );
-    expect(tables[1].querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(tables[2].querySelectorAll("tbody tr")).toHaveLength(3);
   });
 
   it("marks Education Cloud names as not verified in an org", () => {
@@ -76,7 +86,7 @@ describe("c-pillar-b-story", () => {
 
   it("names a public source on every ROI row", () => {
     const element = createComponent();
-    const rows = qa(element, "table")[1].querySelectorAll("tbody tr");
+    const rows = q(element, ".cost-table").querySelectorAll("tbody tr");
     rows.forEach((row) => {
       const links = row.querySelectorAll("a[href^='https://']");
       expect(links.length).toBeGreaterThan(0);
@@ -86,7 +96,7 @@ describe("c-pillar-b-story", () => {
 
   it("cites the public Power of Us and Nonprofit pricing pages and has no placeholder left", () => {
     const element = createComponent();
-    const rows = qa(element, "table")[1].querySelectorAll("tbody tr");
+    const rows = q(element, ".cost-table").querySelectorAll("tbody tr");
     const hrefs = (row) =>
       Array.from(row.querySelectorAll("a")).map((a) => a.getAttribute("href"));
     const powerOfUs =
@@ -186,8 +196,8 @@ describe("c-pillar-b-story", () => {
     const element = createComponent();
     const matrix = q(element, "c-decision-matrix");
     expect(matrix).not.toBeNull();
-    const three = q(element, '[data-section="matrix"]');
-    const four = q(element, '[data-section="roi"]');
+    const three = q(element, '[data-id="matrix-intro"]');
+    const four = q(element, '[data-section="cost"]');
     expect(
       three.compareDocumentPosition(matrix) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -277,17 +287,80 @@ describe("c-pillar-b-story", () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 
-  it("makes every table scroll region keyboard reachable with a name", () => {
+  it("gives the tables a plain wrapper, with no focus stop and no scrolls sideways name", () => {
     const element = createComponent();
-    const regions = qa(element, ".table-scroll");
-    expect(regions).toHaveLength(2);
-    regions.forEach((region) => {
-      expect(region.getAttribute("tabindex")).toBe("0");
-      expect(region.getAttribute("role")).toBe("region");
-      expect(region.getAttribute("aria-label")).toMatch(
-        /table, scrolls sideways$/
-      );
+    expect(qa(element, ".table-scroll")).toHaveLength(0);
+    expect(qa(element, ".table-wrap")).toHaveLength(3);
+    qa(element, ".table-wrap").forEach((wrap) => {
+      expect(wrap.hasAttribute("tabindex")).toBe(false);
+      expect(wrap.hasAttribute("role")).toBe(false);
+      expect(wrap.hasAttribute("aria-label")).toBe(false);
     });
+  });
+
+  it("opens four lifecycle rows that carry a note and folds the other six", () => {
+    const element = createComponent();
+    const [open, folded] = qa(element, ".lifecycle-table");
+    expect(open.querySelectorAll("tbody tr")).toHaveLength(4);
+    open.querySelectorAll('td[data-label="What to watch"]').forEach((cell) => {
+      expect(text(cell).length).toBeGreaterThan(0);
+    });
+    expect(folded.querySelectorAll("tbody tr")).toHaveLength(6);
+    expect(folded.closest("details.lifecycle-more")).not.toBeNull();
+    expect(q(element, "details.lifecycle-more").hasAttribute("open")).toBe(
+      false
+    );
+    expect(open.closest("details")).toBeNull();
+  });
+
+  it("keeps all eleven cost sources", () => {
+    const element = createComponent();
+    expect(qa(element, ".cost-table td[data-label='Source'] a")).toHaveLength(
+      11
+    );
+  });
+
+  it("puts the design figure beside its decisions from 900 px and caps story text at about 75 characters", () => {
+    const element = createComponent();
+    const layout = q(element, ".design-layout");
+    expect(layout.querySelector("figure.architecture")).not.toBeNull();
+    expect(layout.querySelector("ul.decisions")).not.toBeNull();
+    const css = readFileSync(join(__dirname, "..", "pillarBStory.css"), "utf8");
+    expect(css).toMatch(
+      /@media \(min-width: 900px\)[\s\S]*grid-template-columns/
+    );
+    expect(css).toMatch(/max-width:\s*75ch/);
+  });
+
+  it("marks the six sections the contents list jumps to", () => {
+    const element = createComponent();
+    ["client", "discovery", "cost", "design", "outcome", "revisit"].forEach(
+      (slug) => {
+        expect(q(element, `[data-section="${slug}"]`)).not.toBeNull();
+      }
+    );
+    expect(q(element, '[data-section="matrix"]')).toBeNull();
+    expect(q(element, '[data-section="roi"]')).toBeNull();
+    const css = readFileSync(join(__dirname, "..", "pillarBStory.css"), "utf8");
+    expect(css).toMatch(/scroll-margin-top:\s*88px/);
+  });
+
+  it("scrolls to and focuses a section on a section jump, and stops after removal", () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = createComponent();
+      jumpTo("cost");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.activeElement).toBe(
+        q(element, '[data-section="cost"]')
+      );
+      document.body.removeChild(element);
+      jumpTo("design");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("labels each section with the part of the story it tells", () => {
@@ -296,8 +369,7 @@ describe("c-pillar-b-story", () => {
       text(q(element, `[data-section="${section}"] .story-label`));
     expect(labelOf("client")).toBe("Context");
     expect(labelOf("discovery")).toBe("Context");
-    expect(labelOf("matrix")).toBe("Decision");
-    expect(labelOf("roi")).toBe("Decision");
+    expect(labelOf("cost")).toBe("Decision");
     expect(labelOf("design")).toBe("Decision");
     expect(labelOf("outcome")).toBe("Outcome");
     expect(q(element, '[data-section="revisit"] .story-label')).toBeNull();

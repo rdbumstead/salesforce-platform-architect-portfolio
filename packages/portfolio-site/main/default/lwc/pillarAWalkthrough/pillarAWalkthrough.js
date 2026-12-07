@@ -11,6 +11,7 @@
  * @Created           : 10/26/2026
  **/
 import { LightningElement } from "lwc";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const WALKTHROUGH_STEPS = [
   "An employer fills in the Employer Form on the education provider's website, or emails a staff member and the email is logged on the account automatically.",
@@ -24,6 +25,21 @@ export const WALKTHROUGH_STEPS = [
 ];
 
 export default class PillarAWalkthrough extends LightningElement {
+  _offSectionJump;
+
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
+  }
+
   get steps() {
     return WALKTHROUGH_STEPS.map((text, index) => ({
       key: `step-${index + 1}`,
