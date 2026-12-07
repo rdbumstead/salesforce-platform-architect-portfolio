@@ -97,7 +97,7 @@ export const DEPRECATED_VERSION = "v1";
 
 /** One plain line shown while v1 is picked. */
 export const V1_NOTICE =
-  "v1 is deprecated. Its sunset date is November 29, 2026, and from that date a v1 call answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
+  "v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
 export const PLACEHOLDER_INSTANCE_URL = "<instance_url>";
 export const PLACEHOLDER_TOKEN = "<access_token>";
 

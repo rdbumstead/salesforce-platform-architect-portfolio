@@ -117,7 +117,7 @@ export const DEPRECATED_VERSION = "v1";
 
 /** The one line shown under the picker while v1 is open. */
 export const V1_NOTICE =
-  "v1 is deprecated. Its sunset date is November 29, 2026, and from that date a v1 call answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
+  "v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
 
 const SYSTEM_FONTS =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
