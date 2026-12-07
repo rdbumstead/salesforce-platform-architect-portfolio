@@ -1482,7 +1482,10 @@ export default class SkillNetwork extends LightningElement {
     return {
       id: skill.id,
       name: skill.name,
-      proficiency: `${skill.proficiency}/5`,
+      dots: [1, 2, 3, 4, 5].map((n) => ({
+        key: `dot-${n}`,
+        className: n <= skill.proficiency ? "dot dot-on" : "dot"
+      })),
       years,
       hasYears: Boolean(years),
       evidence: evidenceParts(skill),
