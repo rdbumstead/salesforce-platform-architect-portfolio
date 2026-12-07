@@ -132,7 +132,7 @@ describe("c-site-build-section", () => {
       "A technical reviewer can check the work instead of taking my word for it."
     );
     expect(intro).not.toContain("Each part below is live");
-    expect(root.querySelectorAll(".card")).toHaveLength(5);
+    expect(root.querySelectorAll(".card")).toHaveLength(6);
     const names = Array.from(root.querySelectorAll(".card-name")).map((node) =>
       text(node)
     );
@@ -141,7 +141,8 @@ describe("c-site-build-section", () => {
       "Solution Architecture",
       "API Lab",
       "AI Lab",
-      "Delivery"
+      "Delivery",
+      "GlassOps"
     ]);
     const links = Array.from(root.querySelectorAll('[data-id="pillar-link"]'));
     expect(links.map((a) => a.getAttribute("href"))).toEqual([
@@ -149,7 +150,8 @@ describe("c-site-build-section", () => {
       "/portfolio/nonprofit-solutions",
       "/portfolio/api-lab",
       "/portfolio/ai-lab",
-      "/portfolio/delivery"
+      "/portfolio/delivery",
+      "/portfolio/glassops"
     ]);
     expect(links[2].getAttribute("aria-label")).toBe("Open API Lab");
     expect(text(links[2])).toBe("Open →");
@@ -198,7 +200,7 @@ describe("c-site-build-section", () => {
     setComingLetters(["D", "E"]);
     const element = render();
     expect(card(element, "ai-lab")).toBeNull();
-    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(3);
+    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(4);
     expect(text(byId(element, "coming-note"))).toBe(
       "Pillars D and E, AI Lab and Delivery, are coming."
     );
@@ -250,10 +252,10 @@ describe("c-site-build-section", () => {
     const element = render();
     getPillarCards.error();
     await flush();
-    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(5);
+    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(6);
     getPillarCards.emit([]);
     await flush();
-    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(5);
+    expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(6);
     expect(element.shadowRoot.querySelectorAll(".metric-number")).toHaveLength(
       0
     );
@@ -281,8 +283,15 @@ describe("c-site-build-section", () => {
       const letters = element.shadowRoot.querySelectorAll(
         ".card-title > .letter"
       );
-      expect(letters).toHaveLength(5);
-      expect(Array.from(letters).map(text)).toEqual(["A", "B", "C", "D", "E"]);
+      expect(letters).toHaveLength(6);
+      expect(Array.from(letters).map(text)).toEqual([
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "G"
+      ]);
       expect(
         element.shadowRoot.querySelectorAll(".card-body > .letter")
       ).toHaveLength(0);

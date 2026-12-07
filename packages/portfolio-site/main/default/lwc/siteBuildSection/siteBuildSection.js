@@ -91,6 +91,20 @@ function toStat(row) {
   };
 }
 
+/**
+ * The GlassOps card, drawn after the pillar cards. GlassOps is a case study page and not a
+ * pillar, so it is not in c/pillarData, the tour, the header menu or the Home list, and it has
+ * no stat. Its title and summary are the wording the GlassOps page uses for itself.
+ */
+export const GLASSOPS_CARD = Object.freeze({
+  key: "glassops",
+  letter: "G",
+  name: "GlassOps",
+  summary:
+    "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
+  url: "glassops"
+});
+
 export default class SiteBuildSection extends LightningElement {
   cardRows = [];
 
@@ -107,7 +121,7 @@ export default class SiteBuildSection extends LightningElement {
         rowsByLetter.set(row.pillar, row);
       }
     });
-    return LIVE_PILLARS.map((pillar) => ({
+    const cards = LIVE_PILLARS.map((pillar) => ({
       ...toStat(rowsByLetter.get(pillar.letter)),
       key: pillar.key,
       letter: pillar.letter,
@@ -116,6 +130,16 @@ export default class SiteBuildSection extends LightningElement {
       href: pillar.href,
       linkAriaLabel: `Open ${pillar.pageLabel}`
     }));
+    cards.push({
+      ...toStat(null),
+      key: GLASSOPS_CARD.key,
+      letter: GLASSOPS_CARD.letter,
+      name: GLASSOPS_CARD.name,
+      summary: GLASSOPS_CARD.summary,
+      href: toHref(GLASSOPS_CARD.url),
+      linkAriaLabel: `Open ${GLASSOPS_CARD.name}`
+    });
+    return cards;
   }
 
   /** The architecture spec's section on how the site guest reaches Apex and data. */

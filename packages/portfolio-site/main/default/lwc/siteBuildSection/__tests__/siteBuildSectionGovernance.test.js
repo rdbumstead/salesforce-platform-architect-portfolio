@@ -73,12 +73,21 @@ describe("c-site-build-section with the real pillars", () => {
     jest.clearAllMocks();
   });
 
-  it("draws six cards, Governance last", () => {
+  it("draws six pillar cards, then the GlassOps card with no stat and a link to /glassops", () => {
     const element = render();
     const letters = Array.from(
       element.shadowRoot.querySelectorAll(".card-title > .letter")
     ).map(text);
-    expect(letters).toEqual(["A", "B", "C", "D", "E", "F"]);
+    expect(letters).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
+    const glassops = card(element, "G");
+    expect(text(glassops.querySelector(".card-name"))).toBe("GlassOps");
+    expect(glassops.querySelector('[data-id="pillar-stat"]')).toBeNull();
+    expect(
+      glassops.querySelector('[data-id="pillar-link"]').getAttribute("href")
+    ).toBe("/portfolio/glassops");
+    expect(text(glassops.querySelector(".card-text"))).toContain(
+      "an open source release pipeline for Salesforce"
+    );
     expect(text(card(element, "F").querySelector(".card-name"))).toBe(
       "Governance"
     );
@@ -122,6 +131,9 @@ describe("c-site-build-section with the real pillars", () => {
     );
 
     it("sets three equal columns from 980px, so six cards make two rows of three", () => {
+      expect(css).toMatch(
+        /\.card:last-child:nth-child\(3n \+ 1\) \{\s*grid-column: 1 \/ -1;/
+      );
       expect(css).toMatch(
         /@media \(min-width: 980px\) \{\s*\.cards \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/
       );
