@@ -125,15 +125,17 @@
    * light and dark, so the dark blocks below do not repeat them.
    */
   /* The page title, one h1 per page (c/pageIntro, the docs and message pages, the hero). */
-  --pf-font-page: 40px;
-  --pf-font-page-sm: 32px;
-  --pf-weight-page: 600;
-  --pf-line-page: 1.15;
+  --pf-font-page: 48px;
+  --pf-font-page-sm: 34px;
+  --pf-weight-page: 800;
+  --pf-line-page: 1.08;
+  --pf-tracking-page: -0.025em;
   /* A section heading, the h2 that opens a page section (c/sectionHeading). */
   --pf-font-section: 32px;
-  --pf-font-section-sm: 26px;
+  --pf-font-section-sm: 24px;
   --pf-weight-section: 700;
-  --pf-line-section: 1.2;
+  --pf-line-section: 1.15;
+  --pf-tracking-section: -0.02em;
   /* A heading inside a panel, an h2 or h3 (c/sectionHeading with section-heading-panel). */
   --pf-font-panel: 20px;
   --pf-weight-panel: 700;

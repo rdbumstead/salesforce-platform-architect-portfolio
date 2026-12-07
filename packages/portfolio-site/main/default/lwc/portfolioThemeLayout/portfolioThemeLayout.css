@@ -60,14 +60,16 @@
 
   /* Type scale and control height. Same names and values as styles.css, which says what each
      one is for. They do not change with the theme, so the dark blocks leave them out. */
-  --pf-font-page: 40px;
-  --pf-font-page-sm: 32px;
-  --pf-weight-page: 600;
-  --pf-line-page: 1.15;
+  --pf-font-page: 48px;
+  --pf-font-page-sm: 34px;
+  --pf-weight-page: 800;
+  --pf-line-page: 1.08;
+  --pf-tracking-page: -0.025em;
   --pf-font-section: 32px;
-  --pf-font-section-sm: 26px;
+  --pf-font-section-sm: 24px;
   --pf-weight-section: 700;
-  --pf-line-section: 1.2;
+  --pf-line-section: 1.15;
+  --pf-tracking-section: -0.02em;
   --pf-font-panel: 20px;
   --pf-weight-panel: 700;
   --pf-line-panel: 1.3;
@@ -261,9 +263,26 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  /* Opaque, so page text never shows through behind the brand and links. */
-  background: var(--pf-bg);
+  /* Glass since the 2026-12-06 redesign (SPAP-128): the bar is mostly opaque and blurs what
+     scrolls under it, so page text never reads through behind the brand and links. Where the
+     browser has no backdrop blur, and while the phone menu is open over the page, it stays
+     fully opaque. */
+  background: color-mix(in srgb, var(--pf-bg) 82%, transparent);
+  -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  backdrop-filter: saturate(1.4) blur(12px);
   border-bottom: 1px solid var(--pf-border);
+}
+
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .site-header {
+    background: var(--pf-bg);
+  }
+}
+
+.site-header:has(.site-nav_open) {
+  background: var(--pf-bg);
 }
 
 /* The soft shadow under the header, shown once page content scrolls under it. */
