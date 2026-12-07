@@ -348,6 +348,8 @@ export default class Footer extends LightningElement {
   phone = false;
   /** The one group whose readings show in the panel, or null. */
   openGroup = null;
+  /** True while Details shows every group's readings at once. */
+  allOpen = false;
 
   @wire(getLinks)
   wiredLinks({ data }) {
@@ -357,7 +359,8 @@ export default class Footer extends LightningElement {
 
   connectedCallback() {
     // Decided once, by width, so it follows the stylesheet's phone rule and a resize never
-    // reopens or closes a group the visitor has toggled.
+    // reopens or closes a group the visitor has toggled. Every row shows its status, and
+    // Details opens all the readings (SPAP-128).
     this.phone =
       typeof window.matchMedia === "function" &&
       window.matchMedia(PHONE_QUERY).matches;
@@ -478,29 +481,46 @@ export default class Footer extends LightningElement {
       : `GraphQL: live, ${this.graphqlMs} ms`;
   }
 
-  /** One group is open at a time. CI starts open on a desktop and nothing starts open on a phone. */
+  /**
+   * A row opens one group at a time. CI starts open on a desktop and nothing starts open on a
+   * phone. Details opens every group that has a row, each under its own title.
+   */
   get ciOpen() {
-    return this.openGroup === "ci";
+    return this.allOpen || this.openGroup === "ci";
   }
 
   get platformOpen() {
-    return this.openGroup === "platform";
+    return (this.allOpen && this.showPlatform) || this.openGroup === "platform";
   }
 
   get integrationsOpen() {
-    return this.openGroup === "integrations";
+    return (
+      (this.allOpen && this.showIntegrations) ||
+      this.openGroup === "integrations"
+    );
   }
 
   get quotasOpen() {
-    return this.openGroup === "quotas";
+    return this.allOpen || this.openGroup === "quotas";
   }
 
   get storageGroupOpen() {
-    return this.openGroup === "storage";
+    return (
+      (this.allOpen && Boolean(this.storageLine)) ||
+      this.openGroup === "storage"
+    );
   }
 
   get limitsOpen() {
-    return this.openGroup === "limits";
+    return this.allOpen || this.openGroup === "limits";
+  }
+
+  get detailsExpanded() {
+    return String(this.allOpen);
+  }
+
+  get detailsLabel() {
+    return this.allOpen ? "Hide details" : "Details";
   }
 
   get ciExpanded() {
@@ -818,7 +838,17 @@ export default class Footer extends LightningElement {
       return;
     }
     this.storageOpen = false;
-    this.openGroup = this.openGroup === key ? null : key;
+    // From the all open view, a row press shows just that group.
+    const wasAll = this.allOpen;
+    this.allOpen = false;
+    this.openGroup = !wasAll && this.openGroup === key ? null : key;
+  }
+
+  /** Details shows every group's readings at once, or closes them all again. */
+  handleDetailsToggle() {
+    this.storageOpen = false;
+    this.openGroup = null;
+    this.allOpen = !this.allOpen;
   }
 
   /**
@@ -836,6 +866,11 @@ export default class Footer extends LightningElement {
     ) {
       this.storageOpen = false;
       this.template.querySelector('[data-id="storage-toggle"]')?.focus();
+      return;
+    }
+    if (this.allOpen) {
+      this.allOpen = false;
+      this.template.querySelector('[data-id="details-toggle"]')?.focus();
       return;
     }
     const key = this.openGroup;

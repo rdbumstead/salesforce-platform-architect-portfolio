@@ -19,10 +19,11 @@
 .section-heading {
   margin: 0;
   font-size: var(--pf-font-section, 32px);
-  line-height: var(--pf-line-section, 1.2);
+  line-height: var(--pf-line-section, 1.15);
   font-weight: var(--pf-weight-section, 700);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--pf-tracking-section, -0.02em);
   color: var(--pf-text);
+  text-wrap: balance;
   scroll-margin-top: 88px;
 }
 

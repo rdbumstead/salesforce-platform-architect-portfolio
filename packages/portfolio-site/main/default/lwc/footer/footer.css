@@ -1,31 +1,96 @@
 /* Glass Box footer. Only --pf- site token names, no literal colors. */
-/* The footer sits straight in the layout's footer region, so the rule spans the page. The content
-   takes the page column and the same 16 px side gutter as the header brand. */
+/*
+ * Three columns since the 2026-12-06 redesign (SPAP-128): who I am, system health and the
+ * links. Under 900 px they stack in that order, which is also the tab order, so Back to top is
+ * still the last stop. The footer sits straight in the layout's footer region, so the rule
+ * spans the page, and the content takes the page column and the header brand's 16 px gutter.
+ */
 .footer {
   margin-top: var(--pf-space-6);
   border-top: 1px solid var(--pf-border);
   background: var(--pf-bg);
   color: var(--pf-muted);
   font-family: var(--pf-font-sans);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .footer__inner {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pf-space-4) var(--pf-space-6);
-  justify-content: space-between;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.6fr);
+  gap: var(--pf-space-5) 40px;
+  align-items: start;
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: var(--pf-space-5) var(--pf-space-4) var(--pf-space-6);
+  padding: 36px var(--pf-space-4) 44px;
 }
 
-/* The capture label of recorded readings sits over the tooling row. With live readings the
-   head is not drawn at all, so it leaves no gap. */
+.footer__name {
+  margin: 0;
+  color: var(--pf-text);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.footer__tagline {
+  max-width: 36ch;
+  margin: 6px 0 var(--pf-space-3);
+  color: var(--pf-muted);
+  line-height: 1.55;
+}
+
+.copyright {
+  display: block;
+  font-size: 13px;
+}
+
+/* System health: a title with Details beside it, the capture label, the rows, the panel and
+   the source links. */
+.health {
+  min-width: 0;
+}
+
+.health__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--pf-space-3);
+}
+
+.health__title {
+  margin: 0;
+  color: var(--pf-text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* Details reads as a link, with the 44 px target of every control in the footer. */
+.details-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--pf-control-height, 44px);
+  padding: 0 var(--pf-space-1);
+  border: 0;
+  background: transparent;
+  color: var(--pf-accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.details-toggle:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.details-toggle:focus-visible {
+  outline: 2px solid var(--pf-focus, var(--pf-accent));
+  outline-offset: 2px;
+  border-radius: var(--pf-radius-sm);
+}
+
 .metrics-head {
   display: flex;
-  flex: 1 1 100%;
   flex-wrap: wrap;
   gap: 0 var(--pf-space-3);
   align-items: baseline;
@@ -33,69 +98,47 @@
 
 .metrics-caption {
   flex: 0 1 auto;
-  margin: 0;
-  color: var(--pf-body);
+  margin: 0 0 var(--pf-space-1);
+  color: var(--pf-muted);
   font-size: 13px;
 }
 
-/*
- * The readings are one block: a row of chips, then one panel under it that shows the open
- * group. The block spacing is one step (--pf-space-4, from the footer's own gap) and inside a
- * block it is a smaller one (--pf-space-2 between chips, --pf-space-3 from chips to panel). The
- * block does not clip its overflow, so a chip's focus ring is never cut.
- */
+/* The readings block does not clip its overflow, so a row's focus ring is never cut. */
 .metrics {
   display: block;
-  flex: 1 1 100%;
   min-width: 0;
   font-family: var(--pf-font-mono);
   font-size: 12px;
 }
 
-/*
- * The tooling is one compact row of small text links in the footer's own link style: View source,
- * Analytics events (only once there is an event), View analytics source and the reading toggles.
- * The two quiet buttons draw themselves, so the row sets the hooks they read: no edge, the muted
- * link colour and a 24 px target. Where the row has room (900 px and up) the target is 44 px.
- */
+/* The rows: one per group, label on the left and its status on the right, two columns from
+   700 px. */
 .chips {
-  --view-source-size: 13px;
-  --view-source-padding: var(--pf-space-2);
-  --tool-height: 24px;
-  --tool-border: transparent;
-  --tool-border-hover: transparent;
-  --tool-color: var(--pf-muted);
-  --tool-color-hover: var(--pf-accent);
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--pf-space-2);
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 22px;
   font-family: var(--pf-font-sans);
-  margin-inline-start: calc(-1 * var(--pf-space-2));
 }
 
-.chips c-view-source,
-.chips c-analytics-events {
-  margin-inline-start: 0;
-}
-
-/* A reading toggle is a button drawn as a link: label, a short status and a chevron. */
+/* A row is a button: its label, its status and a chevron. */
 .chip {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--pf-space-1);
+  gap: var(--pf-space-2);
   box-sizing: border-box;
-  min-height: 24px;
-  padding: 0 var(--pf-space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 0 var(--pf-space-1);
   border: 0;
-  border-radius: var(--pf-radius-sm);
+  border-bottom: 1px solid var(--pf-border);
+  border-radius: 0;
   background: transparent;
-  color: var(--pf-muted);
+  color: var(--pf-body);
   font: inherit;
   font-family: var(--pf-font-sans);
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.4;
+  text-align: start;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
@@ -108,77 +151,59 @@
   color: var(--pf-accent);
 }
 
+.chip:hover .group-label,
+.chip--open .group-label {
+  color: var(--pf-accent);
+}
+
 .chip:focus-visible {
   outline: 2px solid var(--pf-focus, var(--pf-accent));
   outline-offset: 2px;
 }
 
 @media (min-width: 900px) {
-  .chips {
-    --tool-height: var(--pf-control-height, 44px);
-  }
-
   .chip {
     min-height: var(--pf-control-height, 44px);
   }
 }
 
-/* On a phone the toggles show their label and the status text drops, so the whole row takes
-   two lines. From 900 px every toggle keeps its status, Request limits with its count. */
-@media (max-width: 899.98px) {
-  /* The layout already leaves 60 px under the last section on a narrow screen, so the
-     footer adds no margin of its own. With it the band above the footer was 92 px. */
-  .footer {
-    margin-top: 0;
-  }
-
-  /* The chevron is turned 45 degrees, so its ink reaches past its box. A 5 px gap keeps it
-     clear of its label, and a 6 px gap between toggles shows which label it belongs to. The
-     row still takes two lines from 360 px. */
-  .chips {
-    --view-source-padding: 2px;
-
-    gap: 0 6px;
-    margin-inline-start: -2px;
-  }
-
-  .chip {
-    gap: 5px;
-    padding: 0 2px;
-  }
-
-  .chip .group-status {
-    display: none;
-  }
+.group-label {
+  color: var(--pf-text);
+  font-family: var(--pf-font-sans);
+  font-size: 13.5px;
 }
 
-/* On a phone the chips and the two source buttons take a 40 px tap height. The row wraps to
-   more lines, and its gaps stay as they are. */
-@media (max-width: 767.98px) {
-  .chips {
-    --tool-height: 40px;
-  }
-
-  .chip {
-    min-height: 40px;
-  }
+.group-status {
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pf-muted);
+  font-family: var(--pf-font-sans);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
 .chip-chevron {
   flex: 0 0 auto;
   width: 6px;
   height: 6px;
-  margin-top: -3px;
+  margin: -3px 2px 0 0;
   border-right: 2px solid currentColor;
   border-bottom: 2px solid currentColor;
   color: var(--pf-muted);
-  transform: rotate(45deg);
+  transform: rotate(-45deg);
   transition: transform 120ms ease;
 }
 
 .chip--open .chip-chevron {
-  margin-top: 3px;
-  transform: rotate(-135deg);
+  margin-top: -5px;
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-chevron {
+    transition: none;
+  }
 }
 
 .panel {
@@ -194,25 +219,53 @@
   min-width: 0;
 }
 
+.metric-group + .metric-group {
+  margin-top: var(--pf-space-3);
+}
+
+/* The group's own name over its readings, shown only while Details has every group open. */
+.group-title {
+  margin: 0 0 var(--pf-space-1);
+  color: var(--pf-text);
+  font-family: var(--pf-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* The GraphQL probe renders nothing, so it takes no gap in the row. */
 .graphql-probe {
   display: none;
 }
 
-.group-label {
-  font-family: var(--pf-font-sans);
-  font-size: 13px;
-  letter-spacing: 0.02em;
+/*
+ * The source links under the readings, in the footer's own quiet link style: View source,
+ * Analytics events (only once there is an event) and Analytics source. The two quiet buttons
+ * draw themselves, so the row sets the hooks they read.
+ */
+.tools {
+  --view-source-size: 13px;
+  --view-source-padding: var(--pf-space-2);
+  --tool-height: 40px;
+  --tool-border: transparent;
+  --tool-border-hover: transparent;
+  --tool-color: var(--pf-muted);
+  --tool-color-hover: var(--pf-accent);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pf-space-2);
+  align-items: center;
+  margin: var(--pf-space-2) 0 0 calc(-1 * var(--pf-space-2));
 }
 
-.group-status {
-  font-family: var(--pf-font-sans);
-  font-size: 13px;
+.tools c-view-source,
+.tools c-analytics-events {
+  margin-inline-start: 0;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .chip-chevron {
-    transition: none;
+@media (min-width: 900px) {
+  .tools {
+    --tool-height: var(--pf-control-height, 44px);
   }
 }
 
@@ -316,11 +369,12 @@
   height: 20px;
 }
 
+/* The links: a column at the wide layout, a wrapping row once the columns stack. */
 .links {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--pf-space-2) var(--pf-space-4);
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
 }
 
 /* Every link and control is at least 24 by 24 px. */
@@ -330,7 +384,7 @@
   justify-content: center;
   min-width: 24px;
   min-height: 24px;
-  color: var(--pf-muted);
+  color: var(--pf-body);
 }
 
 a.target:hover,
@@ -346,6 +400,7 @@ a.target:hover,
   padding: 0;
   border: 0;
   background: transparent;
+  color: var(--pf-muted);
   font: inherit;
   cursor: pointer;
 }
@@ -359,4 +414,32 @@ a.target:hover,
 /* No item ever breaks inside itself. A list only moves whole items onto a next line. */
 .metric {
   white-space: nowrap;
+}
+
+/* Under 900 px the three columns stack in their reading order. The layout already leaves
+   60 px under the last section on a narrow screen, so the footer adds no margin of its own. */
+@media (max-width: 899.98px) {
+  .footer {
+    margin-top: 0;
+  }
+
+  .footer__inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--pf-space-5);
+    padding-top: var(--pf-space-6);
+  }
+
+  .links {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pf-space-2) var(--pf-space-4);
+  }
+}
+
+/* On a phone each group takes a full row, so its status keeps its room. */
+@media (max-width: 699.98px) {
+  .chips {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

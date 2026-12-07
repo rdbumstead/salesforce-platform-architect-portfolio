@@ -532,7 +532,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(navLabels(element)).not.toContain("Testimonials");
     });
 
-    it("draws the sticky header on the opaque page background, with no blur behind it", () => {
+    it("draws the sticky header as blurred glass, opaque with no blur support or an open phone menu", () => {
       const css = require("fs")
         .readFileSync(
           require("path").join(__dirname, "..", "portfolioThemeLayout.css"),
@@ -541,8 +541,22 @@ describe("c-portfolio-theme-layout", () => {
         .replace(/\r\n/g, "\n");
       const start = css.indexOf(".site-header {");
       const rule = css.slice(start, css.indexOf("}", start));
-      expect(rule).toContain("background: var(--pf-bg);");
-      expect(rule).not.toMatch(/backdrop-filter|--pf-glass/);
+      // Mostly opaque, so text under the bar is blurred and never reads through.
+      expect(rule).toMatch(
+        /background: color-mix\(in srgb, var\(--pf-bg\) 8\d%, transparent\);/
+      );
+      expect(rule).toMatch(
+        /[^-]backdrop-filter: saturate\(1\.4\) blur\(12px\);/
+      );
+      expect(rule).toMatch(
+        /-webkit-backdrop-filter: saturate\(1\.4\) blur\(12px\);/
+      );
+      expect(css).toMatch(
+        /@supports not \(\s*\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\s*\) \{\s*\.site-header \{\s*background: var\(--pf-bg\);/
+      );
+      expect(css).toMatch(
+        /\.site-header:has\(\.site-nav_open\) \{\s*background: var\(--pf-bg\);/
+      );
     });
 
     it("stops listening for history changes when removed", () => {

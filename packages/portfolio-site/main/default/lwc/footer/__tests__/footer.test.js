@@ -1084,14 +1084,79 @@ describe("c-footer", () => {
     });
   });
 
-  it("draws no caption over the readings, so the copyright line sits right before them", () => {
+  it("draws no caption over the readings, only the System health title and the Details button", () => {
     const element = createComponent();
     expect(q(element, '[data-id="metrics-caption"]')).toBeNull();
     expect(q(element, '[data-id="metrics-head"]')).toBeNull();
-    expect(q(element, ".copyright").nextElementSibling).toBe(
-      q(element, '[data-id="metrics"]')
+    const health = q(element, '[data-id="health"]');
+    expect(health.querySelector(".health__title").textContent).toBe(
+      "System health"
     );
+    expect(health.contains(q(element, '[data-id="metrics"]'))).toBe(true);
     expect(q(element, ".footer").textContent).not.toMatch(/readings from/i);
+  });
+
+  it("puts the name, tagline and copyright line together in the first column", () => {
+    const element = createComponent();
+    const who = q(element, '[data-id="who"]');
+    expect(who.querySelector(".footer__name").textContent).toBe(
+      "Ryan Bumstead"
+    );
+    expect(who.contains(q(element, ".copyright"))).toBe(true);
+  });
+
+  it("opens every group under its own title from Details, and closes them on a second press", async () => {
+    getSystemSnapshot.mockResolvedValue(
+      snapshot({ integrations: INTEGRATIONS, orgQuotas: ORG_QUOTAS })
+    );
+    const element = createComponent();
+    await runIdle();
+    const toggle = q(element, '[data-id="details-toggle"]');
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(toggle.textContent).toBe("Details");
+    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
+    toggle.click();
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toBe("Hide details");
+    const titles = Array.from(
+      element.shadowRoot.querySelectorAll(".group-title")
+    ).map((p) => p.textContent);
+    const chips = Array.from(
+      element.shadowRoot.querySelectorAll(".chips button")
+    ).map((b) => b.querySelector(".group-label").textContent);
+    expect(titles).toEqual(chips);
+    toggle.click();
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
+  });
+
+  it("closes Details on Escape and puts focus back on the Details button", async () => {
+    const element = createComponent();
+    await runIdle();
+    const toggle = q(element, '[data-id="details-toggle"]');
+    toggle.click();
+    await Promise.resolve();
+    q(element, '[data-id="health"]').dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(element.shadowRoot.activeElement).toBe(toggle);
+  });
+
+  it("goes back to one group at a time when a chip is pressed while Details is open", async () => {
+    const element = createComponent();
+    await runIdle();
+    q(element, '[data-id="details-toggle"]').click();
+    await Promise.resolve();
+    q(element, '.chips button[data-key="ci"]').click();
+    await Promise.resolve();
+    expect(
+      q(element, '[data-id="details-toggle"]').getAttribute("aria-expanded")
+    ).toBe("false");
+    expect(element.shadowRoot.querySelectorAll(".group-title")).toHaveLength(0);
   });
 
   it("puts the chips first among the readings, CI chip first, with no row of its own", () => {
@@ -1121,7 +1186,7 @@ describe("c-footer", () => {
 
   it("offers View source for the footer first on the one tooling row", () => {
     const element = createComponent();
-    const row = q(element, '[data-id="chips"]');
+    const row = q(element, '[data-id="tools"]');
     const viewSource = q(element, "c-view-source");
     expect(viewSource).not.toBeNull();
     expect(viewSource.parentElement).toBe(row);
@@ -1147,7 +1212,7 @@ describe("c-footer", () => {
     await Promise.resolve();
     const events = q(element, "c-analytics-events");
     expect(events).not.toBeNull();
-    expect(events.parentElement).toBe(q(element, '[data-id="chips"]'));
+    expect(events.parentElement).toBe(q(element, '[data-id="tools"]'));
     const labels = Array.from(
       element.shadowRoot.querySelectorAll("c-view-source")
     ).map((el) => el.label);

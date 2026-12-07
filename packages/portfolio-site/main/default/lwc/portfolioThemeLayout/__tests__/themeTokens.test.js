@@ -35,21 +35,23 @@ function tokens(block, pattern) {
 }
 
 const SHARED =
-  /^--pf-(font-(page|section|panel|card|body|lead|caption|meta)|weight-|line-|control-height|radius)/;
+  /^--pf-(font-(page|section|panel|card|body|lead|caption|meta)|weight-|line-|tracking-|control-height|radius)/;
 
 const HOUSE = {
   "--pf-radius-sm": "8px",
   "--pf-radius": "12px",
   "--pf-radius-lg": "16px",
   "--pf-radius-pill": "999px",
-  "--pf-font-page": "40px",
-  "--pf-font-page-sm": "32px",
-  "--pf-weight-page": "600",
-  "--pf-line-page": "1.15",
+  "--pf-font-page": "48px",
+  "--pf-font-page-sm": "34px",
+  "--pf-weight-page": "800",
+  "--pf-line-page": "1.08",
+  "--pf-tracking-page": "-0.025em",
   "--pf-font-section": "32px",
-  "--pf-font-section-sm": "26px",
+  "--pf-font-section-sm": "24px",
   "--pf-weight-section": "700",
-  "--pf-line-section": "1.2",
+  "--pf-line-section": "1.15",
+  "--pf-tracking-section": "-0.02em",
   "--pf-font-panel": "20px",
   "--pf-weight-panel": "700",
   "--pf-line-panel": "1.3",
