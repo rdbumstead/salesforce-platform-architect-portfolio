@@ -163,11 +163,6 @@
   margin: 0;
 }
 
-.doc-group-count {
-  color: var(--pf-muted);
-  font-size: 0.875rem;
-}
-
 .doc-group-summary::after,
 .toc-summary::after {
   content: "";
@@ -193,6 +188,82 @@
   font-size: 0.875rem;
   font-weight: 700;
   color: var(--pf-text);
+}
+
+/* Start here and Specifications are cards. The badge is a pill above the title, the status and
+   date sit on one line below it, and two cards share a row from 720 px. */
+.doc-list-cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-space-3, 0.75rem);
+}
+
+.doc-list-cards .doc-list-link {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  gap: var(--pf-space-2, 0.5rem) var(--pf-space-3, 0.75rem);
+  height: 100%;
+  padding: var(--pf-space-4, 1rem);
+  border-radius: var(--pf-radius, 0.75rem);
+}
+
+.doc-list-cards .doc-badge {
+  width: auto;
+  padding: 0.125rem 0.625rem;
+  border: 1px solid var(--pf-border);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+}
+
+.doc-list-cards .doc-name {
+  flex: 1 0 100%;
+  order: 2;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.doc-list-cards .doc-status,
+.doc-list-cards .doc-date {
+  order: 3;
+  color: var(--pf-muted);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 720px) {
+  .doc-list-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The decision records are compact rows, one line each, so thirty or more stay easy to scan.
+   Their badge column is narrower than the cards' and the row padding is tighter. */
+.doc-list-compact {
+  gap: 0;
+}
+
+.doc-list-compact .doc-list-link {
+  min-height: 40px;
+  padding: var(--pf-space-2, 0.5rem) var(--pf-space-3, 0.75rem);
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background-color: transparent;
+  flex-wrap: wrap;
+  gap: 0.125rem var(--pf-space-3, 0.75rem);
+}
+
+.doc-list-compact .doc-badge {
+  width: 5.5rem;
+}
+
+.doc-list-compact .doc-name {
+  flex: 1 1 14rem;
+}
+
+.doc-list-compact .doc-status,
+.doc-list-compact .doc-date {
+  color: var(--pf-muted);
+  font-size: 0.875rem;
 }
 
 .doc-name {
@@ -290,6 +361,19 @@ summary:focus-visible,
    and stays in view while the text scrolls. Below that it stacks above the text. */
 .doc-layout {
   min-width: 0;
+}
+
+/* Below 64em the Contents control stays under the sticky header while the text scrolls, so a
+   reader on a phone can jump to another section without scrolling back up. An open list scrolls
+   inside its own box. */
+@media (max-width: 63.99em) {
+  .doc-layout > .toc {
+    position: sticky;
+    top: 4.5rem;
+    z-index: 2;
+    max-height: calc(100vh - 6rem);
+    overflow-y: auto;
+  }
 }
 
 @media (min-width: 64em) {

@@ -1191,7 +1191,14 @@ export default class ApiTester extends LightningElement {
     return `Filters (${Object.keys(this.paramValues).length})`;
   }
 
+  /**
+   * The token form and the own tools are folded at every width, since most visitors only read
+   * the answer. The filters, Advanced and the response details fold on a phone only.
+   */
   isSectionOpen(section) {
+    if (section === SECTION_TOKEN || section === SECTION_TOOLS) {
+      return Boolean(this.openSections[section]);
+    }
     return !this.isPhone || Boolean(this.openSections[section]);
   }
 
