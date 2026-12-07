@@ -60,7 +60,9 @@
 .privacy {
   color: var(--pf-muted);
   font-size: var(--pf-font-caption, 14px);
-  margin: 0.25rem 0 0;
+  margin: var(--pf-space-4) 0 0;
+  padding-top: var(--pf-space-3);
+  border-top: 1px solid var(--pf-border);
 }
 
 /*
@@ -78,6 +80,13 @@
 
 .actions {
   margin-top: 1.25rem;
+}
+
+/* On a phone the one action is the full row, so it is an easy target. */
+@media (max-width: 39.99em) {
+  .submit-button {
+    width: 100%;
+  }
 }
 
 .message {

@@ -35,7 +35,7 @@ export const EMAIL_PATTERN =
 
 const FALLBACK_ERROR = "Your message could not be sent. Try again later.";
 const PRIVACY_NOTE =
-  "Your details go only to Ryan, are used only to reply, and are never shared.";
+  "Your details go only to me, are used only to reply, and are never shared.";
 
 // The message under each field that fails on submit.
 export const FIELD_ERRORS = {
@@ -124,8 +124,7 @@ export default class ContactForm extends LightningElement {
   maxMessage = MAX_MESSAGE;
   privacyNote = PRIVACY_NOTE;
   successTitle = "Thanks, check your inbox.";
-  successDetail =
-    "Ryan reads every message and replies within two business days.";
+  successDetail = "I read every message and reply within two business days.";
 
   boundHashChange = () => this.revealIfTargeted();
 

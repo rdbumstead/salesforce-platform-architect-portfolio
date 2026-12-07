@@ -313,7 +313,14 @@ describe("c-skill-network (Large form factor)", () => {
       ["Agentforce", "Data Cloud"]
     ]);
     const apex = chipByName(element, "Apex");
-    expect(apex.querySelector(".chip-proficiency").textContent).toBe("5/5");
+    expect(apex.querySelectorAll(".chip-dots .dot")).toHaveLength(5);
+    expect(apex.querySelectorAll(".chip-dots .dot-on")).toHaveLength(5);
+    const agentforce = chipByName(element, "Agentforce");
+    expect(agentforce.querySelectorAll(".chip-dots .dot")).toHaveLength(5);
+    expect(agentforce.querySelectorAll(".chip-dots .dot-on")).toHaveLength(3);
+    expect(
+      agentforce.querySelector(".chip-dots").getAttribute("aria-hidden")
+    ).toBe("true");
     expect(apex.tagName).toBe("BUTTON");
     expect(apex.getAttribute("aria-pressed")).toBe("false");
   });

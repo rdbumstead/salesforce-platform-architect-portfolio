@@ -101,7 +101,7 @@ describe("c-contact-form", () => {
       expect(label).not.toBeNull();
     }
     expect(q(element, '[data-id="privacy"]').textContent).toBe(
-      "Your details go only to Ryan, are used only to reply, and are never shared."
+      "Your details go only to me, are used only to reply, and are never shared."
     );
   });
 

@@ -292,24 +292,20 @@ a.text-version:visited:hover {
   font-size: 14px;
 }
 
-/* View source and the live data marker share the card title row on the right, centred on
-   one line with a gap, and wrap under each other when the row is narrow. */
-.card-actions {
+/* View source and the live data marker close the settings rail, side by side, and wrap under
+   each other when the rail is narrow. */
+.rail-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--pf-space-2);
+  margin-top: var(--pf-space-4);
+  padding-top: var(--pf-space-4);
+  border-top: 1px solid var(--pf-border);
 }
 
-/* On a narrow screen the same pair opens the card body, from the start of the row. */
-.card-actions_body {
-  justify-content: flex-start;
-  margin-bottom: var(--pf-space-4);
-}
-
-/* View source pushes itself to the end of a title row, which a body row does not want. */
-.card-actions_body c-view-source {
+/* View source pushes itself to the end of a title row, which the rail does not want. */
+.rail-tools c-view-source {
   margin-inline-start: 0;
 }
 
