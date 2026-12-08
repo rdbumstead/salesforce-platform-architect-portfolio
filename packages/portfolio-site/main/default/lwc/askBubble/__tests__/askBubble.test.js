@@ -4,7 +4,8 @@
  *                      site or when /ask cannot be read, the dialog's name, focus moving in and
  *                      back, Escape, Tab wrapping, a chat start and its next turn, the fallback
  *                      sentence with its contact link, a restart, the chat surviving a page
- *                      change and the button lifting over the footer and the tour bar.
+ *                      change, and the button docking, floating only in a wide margin and
+ *                      scrolling clear of the header and the tour bar when reached by Tab.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -341,26 +342,83 @@ describe("c-ask-bubble", () => {
     expect(window.sessionStorage.getItem(CHAT_KEY)).toBeNull();
   });
 
-  it("lifts the button over the tour bar and over the footer once it is in view", async () => {
-    mockFetch("on");
-    const element = await create({ bottomSpace: 72 });
-    expect($(element, ".ask-button").getAttribute("style")).toContain(
-      "calc(88px"
-    );
-    element.bottomSpace = 0;
-    await flush();
-    expect($(element, ".ask-button").getAttribute("style")).toContain(
-      "calc(16px"
-    );
-    const footer = document.createElement("div");
-    footer.className = "region-footer";
-    footer.getBoundingClientRect = () => ({ top: window.innerHeight - 120 });
-    document.body.appendChild(footer);
+  /** A content column whose right edge leaves the given margin, and a dock at a given bottom. */
+  function placeParts(element, { margin, dockBottom }) {
+    const content = document.createElement("div");
+    content.className = "region-content";
+    content.getBoundingClientRect = () => ({
+      right: window.innerWidth - margin
+    });
+    document.body.appendChild(content);
+    $(element, ".ask-dock").getBoundingClientRect = () => ({
+      bottom: dockBottom()
+    });
+    return content;
+  }
+
+  async function scrolled() {
     window.dispatchEvent(new CustomEvent("scroll"));
     jest.advanceTimersByTime(50);
     await flush();
-    expect($(element, ".ask-button").getAttribute("style")).toContain(
-      "calc(136px"
-    );
+  }
+
+  it("docks the button in its own strip when there is no margin beside the content", async () => {
+    mockFetch("on");
+    const element = await create({ bottomSpace: 72 });
+    placeParts(element, { margin: 0, dockBottom: () => 5000 });
+    await scrolled();
+    const button = $(element, ".ask-dock .ask-button");
+    expect(button).not.toBeNull();
+    expect(button.className).toBe("ask-button");
+    expect(button.getAttribute("style") || "").toBe("");
+  });
+
+  it("floats in a wide margin until the dock is on screen, above the tour bar", async () => {
+    mockFetch("on");
+    const element = await create({ bottomSpace: 72 });
+    let dockBottom = 5000;
+    const content = placeParts(element, {
+      margin: 100,
+      dockBottom: () => dockBottom
+    });
+    await scrolled();
+    const button = $(element, ".ask-button");
+    expect(button.className).toContain("ask-button_float");
+    expect(button.getAttribute("style")).toContain("calc(88px");
+    // The dock reaches the bottom of the screen above the tour bar, so the button settles there.
+    dockBottom = window.innerHeight - 72;
+    await scrolled();
+    expect(button.className).toBe("ask-button");
+    expect(button.getAttribute("style") || "").toBe("");
+    // A margin narrower than the round button never floats it.
+    content.getBoundingClientRect = () => ({
+      right: window.innerWidth - 60
+    });
+    dockBottom = 5000;
+    await scrolled();
+    expect(button.className).toBe("ask-button");
+  });
+
+  it("scrolls a docked button reached by Tab clear of the tour bar and the header", async () => {
+    mockFetch("on");
+    const element = await create({ bottomSpace: 72 });
+    placeParts(element, { margin: 0, dockBottom: () => 5000 });
+    await scrolled();
+    window.scrollBy = jest.fn();
+    const button = $(element, ".ask-button");
+    button.getBoundingClientRect = () => ({
+      top: window.innerHeight - 60,
+      bottom: window.innerHeight - 12
+    });
+    button.dispatchEvent(new CustomEvent("focus"));
+    jest.advanceTimersByTime(50);
+    expect(window.scrollBy).toHaveBeenCalledWith(0, 72 + 16 - 12);
+    const header = document.createElement("header");
+    header.getBoundingClientRect = () => ({ bottom: 64 });
+    document.body.appendChild(header);
+    button.getBoundingClientRect = () => ({ top: 40, bottom: 88 });
+    button.dispatchEvent(new CustomEvent("focus"));
+    jest.advanceTimersByTime(50);
+    expect(window.scrollBy).toHaveBeenLastCalledWith(0, 40 - 80);
   });
 });

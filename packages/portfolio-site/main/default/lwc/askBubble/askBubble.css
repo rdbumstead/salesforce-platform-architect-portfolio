@@ -1,11 +1,21 @@
-/* The button sits fixed in the bottom right corner, above the page but below the header's
-   menus. Its bottom offset comes from the component, which lifts it over the footer and the
-   phone tour bar. */
+/* With the switch off the host holds nothing and takes no height. */
+:host {
+  display: block;
+}
+
+/* The dock: a strip of its own between the content and the footer, so the docked button takes
+   its own space and covers nothing. */
+.ask-dock {
+  position: relative;
+  height: 80px;
+}
+
+/* Docked, the button sits in the dock's bottom right corner, under the sticky header and the
+   phone tour bar when they pass over it. */
 .ask-button {
-  position: fixed;
+  position: absolute;
   right: calc(16px + env(safe-area-inset-right, 0px));
   bottom: 16px;
-  z-index: 15;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -22,6 +32,28 @@
   line-height: 1;
   box-shadow: var(--pf-shadow, 0 4px 16px rgba(16, 24, 40, 0.18));
   cursor: pointer;
+}
+
+/* Floating, only in an empty margin beside the content column: a round button fixed to the
+   bottom right corner, above the page and below the sticky header. Its bottom offset comes
+   from the component, which keeps it above the phone tour bar. The word stays for screen
+   readers through the button's name. */
+.ask-button_float {
+  position: fixed;
+  z-index: 8;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ask-button_float .ask-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .ask-button:hover {
@@ -255,9 +287,7 @@
 /* Motion only for a visitor who has not asked for less of it. */
 @media (prefers-reduced-motion: no-preference) {
   .ask-button {
-    transition:
-      bottom 0.15s ease-out,
-      filter 0.15s ease-out;
+    transition: filter 0.15s ease-out;
   }
 
   .dialog[open] {

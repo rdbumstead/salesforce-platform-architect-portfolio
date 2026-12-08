@@ -15,9 +15,14 @@
  *                      one as it arrives. The chat survives a move to another page for the rest
  *                      of the visit, in session storage.
  *
- *                      The button lifts above the footer when the footer scrolls into view and
- *                      above the tour bar when the layout reports its height, so it never sits
- *                      on top of either.
+ *                      The button lives in a dock of its own, a strip between the page content
+ *                      and the footer that exists only while the switch is on. Docked, it takes
+ *                      its own space in the page, so it can never sit on top of a link or a
+ *                      button at any width or scroll position. Where the screen leaves an empty
+ *                      margin beside the content column wide enough for it, the button floats
+ *                      in that margin as a round button until the dock scrolls into view, then
+ *                      settles into the dock at the same spot. A keyboard visitor who tabs to it
+ *                      always sees it, clear of the sticky header and the phone tour bar.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -36,6 +41,8 @@ export const CHAT_KEY = "portfolio-ask-chat";
 export const STATE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CHARS = 500;
 export const GAP = 16;
+/** The empty margin beside the content column the round button needs to float: 48 + 16 + 8. */
+export const FLOAT_GUTTER = 72;
 export const START_DELAY_MS = 400;
 
 export const COPY = {
@@ -134,7 +141,7 @@ export default class AskBubble extends LightningElement {
   handle = null;
   turnsLeft = null;
   note = "";
-  footerLift = 0;
+  floating = false;
   focusOnRender;
   copy = COPY;
 
@@ -150,7 +157,7 @@ export default class AskBubble extends LightningElement {
       askState().then((on) => {
         if (!this._connected) return;
         this.enabled = on;
-        if (on) this.watchFooter();
+        if (on) this.watchPlace();
       });
     };
     this._connected = true;
@@ -168,19 +175,29 @@ export default class AskBubble extends LightningElement {
       window.removeEventListener("resize", this._onScroll);
       this._onScroll = null;
     }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
+    }
   }
 
   // ---- position -------------------------------------------------------------------------
 
-  /** The footer region of the layout this bubble sits in, or null. */
-  footerElement() {
+  /** A part of the layout this bubble sits in, or null. */
+  layoutPart(selector) {
     const root = this.template.host && this.template.host.getRootNode();
     return root && typeof root.querySelector === "function"
-      ? root.querySelector(".region-footer")
+      ? root.querySelector(selector)
       : null;
   }
 
-  watchFooter() {
+  /** The phone tour bar's height, from the layout. */
+  get tourSpace() {
+    const space = Number(this.bottomSpace);
+    return Number.isFinite(space) && space > 0 ? space : 0;
+  }
+
+  watchPlace() {
     if (typeof window === "undefined" || this._onScroll) return;
     let queued = false;
     this._onScroll = () => {
@@ -188,29 +205,68 @@ export default class AskBubble extends LightningElement {
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
-        this.measureFooter();
+        this.placeButton();
       });
     };
     window.addEventListener("scroll", this._onScroll, { passive: true });
     window.addEventListener("resize", this._onScroll, { passive: true });
-    this.measureFooter();
+    // The page grows as its parts load, which moves the dock without any scroll.
+    if (typeof ResizeObserver === "function" && document.body) {
+      this._resizeObserver = new ResizeObserver(this._onScroll);
+      this._resizeObserver.observe(document.body);
+    }
+    this.placeButton();
   }
 
-  measureFooter() {
-    const footer = this.footerElement();
-    if (!footer) return;
-    const top = footer.getBoundingClientRect().top;
-    const lift = Math.max(0, Math.ceil(window.innerHeight - top));
-    if (lift !== this.footerLift) this.footerLift = lift;
+  /**
+   * Floats the button only where the margin beside the content column is wide enough for it
+   * and the dock is not yet fully on screen. Everywhere else it sits in the dock. At the moment
+   * the dock's bottom reaches the bottom of the screen both places are the same spot, so the
+   * hand over does not move the button.
+   */
+  placeButton() {
+    const dock = this.template.querySelector(".ask-dock");
+    if (!dock) return;
+    const content = this.layoutPart(".region-content");
+    const width =
+      (document.documentElement && document.documentElement.clientWidth) ||
+      window.innerWidth;
+    const gutter = content ? width - content.getBoundingClientRect().right : 0;
+    const floor = window.innerHeight - this.tourSpace;
+    const float =
+      gutter >= FLOAT_GUTTER && dock.getBoundingClientRect().bottom > floor;
+    if (float !== this.floating) this.floating = float;
+  }
+
+  get buttonClass() {
+    return this.floating ? "ask-button ask-button_float" : "ask-button";
   }
 
   get buttonStyle() {
-    const space = Number(this.bottomSpace);
-    const lift = Math.max(
-      this.footerLift,
-      Number.isFinite(space) && space > 0 ? space : 0
-    );
-    return `bottom: calc(${GAP + lift}px + env(safe-area-inset-bottom, 0px));`;
+    return this.floating
+      ? `bottom: calc(${GAP + this.tourSpace}px + env(safe-area-inset-bottom, 0px));`
+      : "";
+  }
+
+  /**
+   * A docked button reached by Tab is scrolled clear of the sticky header and the phone tour
+   * bar, which would otherwise cover it at the edge of the screen.
+   */
+  handleButtonFocus() {
+    // After the browser's own scroll to the focused button, which ignores the fixed bars.
+    requestAnimationFrame(() => this.keepInSight());
+  }
+
+  keepInSight() {
+    if (this.floating) return;
+    const button = this.template.querySelector(".ask-button");
+    if (!button || typeof window.scrollBy !== "function") return;
+    const box = button.getBoundingClientRect();
+    const header = this.layoutPart("header");
+    const top = (header ? header.getBoundingClientRect().bottom : 0) + GAP;
+    const floor = window.innerHeight - this.tourSpace - GAP;
+    if (box.bottom > floor) window.scrollBy(0, box.bottom - floor);
+    else if (box.top < top) window.scrollBy(0, box.top - top);
   }
 
   // ---- chat state -----------------------------------------------------------------------
