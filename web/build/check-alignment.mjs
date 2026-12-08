@@ -7,9 +7,14 @@
  *   node build/check-alignment.mjs [--dist dist] [--base http://localhost:8805]
  *                                  [--widths 360,390,768,1280] [--schemes light,dark]
  *                                  [--json file] [--no-docs] [--routes /,/contact]
+ *                                  [--figures production | --figures <file>]
  *
  * With no --base it serves --dist itself, with the _redirects rewrites that end in 200, the
  * same way check-overflow does. Every .html file under dist is a route.
+ *
+ * With --figures every page that reads the home cards is served with that read replaced by the
+ * production cards that check-production-figures.mjs saves, and only those pages are scanned,
+ * because no other page draws the figures. --routes still picks the routes when it is given.
  *
  * What it flags, for each width and colour scheme:
  *   aligned   a paragraph or text block of two or more lines whose text is right or centre
@@ -36,6 +41,13 @@ import {
   docKeysFromFixtures,
   serveDist
 } from "./check-overflow.mjs";
+import {
+  ageNote,
+  figuresPath,
+  readFigures,
+  readsHomeCards,
+  withProductionFigures
+} from "./check-production-figures.mjs";
 
 const WEB_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -382,18 +394,50 @@ async function settled(page) {
   }
 }
 
+/** The html file under dist that a route names: / is index.html, /x is x.html. */
+export function fileForRoute(distDir, route) {
+  const clean = route.split("?")[0].replace(/\/+$/, "");
+  return clean === ""
+    ? path.join(distDir, "index.html")
+    : path.join(distDir, `${clean.slice(1)}.html`);
+}
+
+/**
+ * Every route under dist whose page reads the home cards, each with its html carrying the
+ * production cards in place of the saved read.
+ */
+export function productionPages(distDir, figures) {
+  const pages = new Map();
+  for (const route of routesFromDist(distDir)) {
+    if (SKIPPED_ROUTES.includes(route)) continue;
+    const file = fileForRoute(distDir, route);
+    if (!fs.existsSync(file)) continue;
+    const html = fs.readFileSync(file, "utf8");
+    if (readsHomeCards(html))
+      pages.set(route, withProductionFigures(html, figures));
+  }
+  return pages;
+}
+
 /** Scans every route at every width and scheme. */
 export async function runCheck(options) {
   const { chromium } = await loadPlaywright();
   let served;
   const base = options.base || (served = await serveDist(options.dist)).base;
+  const pages = options.figures
+    ? productionPages(options.dist, readFigures(options.figures))
+    : new Map();
+  if (options.figures && !pages.size)
+    throw new Error("No page under dist reads the home cards");
   const routes =
     options.routes ||
-    routesFromDist(options.dist).filter(
-      (route) => !SKIPPED_ROUTES.includes(route)
-    );
+    (options.figures
+      ? [...pages.keys()]
+      : routesFromDist(options.dist).filter(
+          (route) => !SKIPPED_ROUTES.includes(route)
+        ));
   const targets = [...routes];
-  if (options.docs && !options.routes) {
+  if (options.docs && !options.routes && !options.figures) {
     docKeysFromFixtures().forEach((key) =>
       targets.push(`${DOCS_ROUTE}?doc=${encodeURIComponent(key)}`)
     );
@@ -409,6 +453,27 @@ export async function runCheck(options) {
           viewport: { width, height: 900 },
           colorScheme: scheme
         });
+        if (pages.size) {
+          await context.route("**/*", (route) => {
+            const request = route.request();
+            const url = new URL(request.url());
+            const pathname =
+              url.pathname === "/index.html"
+                ? "/"
+                : url.pathname.replace(/\.html$/, "");
+            if (
+              request.resourceType() === "document" &&
+              url.href.startsWith(base) &&
+              pages.has(pathname)
+            )
+              return route.fulfill({
+                status: 200,
+                contentType: "text/html; charset=utf-8",
+                body: pages.get(pathname)
+              });
+            return route.continue();
+          });
+        }
         const page = await context.newPage();
         for (const route of targets) {
           await page
@@ -454,6 +519,7 @@ export function parseArgs(argv) {
     else if (arg === "--json") options.json = argv[++i];
     else if (arg === "--routes") options.routes = argv[++i].split(",");
     else if (arg === "--no-docs") options.docs = false;
+    else if (arg === "--figures") options.figures = figuresPath(argv[++i]);
     else throw new Error(`Unknown argument ${arg}`);
   }
   return options;
@@ -461,12 +527,13 @@ export function parseArgs(argv) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.figures) console.log(ageNote(readFigures(options.figures)));
   const { results, routes } = await runCheck(options);
   if (options.json)
     fs.writeFileSync(options.json, `${JSON.stringify(results, null, 2)}\n`);
   console.log(formatReport(results));
   console.log(
-    `${routes} routes, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
+    `${options.figures ? "Production figures. " : ""}${routes} routes, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
   );
   process.exitCode = results.length ? 1 : 0;
 }

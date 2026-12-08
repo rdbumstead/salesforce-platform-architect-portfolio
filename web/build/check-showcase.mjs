@@ -5,6 +5,11 @@
  *
  *   node build/check-showcase.mjs [--dist dist] [--counts 3,4,5,8] [--widths 360,390,768,1280]
  *                                 [--schemes light,dark] [--json file]
+ *                                 [--figures production | --figures <file>]
+ *
+ * With --figures the home read is first replaced by the production cards that
+ * check-production-figures.mjs saves, so the cards carry the real titles and the real numbers,
+ * the computed ones included. "production" names the saved file beside this one.
  *
  * What it flags:
  *   scroll    the page scrolls sideways
@@ -25,6 +30,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serveDist } from "./check-overflow.mjs";
+import {
+  ageNote,
+  figuresPath,
+  readFigures,
+  withProductionFigures
+} from "./check-production-figures.mjs";
 
 const WEB_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -257,7 +268,7 @@ export function formatReport(results) {
     .join("\n");
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = {
     dist: path.join(WEB_DIR, "dist"),
     counts: DEFAULT_COUNTS,
@@ -273,6 +284,7 @@ function parseArgs(argv) {
       options.widths = argv[++i].split(",").map(Number);
     else if (arg === "--schemes") options.schemes = argv[++i].split(",");
     else if (arg === "--json") options.json = argv[++i];
+    else if (arg === "--figures") options.figures = figuresPath(argv[++i]);
     else throw new Error(`Unknown argument ${arg}`);
   }
   return options;
@@ -296,7 +308,10 @@ async function loadPlaywright() {
 export async function runCheck(options) {
   const { chromium } = await loadPlaywright();
   const { server, base } = await serveDist(options.dist);
-  const html = fs.readFileSync(path.join(options.dist, "index.html"), "utf8");
+  const saved = fs.readFileSync(path.join(options.dist, "index.html"), "utf8");
+  const html = options.figures
+    ? withProductionFigures(saved, readFigures(options.figures))
+    : saved;
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined
   });
@@ -350,12 +365,13 @@ export async function runCheck(options) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.figures) console.log(ageNote(readFigures(options.figures)));
   const results = await runCheck(options);
   if (options.json)
     fs.writeFileSync(options.json, `${JSON.stringify(results, null, 2)}\n`);
   console.log(formatReport(results));
   console.log(
-    `Counts ${options.counts.join(", ")}, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
+    `${options.figures ? "Production figures. " : ""}Counts ${options.counts.join(", ")}, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
   );
   process.exitCode = results.length ? 1 : 0;
 }
