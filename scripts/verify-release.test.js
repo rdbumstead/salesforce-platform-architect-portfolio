@@ -235,6 +235,200 @@ test("near miss: a green run on the wrong commit never passes", async () => {
   );
 });
 
+/**
+ * The clean fixture with its Pages run cancelled on branch main. sameList holds extra runs on
+ * the release commit's own run list, each a copy of the Pages run with the fields given.
+ * newer, when given, is the answer to the read of newer Pages runs on the branch, built the
+ * same way. compare maps a newer commit to the compare status saved for it, or to an Error
+ * for a compare read that fails.
+ */
+function cancelledPages({ sameList = [], newer, compare = {} } = {}) {
+  const f = load(FILES.clean);
+  const list = f.calls[keyOf(f, "actions/runs?head_sha")].value.workflow_runs;
+  const pages = list.find(
+    (r) => r.path === "dynamic/pages/pages-build-deployment"
+  );
+  pages.conclusion = "cancelled";
+  pages.head_branch = "main";
+  const copy = (extra) => ({ ...pages, conclusion: "success", ...extra });
+  for (const extra of sameList) list.push(copy(extra));
+  const repo = "rdbumstead/salesforce-platform-architect-portfolio";
+  if (newer) {
+    const created = encodeURIComponent(`>=${pages.created_at}`);
+    f.calls[
+      `gh:repos/${repo}/actions/runs?branch=main&event=dynamic&created=${created}&per_page=100`
+    ] = { value: { workflow_runs: newer.map(copy) } };
+  }
+  for (const [sha, status] of Object.entries(compare)) {
+    f.calls[`gh:repos/${repo}/compare/${pages.head_sha}...${sha}`] =
+      status instanceof Error
+        ? { error: status.message }
+        : { value: { status } };
+  }
+  return { f, pages };
+}
+
+const LATER = "2026-11-22T04:03:50Z";
+const DESCENDANT = "a".repeat(40);
+const ELSEWHERE = "b".repeat(40);
+
+test("a cancelled Pages run reads superseded when a newer Pages run on the same commit succeeded", async () => {
+  const { f, pages } = cancelledPages({
+    sameList: [{ id: 2, created_at: LATER }]
+  });
+  const result = await run(f, RUN_CLEAN);
+  const runs = by(result, "runs");
+  assert.strictEqual(runs.status, "pass", runs.evidence);
+  assert.match(
+    runs.evidence,
+    new RegExp(
+      `${pages.id} attempt 1: cancelled, superseded by 2 on 32493142 which succeeded`
+    )
+  );
+  assert.strictEqual(result.verdict, "pass");
+});
+
+test("a cancelled Pages run reads superseded when a newer Pages run on a later commit that contains it succeeded", async () => {
+  const { f, pages } = cancelledPages({
+    newer: [{ id: 3, created_at: LATER, head_sha: DESCENDANT }],
+    compare: { [DESCENDANT]: "ahead" }
+  });
+  const result = await run(f, RUN_CLEAN);
+  const runs = by(result, "runs");
+  assert.strictEqual(runs.status, "pass", runs.evidence);
+  assert.match(
+    runs.evidence,
+    new RegExp(
+      `${pages.id} attempt 1: cancelled, superseded by 3 on aaaaaaaa which succeeded`
+    )
+  );
+  assert.strictEqual(result.verdict, "pass");
+});
+
+test("near miss: a cancelled Pages run with no newer run still fails", async () => {
+  const { f } = cancelledPages({ newer: [] });
+  const result = await run(f, RUN_CLEAN);
+  const runs = by(result, "runs");
+  assert.strictEqual(runs.status, "fail");
+  assert.match(
+    runs.evidence,
+    /cancelled, not superseded: no newer Pages run succeeded/
+  );
+  assert.strictEqual(result.verdict, "fail");
+});
+
+test("near miss: a cancelled Pages run followed by a newer failure still fails", async () => {
+  const { f } = cancelledPages({
+    newer: [
+      { id: 3, created_at: LATER, head_sha: DESCENDANT, conclusion: "failure" }
+    ],
+    compare: { [DESCENDANT]: "ahead" }
+  });
+  const result = await run(f, RUN_CLEAN);
+  const runs = by(result, "runs");
+  assert.strictEqual(runs.status, "fail");
+  assert.match(runs.evidence, /not superseded: no newer Pages run succeeded/);
+});
+
+test("near miss: a newer Pages success on a commit that does not contain the release never supersedes", async () => {
+  for (const status of ["diverged", "behind"]) {
+    const { f } = cancelledPages({
+      newer: [{ id: 3, created_at: LATER, head_sha: ELSEWHERE }],
+      compare: { [ELSEWHERE]: status }
+    });
+    const result = await run(f, RUN_CLEAN);
+    const runs = by(result, "runs");
+    assert.strictEqual(runs.status, "fail", status);
+    assert.match(
+      runs.evidence,
+      /not superseded: no newer successful Pages run is on a commit that contains this one/
+    );
+    assert.strictEqual(result.verdict, "fail");
+  }
+});
+
+test("near miss: a newer Pages success on another branch, at the same moment, or still running does not supersede", async () => {
+  const otherBranch = cancelledPages({
+    newer: [
+      { id: 3, created_at: LATER, head_sha: DESCENDANT, head_branch: "feature" }
+    ],
+    compare: { [DESCENDANT]: "ahead" }
+  });
+  assert.strictEqual(
+    by(await run(otherBranch.f, RUN_CLEAN), "runs").status,
+    "fail"
+  );
+
+  const sameMoment = cancelledPages({
+    sameList: [{ id: 2 }],
+    newer: [{ id: 3, head_sha: DESCENDANT }],
+    compare: { [DESCENDANT]: "ahead" }
+  });
+  assert.strictEqual(
+    by(await run(sameMoment.f, RUN_CLEAN), "runs").status,
+    "fail"
+  );
+
+  const running = cancelledPages({
+    newer: [
+      {
+        id: 3,
+        created_at: LATER,
+        head_sha: DESCENDANT,
+        status: "in_progress",
+        conclusion: null
+      }
+    ],
+    compare: { [DESCENDANT]: "ahead" }
+  });
+  const result = await run(running.f, RUN_CLEAN);
+  assert.strictEqual(by(result, "runs").status, "fail");
+  assert.doesNotMatch(by(result, "runs").evidence, /superseded by/);
+});
+
+test("near miss: when ancestry cannot be read the cancelled Pages run is not superseded, and the line says so", async () => {
+  const unreadCompare = cancelledPages({
+    newer: [{ id: 3, created_at: LATER, head_sha: DESCENDANT }],
+    compare: { [DESCENDANT]: new Error("compare read failed") }
+  });
+  const a = by(await run(unreadCompare.f, RUN_CLEAN), "runs");
+  assert.strictEqual(a.status, "fail");
+  assert.match(
+    a.evidence,
+    /not superseded: could not tell whether newer Pages run\(s\) 3 \(compare read failed\) contain this commit/
+  );
+
+  const oddCompare = cancelledPages({
+    newer: [{ id: 3, created_at: LATER, head_sha: DESCENDANT }],
+    compare: { [DESCENDANT]: "sideways" }
+  });
+  const b = by(await run(oddCompare.f, RUN_CLEAN), "runs");
+  assert.strictEqual(b.status, "fail");
+  assert.match(b.evidence, /unrecognised compare status sideways/);
+
+  // No saved answer for the list of newer runs, so the read throws.
+  const unreadList = cancelledPages();
+  const c = by(await run(unreadList.f, RUN_CLEAN), "runs");
+  assert.strictEqual(c.status, "fail");
+  assert.match(c.evidence, /not superseded: could not list newer Pages runs/);
+});
+
+test("a cancelled run of another workflow still fails and reads nothing more, even beside a newer success of it", async () => {
+  const f = load(FILES.clean);
+  const list = f.calls[keyOf(f, "actions/runs?head_sha")].value.workflow_runs;
+  const codeql = list.find(
+    (r) => r.path === "dynamic/github-code-scanning/codeql"
+  );
+  codeql.conclusion = "cancelled";
+  list.push({ ...codeql, id: 2, conclusion: "success", created_at: LATER });
+  // No list of newer runs is saved, so any extra read would throw and show in the line.
+  const result = await run(f, RUN_CLEAN);
+  const runs = by(result, "runs");
+  assert.strictEqual(runs.status, "fail");
+  assert.doesNotMatch(runs.evidence, /superseded/);
+  assert.match(runs.evidence, new RegExp(`${codeql.id} attempt 1: cancelled;`));
+});
+
 test("near miss: a skipped deploy or smoke job after a governed deploy never passes", async () => {
   for (const name of ["deploy", "smoke / smoke"]) {
     const f = load(FILES.clean);

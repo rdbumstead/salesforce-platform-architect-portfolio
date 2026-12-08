@@ -63,6 +63,8 @@ const BAD_CONCLUSIONS = new Set([
   "action_required"
 ]);
 const STARTED_BY_MERGE = new Set(["push", "dynamic", "workflow_run"]);
+// GitHub's own Pages workflow. A newer run of it on the same commit replaces a cancelled one.
+const PAGES_WORKFLOW = "dynamic/pages/pages-build-deployment";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 class UsageError extends Error {}
@@ -150,6 +152,83 @@ function runOk(run) {
   if (run.conclusion === "success" || run.conclusion === "skipped") return PASS;
   if (BAD_CONCLUSIONS.has(run.conclusion)) return FAIL;
   return UNKNOWN;
+}
+
+/**
+ * Whether a cancelled Pages run was replaced. GitHub cancels a Pages run when a newer push to
+ * the same branch starts another one, and the newer run publishes the whole branch, so this
+ * commit goes live with it. The replacement must be a Pages run on the same branch, created
+ * strictly later, finished with success, on this commit or on a commit that contains it. The
+ * compare API settles that last part: "ahead" or "identical" means the newer commit holds
+ * this one. Returns { by, note }. by is the replacing run or null. note says why a cancelled
+ * Pages run was not counted as replaced when that is worth showing. Any other cancelled run
+ * returns { by: null } and keeps reading as a fail.
+ */
+async function supersededBy(reader, repo, run, runs) {
+  if (run.path !== PAGES_WORKFLOW || run.conclusion !== "cancelled")
+    return { by: null };
+  const created = Date.parse(run.created_at);
+  if (!Number.isFinite(created))
+    return { by: null, note: "the run has no created time to compare against" };
+  const newerSuccess = (other) =>
+    other.id !== run.id &&
+    other.path === PAGES_WORKFLOW &&
+    other.status === "completed" &&
+    other.conclusion === "success" &&
+    Date.parse(other.created_at) > created;
+
+  const sameCommit = runs.find(
+    (other) => newerSuccess(other) && other.head_sha === run.head_sha
+  );
+  if (sameCommit) return { by: sameCommit };
+  if (!run.head_branch) return { by: null, note: "the run names no branch" };
+
+  let candidates;
+  try {
+    const listed = await reader.ghJson(
+      `repos/${repo}/actions/runs?branch=${encodeURIComponent(run.head_branch)}&event=dynamic&created=${encodeURIComponent(`>=${run.created_at}`)}&per_page=100`
+    );
+    if (!listed || !Array.isArray(listed.workflow_runs))
+      throw new Error("no workflow_runs list");
+    candidates = listed.workflow_runs
+      .filter(
+        (other) => newerSuccess(other) && other.head_branch === run.head_branch
+      )
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  } catch (error) {
+    return {
+      by: null,
+      note: `could not list newer Pages runs: ${message(error)}`
+    };
+  }
+
+  const unknown = [];
+  for (const other of candidates) {
+    if (other.head_sha === run.head_sha) return { by: other };
+    try {
+      const compared = await reader.ghJson(
+        `repos/${repo}/compare/${run.head_sha}...${other.head_sha}`
+      );
+      const status = compared && compared.status;
+      if (status === "ahead" || status === "identical") return { by: other };
+      if (status !== "behind" && status !== "diverged")
+        throw new Error(`unrecognised compare status ${status}`);
+    } catch (error) {
+      unknown.push(`${other.id} (${message(error)})`);
+    }
+  }
+  if (unknown.length > 0)
+    return {
+      by: null,
+      note: `could not tell whether newer Pages run(s) ${unknown.join(", ")} contain this commit`
+    };
+  return {
+    by: null,
+    note:
+      candidates.length > 0
+        ? "no newer successful Pages run is on a commit that contains this one"
+        : "no newer Pages run succeeded"
+  };
 }
 
 function jobOk(job) {
@@ -689,12 +768,22 @@ async function verify(options, reader, now = () => Date.now()) {
     for (const r of mine)
       runs.push(await runAtAttempt(reader, repo, r, options.attempt));
     if (runFromInput && runFromInput.head_sha !== sha) wrong.push(runFromInput);
-    const rows = runs.map((r) => ({ r, s: runOk(r) }));
+    const rows = [];
+    for (const r of runs) {
+      const { by, note } = await supersededBy(reader, repo, r, runs);
+      rows.push({ r, by, note, s: by ? PASS : runOk(r) });
+    }
     const status = wrong.length > 0 ? FAIL : worst(rows.map((x) => x.s));
+    const after = ({ by, note }) =>
+      by
+        ? `, superseded by ${by.id} on ${String(by.head_sha).slice(0, 8)} which succeeded`
+        : note
+          ? `, not superseded: ${note}`
+          : "";
     const text = rows
       .map(
-        ({ r }) =>
-          `${r.name || r.path} ${r.id} attempt ${r.run_attempt}: ${r.status === "completed" ? r.conclusion : r.status}`
+        (row) =>
+          `${row.r.name || row.r.path} ${row.r.id} attempt ${row.r.run_attempt}: ${row.r.status === "completed" ? row.r.conclusion : row.r.status}${after(row)}`
       )
       .join("; ");
     runsLine = line(
