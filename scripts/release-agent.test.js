@@ -11,10 +11,13 @@ const {
   EXIT,
   SF_CALL_TIMEOUT_MS,
   DEPLOY_MARGIN_MS,
+  MAX_WAIT_MINUTES,
+  WATCH_READS,
   parseArgs,
   sameOrgId,
   jsonFrom,
   maskerFor,
+  runCommand,
   release,
   main
 } = require("./release-agent.js");
@@ -76,6 +79,12 @@ const steps = (calls) => calls.map(kindOf);
  * A fake sf that keeps whether the agent exists, is active and has its user, and answers each
  * command from that state. `timeoutAt` names one step that runs out of time, and "confirm" is the
  * read after an activate.
+ *
+ * `lateFlip` makes a deactivate that ran out of time land anyway: the agent turns Inactive on that
+ * many reads later, as a call the org still runs after the script gave up on it.
+ * `deactivateSticks: false` answers success and leaves the agent Active.
+ * `activateFailures` fails that many activate calls before they work, and `activateLands` makes a
+ * failed activate turn the agent on all the same.
  */
 function fakeSf({
   exists = true,
@@ -87,13 +96,25 @@ function fakeSf({
   userAfterDeploy = true,
   activateWorks = true,
   activateSticks = true,
+  activateFailures = 0,
+  activateLands = false,
   deactivateWorks = true,
+  deactivateSticks = true,
+  lateFlip = 0,
+  noRecords = false,
+  twoActive = false,
   deployOut = null,
   failures = [],
   timeoutAt = null,
   throwAt = null
 } = {}) {
-  const state = { exists, active, userSet: exists };
+  const state = {
+    exists,
+    active,
+    userSet: exists,
+    pendingFlip: 0,
+    landed: false
+  };
   const calls = [];
   const options = [];
   const projects = [];
@@ -103,6 +124,8 @@ function fakeSf({
     options.push(opts);
     const kind = kindOf(args);
     if (throwAt === kind) throw new Error(`boom for ${USERNAME}`);
+    if (kind === "deactivate" && timeoutAt === "deactivate" && lateFlip)
+      state.pendingFlip = lateFlip;
     if (
       timeoutAt === kind ||
       (timeoutAt === "confirm" && kind === "read" && activations > 0)
@@ -114,21 +137,34 @@ function fakeSf({
     });
     if (kind === "org") return ok({ id: orgId });
     if (kind === "read") {
+      if (state.pendingFlip > 0) {
+        state.pendingFlip -= 1;
+        if (state.pendingFlip === 0) {
+          state.active = false;
+          state.landed = true;
+        }
+      }
+      if (noRecords) return ok({ totalSize: 0, done: true });
       if (!state.exists) return ok({ records: [] });
+      const versions = [
+        {
+          Id: VERSION,
+          VersionNumber: 1,
+          Status: status || (state.active ? "Active" : "Inactive")
+        }
+      ];
+      if (twoActive)
+        versions.push({
+          Id: "0X9xx0000000002AAA",
+          VersionNumber: 2,
+          Status: "Active"
+        });
       return ok({
         records: [
           {
             Id: "0Xxxx0000000001AAA",
             BotUserId: state.userSet ? "005xx0000000001AAA" : null,
-            BotVersions: {
-              records: [
-                {
-                  Id: VERSION,
-                  VersionNumber: 1,
-                  Status: status || (state.active ? "Active" : "Inactive")
-                }
-              ]
-            }
+            BotVersions: { records: versions }
           }
         ]
       });
@@ -136,8 +172,10 @@ function fakeSf({
     if (kind === "deactivate" || kind === "activate") {
       const wantActive = kind === "activate";
       if (wantActive) activations += 1;
-      const works = wantActive ? activateWorks : deactivateWorks;
-      if (!works)
+      let works = wantActive ? activateWorks : deactivateWorks;
+      if (wantActive && activations <= activateFailures) works = false;
+      if (!works) {
+        if (wantActive && activateLands) state.active = true;
         return {
           status: 1,
           stdout: JSON.stringify({
@@ -146,7 +184,9 @@ function fakeSf({
             success: false
           })
         };
-      if (!wantActive || activateSticks) state.active = wantActive;
+      }
+      if (wantActive ? activateSticks : deactivateSticks)
+        state.active = wantActive;
       if (status && wantActive && activateSticks) status = "Active";
       if (status && !wantActive) status = "Inactive";
       return {
@@ -205,13 +245,34 @@ function fakeSf({
   return { run, calls, options, state, projects };
 }
 
-/** A fake git. `diff` and `status` are the exit codes, `untracked` the porcelain output. */
-function fakeGit({ diff = 1, status = 0, untracked = "" } = {}) {
+/**
+ * A fake git. `diff` and `status` are the exit codes, `untracked` the porcelain output. `repo`
+ * says whether the source is in a work tree, `ignored` lists the files git ignores under it and
+ * `lsFiles` is the exit code of that listing.
+ */
+function fakeGit({
+  diff = 1,
+  status = 0,
+  untracked = "",
+  repo = true,
+  ignored = [],
+  lsFiles = 0
+} = {}) {
   const calls = [];
   const git = (args) => {
     calls.push(args);
     if (args[0] === "diff") return { status: diff, stdout: "" };
-    return { status, stdout: untracked };
+    if (args[0] === "status") return { status, stdout: untracked };
+    if (args.includes("rev-parse"))
+      return repo
+        ? { status: 0, stdout: "true\n" }
+        : { status: 128, stdout: "" };
+    if (args.includes("ls-files"))
+      return {
+        status: lsFiles,
+        stdout: ignored.map((file) => `${file}\0`).join("")
+      };
+    throw new Error(`unexpected git call ${args.join(" ")}`);
   };
   return { calls, git };
 }
@@ -233,6 +294,7 @@ function runMain(
   { env = ENV, git = fakeGit().git, tmpRoot, fsImpl, platform } = {}
 ) {
   const lines = [];
+  const waits = [];
   let clock = 0;
   const code = main(argv, {
     run: sf.run,
@@ -242,9 +304,10 @@ function runMain(
     fs: fsImpl,
     platform,
     now: () => (clock += 1000),
+    wait: (ms) => waits.push(ms),
     log: (l) => lines.push(l)
   });
-  return { code, lines };
+  return { code, lines, waits };
 }
 
 const base = (f) => ["--target-org", "scratch", "--source", f.source];
@@ -512,6 +575,7 @@ test("the happy path deactivates, deploys, checks the user, activates and confir
     "org",
     "read",
     "deactivate",
+    "read",
     "deploy",
     "read",
     "read",
@@ -676,10 +740,11 @@ test("an activate or a confirm read that runs out of time exits 3", () => {
     const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
     assert.strictEqual(code, EXIT.AGENT_OFF, timeoutAt);
     assert.ok(
-      lines.some(
-        (l) =>
-          l.startsWith("THE AGENT IS OFF.") && l.includes("ran out of time")
-      ),
+      lines.some((l) => l.startsWith("THE AGENT IS OFF.")),
+      timeoutAt
+    );
+    assert.ok(
+      lines.some((l) => l.includes("ran out of time")),
       timeoutAt
     );
     assert.deepStrictEqual(leftInTmp(f), []);
@@ -975,4 +1040,396 @@ test("a bracketed notice before the deploy JSON still releases", () => {
   };
   const { code } = runMain(base(f), { ...sf, run }, { tmpRoot: f.tmpRoot });
   assert.strictEqual(code, EXIT.OK);
+});
+
+// ---------- a deactivate that lands late ----------
+
+test("a deactivate that runs out of time and lands later is undone during the watch, with no deploy", () => {
+  const f = fixture();
+  const sf = fakeSf({ timeoutAt: "deactivate", lateFlip: 3 });
+  const { code, lines, waits } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.ok(!steps(sf.calls).includes("deploy"));
+  // The late answer landed during the run, and the script turned the agent back on after it.
+  assert.strictEqual(sf.state.landed, true);
+  assert.strictEqual(sf.state.active, true);
+  assert.ok(steps(sf.calls).includes("activate"));
+  assert.strictEqual(steps(sf.calls).at(-1), "read");
+  assert.ok(
+    lines.some((l) =>
+      /^Watch read 3: Inactive, activate answered success$/.test(l)
+    )
+  );
+  assert.ok(
+    lines.some((l) => /^After watching, version 1 reads Active$/.test(l))
+  );
+  assert.strictEqual(waits.length, WATCH_READS - 1);
+  assert.deepStrictEqual(leftInTmp(f), []);
+});
+
+test("a deactivate that lands late and cannot be undone exits 3", () => {
+  const f = fixture();
+  const sf = fakeSf({
+    timeoutAt: "deactivate",
+    lateFlip: 2,
+    activateWorks: false
+  });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.AGENT_OFF);
+  assert.ok(!steps(sf.calls).includes("deploy"));
+  assert.strictEqual(sf.state.active, false);
+  assert.ok(lines.some((l) => l.startsWith("THE AGENT IS OFF.")));
+  assert.ok(lines.some((l) => l.startsWith("Agent off for")));
+});
+
+test("a deactivate whose answer cannot be read is watched the same way", () => {
+  const f = fixture();
+  const sf = fakeSf();
+  const inner = sf.run;
+  const run = (args, opts) => {
+    const result = inner(args, opts);
+    return kindOf(args) === "deactivate"
+      ? { ...result, stdout: "socket hang up" }
+      : result;
+  };
+  const { code, lines } = runMain(
+    base(f),
+    { ...sf, run },
+    {
+      tmpRoot: f.tmpRoot
+    }
+  );
+  // The deactivate really landed, so the watch has to turn the agent back on.
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.ok(!steps(sf.calls).includes("deploy"));
+  assert.strictEqual(sf.state.active, true);
+  assert.ok(lines.some((l) => l.startsWith("Watch read 1: Inactive")));
+});
+
+test("a deactivate that answers success but never reads Inactive deploys nothing and exits 1", () => {
+  const f = fixture();
+  const sf = fakeSf({ deactivateSticks: false });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.ok(!steps(sf.calls).includes("deploy"));
+  assert.ok(
+    lines.includes(
+      "Deactivate answered success, but the agent never read Inactive. Nothing was deployed."
+    )
+  );
+  assert.strictEqual(sf.state.active, true);
+});
+
+test("the deploy starts only after a read of Inactive", () => {
+  const f = fixture();
+  const sf = fakeSf();
+  runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  const kinds = steps(sf.calls);
+  const deployAt = kinds.indexOf("deploy");
+  assert.deepStrictEqual(kinds.slice(deployAt - 2, deployAt), [
+    "deactivate",
+    "read"
+  ]);
+});
+
+test("an activate that fails is read again and retried before the agent is called off", () => {
+  const f = fixture();
+  const sf = fakeSf({ activateFailures: 1 });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.OK);
+  assert.strictEqual(sf.state.active, true);
+  assert.ok(!lines.some((l) => l.startsWith("THE AGENT IS OFF.")));
+});
+
+test("an activate that answers failure but lands is read as Active, not off", () => {
+  const f = fixture();
+  const sf = fakeSf({ activateWorks: false, activateLands: true });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.OK);
+  assert.strictEqual(sf.state.active, true);
+  assert.ok(!lines.some((l) => l.startsWith("THE AGENT IS OFF.")));
+});
+
+// ---------- reading the org ----------
+
+test("a query answer with no records list is a read failure, not a missing agent", () => {
+  const f = fixture();
+  const sf = fakeSf({ noRecords: true });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.READ_FAILED);
+  assert.deepStrictEqual(steps(sf.calls), ["read"]);
+  assert.match(lines.at(-1), /no records list/);
+  assert.deepStrictEqual(leftInTmp(f), []);
+});
+
+test("two versions reading Active is a read failure before any change", () => {
+  const f = fixture();
+  const sf = fakeSf({ twoActive: true });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.READ_FAILED);
+  assert.deepStrictEqual(steps(sf.calls), ["read"]);
+  assert.match(lines.at(-1), /2 versions of .* read Active/);
+});
+
+// ---------- the deploy answer ----------
+
+const deployJson = (id, status, checkOnly = false) =>
+  JSON.stringify({
+    status: status === "Succeeded" ? 0 : 1,
+    result: {
+      id,
+      status,
+      checkOnly,
+      numberComponentsDeployed: 10,
+      numberComponentErrors: 0,
+      details: { componentFailures: [] }
+    }
+  });
+
+test("the deploy result is picked by its shape, not by being the last JSON", () => {
+  const f = fixture();
+  const sf = fakeSf({
+    deployOut: `${deployJson("0Afxx0000000001AAA", "Succeeded")}\n{"status":0,"warnings":["update available"]}\n`
+  });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.OK);
+  assert.ok(
+    lines.some((l) =>
+      l.startsWith("Deploy 0Afxx0000000001AAA: status Succeeded")
+    )
+  );
+});
+
+test("two deploy results that disagree are a failure", () => {
+  const f = fixture();
+  const sf = fakeSf({
+    deployOut: `${deployJson("0Afxx0000000001AAA", "Failed")}\n${deployJson("0Afxx0000000001AAA", "Succeeded")}\n`
+  });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.ok(lines.some((l) => l.includes("deploy results that disagree")));
+  assert.strictEqual(sf.state.active, true);
+});
+
+test("JSON with no deploy result in it is a failure, and two that agree are one result", () => {
+  const f = fixture();
+  const none = fakeSf({ deployOut: `{"status":1,"message":"no auth"}` });
+  const r1 = runMain(base(f), none, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(r1.code, EXIT.FAILED);
+  assert.ok(r1.lines.some((l) => l.includes("no deploy result")));
+  const same = deployJson("0Afxx0000000001AAA", "Succeeded");
+  const twice = fakeSf({ deployOut: `${same}\n${same}` });
+  assert.strictEqual(
+    runMain(base(f), twice, { tmpRoot: f.tmpRoot }).code,
+    EXIT.OK
+  );
+});
+
+// ---------- the lesser checks ----------
+
+test("the masker also hides the plus as a space, double escapes and a line split", () => {
+  const mask = maskerFor(USERNAME);
+  const forms = [
+    "AGENTUSER VALUE7731",
+    "AGENTUSER&amp;#43;VALUE7731",
+    "AGENTUSER&amp;#x2B;VALUE7731",
+    "AGENTUSER&amp;plus;VALUE7731",
+    "AGENTUSER%252BVALUE7731",
+    "AGENTUSER+VAL\nUE7731",
+    "AGENTUSER+VAL\r\n    UE7731"
+  ];
+  for (const form of forms)
+    assert.strictEqual(mask(`x ${form} y`), "x <agent user> y", form);
+});
+
+test("a username with a C1 control or a zero width character is a usage error", () => {
+  const f = fixture();
+  for (const value of ["a\u0085b", "a\u009fb", "a​b", "a‍b", "a⁠b", "a﻿b"]) {
+    const sf = fakeSf();
+    const { code } = runMain(base(f), sf, {
+      env: { SF_AGENT_USERNAME: value },
+      tmpRoot: f.tmpRoot
+    });
+    assert.strictEqual(code, EXIT.USAGE, JSON.stringify(value));
+    assert.strictEqual(sf.calls.length, 0);
+  }
+});
+
+test("--wait takes a plain whole number up to the ceiling", () => {
+  assert.strictEqual(MAX_WAIT_MINUTES, 120);
+  for (const bad of ["1e1", "10.0", "0x10", "+5", "121", "0", " 5"])
+    assert.throws(
+      () => parseArgs(["--target-org", "p", "--wait", bad], ENV),
+      /--wait/,
+      bad
+    );
+  assert.strictEqual(
+    parseArgs(["--target-org", "p", "--wait", "120"], ENV).wait,
+    120
+  );
+  assert.strictEqual(
+    parseArgs(["--target-org", "p", "--wait", "1"], ENV).wait,
+    1
+  );
+});
+
+test("--from with .. is refused as a range", () => {
+  for (const ref of ["main..HEAD", "a...b", "HEAD..", "x/../y"])
+    assert.throws(
+      () => parseArgs(["--target-org", "p", "--from", ref], ENV),
+      /not a range/,
+      ref
+    );
+});
+
+test("files git ignores are left out of the release project", () => {
+  const f = fixture();
+  fs.writeFileSync(path.join(f.source, "genAiPlugins", "local.xml"), "<x/>\n");
+  const sf = fakeSf();
+  const inner = sf.run;
+  let copied = null;
+  const run = (args, opts) => {
+    if (kindOf(args) === "deploy")
+      copied = fs.readdirSync(
+        path.join(opts.cwd, "force-app", "main", "default", "genAiPlugins")
+      );
+    return inner(args, opts);
+  };
+  const git = fakeGit({ ignored: ["genAiPlugins/local.xml"] });
+  const { code, lines } = runMain(
+    base(f),
+    { ...sf, run },
+    {
+      tmpRoot: f.tmpRoot,
+      git: git.git
+    }
+  );
+  assert.strictEqual(code, EXIT.OK);
+  assert.deepStrictEqual(copied, ["x.xml"]);
+  assert.ok(lines.includes("Left out 1 files git ignores"));
+  const listing = git.calls.find((c) => c.includes("ls-files"));
+  assert.deepStrictEqual(listing.slice(0, 2), ["-C", f.source]);
+  assert.ok(listing.includes("--ignored"));
+});
+
+test("a source outside git is copied whole and says so, and a failed listing is a read failure", () => {
+  const f = fixture();
+  const sf = fakeSf();
+  const { code, lines } = runMain(base(f), sf, {
+    tmpRoot: f.tmpRoot,
+    git: fakeGit({ repo: false }).git
+  });
+  assert.strictEqual(code, EXIT.OK);
+  assert.ok(
+    lines.includes(
+      "The source is not in a git work tree, so I copy every file in it"
+    )
+  );
+  const broken = fakeSf();
+  assert.strictEqual(
+    runMain(base(f), broken, {
+      tmpRoot: f.tmpRoot,
+      git: fakeGit({ lsFiles: 128 }).git
+    }).code,
+    EXIT.READ_FAILED
+  );
+  assert.deepStrictEqual(steps(broken.calls), ["read"]);
+});
+
+test("a cleanup that fails after a failed build prints the folder left behind", () => {
+  const f = fixture();
+  const sf = fakeSf();
+  const failing = {
+    ...failingFs("cpSync"),
+    rmSync: () => {
+      throw new Error("rmSync refused");
+    }
+  };
+  const { code, lines } = runMain(base(f), sf, {
+    tmpRoot: f.tmpRoot,
+    fsImpl: failing
+  });
+  assert.strictEqual(code, EXIT.READ_FAILED);
+  assert.ok(
+    lines.some(
+      (l) =>
+        l.startsWith("Could not remove the release project, left behind at") &&
+        l.includes(f.tmpRoot)
+    )
+  );
+  fs.rmSync(f.tmpRoot, { recursive: true, force: true });
+});
+
+test("the usage text names the watch, the wait ceiling, ignored files and two active versions", () => {
+  const text = fs.readFileSync(
+    path.join(__dirname, "release-agent.js"),
+    "utf8"
+  );
+  const header = text.slice(0, text.indexOf("const { spawnSync }"));
+  for (const phrase of [
+    "WATCH_READS",
+    "MAX_WAIT_MINUTES (120)",
+    "files git ignores",
+    "More than one version reading Active",
+    'A ref with ".." is'
+  ])
+    assert.ok(header.includes(phrase), phrase);
+});
+
+// ---------- the process tree ----------
+
+const TREE = `const { spawn } = require("child_process");
+const fs = require("fs");
+const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+fs.writeFileSync(process.argv[2], JSON.stringify([process.pid, child.pid]));
+setInterval(() => {}, 1000);
+`;
+
+function alive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+}
+
+test("a call that runs out of time ends its whole process tree, grandchildren included", () => {
+  const f = fixture();
+  const script = path.join(f.root, "tree.js");
+  const pidFile = path.join(f.root, "pids.json");
+  fs.writeFileSync(script, TREE);
+  const result = runCommand(process.execPath, [script, pidFile], {
+    timeoutMs: 8000
+  });
+  const pids = JSON.parse(fs.readFileSync(pidFile, "utf8"));
+  try {
+    assert.strictEqual(result.timedOut, true);
+    // Give the system a moment to reap what was killed.
+    for (let tries = 0; tries < 20 && pids.some(alive); tries += 1)
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    for (const pid of pids) assert.ok(!alive(pid), `process ${pid} still runs`);
+  } finally {
+    for (const pid of pids)
+      try {
+        process.kill(pid);
+      } catch {
+        // Already gone.
+      }
+  }
+});
+
+test("a call that finishes in time returns its output and status", () => {
+  const f = fixture();
+  const script = path.join(f.root, "echo.js");
+  fs.writeFileSync(
+    script,
+    "console.log(JSON.stringify(process.argv.slice(2)));process.exit(3);\n"
+  );
+  const result = runCommand(process.execPath, [script, "a b", "c"], {
+    timeoutMs: 30000
+  });
+  assert.strictEqual(result.timedOut, false);
+  assert.strictEqual(result.status, 3);
+  assert.deepStrictEqual(JSON.parse(result.stdout.trim()), ["a b", "c"]);
 });

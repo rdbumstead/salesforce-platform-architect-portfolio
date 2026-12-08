@@ -14,11 +14,13 @@
 //   --source <folder>       the folder that holds bots, genAiPlannerBundles, genAiPlugins and
 //                           genAiFunctions. Default packages/portfolio-site/main/default
 //   --from <git ref>        release only when one of those four folders differs between this ref
-//                           and the working tree, untracked files included
+//                           and the working tree, untracked files included. A ref with ".." is
+//                           refused, because it names a range
 //   --expect-org-id <id>    stop before any change unless the org has this Id. Default
 //                           SF_EXPECT_ORG_ID. A 15 or an 18 character Id both work
 //   --ignore-conflicts      passed on to the deploy, for a scratch org with source tracking
-//   --wait <minutes>        how long the deploy may take. Default 30
+//   --wait <minutes>        how long the deploy may take, a whole number from 1 to
+//                           MAX_WAIT_MINUTES (120). Default 30
 //   --api-version <v>       the REST version for the activation calls. Default 65.0
 //   --without-agent-user    for a fresh org with no agent user, such as a pull request scratch org.
 //                           SF_AGENT_USERNAME is not needed and is ignored, the bot gets no user,
@@ -28,8 +30,9 @@
 //
 // The agent user's username comes only from SF_AGENT_USERNAME. I never print it, write it or put
 // it on a command line. The temporary project's replacement names the variable, and sf reads the
-// value from its environment at deploy time. Every printed line has the username masked, in plain,
-// HTML escaped and URL encoded forms.
+// value from its environment at deploy time. Every printed line has the username masked: plain,
+// HTML escaped, URL encoded, escaped twice, with its plus signs read as spaces, and split over a
+// line break.
 //
 // Why the agent goes off: a deploy of the bot or the planner bundle, and even a check only
 // validation, fails while the agent is active, and a topic deployed on its own lands as a separate
@@ -37,13 +40,23 @@
 // Activation goes through the Connect resource /connect/bot-versions/<id>/activation with
 // `sf api request rest`, which is what `sf agent activate` calls underneath, so the step needs no
 // agent plugin in the GlassOps image. An agent that does not exist yet is deployed and left
-// inactive.
+// inactive. More than one version reading Active is a state I do not expect, so I read it as a
+// failure and change nothing.
 //
-// Every sf call has a time limit: the deploy gets its --wait minutes plus DEPLOY_MARGIN_MS, every
-// other call SF_CALL_TIMEOUT_MS. A call that runs out of time fails its step, and the agent is
-// still turned back on. What I cannot do: if the job running this script is killed, nothing more
-// runs, and the agent may be left off. A deploy that ran out of time on my side may also still be
-// running in the org.
+// The copy leaves out files git ignores under the four folders, so a local file that is not in
+// the repository never reaches the org. A source outside a git work tree is copied whole.
+//
+// After a deactivate I go on only once the agent reads Inactive. When a deactivate or an activate
+// answers unclearly or runs out of time, I do not trust one read: I read the agent WATCH_READS
+// times, WATCH_INTERVAL_MS apart, turn it back on whenever it reads Inactive, and exit 3 unless
+// it reads Active at the end.
+//
+// Every sf call runs under a small Node supervisor with a time limit: the deploy gets its --wait
+// minutes plus DEPLOY_MARGIN_MS, every other call SF_CALL_TIMEOUT_MS. On a timeout the supervisor
+// ends the whole process tree (taskkill /T on Windows, the process group elsewhere), so no sf
+// call keeps running behind my back. What I cannot do: if the job running this script is killed,
+// nothing more runs, and the agent may be left off. A deploy that ran out of time on my side may
+// also still be running in the org.
 //
 // With --from and no change, it prints that there is nothing to release and makes no call that
 // changes the org. With --expect-org-id as well, it still reads the org Id first.
@@ -78,15 +91,37 @@ const FOLDERS = Object.freeze([
 const PLACEHOLDER = "SF_AGENT_USERNAME_PLACEHOLDER";
 const SF_CALL_TIMEOUT_MS = 2 * 60 * 1000;
 const DEPLOY_MARGIN_MS = 3 * 60 * 1000;
+const MAX_WAIT_MINUTES = 120;
+// How long the supervisor itself may outlive its own time limit before Node stops it.
+const SUPERVISOR_MARGIN_MS = 30 * 1000;
+// The exit code the supervisor uses for a call that ran out of time.
+const TIMED_OUT = 124;
+const WATCH_READS = 7;
+const WATCH_INTERVAL_MS = 5 * 1000;
+const MAX_ACTIVATIONS = 3;
 const SALESFORCE_ID = /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/;
 const PLAIN = /^[A-Za-z0-9_.@:][A-Za-z0-9_.@:-]*$/;
 const API_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 const GIT_REF = /^[A-Za-z0-9_./~^@{}][A-Za-z0-9_./~^@{}-]*$/;
-/** True when a value holds white space or a control character anywhere. */
-function hasSpaceOrControl(text) {
+
+/**
+ * True when a value holds white space, a C0 or C1 control character, or a zero width or
+ * direction mark anywhere.
+ */
+function hasHiddenCharacter(text) {
   return [...text].some((char) => {
     const code = char.codePointAt(0);
-    return code < 32 || code === 127 || /\s/.test(char);
+    return (
+      code < 32 ||
+      (code >= 127 && code <= 159) ||
+      (code >= 0x200b && code <= 0x200f) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2060 && code <= 0x2064) ||
+      code === 0xfeff ||
+      code === 0x180e ||
+      code === 0xad ||
+      /\s/.test(char)
+    );
   });
 }
 
@@ -145,9 +180,12 @@ function parseArgs(argv, env = process.env) {
     throw new UsageError(
       "--source is a folder path that does not start with -."
     );
-  if (options.from && !GIT_REF.test(options.from))
+  if (
+    options.from &&
+    (!GIT_REF.test(options.from) || options.from.includes(".."))
+  )
     throw new UsageError(
-      "--from is a git ref, such as HEAD~1 or a commit SHA."
+      "--from is one git ref, such as HEAD~1 or a commit SHA, not a range."
     );
   if (options.expectOrgId && !SALESFORCE_ID.test(options.expectOrgId))
     throw new UsageError("--expect-org-id is a 15 or 18 character org Id.");
@@ -159,25 +197,31 @@ function parseArgs(argv, env = process.env) {
       throw new UsageError(
         "SF_AGENT_USERNAME is not set, so the agent user cannot be restored."
       );
-    if (hasSpaceOrControl(username))
+    if (hasHiddenCharacter(username))
       throw new UsageError(
-        "SF_AGENT_USERNAME holds white space or a control character."
+        "SF_AGENT_USERNAME holds white space, a control character or a zero width character."
       );
     options.agentUsername = username;
   }
   return options;
 }
 
+/** A plain whole number of minutes from 1 to MAX_WAIT_MINUTES. */
 function minutes(flag, text) {
+  if (!/^\d{1,4}$/.test(text))
+    throw new UsageError(`${flag} needs a plain whole number of minutes.`);
   const number = Number(text);
-  if (!Number.isInteger(number) || number < 1)
-    throw new UsageError(`${flag} needs a whole number of minutes.`);
+  if (number < 1 || number > MAX_WAIT_MINUTES)
+    throw new UsageError(
+      `${flag} must be from 1 to ${MAX_WAIT_MINUTES} minutes.`
+    );
   return number;
 }
 
 /**
- * A function that masks a username in a line: plain, HTML escaped (decimal, hex and named
- * entities) and URL encoded, in any mix and in any case.
+ * A function that masks a username in a line, in any case: plain, HTML escaped (decimal, hex and
+ * named), URL encoded, each of those escaped a second time, with a plus sign read as a space, and
+ * with a line break and its indent anywhere inside.
  */
 function maskerFor(username) {
   if (!username) return (line) => String(line);
@@ -199,60 +243,102 @@ function maskerFor(username) {
   };
   const parts = [...username].map((char) => {
     const code = char.codePointAt(0);
+    const bytes = [...Buffer.from(char, "utf8")].map((b) =>
+      b.toString(16).padStart(2, "0")
+    );
     const alternatives = [
       char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      `&#0*${code};`,
-      `&#x0*${code.toString(16)};`,
-      ...(Buffer.from(char, "utf8").length === 1
-        ? [`%${code.toString(16).padStart(2, "0")}`]
-        : [
-            [...Buffer.from(char, "utf8")]
-              .map((b) => `%${b.toString(16).padStart(2, "0")}`)
-              .join("")
-          ])
+      `&(?:amp;)?#0*${code};`,
+      `&(?:amp;)?#x0*${code.toString(16)};`,
+      bytes.map((b) => `%(?:25)?${b}`).join("")
     ];
-    if (named[char]) alternatives.push(`&${named[char]};`);
+    if (named[char]) alternatives.push(`&(?:amp;)?${named[char]};`);
+    if (char === "+") alternatives.push(" ");
     return `(?:${alternatives.join("|")})`;
   });
-  const pattern = new RegExp(parts.join(""), "gi");
+  const pattern = new RegExp(parts.join("(?:\\r?\\n[ \\t]*)?"), "gi");
   return (line) => String(line).replace(pattern, "<agent user>");
 }
 
-/** Runs sf with plain arguments. Returns { status, stdout, stderr, timedOut }. */
-function runSf(args, { cwd, timeoutMs = SF_CALL_TIMEOUT_MS, env } = {}) {
-  const windows = process.platform === "win32";
-  // On Windows sf is a .cmd file, which Node runs only through a shell. No argument here holds a
-  // double quote or a percent sign (release refuses a path with one), so wrapping an argument
-  // that has a space, a backslash or a brace in double quotes is enough for cmd. CI runs on
-  // Linux, with no shell.
-  const quoted = args.map((arg) => {
-    return /^[A-Za-z0-9_./@:=-]+$/.test(arg) ? arg : `"${arg}"`;
-  });
+// The supervisor runs one command, keeps its output, and on a timeout ends the command's whole
+// process tree before it exits with TIMED_OUT. It runs as `node -e`, so it needs no file.
+const SUPERVISOR = `
+const { spawn, spawnSync } = require("child_process");
+const [command, argsJson, timeoutText, cwdText] = process.argv.slice(1);
+const args = JSON.parse(argsJson);
+const windows = process.platform === "win32";
+const quote = (arg) => (/^[A-Za-z0-9_./@:=-]+$/.test(arg) ? arg : '"' + arg + '"');
+const child = windows
+  ? spawn([quote(command), ...args.map(quote)].join(" "), [], { shell: true, cwd: cwdText || undefined, windowsHide: true })
+  : spawn(command, args, { cwd: cwdText || undefined, detached: true });
+const out = [];
+const err = [];
+let timedOut = false;
+child.stdout.on("data", (d) => out.push(d));
+child.stderr.on("data", (d) => err.push(d));
+const timer = setTimeout(() => {
+  timedOut = true;
+  if (windows) spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true });
+  else { try { process.kill(-child.pid, "SIGKILL"); } catch (e) { child.kill("SIGKILL"); } }
+}, Number(timeoutText));
+child.on("error", (e) => { err.push(Buffer.from(String(e.message))); });
+child.on("close", (code) => {
+  clearTimeout(timer);
+  process.stdout.write(Buffer.concat(out));
+  process.stderr.write(Buffer.concat(err));
+  process.exit(timedOut ? ${TIMED_OUT} : code === null ? 1 : code);
+});
+`;
+
+/**
+ * Runs a command under the supervisor. Returns { status, stdout, stderr, timedOut }. On Windows
+ * the command goes through cmd, which expands %NAME% even inside double quotes, so release refuses
+ * any path with a percent sign before it gets here.
+ */
+function runCommand(
+  command,
+  args,
+  { cwd, timeoutMs = SF_CALL_TIMEOUT_MS, env } = {}
+) {
   const result = spawnSync(
-    windows ? `sf ${quoted.join(" ")}` : "sf",
-    windows ? [] : args,
+    process.execPath,
+    [
+      "-e",
+      SUPERVISOR,
+      command,
+      JSON.stringify(args),
+      String(timeoutMs),
+      cwd || ""
+    ],
     {
       encoding: "utf8",
-      shell: windows,
-      cwd,
-      timeout: timeoutMs,
+      timeout: timeoutMs + SUPERVISOR_MARGIN_MS,
       env: env ? { ...process.env, ...env } : process.env,
-      maxBuffer: 20 * 1024 * 1024
+      maxBuffer: 20 * 1024 * 1024,
+      windowsHide: true
     }
   );
   return {
     status: result.status,
     stdout: result.stdout || "",
     stderr: result.stderr || "",
-    timedOut: Boolean(result.error && result.error.code === "ETIMEDOUT")
+    timedOut:
+      result.status === TIMED_OUT ||
+      Boolean(result.error && result.error.code === "ETIMEDOUT")
   };
+}
+
+/** Runs sf under the supervisor. */
+function runSf(args, options = {}) {
+  return runCommand("sf", args, options);
 }
 
 /** Runs git with no shell. Returns { status, stdout }. */
 function runGit(args) {
   const result = spawnSync("git", args, {
     encoding: "utf8",
-    timeout: SF_CALL_TIMEOUT_MS
+    timeout: SF_CALL_TIMEOUT_MS,
+    maxBuffer: 20 * 1024 * 1024
   });
   return {
     status: result.error ? null : result.status,
@@ -304,27 +390,35 @@ function topLevelJson(text) {
   return found;
 }
 
+/** Every JSON value in a command's output: the whole output if it parses, otherwise each top level one that parses. */
+function jsonValues(text) {
+  const whole = String(text || "").trim();
+  if (!whole) return [];
+  try {
+    return [JSON.parse(whole)];
+  } catch {
+    // Not one JSON value, so look inside.
+  }
+  const values = [];
+  for (const candidate of topLevelJson(whole)) {
+    try {
+      values.push(JSON.parse(candidate));
+    } catch {
+      // A notice in brackets, not JSON.
+    }
+  }
+  return values;
+}
+
 /**
  * The JSON value in a command's output. It tries the whole output first, then the last top level
  * JSON object or array that parses, so a notice before it, even one in brackets, does no harm.
  */
 function jsonFrom(text, what) {
-  const whole = String(text || "").trim();
-  if (!whole) throw new ReadError(`${what} printed no JSON.`);
-  try {
-    return JSON.parse(whole);
-  } catch {
-    // Not one JSON value, so look inside.
-  }
-  const candidates = topLevelJson(whole);
-  for (let index = candidates.length - 1; index >= 0; index -= 1) {
-    try {
-      return JSON.parse(candidates[index]);
-    } catch {
-      // Try the one before.
-    }
-  }
-  throw new ReadError(`${what} printed no JSON that parses.`);
+  const values = jsonValues(text);
+  if (!values.length)
+    throw new ReadError(`${what} printed no JSON that parses.`);
+  return values[values.length - 1];
 }
 
 function query(run, targetOrg, soql, what) {
@@ -336,7 +430,9 @@ function query(run, targetOrg, soql, what) {
   const body = jsonFrom(result.stdout, what);
   if (body.status !== 0 || !body.result)
     throw new ReadError(`${what} failed: ${body.message || "no result"}`);
-  return body.result.records || [];
+  if (!Array.isArray(body.result.records))
+    throw new ReadError(`${what} answered with no records list.`);
+  return body.result.records;
 }
 
 /** True when two org Ids name the same org. An 18 character Id is a 15 character one plus a suffix. */
@@ -387,6 +483,34 @@ function agentChanged(git, options) {
   return status.stdout.trim().length > 0;
 }
 
+/**
+ * The files git ignores under the four folders, as paths relative to the source folder with
+ * forward slashes. Null when the source is not in a git work tree.
+ */
+function ignoredFiles(git, options) {
+  const inside = git([
+    "-C",
+    options.source,
+    "rev-parse",
+    "--is-inside-work-tree"
+  ]);
+  if (inside.status !== 0 || inside.stdout.trim() !== "true") return null;
+  const listed = git([
+    "-C",
+    options.source,
+    "ls-files",
+    "-z",
+    "--others",
+    "--ignored",
+    "--exclude-standard",
+    "--",
+    ...FOLDERS
+  ]);
+  if (listed.status !== 0)
+    throw new ReadError("git could not list the ignored files.");
+  return new Set(listed.stdout.split("\0").filter(Boolean));
+}
+
 /** The agent's definition and versions, or null when the org has no agent of that name. */
 function agentState(run, options) {
   const records = query(
@@ -398,7 +522,7 @@ function agentState(run, options) {
   const bot = records[0];
   if (!bot) return null;
   const versions = (bot.BotVersions && bot.BotVersions.records) || [];
-  if (!versions.length)
+  if (!Array.isArray(versions) || !versions.length)
     throw new ReadError(`The agent ${options.agent} has no versions.`);
   for (const version of versions) {
     const status = String(version.Status || "").toLowerCase();
@@ -411,9 +535,18 @@ function agentState(run, options) {
         `Version ${version.VersionNumber} of ${options.agent} has no valid Id.`
       );
   }
-  const active =
-    versions.find((v) => String(v.Status).toLowerCase() === "active") || null;
-  return { botUserSet: Boolean(bot.BotUserId), versions, active };
+  const actives = versions.filter(
+    (v) => String(v.Status).toLowerCase() === "active"
+  );
+  if (actives.length > 1)
+    throw new ReadError(
+      `${actives.length} versions of ${options.agent} read Active, which I do not expect.`
+    );
+  return {
+    botUserSet: Boolean(bot.BotUserId),
+    versions,
+    active: actives[0] || null
+  };
 }
 
 /** POSTs to the Connect activation resource. Returns { ok, reason }. */
@@ -449,22 +582,34 @@ function setStatus(run, options, fs, workDir, versionId, status) {
 }
 
 /**
- * Copies the four folders into a new temporary project. With an agent user, the bot names it
- * through a placeholder that sfdx-project.json replaces from SF_AGENT_USERNAME at deploy time.
- * On any failure it removes what it made and throws ReadError.
+ * Copies the four folders into a new temporary project, leaving out files git ignores. With an
+ * agent user, the bot names it through a placeholder that sfdx-project.json replaces from
+ * SF_AGENT_USERNAME at deploy time. On any failure it removes what it made and throws ReadError.
  */
-function buildProject(options, fs, tmpRoot) {
+function buildProject(options, fs, tmpRoot, ignored, log) {
   let dir = null;
   try {
     dir = fs.mkdtempSync(path.join(tmpRoot, "release-agent-"));
     const dest = path.join(dir, "force-app", "main", "default");
+    const sourceRoot = path.resolve(options.source);
+    const keep = (file) => {
+      if (!ignored || !ignored.size) return true;
+      const relative = path
+        .relative(sourceRoot, path.resolve(file))
+        .split(path.sep)
+        .join("/");
+      return !ignored.has(relative);
+    };
     for (const folder of FOLDERS) {
       const from = path.join(options.source, folder);
       if (!fs.existsSync(from)) {
         if (folder === "bots") throw new ReadError(`${from} does not exist.`);
         continue;
       }
-      fs.cpSync(from, path.join(dest, folder), { recursive: true });
+      fs.cpSync(from, path.join(dest, folder), {
+        recursive: true,
+        filter: keep
+      });
     }
     const botFile = path.join(
       dest,
@@ -513,7 +658,7 @@ function buildProject(options, fs, tmpRoot) {
     );
     return dir;
   } catch (error) {
-    if (dir) removeQuietly(fs, dir, () => {});
+    if (dir) removeQuietly(fs, dir, log);
     if (error instanceof ReadError) throw error;
     throw new ReadError(
       `Could not build the release project: ${error.message}`
@@ -530,6 +675,18 @@ function removeQuietly(fs, dir, log) {
       `Could not remove the release project, left behind at ${dir}: ${error.message}`
     );
   }
+}
+
+/** True when a JSON value has the shape of a deploy result. */
+function isDeployResult(value) {
+  const result = value && typeof value === "object" && value.result;
+  return Boolean(
+    result &&
+    typeof result === "object" &&
+    typeof result.id === "string" &&
+    typeof result.status === "string" &&
+    typeof result.checkOnly === "boolean"
+  );
 }
 
 /** Deploys the temporary project. Returns { ok, line }. */
@@ -556,8 +713,24 @@ function deploy(run, options, dir) {
     env,
     timeoutMs: options.wait * 60 * 1000 + DEPLOY_MARGIN_MS
   });
-  const body = jsonFrom(result.stdout, "The deploy");
-  const deployed = body.result || {};
+  const values = jsonValues(result.stdout);
+  const shaped = values.filter(isDeployResult);
+  if (!shaped.length) {
+    const other = values.find((v) => v && typeof v === "object" && v.message);
+    if (!values.length)
+      throw new ReadError("The deploy printed no JSON that parses.");
+    return {
+      ok: false,
+      line: `Deploy failed: no deploy result in the answer${other ? `. ${other.message}` : ""}`
+    };
+  }
+  const key = (v) => `${v.result.id}|${v.result.status}|${v.result.checkOnly}`;
+  if (new Set(shaped.map(key)).size > 1)
+    return {
+      ok: false,
+      line: `Deploy failed: the answer holds ${shaped.length} deploy results that disagree (${shaped.map(key).join(", ")})`
+    };
+  const deployed = shaped[0].result;
   const failures = []
     .concat((deployed.details && deployed.details.componentFailures) || [])
     .map((f) => `${f.componentType} ${f.fullName}: ${f.problem}`);
@@ -567,12 +740,16 @@ function deploy(run, options, dir) {
   const count = ok
     ? `${deployed.numberComponentsDeployed ?? 0} components`
     : `${deployed.numberComponentErrors ?? failures.length} component errors`;
-  const line = `Deploy ${deployed.id || "with no id"}: status ${deployed.status || "unknown"}, checkOnly ${deployed.checkOnly}, ${count}${failures.length ? `. ${failures.join("; ")}` : ""}${!deployed.status && body.message ? `. ${body.message}` : ""}`;
+  const line = `Deploy ${deployed.id}: status ${deployed.status}, checkOnly ${deployed.checkOnly}, ${count}${failures.length ? `. ${failures.join("; ")}` : ""}`;
   return { ok, line };
 }
 
 function seconds(ms) {
   return (ms / 1000).toFixed(1);
+}
+
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /** Releases the agent. Returns an exit code. The runners, the files, the clock and the temp folder can be swapped in tests. */
@@ -581,12 +758,14 @@ function release(options, deps = {}) {
   const git = deps.git || runGit;
   const fs = deps.fs || realFs;
   const now = deps.now || Date.now;
+  const wait = deps.wait || sleep;
   const platform = deps.platform || process.platform;
   const tmpRoot = deps.tmpRoot || os.tmpdir();
   // The username must never reach the output, even inside an error from the org.
   const mask = maskerFor(options.agentUsername);
   const rawLog = deps.log || console.log;
   const log = (line) => rawLog(mask(line));
+  const ctx = { run, options, fs, wait, log };
 
   if (options.expectOrgId) {
     const id = orgId(run, options);
@@ -620,7 +799,11 @@ function release(options, deps = {}) {
       `--without-agent-user would leave the active agent ${options.agent} with no user, so I changed nothing.`
     );
 
-  const dir = buildProject(options, fs, tmpRoot);
+  const ignored = ignoredFiles(git, options);
+  if (ignored === null)
+    log("The source is not in a git work tree, so I copy every file in it");
+  else if (ignored.size) log(`Left out ${ignored.size} files git ignores`);
+  const dir = buildProject(options, fs, tmpRoot, ignored, log);
   // On Windows the sf call goes through cmd, which expands %NAME% even inside double quotes, so a
   // body file path with a percent sign would change on the way. I refuse before any change.
   if (platform === "win32" && dir.includes("%")) {
@@ -635,7 +818,8 @@ function release(options, deps = {}) {
 
   let outcome = EXIT.OK;
   let pending = null;
-  const off = { at: null, deactivated: false, deployed: false };
+  let unclear = false;
+  const off = { at: null, seenOff: false, deployed: false };
   try {
     if (wasActive) {
       off.at = now();
@@ -646,11 +830,21 @@ function release(options, deps = {}) {
         answer = { ok: false, reason: error.message };
       }
       if (!answer.ok) {
+        // The call may still land in the org, so the finally step watches the agent.
+        unclear = true;
         log(`Deactivate failed: ${answer.reason} Nothing was deployed.`);
         outcome = EXIT.FAILED;
+      } else if (readsInactive(ctx)) {
+        off.seenOff = true;
+        log(
+          `Deactivated version ${start.active.VersionNumber}, and it reads Inactive`
+        );
       } else {
-        off.deactivated = true;
-        log(`Deactivated version ${start.active.VersionNumber}`);
+        unclear = true;
+        log(
+          "Deactivate answered success, but the agent never read Inactive. Nothing was deployed."
+        );
+        outcome = EXIT.FAILED;
       }
     }
     if (outcome === EXIT.OK) {
@@ -682,11 +876,13 @@ function release(options, deps = {}) {
     pending = error;
   } finally {
     if (wasActive) {
-      const back = reactivate(run, options, fs, dir, start, log);
-      if (back.wasOff) off.deactivated = true;
+      const back = unclear
+        ? watch(ctx, dir, start)
+        : reactivate(ctx, dir, start);
+      if (back.wasOff) off.seenOff = true;
       if (back.code === EXIT.AGENT_OFF) outcome = EXIT.AGENT_OFF;
       // Only when the agent really went off, or the deploy ran over it.
-      if (off.at !== null && (off.deactivated || off.deployed))
+      if (off.at !== null && (off.seenOff || off.deployed))
         log(`Agent off for ${seconds(now() - off.at)} s`);
     } else {
       log(
@@ -704,51 +900,149 @@ function release(options, deps = {}) {
   return outcome;
 }
 
+/** Reads the agent until it reads Inactive, at most WATCH_READS times. A read that fails counts as not yet. */
+function readsInactive({ run, options, wait }) {
+  for (let read = 1; read <= WATCH_READS; read += 1) {
+    try {
+      const state = agentState(run, options);
+      if (state && !state.active) return true;
+    } catch {
+      // Read again.
+    }
+    if (read < WATCH_READS) wait(WATCH_INTERVAL_MS);
+  }
+  return false;
+}
+
+/** The version to turn on: the one with the starting number, or the newest. */
+function versionToActivate(state, start) {
+  return (
+    state.versions.find(
+      (v) => v.VersionNumber === start.active.VersionNumber
+    ) || state.versions[state.versions.length - 1]
+  );
+}
+
+function agentOff(log, options, start, reason) {
+  log(
+    `THE AGENT IS OFF. ${reason} Turn it on by hand: version ${start.active.VersionNumber} of ${options.agent}.`
+  );
+  return { code: EXIT.AGENT_OFF, wasOff: true };
+}
+
 /**
- * Turns the agent back on and confirms a version reads Active. Never throws. Returns the exit
- * code (AGENT_OFF or OK) and whether the agent was found off.
+ * Turns the agent back on after a clear deactivate and confirms a version reads Active. When the
+ * activate fails or the confirm does not read Active, it watches before saying the agent is off.
+ * Never throws.
  */
-function reactivate(run, options, fs, dir, start, log) {
-  const off = (reason) => {
-    log(
-      `THE AGENT IS OFF. ${reason} Turn it on by hand: version ${start.active.VersionNumber} of ${options.agent}.`
-    );
-    return { code: EXIT.AGENT_OFF, wasOff: true };
-  };
+function reactivate(ctx, dir, start) {
+  const { run, options, fs, log } = ctx;
   let state;
   try {
     state = agentState(run, options);
-  } catch (error) {
-    return off(
-      `I could not read its state after the release: ${error.message}`
-    );
+  } catch {
+    return watch(ctx, dir, start);
   }
-  if (!state) return off("The agent can no longer be found.");
-  if (state.active) {
+  if (state && state.active) {
     log(`Version ${state.active.VersionNumber} still reads Active`);
     return { code: EXIT.OK, wasOff: false };
   }
-  // The deploy can replace the version records, so I pick the version by its number.
-  const version =
-    state.versions.find(
-      (v) => v.VersionNumber === start.active.VersionNumber
-    ) || state.versions[state.versions.length - 1];
-  let answer;
+  if (!state) return watch(ctx, dir, start);
   try {
-    answer = setStatus(run, options, fs, dir, version.Id, "Active");
+    const answer = setStatus(
+      run,
+      options,
+      fs,
+      dir,
+      versionToActivate(state, start).Id,
+      "Active"
+    );
+    if (answer.ok) {
+      const confirm = agentState(run, options);
+      if (confirm && confirm.active) {
+        log(
+          `Activated version ${confirm.active.VersionNumber}, and it reads Active`
+        );
+        return { code: EXIT.OK, wasOff: true };
+      }
+      log(
+        "Activate answered success, but no version reads Active yet, so I watch it"
+      );
+    } else {
+      log(
+        `Activate failed: ${answer.reason} I watch the agent before giving up.`
+      );
+    }
   } catch (error) {
-    return off(`The activate call failed: ${error.message}`);
+    log(
+      `The activate step was unclear: ${error.message} I watch the agent before giving up.`
+    );
   }
-  if (!answer.ok) return off(`Activate failed: ${answer.reason}.`);
+  const watched = watch(ctx, dir, start);
+  return { ...watched, wasOff: true };
+}
+
+/**
+ * Reads the agent WATCH_READS times, WATCH_INTERVAL_MS apart, and turns it on whenever it reads
+ * Inactive, at most MAX_ACTIVATIONS times. Then it reads once more and returns OK only when a
+ * version reads Active. Never throws.
+ */
+function watch(ctx, dir, start) {
+  const { run, options, fs, wait, log } = ctx;
+  let activations = 0;
+  let sawOff = false;
+  for (let read = 1; read <= WATCH_READS; read += 1) {
+    let state = null;
+    try {
+      state = agentState(run, options);
+    } catch (error) {
+      log(`Watch read ${read} failed: ${error.message}`);
+    }
+    if (state && !state.active) {
+      sawOff = true;
+      if (activations < MAX_ACTIVATIONS) {
+        activations += 1;
+        try {
+          const answer = setStatus(
+            run,
+            options,
+            fs,
+            dir,
+            versionToActivate(state, start).Id,
+            "Active"
+          );
+          log(
+            `Watch read ${read}: Inactive, activate ${answer.ok ? "answered success" : `failed: ${answer.reason}`}`
+          );
+        } catch (error) {
+          log(
+            `Watch read ${read}: Inactive, activate was unclear: ${error.message}`
+          );
+        }
+      }
+    }
+    if (read < WATCH_READS) wait(WATCH_INTERVAL_MS);
+  }
+  let last;
   try {
-    state = agentState(run, options);
+    last = agentState(run, options);
   } catch (error) {
-    return off(`I could not confirm it after activating: ${error.message}`);
+    return agentOff(
+      log,
+      options,
+      start,
+      `I could not read it at the end of the watch: ${error.message}`
+    );
   }
-  if (!state || !state.active)
-    return off("Activate answered success, but no version reads Active.");
-  log(`Activated version ${state.active.VersionNumber}, and it reads Active`);
-  return { code: EXIT.OK, wasOff: true };
+  if (!last || !last.active)
+    return agentOff(
+      log,
+      options,
+      start,
+      `No version reads Active at the end of the watch, after ${activations} activate attempts in it.`
+    );
+  log(`After watching, version ${last.active.VersionNumber} reads Active`);
+  return { code: EXIT.OK, wasOff: sawOff };
 }
 
 /** Never throws: every error is printed masked and turned into an exit code. */
@@ -776,10 +1070,13 @@ module.exports = {
   FOLDERS,
   SF_CALL_TIMEOUT_MS,
   DEPLOY_MARGIN_MS,
+  MAX_WAIT_MINUTES,
+  WATCH_READS,
   parseArgs,
   jsonFrom,
   maskerFor,
   sameOrgId,
+  runCommand,
   release,
   main
 };
