@@ -9,7 +9,9 @@
  *                      button inside its heading that opens the whole card, and a closed card is
  *                      hidden until found, so in page search can still open it. The passage on
  *                      checking a permit is a details that opens when the address ends in
- *                      #check-a-permit. The evidence list is the component c:governanceEvidence,
+ *                      #check-a-permit. The controls section and the permit heading are marked data-section
+ *                      (controls, permit) and answer the contents pills through c/sectionJump. A
+ *                      jump to the permit opens its details first. The evidence list is the component c:governanceEvidence,
  *                      placed above this one, and Alternatives considered and Related decisions
  *                      come from c:storyDecisions under the governance story key. The copy lives
  *                      here and is a draft until I approve it.
@@ -22,6 +24,7 @@
 import { LightningElement } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import { REPO_URL } from "c/footer";
+import { onSectionJump, revealSection } from "c/sectionJump";
 import {
   EVIDENCE_RELEASE_URL,
   PERMIT_BUNDLE_FILE,
@@ -194,6 +197,9 @@ export default class GovernanceStory extends LightningElement {
     window.addEventListener("hashchange", this.boundHashChange);
     document.addEventListener(RECORD_DRAWN_EVENT, this.boundRecordDrawn);
     this.pendingReveal = true;
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   disconnectedCallback() {
@@ -206,6 +212,10 @@ export default class GovernanceStory extends LightningElement {
     }
     window.removeEventListener("hashchange", this.boundHashChange);
     document.removeEventListener(RECORD_DRAWN_EVENT, this.boundRecordDrawn);
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
   }
 
   renderedCallback() {
