@@ -1,0 +1,262 @@
+/**
+ * /ask, the edge side of the Ask bubble.
+ *
+ * GET answers { state: "on" } or { state: "off" }, and the bubble renders nothing unless it
+ * reads on. POST takes one of three actions:
+ *
+ *   { action: "start", turnstileToken, text }  checks Turnstile, takes one question from the
+ *       visitor's and the site's daily caps, opens an agent session, asks the question and
+ *       answers { handle, reply, turnsLeft }. The handle is opaque. The agent's own session Id
+ *       stays at the edge.
+ *   { action: "send", handle, text }  the next question in the same chat, under the same caps
+ *       and a turn limit per chat.
+ *   { action: "end", handle }  ends the chat and its agent session.
+ *
+ * Whenever a cap is reached, Turnstile fails or the agent cannot answer, the answer carries
+ * fallback: true and the bubble points the visitor to my contact page. A chat the edge no
+ * longer knows answers restart: true, and the bubble starts a new one.
+ *
+ * Only the page's own origin may call it. There are no CORS headers, a cross site Origin or
+ * Sec-Fetch-Site is refused, and a POST must be JSON, so a browser on another site cannot send
+ * one without a preflight this function never grants. Nothing in a request is passed to the
+ * org except the cleaned question text.
+ */
+import { json, methodNotAllowed } from "../_lib/http.js";
+import { logFailure } from "../_lib/log.js";
+import { verifyTurnstile } from "../_lib/turnstile.js";
+import { askLimits, askOn } from "../_lib/ask/settings.js";
+import {
+  cleanQuestion,
+  MAX_QUESTION_CHARS,
+  scrubReply
+} from "../_lib/ask/guard.js";
+import {
+  agentConfigured,
+  endSession,
+  sendMessage,
+  startSession
+} from "../_lib/ask/agent-api.js";
+import {
+  askStore,
+  dropChat,
+  findChat,
+  saveChat,
+  sweep,
+  takeQuestion,
+  takeTurn,
+  visitorKey
+} from "../_lib/ask/store.js";
+
+export const ROUTE = "ask";
+export const MAX_BODY_CHARS = 4096;
+const HANDLE_SHAPE = /^[0-9a-f-]{36}$/;
+
+export const MESSAGES = {
+  off: "Ask is switched off right now.",
+  fallback:
+    "I can't answer here right now. Please reach me through my contact page.",
+  tooLong: `A question can be up to ${MAX_QUESTION_CHARS} characters.`,
+  restart: "That chat has ended. Ask again to start a new one.",
+  forbidden: "This is not allowed.",
+  badRequest: "The request could not be read."
+};
+
+const STATUS_FOR = {
+  limit: 429,
+  check: 400,
+  checkDown: 503,
+  down: 503
+};
+
+function fallback(reason) {
+  return json(
+    {
+      error: reason === "limit" ? "RATE_LIMITED" : "UNAVAILABLE",
+      fallback: true,
+      reason: reason === "checkDown" ? "check" : reason,
+      message: MESSAGES.fallback
+    },
+    STATUS_FOR[reason] || 503,
+    reason === "limit" ? { "Retry-After": "3600" } : {}
+  );
+}
+
+function bad(message, status = 400) {
+  return json({ error: "BAD_REQUEST", message }, status);
+}
+
+function restart() {
+  return json(
+    { error: "CHAT_ENDED", restart: true, message: MESSAGES.restart },
+    409
+  );
+}
+
+/** True when the request comes from another site. A request with neither header is let through. */
+export function crossSite(request) {
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  if (fetchSite && !["same-origin", "none"].includes(fetchSite)) return true;
+  const origin = request.headers.get("Origin");
+  if (!origin) return false;
+  try {
+    return new URL(origin).host !== new URL(request.url).host;
+  } catch {
+    return true;
+  }
+}
+
+async function readBody(request) {
+  try {
+    const text = await request.text();
+    if (text.length > MAX_BODY_CHARS) return null;
+    const value = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function later(context, promise) {
+  const safe = promise.catch(() => undefined);
+  if (typeof context.waitUntil === "function") context.waitUntil(safe);
+}
+
+function answer(reply, turn, limits, extra = {}) {
+  const { text } = scrubReply(reply);
+  return json({
+    ...extra,
+    reply: text,
+    turnsLeft: Math.max(0, limits.turnsPerSession - turn)
+  });
+}
+
+async function start(context, body, db, visitor, note) {
+  const { request, env } = context;
+  const verdict = await verifyTurnstile(
+    env,
+    body.turnstileToken,
+    request.headers.get("CF-Connecting-IP")
+  );
+  if (verdict !== "ok") {
+    note(
+      `TURNSTILE_${verdict.toUpperCase()}`,
+      verdict === "failed" ? 400 : 503
+    );
+    return fallback(verdict === "failed" ? "check" : "checkDown");
+  }
+  const question = cleanQuestion(body.text);
+  if (!question) return bad(MESSAGES.tooLong);
+  const limits = askLimits(env);
+  const gate = await takeQuestion(db, visitor, limits);
+  if (gate !== "ok") {
+    note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
+    return fallback("limit");
+  }
+  let sessionId = null;
+  try {
+    ({ sessionId } = await startSession(env, crypto.randomUUID()));
+    const reply = await sendMessage(env, sessionId, 1, question);
+    if (!reply)
+      throw Object.assign(new Error("empty"), { step: "empty", status: 200 });
+    const handle = crypto.randomUUID();
+    await saveChat(db, { handle, visitor, sessionId, turns: 1 });
+    return answer(reply, 1, limits, { handle });
+  } catch (error) {
+    note(
+      `AGENT_${String(error.step || "store").toUpperCase()}_${error.status || 0}`,
+      503
+    );
+    if (sessionId) later(context, endSession(env, sessionId));
+    return fallback("down");
+  }
+}
+
+async function send(context, body, db, visitor, note) {
+  const { env } = context;
+  const handle = typeof body.handle === "string" ? body.handle : "";
+  if (!HANDLE_SHAPE.test(handle)) return bad(MESSAGES.badRequest);
+  const question = cleanQuestion(body.text);
+  if (!question) return bad(MESSAGES.tooLong);
+  const chat = await findChat(db, handle, visitor);
+  if (!chat) return restart();
+  const limits = askLimits(env);
+  const turn = await takeTurn(db, handle, limits.turnsPerSession);
+  if (turn === null) return restart();
+  const gate = await takeQuestion(db, visitor, limits);
+  if (gate !== "ok") {
+    note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
+    return fallback("limit");
+  }
+  try {
+    const reply = await sendMessage(env, chat.sessionId, turn, question);
+    if (!reply)
+      throw Object.assign(new Error("empty"), { step: "empty", status: 200 });
+    return answer(reply, turn, limits);
+  } catch (error) {
+    note(
+      `AGENT_${String(error.step || "send").toUpperCase()}_${error.status || 0}`,
+      503
+    );
+    // A session the agent no longer has (timed out or ended) cannot take another message.
+    if (error.status === 404 || error.status === 410) {
+      await dropChat(db, handle);
+      return restart();
+    }
+    return fallback("down");
+  }
+}
+
+async function end(context, body, db, visitor) {
+  const handle = typeof body.handle === "string" ? body.handle : "";
+  if (!HANDLE_SHAPE.test(handle)) return bad(MESSAGES.badRequest);
+  const chat = await findChat(db, handle, visitor);
+  if (chat) {
+    await dropChat(db, handle);
+    later(context, endSession(context.env, chat.sessionId));
+  }
+  return json({ ended: true });
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const on = askOn(request, env) && agentConfigured(env);
+  if (request.method === "GET") return json({ state: on ? "on" : "off" });
+  if (request.method !== "POST") return methodNotAllowed("GET, POST");
+  const requestId = request.headers.get("X-Request-Id") || undefined;
+  const note = (error, status) =>
+    logFailure({ route: ROUTE, error, status, requestId });
+  if (!askOn(request, env))
+    return json(
+      { error: "UNAVAILABLE", state: "off", message: MESSAGES.off },
+      503
+    );
+  if (crossSite(request)) {
+    note("CROSS_SITE", 403);
+    return json({ error: "FORBIDDEN", message: MESSAGES.forbidden }, 403);
+  }
+  if (!/^application\/json\b/i.test(request.headers.get("Content-Type") || ""))
+    return bad(MESSAGES.badRequest, 415);
+  const db = askStore(env);
+  if (!agentConfigured(env) || !env.IP_HASH_SALT || !db) {
+    note(db ? "NOT_CONFIGURED" : "NO_STORE", 503);
+    return fallback("down");
+  }
+  const body = await readBody(request);
+  if (!body) return bad(MESSAGES.badRequest);
+  try {
+    const visitor = await visitorKey(request, env);
+    later(context, sweep(db));
+    if (body.action === "start")
+      return await start(context, body, db, visitor, note);
+    if (body.action === "send")
+      return await send(context, body, db, visitor, note);
+    if (body.action === "end") return await end(context, body, db, visitor);
+    return bad(MESSAGES.badRequest);
+  } catch {
+    // The store failed. Without it no cap can be read, so the visitor gets the fallback.
+    note("STORE_FAILED", 503);
+    return fallback("down");
+  }
+}
