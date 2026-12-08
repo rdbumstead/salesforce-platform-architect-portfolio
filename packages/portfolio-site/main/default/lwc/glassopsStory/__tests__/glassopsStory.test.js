@@ -157,14 +157,16 @@ describe("c-glassops-story", () => {
     expect(answers).toEqual([
       null,
       `What it answers ${questions[1]}`,
-      null,
+      `What it answers ${questions[0]}`,
       `What it answers ${questions[2]}`,
       `What it answers ${questions[3]}`,
       null
     ]);
-    // No source says the gate settles whether this was the change that was reviewed.
-    expect(STEPS.filter((step) => step.answers)).toHaveLength(3);
-    expect(STEPS.find((step) => step.key === "gate").answers).toBeUndefined();
+    // The gate's permit names the commit, so the gate settles the first question.
+    expect(STEPS.filter((step) => step.answers)).toHaveLength(4);
+    expect(STEPS.find((step) => step.key === "gate").answers).toBe(
+      questions[0]
+    );
   });
 
   it("draws the business outcome under the first two calls and under the reasons for Go", () => {

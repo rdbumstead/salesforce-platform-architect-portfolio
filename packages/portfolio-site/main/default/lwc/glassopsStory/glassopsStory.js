@@ -85,7 +85,8 @@ export const STEPS = Object.freeze([
     checks:
       "The policy rules. Ten checks feed every deploy permit, from the org Id guard to a passed validation, and nine of them can deny it.",
     hands:
-      "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config."
+      "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config.",
+    answers: "Was this the change that was reviewed?"
   },
   {
     key: "deploy",
