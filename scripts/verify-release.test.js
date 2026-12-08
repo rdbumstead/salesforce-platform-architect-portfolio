@@ -331,12 +331,20 @@ test("near miss: a cancelled Pages run followed by a newer failure still fails",
 });
 
 test("near miss: a newer Pages success on a commit that does not contain the release never supersedes", async () => {
-  for (const status of ["diverged", "behind"]) {
-    const { f } = cancelledPages({
-      newer: [{ id: 3, created_at: LATER, head_sha: ELSEWHERE }],
-      compare: { [ELSEWHERE]: status }
-    });
-    const result = await run(f, RUN_CLEAN);
+  const statuses = ["diverged", "behind"];
+  const results = await Promise.all(
+    statuses.map((status) =>
+      run(
+        cancelledPages({
+          newer: [{ id: 3, created_at: LATER, head_sha: ELSEWHERE }],
+          compare: { [ELSEWHERE]: status }
+        }).f,
+        RUN_CLEAN
+      )
+    )
+  );
+  for (const [i, result] of results.entries()) {
+    const status = statuses[i];
     const runs = by(result, "runs");
     assert.strictEqual(runs.status, "fail", status);
     assert.match(

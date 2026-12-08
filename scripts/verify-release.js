@@ -206,6 +206,8 @@ async function supersededBy(reader, repo, run, runs) {
   for (const other of candidates) {
     if (other.head_sha === run.head_sha) return { by: other };
     try {
+      // One compare at a time, oldest first, so the reads stop at the first run that holds it.
+      // eslint-disable-next-line no-await-in-loop
       const compared = await reader.ghJson(
         `repos/${repo}/compare/${run.head_sha}...${other.head_sha}`
       );
@@ -768,18 +770,18 @@ async function verify(options, reader, now = () => Date.now()) {
     for (const r of mine)
       runs.push(await runAtAttempt(reader, repo, r, options.attempt));
     if (runFromInput && runFromInput.head_sha !== sha) wrong.push(runFromInput);
-    const rows = [];
-    for (const r of runs) {
-      const { by, note } = await supersededBy(reader, repo, r, runs);
-      rows.push({ r, by, note, s: by ? PASS : runOk(r) });
-    }
+    const rows = await Promise.all(
+      runs.map(async (r) => {
+        const { by, note } = await supersededBy(reader, repo, r, runs);
+        return { r, by, note, s: by ? PASS : runOk(r) };
+      })
+    );
     const status = wrong.length > 0 ? FAIL : worst(rows.map((x) => x.s));
-    const after = ({ by, note }) =>
-      by
-        ? `, superseded by ${by.id} on ${String(by.head_sha).slice(0, 8)} which succeeded`
-        : note
-          ? `, not superseded: ${note}`
-          : "";
+    const after = ({ by, note }) => {
+      if (by)
+        return `, superseded by ${by.id} on ${String(by.head_sha).slice(0, 8)} which succeeded`;
+      return note ? `, not superseded: ${note}` : "";
+    };
     const text = rows
       .map(
         (row) =>
