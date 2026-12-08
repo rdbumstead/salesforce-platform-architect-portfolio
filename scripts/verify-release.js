@@ -63,7 +63,8 @@ const BAD_CONCLUSIONS = new Set([
   "action_required"
 ]);
 const STARTED_BY_MERGE = new Set(["push", "dynamic", "workflow_run"]);
-// GitHub's own Pages workflow. A newer run of it on the same commit replaces a cancelled one.
+// GitHub's own Pages workflow. A newer successful run of it on the same branch, on the release
+// commit or on a commit that contains it, replaces a cancelled one.
 const PAGES_WORKFLOW = "dynamic/pages/pages-build-deployment";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -160,19 +161,31 @@ function runOk(run) {
  * commit goes live with it. The replacement must be a Pages run on the same branch, created
  * strictly later, finished with success, on this commit or on a commit that contains it. The
  * compare API settles that last part: "ahead" or "identical" means the newer commit holds
- * this one. Returns { by, note }. by is the replacing run or null. note says why a cancelled
- * Pages run was not counted as replaced when that is worth showing. Any other cancelled run
- * returns { by: null } and keeps reading as a fail.
+ * this one. Ancestry is the whole test, with no time limit, so a later commit that undoes the
+ * release still counts. Returns { by, note, reads }. by is the replacing run or null. note
+ * says why a cancelled Pages run was not counted as replaced when that is worth showing. reads
+ * names the extra GitHub reads made, for the line's source. Any other cancelled run returns
+ * { by: null, reads: [] } and keeps reading as a fail.
  */
 async function supersededBy(reader, repo, run, runs) {
+  const reads = [];
   if (run.path !== PAGES_WORKFLOW || run.conclusion !== "cancelled")
-    return { by: null };
+    return { by: null, reads };
   const created = Date.parse(run.created_at);
   if (!Number.isFinite(created))
-    return { by: null, note: "the run has no created time to compare against" };
+    return {
+      by: null,
+      note: "the run has no created time to compare against",
+      reads
+    };
+  if (!run.head_branch)
+    return { by: null, note: "the run names no branch", reads };
+  // Every replacement must be on the cancelled run's own branch, the merge's run list included,
+  // because a Pages run on another branch publishes something else.
   const newerSuccess = (other) =>
     other.id !== run.id &&
     other.path === PAGES_WORKFLOW &&
+    other.head_branch === run.head_branch &&
     other.status === "completed" &&
     other.conclusion === "success" &&
     Date.parse(other.created_at) > created;
@@ -180,10 +193,10 @@ async function supersededBy(reader, repo, run, runs) {
   const sameCommit = runs.find(
     (other) => newerSuccess(other) && other.head_sha === run.head_sha
   );
-  if (sameCommit) return { by: sameCommit };
-  if (!run.head_branch) return { by: null, note: "the run names no branch" };
+  if (sameCommit) return { by: sameCommit, reads };
 
   let candidates;
+  reads.push("actions/runs?branch");
   try {
     const listed = await reader.ghJson(
       `repos/${repo}/actions/runs?branch=${encodeURIComponent(run.head_branch)}&event=dynamic&created=${encodeURIComponent(`>=${run.created_at}`)}&per_page=100`
@@ -191,20 +204,20 @@ async function supersededBy(reader, repo, run, runs) {
     if (!listed || !Array.isArray(listed.workflow_runs))
       throw new Error("no workflow_runs list");
     candidates = listed.workflow_runs
-      .filter(
-        (other) => newerSuccess(other) && other.head_branch === run.head_branch
-      )
+      .filter(newerSuccess)
       .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   } catch (error) {
     return {
       by: null,
-      note: `could not list newer Pages runs: ${message(error)}`
+      note: `could not list newer Pages runs: ${message(error)}`,
+      reads
     };
   }
 
   const unknown = [];
   for (const other of candidates) {
-    if (other.head_sha === run.head_sha) return { by: other };
+    if (other.head_sha === run.head_sha) return { by: other, reads };
+    if (!reads.includes("compare")) reads.push("compare");
     try {
       // One compare at a time, oldest first, so the reads stop at the first run that holds it.
       // eslint-disable-next-line no-await-in-loop
@@ -212,7 +225,8 @@ async function supersededBy(reader, repo, run, runs) {
         `repos/${repo}/compare/${run.head_sha}...${other.head_sha}`
       );
       const status = compared && compared.status;
-      if (status === "ahead" || status === "identical") return { by: other };
+      if (status === "ahead" || status === "identical")
+        return { by: other, reads };
       if (status !== "behind" && status !== "diverged")
         throw new Error(`unrecognised compare status ${status}`);
     } catch (error) {
@@ -222,14 +236,16 @@ async function supersededBy(reader, repo, run, runs) {
   if (unknown.length > 0)
     return {
       by: null,
-      note: `could not tell whether newer Pages run(s) ${unknown.join(", ")} contain this commit`
+      note: `could not tell whether newer Pages run(s) ${unknown.join(", ")} contain this commit`,
+      reads
     };
   return {
     by: null,
     note:
       candidates.length > 0
         ? "no newer successful Pages run is on a commit that contains this one"
-        : "no newer Pages run succeeded"
+        : "no newer Pages run succeeded",
+    reads
   };
 }
 
@@ -772,8 +788,8 @@ async function verify(options, reader, now = () => Date.now()) {
     if (runFromInput && runFromInput.head_sha !== sha) wrong.push(runFromInput);
     const rows = await Promise.all(
       runs.map(async (r) => {
-        const { by, note } = await supersededBy(reader, repo, r, runs);
-        return { r, by, note, s: by ? PASS : runOk(r) };
+        const { by, note, reads } = await supersededBy(reader, repo, r, runs);
+        return { r, by, note, reads, s: by ? PASS : runOk(r) };
       })
     );
     const status = wrong.length > 0 ? FAIL : worst(rows.map((x) => x.s));
@@ -788,6 +804,7 @@ async function verify(options, reader, now = () => Date.now()) {
           `${row.r.name || row.r.path} ${row.r.id} attempt ${row.r.run_attempt}: ${row.r.status === "completed" ? row.r.conclusion : row.r.status}${after(row)}`
       )
       .join("; ");
+    const extraReads = [...new Set(rows.flatMap((row) => row.reads))];
     runsLine = line(
       "runs",
       "Every run the merge started",
@@ -797,7 +814,7 @@ async function verify(options, reader, now = () => Date.now()) {
         : runs.length === 0
           ? "no run started for this commit"
           : text,
-      "gh api actions/runs?head_sha"
+      ["gh api actions/runs?head_sha", ...extraReads].join(", ")
     );
   } catch (error) {
     runsLine = unreadable(
