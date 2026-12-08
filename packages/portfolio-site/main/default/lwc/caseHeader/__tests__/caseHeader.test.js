@@ -347,6 +347,25 @@ describe("c-case-header", () => {
           expect(toggle.getAttribute("aria-expanded")).toBe("false");
         });
     });
+
+    it("closes the open phone list first and asks for the section only after that render", async () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      element.shadowRoot.querySelector('[data-id="contents-toggle"]').click();
+      await Promise.resolve();
+      const list = element.shadowRoot.querySelector(".contents");
+      const heard = [];
+      const listener = (event) =>
+        heard.push({
+          section: event.detail.section,
+          listOpen: list.classList.contains("contents-open")
+        });
+      document.addEventListener(SECTION_JUMP_EVENT, listener);
+      qa(element, '[data-id="contents-pill"]')[2].click();
+      expect(heard).toEqual([]);
+      await Promise.resolve();
+      document.removeEventListener(SECTION_JUMP_EVENT, listener);
+      expect(heard).toEqual([{ section: "decisions", listOpen: false }]);
+    });
   });
 });
 
