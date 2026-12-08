@@ -5,7 +5,7 @@ import { recordCall, resetBudget } from '../functions/_lib/budget.js';
 import { resetTokenCache } from '../functions/_lib/salesforce.js';
 import { MESSAGES } from '../functions/_lib/http.js';
 import { createHandler, loadSnapshot } from '../functions/api/cover-letter.js';
-import { edgeTemplateLetter, LOCAL_PROVIDER, REASONS } from '../functions/_lib/tailor/edge-letter.js';
+import { edgeTemplateLetter, FAILURES, LOCAL_PROVIDER, LOG_ROUTE, REASONS } from '../functions/_lib/tailor/edge-letter.js';
 import { buildRuleSelection, viewForMode } from '../functions/_lib/tailor/select.js';
 import { buildFakeSelection } from '../tailor-eval/lib/fake.mjs';
 import { viewForMode as harnessView } from '../tailor-eval/lib/pipeline.mjs';
@@ -192,3 +192,92 @@ for (const [name, dash] of [['en dash', EN_DASH], ['em dash', EM_DASH]]) {
     assert.ok(letter.content.includes('Example, Co'), 'the company reads with a comma');
   });
 }
+
+/** Runs fn with console.error captured, and gives back what fn returned and each line parsed. */
+async function captured(fn) {
+  const original = console.error;
+  const lines = [];
+  console.error = (text) => lines.push(JSON.parse(text));
+  try {
+    return { value: await fn(), lines };
+  } finally {
+    console.error = original;
+  }
+}
+
+const REQUEST_ID = 'req-0123456789abcdef';
+const SECRETS_OF_THE_POST = [POSTING.company, POSTING.title, FIXTURE.owner.name, FIXTURE.owner.currentEmployer];
+
+/** Every key a failure line may carry, and no text from the posting or the snapshot. */
+function assertPlainLine(line) {
+  for (const key of Object.keys(line)) assert.ok(['route', 'error', 'status', 'requestId'].includes(key), `unexpected key ${key}`);
+  const text = JSON.stringify(line);
+  for (const secret of SECRETS_OF_THE_POST) assert.ok(!text.includes(secret), `the line must not carry "${secret}"`);
+}
+
+const NULL_PATHS = [
+  ['no snapshot', { snapshot: null }, FAILURES.noSnapshot],
+  ['a snapshot with no item list', { snapshot: { items: 'no' } }, FAILURES.noSnapshot],
+  ['a snapshot the visitor view cannot read', { snapshot: { ...FIXTURE, items: [null] } }, FAILURES.view],
+  ['a letter that fails the letter check', { env: { ...ENV, SITE_DENYLIST: '' } }, FAILURES.check],
+  ['a posting naming a blocklisted term', { fields: { ...FIELDS, companyName: 'Zzinventedclient Corp' } }, FAILURES.check],
+  [
+    'a letter that fails grounding',
+    { checks: { validateLetter: () => ({ ok: true }), checkGrounding: () => ({ ok: false }) } },
+    FAILURES.grounding
+  ]
+];
+
+for (const [name, input, code] of NULL_PATHS) {
+  test(`${name} still returns null and logs one ${code} line`, async () => {
+    const { value, lines } = await captured(() =>
+      edgeTemplateLetter({ fields: FIELDS, snapshot: SNAPSHOT, env: ENV, requestId: REQUEST_ID, ...input })
+    );
+    assert.equal(value, null);
+    assert.deepEqual(lines, [{ route: LOG_ROUTE, error: code, status: 503, requestId: REQUEST_ID }]);
+    assertPlainLine(lines[0]);
+  });
+}
+
+test('a letter that is served logs nothing', async () => {
+  const { value, lines } = await captured(() => edgeTemplateLetter({ fields: FIELDS, snapshot: SNAPSHOT, env: ENV, requestId: REQUEST_ID }));
+  assert.equal(value.provider, LOCAL_PROVIDER);
+  assert.deepEqual(lines, []);
+});
+
+test('a request id that does not look like an id is left out of the line', async () => {
+  const { lines } = await captured(() => edgeTemplateLetter({ fields: FIELDS, snapshot: null, requestId: 'not an id <script>' }));
+  assert.deepEqual(lines, [{ route: LOG_ROUTE, error: FAILURES.noSnapshot, status: 503 }]);
+});
+
+test('the stopped path with no letter logs the stop and the reason no letter was written, and answers as before', async () => {
+  fresh();
+  const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
+  try {
+    const request = post(FIELDS);
+    request.headers.set('X-Request-Id', REQUEST_ID);
+    const { value: response, lines } = await captured(() => createHandler({ load: async () => null })({ request, env: ENV }));
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
+    const tail = lines.slice(-2);
+    assert.deepEqual(tail, [
+      { route: 'cover-letter', error: 'STOPPED_REFUSED', status: 503, requestId: REQUEST_ID },
+      { route: 'cover-letter', error: FAILURES.noSnapshot, status: 503, requestId: REQUEST_ID }
+    ]);
+    for (const line of lines) assertPlainLine(line);
+  } finally {
+    org.restore();
+  }
+});
+
+test('the stopped path that serves a letter adds no failure line of its own', async () => {
+  fresh();
+  const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
+  try {
+    const { value: response, lines } = await captured(() => createHandler({ load: async () => SNAPSHOT })({ request: post(FIELDS), env: ENV }));
+    assert.equal(response.status, 200);
+    assert.ok(!lines.some((line) => String(line.error).startsWith('EDGE_LETTER_')));
+  } finally {
+    org.restore();
+  }
+});

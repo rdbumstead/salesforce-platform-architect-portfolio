@@ -11,7 +11,9 @@
  * It returns the response the cover letter component reads (content, provider, model,
  * fallbackOccurred, latencyMs, generationMs, attempts, promptShown, requestId), or null when
  * there is no snapshot, the selection or the letter fails a check, or SITE_DENYLIST holds no
- * terms. The caller then falls back to the recorded sample letter.
+ * terms. The caller then falls back to the recorded sample letter. Each null writes one failure
+ * line through logFailure first, with the route, a fixed code and the 503 the visitor then gets,
+ * and never any posting text, snapshot text or letter text.
  */
 
 import CATEGORY_FILE from "../../../tailor-eval/categories.json" with { type: "json" };
@@ -27,12 +29,36 @@ import {
   templateSelection
 } from "./template.js";
 import { validateLetter } from "./validate-letter.js";
+import { logFailure } from "../log.js";
 
 /** The provider name the component treats as the template letter (LOCAL_PROVIDER there). */
 export const LOCAL_PROVIDER = "Local";
 export const ORG_PROVIDER = "Salesforce";
 export const MODE = "visitor";
 export const CATEGORIES = CATEGORY_FILE.categories;
+
+/** The route the failure lines name, the function this letter answers for. */
+export const LOG_ROUTE = "cover-letter";
+/** The status the visitor gets when no letter is written: the busy answer with the sample. */
+export const FALLBACK_STATUS = 503;
+/** The code each failure line carries, one per way the letter can come back null. */
+export const FAILURES = {
+  noSnapshot: "EDGE_LETTER_NO_SNAPSHOT",
+  view: "EDGE_LETTER_VIEW_FAILED",
+  check: "EDGE_LETTER_CHECK_FAILED",
+  grounding: "EDGE_LETTER_UNGROUNDED"
+};
+
+/** Logs why no letter was written and returns null, so each failing path reads as one line. */
+function noLetter(code, requestId) {
+  logFailure({
+    route: LOG_ROUTE,
+    error: code,
+    status: FALLBACK_STATUS,
+    requestId
+  });
+  return null;
+}
 
 /** Why the org was not asked, in the words the attempts list shows. */
 export const REASONS = {
@@ -65,7 +91,8 @@ export function plainName(value) {
 /**
  * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
  *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
- *   visitors), requestId, now
+ *   visitors), requestId, now, and checks, the two letter checks, which a test may replace to
+ *   reach a path the real checks rarely take
  */
 export function edgeTemplateLetter({
   fields = {},
@@ -73,11 +100,12 @@ export function edgeTemplateLetter({
   env = {},
   reason = "refused",
   requestId,
-  now = () => Date.now()
+  now = () => Date.now(),
+  checks = { validateLetter, checkGrounding }
 }) {
   const started = now();
   if (!snapshot || !Array.isArray(snapshot.items) || !snapshot.owner)
-    return null;
+    return noLetter(FAILURES.noSnapshot, requestId);
   const posting = {
     company: plainName(text(fields.companyName, 200)),
     title: plainName(text(fields.jobTitle, 200)),
@@ -86,8 +114,8 @@ export function edgeTemplateLetter({
   let view;
   try {
     view = viewForMode(snapshot, MODE);
-  } catch (error) {
-    return null;
+  } catch {
+    return noLetter(FAILURES.view, requestId);
   }
   const picked = templateSelection(
     buildRuleSelection({ posting, snapshot: view, categories: CATEGORIES }),
@@ -106,20 +134,21 @@ export function edgeTemplateLetter({
     mode: MODE,
     evidenceTexts
   });
-  const letterCheck = validateLetter(content, {
+  const letterCheck = checks.validateLetter(content, {
     selection,
     snapshot: view,
     blocklist: env.SITE_DENYLIST,
     employer: view.owner.currentEmployer,
     mode: MODE
   });
-  const grounding = checkGrounding(content, evidenceTexts, {
+  const grounding = checks.checkGrounding(content, evidenceTexts, {
     allow: groundingAllowList(view, {
       company: posting.company,
       title: posting.title
     })
   });
-  if (!letterCheck.ok || !grounding.ok) return null;
+  if (!letterCheck.ok) return noLetter(FAILURES.check, requestId);
+  if (!grounding.ok) return noLetter(FAILURES.grounding, requestId);
   const ms = Math.max(0, now() - started);
   return {
     content,
