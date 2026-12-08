@@ -83,6 +83,8 @@ const steps = (calls) => calls.map(kindOf);
  * `lateFlip` makes a deactivate that ran out of time land anyway: the agent turns Inactive on that
  * many reads later, as a call the org still runs after the script gave up on it.
  * `deactivateSticks: false` answers success and leaves the agent Active.
+ * `deactivateLandsAt` makes a deactivate that answers success turn the agent Inactive only at
+ * that read after it, as an org that is slow to show the change.
  * `activateFailures` fails that many activate calls before they work, and `activateLands` makes a
  * failed activate turn the agent on all the same.
  */
@@ -100,6 +102,7 @@ function fakeSf({
   activateLands = false,
   deactivateWorks = true,
   deactivateSticks = true,
+  deactivateLandsAt = 0,
   lateFlip = 0,
   noRecords = false,
   twoActive = false,
@@ -185,7 +188,9 @@ function fakeSf({
           })
         };
       }
-      if (wantActive ? activateSticks : deactivateSticks)
+      if (!wantActive && deactivateLandsAt)
+        state.pendingFlip = deactivateLandsAt;
+      else if (wantActive ? activateSticks : deactivateSticks)
         state.active = wantActive;
       if (status && wantActive && activateSticks) status = "Active";
       if (status && !wantActive) status = "Inactive";
@@ -247,14 +252,16 @@ function fakeSf({
 
 /**
  * A fake git. `diff` and `status` are the exit codes, `untracked` the porcelain output. `repo`
- * says whether the source is in a work tree, `ignored` lists the files git ignores under it and
- * `lsFiles` is the exit code of that listing.
+ * says whether the source is in a work tree, and when it is not, git answers as it really does
+ * for a folder outside every repository. `revParse` replaces that answer whole, for the other
+ * ways git can fail. `ignored` lists the files git ignores and `lsFiles` is the listing's exit code.
  */
 function fakeGit({
   diff = 1,
   status = 0,
   untracked = "",
   repo = true,
+  revParse = null,
   ignored = [],
   lsFiles = 0
 } = {}) {
@@ -263,10 +270,17 @@ function fakeGit({
     calls.push(args);
     if (args[0] === "diff") return { status: diff, stdout: "" };
     if (args[0] === "status") return { status, stdout: untracked };
-    if (args.includes("rev-parse"))
+    if (args.includes("rev-parse")) {
+      if (revParse) return { stdout: "", stderr: "", ...revParse };
       return repo
-        ? { status: 0, stdout: "true\n" }
-        : { status: 128, stdout: "" };
+        ? { status: 0, stdout: "true\n", stderr: "" }
+        : {
+            status: 128,
+            stdout: "",
+            stderr:
+              "fatal: not a git repository (or any of the parent directories): .git\n"
+          };
+    }
     if (args.includes("ls-files"))
       return {
         status: lsFiles,
@@ -1061,7 +1075,11 @@ test("a deactivate that runs out of time and lands later is undone during the wa
     )
   );
   assert.ok(
-    lines.some((l) => /^After watching, version 1 reads Active$/.test(l))
+    lines.some(
+      (l) =>
+        l ===
+        "Version 1 reads Active at the last read of the watch. The watch has ended, and a change after it would go unseen."
+    )
   );
   assert.strictEqual(waits.length, WATCH_READS - 1);
   assert.deepStrictEqual(leftInTmp(f), []);
@@ -1376,6 +1394,288 @@ test("the usage text names the watch, the wait ceiling, ignored files and two ac
     assert.ok(header.includes(phrase), phrase);
 });
 
+// ---------- masking with no agent user, git failures, the last watch read, the deploy envelope ----------
+
+test("--without-agent-user still masks a username set in the environment, on every line", () => {
+  const problem = `User ${USERNAME}, AGENTUSER&#43;VALUE7731 and AGENTUSER%2BVALUE7731 not found`;
+  const failed = {
+    active: false,
+    deployStatus: "Failed",
+    failures: [{ componentType: "Bot", fullName: AGENT, problem }]
+  };
+  // Through main, the way the script runs.
+  const f = fixture();
+  const sf = fakeSf(failed);
+  const { code, lines } = runMain([...base(f), "--without-agent-user"], sf, {
+    env: ENV,
+    tmpRoot: f.tmpRoot
+  });
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.strictEqual(sf.projects[0].env, undefined);
+  for (const line of lines) assert.ok(!/agentuser/i.test(line), line);
+  assert.ok(
+    lines.some((l) =>
+      l.includes("User <agent user>, <agent user> and <agent user> not found")
+    ),
+    lines.join("\n")
+  );
+  // Through release alone, so its own masking holds in this mode too.
+  const g = fixture();
+  const direct = fakeSf(failed);
+  const own = [];
+  release(parseArgs([...base(g), "--without-agent-user"], ENV), {
+    run: direct.run,
+    git: fakeGit().git,
+    tmpRoot: g.tmpRoot,
+    log: (l) => own.push(l),
+    now: () => 0
+  });
+  assert.ok(own.length > 0);
+  for (const line of own) assert.ok(!/agentuser/i.test(line), line);
+});
+
+test("only git's not a git repository answer copies everything, and any other git failure stops before any change", () => {
+  const failures = [
+    {
+      status: 128,
+      stderr:
+        "fatal: detected dubious ownership in repository at '/work/source'\n"
+    },
+    { status: null, stderr: "" },
+    { status: 0, stdout: "false\n" },
+    { status: 1, stderr: "error: something else\n" }
+  ];
+  for (const revParse of failures) {
+    const f = fixture();
+    fs.writeFileSync(path.join(f.source, "genAiPlugins", "x.local"), "x");
+    const sf = fakeSf();
+    const { code, lines } = runMain(base(f), sf, {
+      tmpRoot: f.tmpRoot,
+      git: fakeGit({ revParse }).git
+    });
+    const label = JSON.stringify(revParse);
+    assert.strictEqual(code, EXIT.READ_FAILED, label);
+    assert.deepStrictEqual(steps(sf.calls), ["read"], label);
+    assert.strictEqual(sf.projects.length, 0, label);
+    assert.strictEqual(sf.state.active, true, label);
+    assert.deepStrictEqual(leftInTmp(f), [], label);
+    assert.match(lines.at(-1), /git could not tell whether .* Nothing changed/);
+    assert.ok(!lines.some((l) => l.includes("not in a git work tree")), label);
+  }
+  // The answer git really gives for a folder outside every repository copies the source whole.
+  const outside = fixture();
+  const sf = fakeSf();
+  const { code, lines } = runMain(base(outside), sf, {
+    tmpRoot: outside.tmpRoot,
+    git: fakeGit({ repo: false }).git
+  });
+  assert.strictEqual(code, EXIT.OK);
+  assert.ok(
+    lines.includes(
+      "The source is not in a git work tree, so I copy every file in it"
+    )
+  );
+  // The real git says the same for a temp folder, where git is installed and the temp folder
+  // sits outside every repository.
+  const real = fixture();
+  const probe = require("child_process").spawnSync(
+    "git",
+    ["-C", real.source, "rev-parse", "--is-inside-work-tree"],
+    { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } }
+  );
+  if (probe.error || probe.status === 0) return;
+  const realLines = [];
+  const realCode = release(parseArgs(base(real), ENV), {
+    run: fakeSf().run,
+    tmpRoot: real.tmpRoot,
+    log: (l) => realLines.push(l),
+    now: () => 0,
+    wait: () => {}
+  });
+  assert.strictEqual(realCode, EXIT.OK, realLines.join("\n"));
+  assert.ok(
+    realLines.includes(
+      "The source is not in a git work tree, so I copy every file in it"
+    )
+  );
+});
+
+test("a deactivate that lands at the last read of the watch gets an activate and a read after it", () => {
+  // The watch reads the agent seven times and then once more. The late deactivate lands at that
+  // eighth read.
+  const f = fixture();
+  const sf = fakeSf({ timeoutAt: "deactivate", lateFlip: 8 });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(sf.state.landed, true);
+  assert.strictEqual(code, EXIT.FAILED, lines.join("\n"));
+  assert.strictEqual(sf.state.active, true);
+  assert.ok(!steps(sf.calls).includes("deploy"));
+  assert.deepStrictEqual(steps(sf.calls).slice(-2), ["activate", "read"]);
+  assert.ok(
+    lines.includes("Last watch read: Inactive, activate answered success")
+  );
+  assert.ok(!lines.some((l) => l.startsWith("THE AGENT IS OFF.")));
+  // When the activate does not work, the attempts left are spent and then it exits 3.
+  const g = fixture();
+  const stuck = fakeSf({
+    timeoutAt: "deactivate",
+    lateFlip: 8,
+    activateWorks: false
+  });
+  const off = runMain(base(g), stuck, { tmpRoot: g.tmpRoot });
+  assert.strictEqual(off.code, EXIT.AGENT_OFF);
+  assert.strictEqual(
+    steps(stuck.calls).filter((k) => k === "activate").length,
+    3
+  );
+  assert.strictEqual(steps(stuck.calls).at(-1), "read");
+  assert.ok(off.lines.some((l) => l.startsWith("THE AGENT IS OFF.")));
+});
+
+test("after a watch that only ever read Active, the line says so and says the window has ended", () => {
+  const f = fixture();
+  const sf = fakeSf({ timeoutAt: "deactivate" });
+  const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.FAILED);
+  assert.ok(
+    lines.includes(
+      "Version 1 read Active at every one of the 8 reads of the watch, over about 30 s. The watch has ended, and a change after it would go unseen."
+    ),
+    lines.join("\n")
+  );
+  const text = fs.readFileSync(
+    path.join(__dirname, "release-agent.js"),
+    "utf8"
+  );
+  const header = text.slice(0, text.indexOf("const { spawnSync }"));
+  assert.ok(header.includes("the watch window is about 30 s"));
+  assert.ok(header.includes("covers only that window"));
+});
+
+test("a top level error around a Succeeded result, or beside it, fails the deploy", () => {
+  const good = deployJson("0Afxx0000000001AAA", "Succeeded");
+  const result = JSON.parse(good).result;
+  const cases = {
+    "status 1 envelope": JSON.stringify({
+      status: 1,
+      name: "DeployFailed",
+      message: "failed",
+      result
+    }),
+    "error name only": JSON.stringify({
+      status: 0,
+      name: "DeployFailed",
+      message: "failed",
+      result
+    }),
+    "error after": `${good}\n${JSON.stringify({ status: 1, message: "boom" })}\n`,
+    "error before": `${JSON.stringify({ status: 1, name: "Boom", message: "boom" })}\n${good}\n`
+  };
+  for (const [name, deployOut] of Object.entries(cases)) {
+    const f = fixture();
+    const sf = fakeSf({ deployOut });
+    const { code, lines } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+    assert.strictEqual(code, EXIT.FAILED, name);
+    assert.strictEqual(sf.state.active, true, name);
+    assert.ok(!lines.includes(`Released ${AGENT}`), name);
+    assert.ok(
+      lines.some((l) =>
+        l.includes(
+          "The answer also reports an error, so I count the deploy as failed"
+        )
+      ),
+      name
+    );
+  }
+  // A notice before the JSON and a warnings object after it still release.
+  for (const deployOut of [
+    `Warning: [beta] notice\n${good}\n`,
+    `${good}\n{"status":0,"warnings":["update available"]}\n`
+  ]) {
+    const f = fixture();
+    assert.strictEqual(
+      runMain(base(f), fakeSf({ deployOut }), { tmpRoot: f.tmpRoot }).code,
+      EXIT.OK,
+      deployOut
+    );
+  }
+});
+
+test("a deactivate that answers success and reads Inactive only at the third read still deploys", () => {
+  const f = fixture();
+  const sf = fakeSf({ deactivateLandsAt: 3 });
+  const { code, waits } = runMain(base(f), sf, { tmpRoot: f.tmpRoot });
+  assert.strictEqual(code, EXIT.OK);
+  const kinds = steps(sf.calls);
+  const deployAt = kinds.indexOf("deploy");
+  assert.ok(deployAt > 0, kinds.join(","));
+  assert.deepStrictEqual(kinds.slice(1, deployAt), [
+    "deactivate",
+    "read",
+    "read",
+    "read"
+  ]);
+  assert.strictEqual(waits.length >= 2, true);
+  assert.strictEqual(sf.state.active, true);
+});
+
+test("a username with any invisible or format character is a usage error, by Unicode property", () => {
+  const f = fixture();
+  // Code points, so the file itself holds no invisible character: a tag character, a variation
+  // selector, the Hangul filler, the combining grapheme joiner, the Arabic letter mark, a musical
+  // format character, the line separator, a no break space, a supplementary variation selector, a
+  // private use character and a lone surrogate.
+  const hidden = [
+    0xe0001, 0xfe0f, 0x3164, 0x034f, 0x061c, 0x1d173, 0x2028, 0x00a0, 0xe0100,
+    0xe000, 0xd800
+  ];
+  for (const value of hidden.map((code) => `a${String.fromCodePoint(code)}b`)) {
+    const sf = fakeSf();
+    const { code } = runMain(base(f), sf, {
+      env: { SF_AGENT_USERNAME: value },
+      tmpRoot: f.tmpRoot
+    });
+    assert.strictEqual(code, EXIT.USAGE, JSON.stringify(value));
+    assert.strictEqual(sf.calls.length, 0);
+  }
+  for (const value of [
+    USERNAME,
+    "agent.user+x@example.invalid",
+    "ünï@x.invalid"
+  ])
+    assert.strictEqual(
+      parseArgs(["--target-org", "p"], { SF_AGENT_USERNAME: value })
+        .agentUsername,
+      value
+    );
+});
+
+test("the masker hides the plus as %20 and a line split inside an escape", () => {
+  const mask = maskerFor(USERNAME);
+  const forms = [
+    "AGENTUSER%20VALUE7731",
+    "AGENTUSER%2520VALUE7731",
+    "AGENTUSER%2\n  BVALUE7731",
+    "AGENTUSER%\r\n    2BVALUE7731",
+    "AGENTUSER%25\n2BVALUE7731",
+    "AGENTUSER&#4\n3;VALUE7731",
+    "AGENTUSER&#x2\n b;VALUE7731",
+    "AGENTUSER&am\np;#43;VALUE7731",
+    "AGENTUSER&pl\nus;VALUE7731",
+    "AGENTU\nSER%2\nBVALUE7731"
+  ];
+  for (const form of forms)
+    assert.strictEqual(
+      mask(`x ${form} y`),
+      "x <agent user> y",
+      JSON.stringify(form)
+    );
+  assert.strictEqual(
+    mask("x AGENTUSER%21VALUE7731 y"),
+    "x AGENTUSER%21VALUE7731 y"
+  );
+});
+
 // ---------- the process tree ----------
 
 const TREE = `const { spawn } = require("child_process");
@@ -1432,4 +1732,27 @@ test("a call that finishes in time returns its output and status", () => {
   assert.strictEqual(result.timedOut, false);
   assert.strictEqual(result.status, 3);
   assert.deepStrictEqual(JSON.parse(result.stdout.trim()), ["a b", "c"]);
+});
+
+test("a command that exits 124 by itself is not read as a timeout, and a real timeout still is", () => {
+  const f = fixture();
+  const script = path.join(f.root, "exit124.js");
+  fs.writeFileSync(
+    script,
+    'console.log(JSON.stringify({ status: 1, message: "no" }));console.error("failed");process.exit(124);\n'
+  );
+  const result = runCommand(process.execPath, [script], { timeoutMs: 30000 });
+  assert.strictEqual(result.status, 124);
+  assert.strictEqual(result.timedOut, false);
+  assert.strictEqual(JSON.parse(result.stdout.trim()).message, "no");
+  assert.strictEqual(result.stderr.trim(), "failed");
+  const slow = path.join(f.root, "slow.js");
+  fs.writeFileSync(
+    slow,
+    'console.error("started");setInterval(() => {}, 1000);\n'
+  );
+  const timed = runCommand(process.execPath, [slow], { timeoutMs: 3000 });
+  assert.strictEqual(timed.timedOut, true);
+  // The marker is taken off, so only what the command wrote is left.
+  assert.ok(!timed.stderr.includes("supervisor"), timed.stderr);
 });

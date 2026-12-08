@@ -23,16 +23,18 @@
 //                           MAX_WAIT_MINUTES (120). Default 30
 //   --api-version <v>       the REST version for the activation calls. Default 65.0
 //   --without-agent-user    for a fresh org with no agent user, such as a pull request scratch org.
-//                           SF_AGENT_USERNAME is not needed and is ignored, the bot gets no user,
-//                           the user check is skipped and the agent is left inactive. It refuses to
+//                           SF_AGENT_USERNAME is not needed, the bot gets no user, the user check
+//                           is skipped and the agent is left inactive. When SF_AGENT_USERNAME is
+//                           set all the same, I still mask it in every line I print. It refuses to
 //                           run when the agent exists and is active, because the deploy would leave
 //                           an active agent with no user
 //
 // The agent user's username comes only from SF_AGENT_USERNAME. I never print it, write it or put
 // it on a command line. The temporary project's replacement names the variable, and sf reads the
-// value from its environment at deploy time. Every printed line has the username masked: plain,
-// HTML escaped, URL encoded, escaped twice, with its plus signs read as spaces, and split over a
-// line break.
+// value from its environment at deploy time. Every printed line has the username masked, in every
+// mode: plain, HTML escaped, URL encoded, escaped twice, with its plus signs read as spaces or as
+// %20, and split over a line break anywhere, even inside an escape. A username with white space or
+// any invisible or format character in it is refused.
 //
 // Why the agent goes off: a deploy of the bot or the planner bundle, and even a check only
 // validation, fails while the agent is active, and a topic deployed on its own lands as a separate
@@ -44,19 +46,27 @@
 // failure and change nothing.
 //
 // The copy leaves out files git ignores under the four folders, so a local file that is not in
-// the repository never reaches the org. A source outside a git work tree is copied whole.
+// the repository never reaches the org. A source that git says is not in a git repository is
+// copied whole. Any other git failure, such as dubious ownership, a missing git or a timeout, is a
+// read failure before any change.
 //
 // After a deactivate I go on only once the agent reads Inactive. When a deactivate or an activate
-// answers unclearly or runs out of time, I do not trust one read: I read the agent WATCH_READS
-// times, WATCH_INTERVAL_MS apart, turn it back on whenever it reads Inactive, and exit 3 unless
-// it reads Active at the end.
+// answers unclearly or runs out of time, I do not trust one read. I watch: I read the agent
+// WATCH_READS (7) times, WATCH_INTERVAL_MS (5 s) apart, so the watch window is about 30 s, then
+// read it once more at its end. Whenever it reads Inactive I turn it back on, at most
+// MAX_ACTIVATIONS (3) times in all, and an attempt made at the last read is read again. I exit 3
+// unless it reads Active at the end. A line saying the agent read Active at every read of the
+// watch covers only that window. A deactivate that lands after the window has ended goes unseen.
+// The deploy answer counts as a success only when its result reads Succeeded with checkOnly false
+// and no JSON object in the answer carries an error status or an error name.
 //
 // Every sf call runs under a small Node supervisor with a time limit: the deploy gets its --wait
 // minutes plus DEPLOY_MARGIN_MS, every other call SF_CALL_TIMEOUT_MS. On a timeout the supervisor
 // ends the whole process tree (taskkill /T on Windows, the process group elsewhere), so no sf
 // call keeps running behind my back. What I cannot do: if the job running this script is killed,
 // nothing more runs, and the agent may be left off. A deploy that ran out of time on my side may
-// also still be running in the org.
+// also still be running in the org. An sf exit status of 124 is read like any other failure
+// status, by its JSON body. Only the supervisor's own marker on stderr means a timeout.
 //
 // With --from and no change, it prints that there is nothing to release and makes no call that
 // changes the org. With --expect-org-id as well, it still reads the org Id first.
@@ -94,8 +104,11 @@ const DEPLOY_MARGIN_MS = 3 * 60 * 1000;
 const MAX_WAIT_MINUTES = 120;
 // How long the supervisor itself may outlive its own time limit before Node stops it.
 const SUPERVISOR_MARGIN_MS = 30 * 1000;
-// The exit code the supervisor uses for a call that ran out of time.
+// The exit code the supervisor uses for a call that ran out of time. sf could exit with the same
+// code, so the code alone never means a timeout. The supervisor also writes TIMEOUT_MARKER as the
+// last line of its stderr, after everything the command wrote, and only both together count.
 const TIMED_OUT = 124;
+const TIMEOUT_MARKER = "release-agent supervisor: the call ran out of time";
 const WATCH_READS = 7;
 const WATCH_INTERVAL_MS = 5 * 1000;
 const MAX_ACTIVATIONS = 3;
@@ -104,25 +117,16 @@ const PLAIN = /^[A-Za-z0-9_.@:][A-Za-z0-9_.@:-]*$/;
 const API_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 const GIT_REF = /^[A-Za-z0-9_./~^@{}][A-Za-z0-9_./~^@{}-]*$/;
 
-/**
- * True when a value holds white space, a C0 or C1 control character, or a zero width or
- * direction mark anywhere.
- */
+// Characters a username may not hold, by Unicode property rather than by a list of code points:
+// white space and separators, control (Cc), format (Cf), surrogate (Cs), private use (Co) and
+// unassigned (Cn) characters, and every default ignorable code point, which takes in variation
+// selectors, tag characters, fillers and the combining grapheme joiner.
+const HIDDEN_CHARACTER =
+  /[\s\p{Z}\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Default_Ignorable_Code_Point}]/u;
+
+/** True when a value holds white space or any invisible, format or control character anywhere. */
 function hasHiddenCharacter(text) {
-  return [...text].some((char) => {
-    const code = char.codePointAt(0);
-    return (
-      code < 32 ||
-      (code >= 127 && code <= 159) ||
-      (code >= 0x200b && code <= 0x200f) ||
-      (code >= 0x202a && code <= 0x202e) ||
-      (code >= 0x2060 && code <= 0x2064) ||
-      code === 0xfeff ||
-      code === 0x180e ||
-      code === 0xad ||
-      /\s/.test(char)
-    );
-  });
+  return HIDDEN_CHARACTER.test(text);
 }
 
 class UsageError extends Error {}
@@ -141,7 +145,9 @@ function parseArgs(argv, env = process.env) {
     wait: 30,
     apiVersion: "65.0",
     withoutAgentUser: false,
-    agentUsername: null
+    agentUsername: null,
+    // The username to mask in output. It is set whenever SF_AGENT_USERNAME is, in every mode.
+    maskUsername: String(env.SF_AGENT_USERNAME || "").trim() || null
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -199,7 +205,7 @@ function parseArgs(argv, env = process.env) {
       );
     if (hasHiddenCharacter(username))
       throw new UsageError(
-        "SF_AGENT_USERNAME holds white space, a control character or a zero width character."
+        "SF_AGENT_USERNAME holds white space or an invisible, format or control character."
       );
     options.agentUsername = username;
   }
@@ -220,11 +226,19 @@ function minutes(flag, text) {
 
 /**
  * A function that masks a username in a line, in any case: plain, HTML escaped (decimal, hex and
- * named), URL encoded, each of those escaped a second time, with a plus sign read as a space, and
- * with a line break and its indent anywhere inside.
+ * named), URL encoded, each of those escaped a second time, with a plus sign read as a space or as
+ * %20, and with a line break and its indent anywhere inside, between two characters of the
+ * username or inside one of its escapes.
  */
 function maskerFor(username) {
   if (!username) return (line) => String(line);
+  const lineBreak = "(?:\\r?\\n[ \\t]*)?";
+  const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // A run of characters that a line break may split anywhere.
+  const run = (text) => [...text].map(literal).join(lineBreak);
+  const ampersand = `&${lineBreak}(?:${run("amp;")}${lineBreak})?`;
+  const percent = `%${lineBreak}(?:${run("25")}${lineBreak})?`;
+  const zeros = `(?:0${lineBreak})*`;
   const named = {
     "&": "amp",
     "<": "lt",
@@ -247,21 +261,23 @@ function maskerFor(username) {
       b.toString(16).padStart(2, "0")
     );
     const alternatives = [
-      char.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
-      `&(?:amp;)?#0*${code};`,
-      `&(?:amp;)?#x0*${code.toString(16)};`,
-      bytes.map((b) => `%(?:25)?${b}`).join("")
+      literal(char),
+      `${ampersand}#${lineBreak}${zeros}${run(String(code))}${lineBreak};`,
+      `${ampersand}#${lineBreak}x${lineBreak}${zeros}${run(code.toString(16))}${lineBreak};`,
+      bytes.map((b) => `${percent}${run(b)}`).join(lineBreak)
     ];
-    if (named[char]) alternatives.push(`&(?:amp;)?${named[char]};`);
-    if (char === "+") alternatives.push(" ");
+    if (named[char])
+      alternatives.push(`${ampersand}${run(named[char])}${lineBreak};`);
+    if (char === "+") alternatives.push(" ", `${percent}${run("20")}`);
     return `(?:${alternatives.join("|")})`;
   });
-  const pattern = new RegExp(parts.join("(?:\\r?\\n[ \\t]*)?"), "gi");
+  const pattern = new RegExp(parts.join(lineBreak), "gi");
   return (line) => String(line).replace(pattern, "<agent user>");
 }
 
 // The supervisor runs one command, keeps its output, and on a timeout ends the command's whole
-// process tree before it exits with TIMED_OUT. It runs as `node -e`, so it needs no file.
+// process tree, writes TIMEOUT_MARKER as the last line of its stderr and exits with TIMED_OUT. It
+// runs as `node -e`, so it needs no file.
 const SUPERVISOR = `
 const { spawn, spawnSync } = require("child_process");
 const [command, argsJson, timeoutText, cwdText] = process.argv.slice(1);
@@ -284,9 +300,14 @@ const timer = setTimeout(() => {
 child.on("error", (e) => { err.push(Buffer.from(String(e.message))); });
 child.on("close", (code) => {
   clearTimeout(timer);
-  process.stdout.write(Buffer.concat(out));
-  process.stderr.write(Buffer.concat(err));
-  process.exit(timedOut ? ${TIMED_OUT} : code === null ? 1 : code);
+  // Exit only once every write has flushed, so the marker is never cut off.
+  const finish = () => process.exit(timedOut ? ${TIMED_OUT} : code === null ? 1 : code);
+  process.stdout.write(Buffer.concat(out), () => {
+    process.stderr.write(Buffer.concat(err), () => {
+      if (timedOut) process.stderr.write(${JSON.stringify(`\n${TIMEOUT_MARKER}\n`)}, finish);
+      else finish();
+    });
+  });
 });
 `;
 
@@ -318,13 +339,18 @@ function runCommand(
       windowsHide: true
     }
   );
+  // A timeout is the supervisor's exit code with its marker at the very end of stderr, or the
+  // supervisor itself running out of time. A command that exits 124 by itself writes no marker,
+  // so it stays an ordinary exit status that its output decides.
+  const stderr = result.stderr || "";
+  const markerEnd = `\n${TIMEOUT_MARKER}\n`;
+  const marked = result.status === TIMED_OUT && stderr.endsWith(markerEnd);
   return {
     status: result.status,
     stdout: result.stdout || "",
-    stderr: result.stderr || "",
+    stderr: marked ? stderr.slice(0, -markerEnd.length) : stderr,
     timedOut:
-      result.status === TIMED_OUT ||
-      Boolean(result.error && result.error.code === "ETIMEDOUT")
+      marked || Boolean(result.error && result.error.code === "ETIMEDOUT")
   };
 }
 
@@ -333,16 +359,21 @@ function runSf(args, options = {}) {
   return runCommand("sf", args, options);
 }
 
-/** Runs git with no shell. Returns { status, stdout }. */
+/**
+ * Runs git with no shell, in the C locale so its messages are in English. Returns
+ * { status, stdout, stderr }. The status is null when git could not start or ran out of time.
+ */
 function runGit(args) {
   const result = spawnSync("git", args, {
     encoding: "utf8",
     timeout: SF_CALL_TIMEOUT_MS,
-    maxBuffer: 20 * 1024 * 1024
+    maxBuffer: 20 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: "C" }
   });
   return {
     status: result.error ? null : result.status,
-    stdout: result.stdout || ""
+    stdout: result.stdout || "",
+    stderr: result.stderr || ""
   };
 }
 
@@ -485,7 +516,14 @@ function agentChanged(git, options) {
 
 /**
  * The files git ignores under the four folders, as paths relative to the source folder with
- * forward slashes. Null when the source is not in a git work tree.
+ * forward slashes. Null when git says the source is not in a git repository.
+ *
+ * How I tell the two kinds of failure apart: git exits non zero and prints "not a git repository"
+ * on stderr when the folder sits outside every repository, and runGit runs git in the C locale so
+ * that text does not change with the language. Only that answer means there is nothing to ignore.
+ * Every other answer, such as exit 128 for dubious ownership, a missing git or a timeout with no
+ * status, or "false" from inside a .git folder, leaves me not knowing which files git ignores, so
+ * it is a read failure before any change.
  */
 function ignoredFiles(git, options) {
   const inside = git([
@@ -494,7 +532,17 @@ function ignoredFiles(git, options) {
     "rev-parse",
     "--is-inside-work-tree"
   ]);
-  if (inside.status !== 0 || inside.stdout.trim() !== "true") return null;
+  const said = String(inside.stderr || "").trim();
+  if (
+    inside.status !== 0 &&
+    inside.status !== null &&
+    /not a git repository/i.test(said)
+  )
+    return null;
+  if (inside.status !== 0 || inside.stdout.trim() !== "true")
+    throw new ReadError(
+      `git could not tell whether ${options.source} is in a work tree, so I do not know which files it ignores (status ${inside.status}${said ? `: ${said.split(/\r?\n/)[0]}` : ""}). Nothing changed.`
+    );
   const listed = git([
     "-C",
     options.source,
@@ -689,6 +737,17 @@ function isDeployResult(value) {
   );
 }
 
+/**
+ * True when a JSON object in the answer reports an error: a status other than 0, or an error name.
+ * sf puts both on the envelope of a failed command, and a success envelope has status 0 and no
+ * name. Arrays and objects with no status or name, such as a warnings notice, are not errors.
+ */
+function isErrorEnvelope(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  if ("status" in value && value.status !== 0) return true;
+  return typeof value.name === "string" && value.name.trim() !== "";
+}
+
 /** Deploys the temporary project. Returns { ok, line }. */
 function deploy(run, options, dir) {
   const args = [
@@ -734,13 +793,27 @@ function deploy(run, options, dir) {
   const failures = []
     .concat((deployed.details && deployed.details.componentFailures) || [])
     .map((f) => `${f.componentType} ${f.fullName}: ${f.problem}`);
-  const ok = deployed.status === "Succeeded" && deployed.checkOnly === false;
+  const resultOk =
+    deployed.status === "Succeeded" && deployed.checkOnly === false;
+  // A result that reads Succeeded still fails when its own envelope, or any other JSON object in
+  // the answer, before or after it, reports an error.
+  const errors = values.filter(isErrorEnvelope);
+  const ok = resultOk && !errors.length;
   // A failed deploy rolls back, so its count of deployed components would mislead. I print the
   // error count for a failure instead.
   const count = ok
     ? `${deployed.numberComponentsDeployed ?? 0} components`
     : `${deployed.numberComponentErrors ?? failures.length} component errors`;
-  const line = `Deploy ${deployed.id}: status ${deployed.status}, checkOnly ${deployed.checkOnly}, ${count}${failures.length ? `. ${failures.join("; ")}` : ""}`;
+  let line = `Deploy ${deployed.id}: status ${deployed.status}, checkOnly ${deployed.checkOnly}, ${count}${failures.length ? `. ${failures.join("; ")}` : ""}`;
+  if (resultOk && errors.length) {
+    const said = errors
+      .map(
+        (e) =>
+          `${e.name || `status ${e.status}`}${e.message ? `: ${e.message}` : ""}`
+      )
+      .join(", ");
+    line += `. The answer also reports an error, so I count the deploy as failed: ${said}`;
+  }
   return { ok, line };
 }
 
@@ -761,8 +834,9 @@ function release(options, deps = {}) {
   const wait = deps.wait || sleep;
   const platform = deps.platform || process.platform;
   const tmpRoot = deps.tmpRoot || os.tmpdir();
-  // The username must never reach the output, even inside an error from the org.
-  const mask = maskerFor(options.agentUsername);
+  // The username must never reach the output, even inside an error from the org, and even with
+  // --without-agent-user, where the bot gets no user but the variable may still be set.
+  const mask = maskerFor(options.agentUsername || options.maskUsername);
   const rawLog = deps.log || console.log;
   const log = (line) => rawLog(mask(line));
   const ctx = { run, options, fs, wait, log };
@@ -984,13 +1058,33 @@ function reactivate(ctx, dir, start) {
 
 /**
  * Reads the agent WATCH_READS times, WATCH_INTERVAL_MS apart, and turns it on whenever it reads
- * Inactive, at most MAX_ACTIVATIONS times. Then it reads once more and returns OK only when a
- * version reads Active. Never throws.
+ * Inactive, at most MAX_ACTIVATIONS times. Then it reads once more. When that last read shows
+ * Inactive and attempts remain, it activates and reads again, until the attempts run out. It
+ * returns OK only when a version reads Active at the end. Never throws.
  */
 function watch(ctx, dir, start) {
   const { run, options, fs, wait, log } = ctx;
   let activations = 0;
   let sawOff = false;
+  let activeAtEveryRead = true;
+  const activate = (state, label) => {
+    activations += 1;
+    try {
+      const answer = setStatus(
+        run,
+        options,
+        fs,
+        dir,
+        versionToActivate(state, start).Id,
+        "Active"
+      );
+      log(
+        `${label}: Inactive, activate ${answer.ok ? "answered success" : `failed: ${answer.reason}`}`
+      );
+    } catch (error) {
+      log(`${label}: Inactive, activate was unclear: ${error.message}`);
+    }
+  };
   for (let read = 1; read <= WATCH_READS; read += 1) {
     let state = null;
     try {
@@ -998,50 +1092,54 @@ function watch(ctx, dir, start) {
     } catch (error) {
       log(`Watch read ${read} failed: ${error.message}`);
     }
+    if (!state || !state.active) activeAtEveryRead = false;
     if (state && !state.active) {
       sawOff = true;
-      if (activations < MAX_ACTIVATIONS) {
-        activations += 1;
-        try {
-          const answer = setStatus(
-            run,
-            options,
-            fs,
-            dir,
-            versionToActivate(state, start).Id,
-            "Active"
-          );
-          log(
-            `Watch read ${read}: Inactive, activate ${answer.ok ? "answered success" : `failed: ${answer.reason}`}`
-          );
-        } catch (error) {
-          log(
-            `Watch read ${read}: Inactive, activate was unclear: ${error.message}`
-          );
-        }
-      }
+      if (activations < MAX_ACTIVATIONS) activate(state, `Watch read ${read}`);
     }
     if (read < WATCH_READS) wait(WATCH_INTERVAL_MS);
   }
-  let last;
-  try {
-    last = agentState(run, options);
-  } catch (error) {
+  const readLast = () => {
+    try {
+      return { state: agentState(run, options) };
+    } catch (error) {
+      return { error };
+    }
+  };
+  let last = readLast();
+  // A deactivate can land at the last read itself, so an Inactive there gets the attempts left.
+  while (
+    !last.error &&
+    last.state &&
+    !last.state.active &&
+    activations < MAX_ACTIVATIONS
+  ) {
+    sawOff = true;
+    activeAtEveryRead = false;
+    activate(last.state, "Last watch read");
+    wait(WATCH_INTERVAL_MS);
+    last = readLast();
+  }
+  if (last.error)
     return agentOff(
       log,
       options,
       start,
-      `I could not read it at the end of the watch: ${error.message}`
+      `I could not read it at the end of the watch: ${last.error.message}`
     );
-  }
-  if (!last || !last.active)
+  if (!last.state || !last.state.active)
     return agentOff(
       log,
       options,
       start,
       `No version reads Active at the end of the watch, after ${activations} activate attempts in it.`
     );
-  log(`After watching, version ${last.active.VersionNumber} reads Active`);
+  const window = Math.round(((WATCH_READS - 1) * WATCH_INTERVAL_MS) / 1000);
+  log(
+    activeAtEveryRead
+      ? `Version ${last.state.active.VersionNumber} read Active at every one of the ${WATCH_READS + 1} reads of the watch, over about ${window} s. The watch has ended, and a change after it would go unseen.`
+      : `Version ${last.state.active.VersionNumber} reads Active at the last read of the watch. The watch has ended, and a change after it would go unseen.`
+  );
   return { code: EXIT.OK, wasOff: sawOff };
 }
 
@@ -1072,6 +1170,8 @@ module.exports = {
   DEPLOY_MARGIN_MS,
   MAX_WAIT_MINUTES,
   WATCH_READS,
+  WATCH_INTERVAL_MS,
+  MAX_ACTIVATIONS,
   parseArgs,
   jsonFrom,
   maskerFor,
