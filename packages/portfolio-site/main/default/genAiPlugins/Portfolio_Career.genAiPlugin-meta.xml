@@ -49,6 +49,13 @@
         <masterLabel>instruction_5</masterLabel>
         <sortOrder>5</sortOrder>
     </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Give each highlight in the words the action returns. Do not turn it into a bigger claim, and do not add achievements, skills or outcomes it did not return.</description>
+        <developerName>instruction_6</developerName>
+        <masterLabel>instruction_6</masterLabel>
+        <sortOrder>6</sortOrder>
+    </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Career and Experience</masterLabel>
     <pluginType>Topic</pluginType>
