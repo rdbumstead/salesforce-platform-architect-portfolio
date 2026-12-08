@@ -43,6 +43,7 @@ describe("where the build section sits", () => {
     expect(names).toEqual([
       "c:heroBanner",
       "c:caseStudyGrid",
+      "c:pillarList",
       "c:careerLine",
       "c:credentialsBand",
       "c:homeTestimonials",
@@ -57,7 +58,7 @@ describe("where the build section sits", () => {
     expect(names).toEqual(["c:docsViewer"]);
   });
 
-  it("is placed by the docs viewer's own list view, after its title and lead", () => {
+  it("is placed by the docs viewer's own list view, after its title, lead and document list", () => {
     const html = readFileSync(
       join(__dirname, "..", "..", "docsViewer", "docsViewer.html"),
       "utf8"
@@ -65,8 +66,8 @@ describe("where the build section sits", () => {
     const at = (needle) => html.indexOf(needle);
     expect(at("<h1")).toBeGreaterThan(-1);
     expect(at("docs-lead")).toBeGreaterThan(at("<h1"));
-    expect(at("<c-site-build-section")).toBeGreaterThan(at("docs-lead"));
-    expect(at("doc-group")).toBeGreaterThan(at("<c-site-build-section"));
+    expect(at("doc-group")).toBeGreaterThan(at("docs-lead"));
+    expect(at("<c-site-build-section")).toBeGreaterThan(at("doc-group"));
   });
 
   it("gives every component on both views its own id", () => {

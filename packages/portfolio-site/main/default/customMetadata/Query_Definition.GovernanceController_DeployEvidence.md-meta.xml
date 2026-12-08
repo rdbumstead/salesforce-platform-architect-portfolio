@@ -30,7 +30,7 @@
     </values>
     <values>
         <field>Row_Limit__c</field>
-        <value xsi:type="xsd:double">25</value>
+        <value xsi:type="xsd:double">200</value>
     </values>
     <values>
         <field>Access_Mode__c</field>
@@ -44,6 +44,6 @@
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >Governance page: the newest governed deploy runs, those that carry a permit id.</value>
+    >Governance page: every governed deploy run the org keeps, up to 200, those that carry a permit id.</value>
     </values>
 </CustomMetadata>

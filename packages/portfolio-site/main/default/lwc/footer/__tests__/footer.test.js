@@ -1165,7 +1165,7 @@ describe("c-footer", () => {
       "utf8"
     ).replace(/\r\n/g, "\n");
     expect(html).toMatch(
-      /<c-view-source\s+source-key="footer"\s*><\/c-view-source>/
+      /<c-view-source\s+source-key="footer"\s+variant="text"\s*><\/c-view-source>/
     );
     expect(html).toMatch(
       /<c-view-source\s+source-key="siteAnalytics"\s+label="Analytics source"\s*><\/c-view-source>/

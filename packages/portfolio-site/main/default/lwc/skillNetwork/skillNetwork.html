@@ -152,10 +152,12 @@
                           onclick={handleChipClick}
                         >
                           <span class="chip-name">{chip.name}</span>
+                          <span class="chip-dots" aria-hidden="true">
+                            <template for:each={chip.dots} for:item="dot">
+                              <span key={dot.key} class={dot.className}></span>
+                            </template>
+                          </span>
                           <span class="chip-meta" aria-hidden="true">
-                            <span class="chip-proficiency"
-                              >{chip.proficiency}</span
-                            >
                             <template lwc:if={chip.hasYears}>
                               <span class="chip-years">{chip.years}</span>
                             </template>

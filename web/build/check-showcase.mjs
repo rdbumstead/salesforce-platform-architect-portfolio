@@ -13,6 +13,7 @@
  *   fold      at 1280 by 800, card 1 or card 2 has its title or Outcome number below the fold.
  *             "My part" may sit just below it (owner, 2026-11-21)
  *   lone      a card or row title ends with one word alone on its last line
+ *   bare      a card or row number has its label on a later line, so the number stands alone
  *   heading   the section heading takes more than one line, or is squeezed to no width
  *
  * Every request that is not to the local server is refused, so the page's analytics tag never
@@ -113,6 +114,9 @@ export function judge(measure, context) {
         : `the section heading takes ${measure.headingLines} lines`
     );
   }
+  for (const number of measure.bareNumbers || []) {
+    add("bare", `"${number}" has its label on a later line`);
+  }
   for (const title of measure.loneWordTitles) {
     add("lone", `"${title}" ends with one word alone on its last line`);
   }
@@ -133,6 +137,7 @@ export function scanShowcase() {
     headingLines: null,
     foldCards: [],
     loneWordTitles: [],
+    bareNumbers: [],
     cardCount: 0
   };
   if (!host || !host.shadowRoot) return empty;
@@ -207,6 +212,27 @@ export function scanShowcase() {
     const onLast = words.filter((t) => t === lastLine).length;
     if (onLast === 1) loneWordTitles.push(text.trim());
   });
+  // A number whose label starts on a later line stands alone, like an "8" with its words below.
+  const bareNumbers = [];
+  root.querySelectorAll(".metric, .row-metric").forEach((metric) => {
+    const number = metric.querySelector(".metric-number");
+    const label = metric.querySelector(".metric-label");
+    if (!number || !label || !visible(number) || !visible(label)) return;
+    const labelText = label.firstChild;
+    const labelBox =
+      labelText && labelText.nodeType === 3 && labelText.textContent.trim()
+        ? (() => {
+            const range = document.createRange();
+            range.selectNodeContents(labelText);
+            return range.getClientRects()[0];
+          })()
+        : label.getBoundingClientRect();
+    if (!labelBox) return;
+    // The label shares the number's line when its first line starts above the number's bottom.
+    if (labelBox.top >= number.getBoundingClientRect().bottom - 2) {
+      bareNumbers.push(number.textContent.trim());
+    }
+  });
   return {
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -215,6 +241,7 @@ export function scanShowcase() {
     headingLines,
     foldCards,
     loneWordTitles,
+    bareNumbers,
     cardCount: cards.length
   };
 }

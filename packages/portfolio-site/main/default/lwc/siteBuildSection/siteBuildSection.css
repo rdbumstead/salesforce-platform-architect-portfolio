@@ -67,10 +67,15 @@
   }
 }
 
-/* Three across from 980px, so the six cards sit as two full rows of three. */
+/* Three across from 980px, so the six pillar cards sit as two full rows of three. The GlassOps
+   card after them takes the whole third row, so it does not sit alone in one column. */
 @media (min-width: 980px) {
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .card:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
   }
 }
 

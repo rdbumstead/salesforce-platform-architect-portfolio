@@ -33,6 +33,7 @@
 .extra-heading {
   text-wrap: balance;
   margin: 0 0 var(--pf-space-3);
+  scroll-margin-top: 88px;
 }
 
 .alternatives,
@@ -53,10 +54,79 @@
   margin-bottom: 0;
 }
 
+/* Story text holds to about 75 characters a line, so a wide panel does not stretch it out. */
+.intro,
+.why,
+.note,
+.outcome-text {
+  max-width: 75ch;
+  text-wrap: pretty;
+}
+
+.intro {
+  margin: 0 0 var(--pf-space-3);
+  color: var(--pf-body);
+}
+
+/*
+ * One alternative: the option is the summary and the reason folds under it. The chevron is drawn
+ * from two borders in the text colour, so it follows both schemes. The same fold as the one on
+ * the Delivery page's test groups.
+ */
+.fold {
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+}
+
+.fold-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  min-height: var(--pf-control-height, 44px);
+  padding: var(--pf-space-3);
+  color: var(--pf-text);
+  cursor: pointer;
+  list-style: none;
+}
+
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.fold[open] > .fold-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.fold-summary:focus {
+  outline: none;
+}
+
+.fold-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
 .option {
-  margin: 0 0 var(--pf-space-1);
+  margin: 0;
   color: var(--pf-text);
   font-weight: 700;
+}
+
+.fold .why {
+  padding: 0 var(--pf-space-3) var(--pf-space-3);
 }
 
 .why,

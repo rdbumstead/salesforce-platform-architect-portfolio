@@ -4,8 +4,11 @@
  *                      ProjectCardController.getHomeCaseStudies in two tiers. The first four rows
  *                      are the featured tier: full cards with the title and the client line
  *                      first (ending in "private" when c/caseStudyFigure marks the work as
- *                      private client work), then the number labelled "Outcome", "My part", one line each labelled "Context" and
- *                      "Decision" and "Read the case study" last. A card with a figureKey also has
+ *                      private client work), then the number with its label, my part, one
+ *                      "Context and decision" control that opens a native details holding a
+ *                      line each labelled "Context" and "Decision" (the card's title is in its
+ *                      summary for a screen reader, hidden from sight), and "Read the case
+ *                      study" last, always on a row of its own. A card with a figureKey also has
  *                      a thumbnail at the right of its title row, 120 px wide at 16 to 7, drawn from
  *                      720 px and not at all below it, so a phone fetches no picture. The thumbnail
  *                      is a button, after the title in the reading order, named "Enlarge the
@@ -16,7 +19,7 @@
  *                      scroll, and the dialog fades in only when the system "reduce motion"
  *                      setting is off. The large picture loads only when the dialog opens.
  *                      Row five on is "More work": compact rows with
- *                      the number, the title, "My part" and the link, and no picture. A line with
+ *                      the number, the title, my part and the link, and no picture. A line with
  *                      no text is left out, never a placeholder. No status pill is shown. A row
  *                      shows only with a title and a link, and a link is an http or https address
  *                      or a path on this site (isShownCase).
@@ -238,11 +241,17 @@ export default class CaseStudyGrid extends LightningElement {
       ),
       hasHeadline: Boolean(metric && label),
       headlineMetric: metric ? groupLeadingNumber(metric) : null,
-      // The leading space keeps "$0 software licence cost" apart when read as one line.
-      headlineLabel: label ? ` ${label}` : null,
+      // The leading space keeps "$0 software licence cost" apart when read as one line. It is
+      // a no-break space, so the label's first word always shares a line with the number's
+      // last word, and a long number such as "35 production deploys" never stands alone.
+      headlineLabel: label ? String.fromCharCode(160) + label : null,
       myPart,
       contextLine,
       decisionLine,
+      // Context and Decision share one native details, so the lines stay in the page text
+      // while closed. A card with neither line has no control at all.
+      hasDetails: Boolean(contextLine || decisionLine),
+      detailsFor: ` for ${title}`,
       // The picture exists on a featured card with a key only. More work has no picture.
       figureKey: isFeatured ? figureKey : null,
       // The thumbnail is drawn from 720 px only, so a phone renders and fetches nothing.

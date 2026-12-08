@@ -41,7 +41,7 @@
   padding: 0;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1rem;
+  gap: var(--pf-space-4);
 }
 
 @media (min-width: 48em) {
@@ -55,7 +55,9 @@
   color: var(--pf-text);
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius);
-  padding: 1rem;
+  padding: var(--pf-space-4) var(--pf-space-5, 1.25rem);
+  height: 100%;
+  box-sizing: border-box;
 }
 
 .card-professional {
@@ -97,7 +99,9 @@
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
   align-items: baseline;
-  margin-top: 0.5rem;
+  margin-top: var(--pf-space-3);
+  padding-top: var(--pf-space-3);
+  border-top: 1px solid var(--pf-border);
   color: var(--pf-muted);
 }
 

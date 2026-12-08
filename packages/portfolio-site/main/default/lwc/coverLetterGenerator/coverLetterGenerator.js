@@ -383,6 +383,11 @@ export default class CoverLetterGenerator extends LightningElement {
     return Boolean(this.error) || this.hasResult;
   }
 
+  /** The empty answer area, shown before the first letter and while none is being written. */
+  get showEmptySheet() {
+    return !this.isLoading && !this.hasOutcome;
+  }
+
   // The live region stays in the page so a screen reader hears the first status line. Its top
   // margin is there only while it has something to show.
   get loadingStateClass() {
@@ -515,14 +520,6 @@ export default class CoverLetterGenerator extends LightningElement {
     return Boolean(this.result?.promptShown);
   }
 
-  get workExpanded() {
-    return this.showWork ? "true" : "false";
-  }
-
-  get showWorkLabel() {
-    return this.showWork ? "Hide your work" : "Show your work";
-  }
-
   formatMs(value) {
     return value === null || value === undefined
       ? "Not reported"
@@ -545,8 +542,9 @@ export default class CoverLetterGenerator extends LightningElement {
     });
   }
 
-  toggleWork() {
-    this.showWork = !this.showWork;
+  /** Keeps the open state of the native Show your work control, so a new letter can close it. */
+  handleWorkToggle(event) {
+    this.showWork = event.currentTarget.open;
   }
 
   async handleGenerate() {

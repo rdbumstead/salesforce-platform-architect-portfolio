@@ -97,7 +97,7 @@ export const DEPRECATED_VERSION = "v1";
 
 /** One plain line shown while v1 is picked. */
 export const V1_NOTICE =
-  "v1 is deprecated. It stays for one month after v2 reaches production, then answers 410 Gone. Its responses carry the Deprecation, Sunset and Link headers listed below.";
+  "v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
 export const PLACEHOLDER_INSTANCE_URL = "<instance_url>";
 export const PLACEHOLDER_TOKEN = "<access_token>";
 
@@ -1191,7 +1191,14 @@ export default class ApiTester extends LightningElement {
     return `Filters (${Object.keys(this.paramValues).length})`;
   }
 
+  /**
+   * The token form and the own tools are folded at every width, since most visitors only read
+   * the answer. The filters, Advanced and the response details fold on a phone only.
+   */
   isSectionOpen(section) {
+    if (section === SECTION_TOKEN || section === SECTION_TOOLS) {
+      return Boolean(this.openSections[section]);
+    }
     return !this.isPhone || Boolean(this.openSections[section]);
   }
 

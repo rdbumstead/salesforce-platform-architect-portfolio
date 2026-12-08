@@ -5,7 +5,12 @@
     aria-labelledby="evidence-heading"
   >
     <p class="story-label" data-id="part-label">Outcome</p>
-    <h2 id="evidence-heading" class="evidence-heading section-heading">
+    <h2
+      id="evidence-heading"
+      class="evidence-heading section-heading"
+      tabindex="-1"
+      data-id="record-heading"
+    >
       The record from production
     </h2>
 
@@ -62,281 +67,328 @@
         production before that deploy. Each is read from the run's Validation
         result file.
       </p>
+      <p lwc:if={isPartial} class="note" data-id="partial-note">
+        Showing the newest {deployCountText} of {totalText} governed deploys.
+        Older deploys are not drawn here. My public&#32;<a
+          class="evidence-link note-link"
+          href={evidenceReleaseUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-id="partial-release-link"
+          >evidence release<span class="assistive"
+            >, on GitHub, opens in a new tab</span
+          ></a
+        >&#32;holds the files for each deploy that has them.
+      </p>
       <template lwc:if={hasDeploys}>
         <ol class="runs" data-id="deploys" aria-labelledby="deploys-heading">
           <template for:each={deploys} for:item="run">
             <li key={run.key} class="run" data-id="deploy">
-              <div class="run-head">
-                <template lwc:if={run.hasTime}>
-                  <time
-                    class="run-time"
-                    datetime={run.iso}
-                    title={run.timeTitle}
-                    >{run.time}</time
-                  >
-                </template>
-                <template lwc:else>
-                  <span class="run-time">{run.time}</span>
-                </template>
-                <span class={run.statusClass} data-id="status"
-                  >{run.statusText}</span
-                >
-              </div>
-              <ol
-                class="steps"
-                data-id="chain"
-                aria-label="From approval to verify for this deploy"
-              >
-                <li class="step" data-step="approval">
-                  <span class="step-number">1</span>
-                  <span class="step-name">Approval</span>
-                  <span class="step-text"
-                    >I approve the run in a protected environment</span
-                  >
-                  <span class="step-record">
-                    <template lwc:if={run.hasApproverLink}>
-                      <a
-                        class="mono evidence-link"
-                        href={run.approverHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        data-id="approver-link"
-                        >{run.approver}<span class="assistive"
-                          >, on GitHub, opens in a new tab</span
-                        ></a
+              <details class="run-fold" data-id="run-fold" open={run.isOpen}>
+                <summary class="run-summary" data-id="run-summary">
+                  <span class="run-facts">
+                    <template lwc:if={run.hasTime}>
+                      <time
+                        class="run-time"
+                        datetime={run.iso}
+                        title={run.timeTitle}
+                        >{run.time}</time
                       >
                     </template>
                     <template lwc:else>
-                      <span data-id="approver-text">{run.approver}</span>
+                      <span class="run-time">{run.time}</span>
                     </template>
-                  </span>
-                  <ul class="step-links">
-                    <template lwc:if={run.files.approval}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.approval.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-approval"
-                          >{run.files.approval.label}<span class="assistive"
-                            >{run.files.approval.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-approval">
-                        No approval record is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step step-gate" data-step="permit">
-                  <span class="step-number">2 · the decision</span>
-                  <span class="step-name">Permit</span>
-                  <span class="step-text">The gate signs the permit</span>
-                  <span class="step-record mono" data-id="permit"
-                    >{run.id}</span
-                  >
-                  <ul class="step-links">
-                    <template lwc:if={run.files.permit}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.permit.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-permit"
-                          >{run.files.permit.label}<span class="assistive"
-                            >{run.files.permit.hint}</span
-                          ></a
-                        >
-                      </li>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.gate.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-gate"
-                          >{run.files.gate.label}<span class="assistive"
-                            >{run.files.gate.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-permit">
-                        No permit file is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step" data-step="validate">
-                  <span class="step-number">3</span>
-                  <span class="step-name">Validate</span>
-                  <span class="step-text"
-                    >The validation I ran in production before the deploy</span
-                  >
-                  <template lwc:if={run.hasTests}>
-                    <span class="step-record" data-id="tests">{run.tests}</span>
-                  </template>
-                  <template lwc:if={run.hasCoverage}>
-                    <span class="step-record" data-id="coverage"
-                      >{run.coverage}</span
+                    &#32;<span class={run.statusClass} data-id="status"
+                      >{run.statusText}</span
+                    >&#32;<span class="run-fact mono" data-id="summary-commit"
+                      >{run.sha}</span
+                    >&#32;<span class="run-fact" data-id="summary-run"
+                      >Run {run.runIdText}</span
+                    >&#32;<span class="run-fact" data-id="summary-approver"
+                      >Approver {run.approver}</span
                     >
-                  </template>
-                  <ul class="step-links">
-                    <template lwc:if={run.files.validate}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.validate.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-validate"
-                          >{run.files.validate.label}<span class="assistive"
-                            >{run.files.validate.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-validate">
-                        No validation result is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step" data-step="deploy">
-                  <span class="step-number">4</span>
-                  <span class="step-name">Deploy</span>
-                  <span class="step-text"
-                    >The commit that went to production</span
-                  >
-                  <span class="step-record">
-                    <template lwc:if={run.hasCommitLink}>
-                      <a
-                        class="mono evidence-link"
-                        href={run.commitHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={run.shaTitle}
-                        data-id="commit-link"
-                        >{run.sha}<span class="assistive"
-                          >, on GitHub, opens in a new tab</span
-                        ></a
+                    <template lwc:if={run.hasTests}>
+                      &#32;<span class="run-fact" data-id="summary-tests"
+                        >{run.tests}</span
                       >
                     </template>
-                    <template lwc:else>
-                      <span class="mono" data-id="commit-text">{run.sha}</span>
+                    <template lwc:if={run.hasCoverage}>
+                      &#32;<span class="run-fact" data-id="summary-coverage"
+                        >{run.coverage}</span
+                      >
+                    </template>
+                    <template lwc:if={run.hasException}>
+                      &#32;<span
+                        class="run-fact run-exception"
+                        data-id="summary-exception"
+                        >Exception note</span
+                      >
                     </template>
                   </span>
-                  <ul class="step-links">
-                    <template lwc:if={run.hasRunLink}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.runHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="run-link"
-                          data-tour-anchor={run.tourAnchor}
-                          >{run.runLabel}</a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-run">
-                        No run link is recorded
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step" data-step="verify">
-                  <span class="step-number">5</span>
-                  <span class="step-name">Verify</span>
-                  <span class="step-text"
-                    >The org is read back and compared with the plan</span
+                </summary>
+                <div class="run-body">
+                  <ol
+                    class="steps"
+                    data-id="chain"
+                    aria-label="From approval to verify for this deploy"
                   >
-                  <ul class="step-links">
-                    <template lwc:if={run.files.verify}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.verify.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-verify"
-                          >{run.files.verify.label}<span class="assistive"
-                            >{run.files.verify.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-verify">
-                        No verify result is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-              </ol>
-              <template lwc:if={run.hasChecks}>
-                <p class="checks-label">Checks the gate ran</p>
-                <ul class="checks" data-id="checks">
-                  <template for:each={run.checks} for:item="check">
-                    <li key={check.key} class="check" data-id="check">
-                      <span class="mono check-rule">{check.rule}</span>&#32;
-                      <span class={check.className}>{check.text}</span>
+                    <li class="step" data-step="approval">
+                      <span class="step-number">1</span>
+                      <span class="step-name">Approval</span>
+                      <span class="step-text"
+                        >I approve the run in a protected environment</span
+                      >
+                      <span class="step-record">
+                        <template lwc:if={run.hasApproverLink}>
+                          <a
+                            class="mono evidence-link"
+                            href={run.approverHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            data-id="approver-link"
+                            >{run.approver}<span class="assistive"
+                              >, on GitHub, opens in a new tab</span
+                            ></a
+                          >
+                        </template>
+                        <template lwc:else>
+                          <span data-id="approver-text">{run.approver}</span>
+                        </template>
+                      </span>
+                      <ul class="step-links">
+                        <template lwc:if={run.files.approval}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.approval.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-approval"
+                              >{run.files.approval.label}<span class="assistive"
+                                >{run.files.approval.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-approval">
+                            No approval record is linked
+                          </li>
+                        </template>
+                      </ul>
                     </li>
+                    <li class="step step-gate" data-step="permit">
+                      <span class="step-number">2 · the decision</span>
+                      <span class="step-name">Permit</span>
+                      <span class="step-text">The gate signs the permit</span>
+                      <span class="step-record mono" data-id="permit"
+                        >{run.id}</span
+                      >
+                      <ul class="step-links">
+                        <template lwc:if={run.files.permit}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.permit.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-permit"
+                              >{run.files.permit.label}<span class="assistive"
+                                >{run.files.permit.hint}</span
+                              ></a
+                            >
+                          </li>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.gate.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-gate"
+                              >{run.files.gate.label}<span class="assistive"
+                                >{run.files.gate.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-permit">
+                            No permit file is linked
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                    <li class="step" data-step="validate">
+                      <span class="step-number">3</span>
+                      <span class="step-name">Validate</span>
+                      <span class="step-text"
+                        >The validation I ran in production before the
+                        deploy</span
+                      >
+                      <template lwc:if={run.hasTests}>
+                        <span class="step-record" data-id="tests"
+                          >{run.tests}</span
+                        >
+                      </template>
+                      <template lwc:if={run.hasCoverage}>
+                        <span class="step-record" data-id="coverage"
+                          >{run.coverage}</span
+                        >
+                      </template>
+                      <ul class="step-links">
+                        <template lwc:if={run.files.validate}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.validate.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-validate"
+                              >{run.files.validate.label}<span class="assistive"
+                                >{run.files.validate.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-validate">
+                            No validation result is linked
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                    <li class="step" data-step="deploy">
+                      <span class="step-number">4</span>
+                      <span class="step-name">Deploy</span>
+                      <span class="step-text"
+                        >The commit that went to production</span
+                      >
+                      <span class="step-record">
+                        <template lwc:if={run.hasCommitLink}>
+                          <a
+                            class="mono evidence-link"
+                            href={run.commitHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={run.shaTitle}
+                            data-id="commit-link"
+                            >{run.sha}<span class="assistive"
+                              >, on GitHub, opens in a new tab</span
+                            ></a
+                          >
+                        </template>
+                        <template lwc:else>
+                          <span class="mono" data-id="commit-text"
+                            >{run.sha}</span
+                          >
+                        </template>
+                      </span>
+                      <ul class="step-links">
+                        <template lwc:if={run.hasRunLink}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.runHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="run-link"
+                              data-tour-anchor={run.tourAnchor}
+                              >{run.runLabel}</a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-run">
+                            No run link is recorded
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                    <li class="step" data-step="verify">
+                      <span class="step-number">5</span>
+                      <span class="step-name">Verify</span>
+                      <span class="step-text"
+                        >The org is read back and compared with the plan</span
+                      >
+                      <ul class="step-links">
+                        <template lwc:if={run.files.verify}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.verify.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-verify"
+                              >{run.files.verify.label}<span class="assistive"
+                                >{run.files.verify.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-verify">
+                            No verify result is linked
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                  </ol>
+                  <template lwc:if={run.hasChecks}>
+                    <p class="checks-label">Checks the gate ran</p>
+                    <ul class="checks" data-id="checks">
+                      <template for:each={run.checks} for:item="check">
+                        <li key={check.key} class="check" data-id="check">
+                          <span class="mono check-rule">{check.rule}</span>&#32;
+                          <span class={check.className}>{check.text}</span>
+                        </li>
+                      </template>
+                    </ul>
                   </template>
-                </ul>
-              </template>
-              <template lwc:else>
-                <p class="note" data-id="no-checks">
-                  No checks were recorded for this deploy.
-                </p>
-              </template>
-              <template lwc:if={run.hasException}>
-                <div
-                  class="exception"
-                  role="note"
-                  aria-labelledby={run.exceptionHeadingId}
-                  data-id="exception"
-                >
-                  <p class="exception-label" id={run.exceptionHeadingId}>
-                    Exception note, written by me
-                  </p>
-                  <dl class="exception-parts">
-                    <template for:each={run.exception} for:item="part">
-                      <div key={part.key} class="exception-part">
-                        <dt>{part.label}</dt>
-                        <dd data-id={part.key}>
-                          <template for:each={part.segments} for:item="seg">
-                            <span key={seg.key}>
-                              <template lwc:if={seg.isLink}>
-                                <a
-                                  class="evidence-link note-link"
-                                  href={seg.href}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  data-id="note-link"
-                                  >{seg.text}<span class="assistive"
-                                    >, on GitHub, opens in a new tab</span
-                                  ></a
-                                >
+                  <template lwc:else>
+                    <p class="note" data-id="no-checks">
+                      No checks were recorded for this deploy.
+                    </p>
+                  </template>
+                  <template lwc:if={run.hasException}>
+                    <div
+                      class="exception"
+                      role="note"
+                      aria-labelledby={run.exceptionHeadingId}
+                      data-id="exception"
+                    >
+                      <p class="exception-label" id={run.exceptionHeadingId}>
+                        Exception note, written by me
+                      </p>
+                      <dl class="exception-parts">
+                        <template for:each={run.exception} for:item="part">
+                          <div key={part.key} class="exception-part">
+                            <dt>{part.label}</dt>
+                            <dd data-id={part.key}>
+                              <template for:each={part.segments} for:item="seg">
+                                <span key={seg.key}>
+                                  <template lwc:if={seg.isLink}>
+                                    <a
+                                      class="evidence-link note-link"
+                                      href={seg.href}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      data-id="note-link"
+                                      >{seg.text}<span class="assistive"
+                                        >, on GitHub, opens in a new tab</span
+                                      ></a
+                                    >
+                                  </template>
+                                  <template lwc:else>{seg.text}</template>
+                                </span>
                               </template>
-                              <template lwc:else>{seg.text}</template>
-                            </span>
-                          </template>
-                        </dd>
-                      </div>
-                    </template>
-                  </dl>
+                            </dd>
+                          </div>
+                        </template>
+                      </dl>
+                    </div>
+                  </template>
                 </div>
-              </template>
+              </details>
             </li>
           </template>
         </ol>
@@ -367,179 +419,199 @@
         >
           <template for:each={drills} for:item="run">
             <li key={run.key} class="run" data-id="drill">
-              <div class="run-head">
-                <template lwc:if={run.hasTime}>
-                  <time
-                    class="run-time"
-                    datetime={run.iso}
-                    title={run.timeTitle}
-                    >{run.time}</time
-                  >
-                </template>
-                <template lwc:else>
-                  <span class="run-time">{run.time}</span>
-                </template>
-                <span class={run.statusClass} data-id="status"
-                  >{run.statusText}</span
-                >
-              </div>
-              <ol
-                class="steps steps-drill"
-                data-id="chain"
-                aria-label="From the change to the gate for this drill"
-              >
-                <li class="step" data-step="change">
-                  <span class="step-number">1</span>
-                  <span class="step-name">Change</span>
-                  <span class="step-text">The commit I ran the drill on</span>
-                  <span class="step-record">
-                    <template lwc:if={run.hasCommitLink}>
-                      <a
-                        class="mono evidence-link"
-                        href={run.commitHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={run.shaTitle}
-                        data-id="commit-link"
-                        >{run.sha}<span class="assistive"
-                          >, on GitHub, opens in a new tab</span
-                        ></a
+              <details class="run-fold" data-id="run-fold">
+                <summary class="run-summary" data-id="run-summary">
+                  <span class="run-facts">
+                    <template lwc:if={run.hasTime}>
+                      <time
+                        class="run-time"
+                        datetime={run.iso}
+                        title={run.timeTitle}
+                        >{run.time}</time
                       >
                     </template>
                     <template lwc:else>
-                      <span class="mono" data-id="commit-text">{run.sha}</span>
+                      <span class="run-time">{run.time}</span>
                     </template>
+                    &#32;<span class={run.statusClass} data-id="status"
+                      >{run.statusText}</span
+                    >&#32;<span class="run-fact mono" data-id="summary-commit"
+                      >{run.sha}</span
+                    >&#32;<span class="run-fact" data-id="summary-run"
+                      >Run {run.runIdText}</span
+                    >&#32;<span class="run-fact" data-id="summary-failed"
+                      >Failed check {run.failedText}</span
+                    >
                   </span>
-                  <ul class="step-links">
-                    <template lwc:if={run.hasRunLink}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.runHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="run-link"
-                          >{run.runLabel}</a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-run">
-                        No run link is recorded
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step" data-step="scratch">
-                  <span class="step-number">2</span>
-                  <span class="step-name">Scratch org</span>
-                  <span class="step-text"
-                    >Created for the drill, then deleted</span
+                </summary>
+                <div class="run-body">
+                  <ol
+                    class="steps steps-drill"
+                    data-id="chain"
+                    aria-label="From the change to the gate for this drill"
                   >
-                  <ul class="step-links">
-                    <template lwc:if={run.files.envCreate}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.envCreate.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-env-create"
-                          >{run.files.envCreate.label}<span class="assistive"
-                            >{run.files.envCreate.hint}</span
-                          ></a
-                        >
-                      </li>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.envDelete.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-env-delete"
-                          >{run.files.envDelete.label}<span class="assistive"
-                            >{run.files.envDelete.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-scratch">
-                        No scratch org file is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step step-gate" data-step="gate">
-                  <span class="step-number">3 · the decision</span>
-                  <span class="step-name">Gate</span>
-                  <span class="step-text">The gate signed a deny</span>
-                  <span class="step-record mono" data-id="deny">{run.id}</span>
-                  <p class="step-fact">
-                    <span class="step-fact-label">Failed check</span>
-                    <template lwc:if={run.hasFailed}>
-                      <span class="mono" data-id="failed-rule"
-                        >{run.failedRules}</span
+                    <li class="step" data-step="change">
+                      <span class="step-number">1</span>
+                      <span class="step-name">Change</span>
+                      <span class="step-text"
+                        >The commit I ran the drill on</span
                       >
-                    </template>
-                    <template lwc:else>
-                      <span data-id="failed-unknown">not recorded</span>
-                    </template>
-                  </p>
-                  <ul class="step-links">
-                    <template lwc:if={run.files.permit}>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.permit.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-permit"
-                          >{run.files.permit.label}<span class="assistive"
-                            >{run.files.permit.hint}</span
-                          ></a
-                        >
-                      </li>
-                      <li>
-                        <a
-                          class="evidence-link"
-                          href={run.files.gate.href}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          data-id="evidence-gate"
-                          >{run.files.gate.label}<span class="assistive"
-                            >{run.files.gate.hint}</span
-                          ></a
-                        >
-                      </li>
-                    </template>
-                    <template lwc:else>
-                      <li class="step-missing" data-id="missing-deny">
-                        No deny file is linked
-                      </li>
-                    </template>
-                  </ul>
-                </li>
-                <li class="step step-stopped" data-step="stopped">
-                  <span class="step-number">Stopped here</span>
-                  <span class="step-name">Deploy</span>
-                  <span class="step-text" data-id="stopped"
-                    >None. A drill never deploys, and a deny gives no permit to
-                    deploy with.</span
-                  >
-                </li>
-              </ol>
-              <template lwc:if={run.hasChecks}>
-                <p class="checks-label">Checks the gate ran</p>
-                <ul class="checks" data-id="checks">
-                  <template for:each={run.checks} for:item="check">
-                    <li key={check.key} class="check" data-id="check">
-                      <span class="mono check-rule">{check.rule}</span>&#32;
-                      <span class={check.className}>{check.text}</span>
+                      <span class="step-record">
+                        <template lwc:if={run.hasCommitLink}>
+                          <a
+                            class="mono evidence-link"
+                            href={run.commitHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={run.shaTitle}
+                            data-id="commit-link"
+                            >{run.sha}<span class="assistive"
+                              >, on GitHub, opens in a new tab</span
+                            ></a
+                          >
+                        </template>
+                        <template lwc:else>
+                          <span class="mono" data-id="commit-text"
+                            >{run.sha}</span
+                          >
+                        </template>
+                      </span>
+                      <ul class="step-links">
+                        <template lwc:if={run.hasRunLink}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.runHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="run-link"
+                              >{run.runLabel}</a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-run">
+                            No run link is recorded
+                          </li>
+                        </template>
+                      </ul>
                     </li>
+                    <li class="step" data-step="scratch">
+                      <span class="step-number">2</span>
+                      <span class="step-name">Scratch org</span>
+                      <span class="step-text"
+                        >Created for the drill, then deleted</span
+                      >
+                      <ul class="step-links">
+                        <template lwc:if={run.files.envCreate}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.envCreate.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-env-create"
+                              >{run.files.envCreate.label}<span
+                                class="assistive"
+                                >{run.files.envCreate.hint}</span
+                              ></a
+                            >
+                          </li>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.envDelete.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-env-delete"
+                              >{run.files.envDelete.label}<span
+                                class="assistive"
+                                >{run.files.envDelete.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-scratch">
+                            No scratch org file is linked
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                    <li class="step step-gate" data-step="gate">
+                      <span class="step-number">3 · the decision</span>
+                      <span class="step-name">Gate</span>
+                      <span class="step-text">The gate signed a deny</span>
+                      <span class="step-record mono" data-id="deny"
+                        >{run.id}</span
+                      >
+                      <p class="step-fact">
+                        <span class="step-fact-label">Failed check</span>
+                        <template lwc:if={run.hasFailed}>
+                          <span class="mono" data-id="failed-rule"
+                            >{run.failedRules}</span
+                          >
+                        </template>
+                        <template lwc:else>
+                          <span data-id="failed-unknown">not recorded</span>
+                        </template>
+                      </p>
+                      <ul class="step-links">
+                        <template lwc:if={run.files.permit}>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.permit.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-permit"
+                              >{run.files.permit.label}<span class="assistive"
+                                >{run.files.permit.hint}</span
+                              ></a
+                            >
+                          </li>
+                          <li>
+                            <a
+                              class="evidence-link"
+                              href={run.files.gate.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-id="evidence-gate"
+                              >{run.files.gate.label}<span class="assistive"
+                                >{run.files.gate.hint}</span
+                              ></a
+                            >
+                          </li>
+                        </template>
+                        <template lwc:else>
+                          <li class="step-missing" data-id="missing-deny">
+                            No deny file is linked
+                          </li>
+                        </template>
+                      </ul>
+                    </li>
+                    <li class="step step-stopped" data-step="stopped">
+                      <span class="step-number">Stopped here</span>
+                      <span class="step-name">Deploy</span>
+                      <span class="step-text" data-id="stopped"
+                        >None. A drill never deploys, and a deny gives no permit
+                        to deploy with.</span
+                      >
+                    </li>
+                  </ol>
+                  <template lwc:if={run.hasChecks}>
+                    <p class="checks-label">Checks the gate ran</p>
+                    <ul class="checks" data-id="checks">
+                      <template for:each={run.checks} for:item="check">
+                        <li key={check.key} class="check" data-id="check">
+                          <span class="mono check-rule">{check.rule}</span>&#32;
+                          <span class={check.className}>{check.text}</span>
+                        </li>
+                      </template>
+                    </ul>
                   </template>
-                </ul>
-              </template>
+                </div>
+              </details>
             </li>
           </template>
         </ol>
@@ -548,58 +620,5 @@
         <p class="note" data-id="no-drills">No drill is on record yet.</p>
       </template>
     </template>
-
-    <div class="permit-check" data-id="permit-check">
-      <h3
-        class="group-heading check-heading"
-        id="check-heading"
-        tabindex="-1"
-        data-id="check-heading"
-      >
-        Check a permit yourself
-      </h3>
-      <p class="lead" data-id="check-files">
-        Since this site moved to GlassOps v1.5.0 on December 5, 2026, every
-        governed deploy puts two files on my public&#32;<a
-          class="evidence-link note-link"
-          href={evidenceReleaseUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-id="check-release-link"
-          >evidence release<span class="assistive"
-            >, on GitHub, opens in a new tab</span
-          ></a
-        >. <span class="mono">{permitPayloadFile}</span> holds the exact bytes
-        the gate signed, and <span class="mono">{permitBundleFile}</span> is the
-        Sigstore bundle with the signature. Here&#32;<span class="mono"
-          >{runPlaceholder}</span
-        >&#32;is the deploy's run id, the number after /runs/ in its run link,
-        followed by a hyphen and the attempt number from a second attempt on.
-        Download both and run this with cosign:
-      </p>
-      <pre
-        class="command"
-        data-id="check-command"
-      ><code class="mono">{permitCheckCommand}</code></pre>
-      <p class="lead" data-id="check-pass">
-        A pass prints Verified OK. It proves my deploy workflow on main signed
-        that permit and not one byte of it has changed since. A changed file, or
-        a signature from any other workflow or branch, fails.
-      </p>
-      <p class="lead" data-id="check-scope">
-        Deploys from before the move to v1.5.0 have no such files, so they
-        cannot be checked this way. Neither can the drills, which sign with a
-        throwaway key made in the run. The full steps are in&#32;<a
-          class="evidence-link note-link"
-          href={permitGuideUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          data-id="check-guide-link"
-          >my Maintenance Guide<span class="assistive"
-            >, on GitHub, opens in a new tab</span
-          ></a
-        >.
-      </p>
-    </div>
   </section>
 </template>

@@ -1531,31 +1531,38 @@ describe("c-resume-builder", () => {
     );
   });
 
-  it("places View source with the resumeBuilder key in the card's title row", () => {
-    // The test card mock has no actions slot, so the slotted control is read from the template.
-    const template = require("fs").readFileSync(
-      require("path").join(__dirname, "..", "resumeBuilder.html"),
-      "utf8"
-    );
-    expect(template).toMatch(
-      /<div slot="actions" class="card-actions">\s*<c-view-source\s+source-key="resumeBuilder"/
-    );
+  it("places View source and the live data marker in the settings rail", () => {
     const element = createComponent();
-    expect(query(element, ".card-tools")).toBeNull();
+    const row = query(element, ".rail-tools");
+    expect(row).not.toBeNull();
+    expect(row.querySelector("c-view-source").sourceKey).toBe("resumeBuilder");
+    const marker = row.querySelector("c-data-source");
+    expect(marker).not.toBeNull();
+    expect(marker.sourceKeys).toContain("ResumeController_Roles");
+    expect(marker.sourceKeys).toContain("ResumeController_Education");
+    expect(query(element, ".card-actions")).toBeNull();
   });
 
-  it("places the live data marker beside View source with the resume definitions", () => {
-    const template = require("fs").readFileSync(
-      require("path").join(__dirname, "..", "resumeBuilder.html"),
-      "utf8"
+  it("puts the rail tools after the export buttons and inside the settings panel", () => {
+    const element = createComponent();
+    const panel = query(element, ".config-panel");
+    expect(panel.querySelector(".rail-tools")).not.toBeNull();
+    expect(panel.querySelector(".actions")).not.toBeNull();
+    const kids = [...panel.children].map((node) => node.className);
+    expect(kids.indexOf("rail-tools")).toBeGreaterThan(
+      kids.findIndex((name) => name.includes("actions"))
     );
-    expect(template).toMatch(
-      /<\/c-view-source>\s*<c-data-source\s+source-keys="ResumeController_Roles,/
-    );
-    expect(template).toContain("ResumeController_Education");
   });
 
-  it("moves View source and the marker into the card body below 1024 px", () => {
+  it("keeps the Text version link and both toggles beside the rail tools", () => {
+    const element = createComponent();
+    expect(query(element, ".text-version")).not.toBeNull();
+    expect(element.shadowRoot.querySelectorAll(".toggle-input")).toHaveLength(
+      2
+    );
+  });
+
+  it("does not move the rail tools with the screen width", () => {
     const original = window.matchMedia;
     window.matchMedia = jest.fn((media) => ({
       matches: media === "(max-width: 1023px)",
@@ -1564,20 +1571,12 @@ describe("c-resume-builder", () => {
     }));
     try {
       const element = createComponent();
-      const row = query(element, ".card-actions_body");
-      expect(row).not.toBeNull();
-      expect(row.querySelector("c-view-source").sourceKey).toBe(
-        "resumeBuilder"
-      );
-      expect(row.querySelector("c-data-source")).not.toBeNull();
+      expect(
+        element.shadowRoot.querySelectorAll(".rail-tools c-view-source")
+      ).toHaveLength(1);
     } finally {
       window.matchMedia = original;
     }
-  });
-
-  it("keeps the card body free of the pair on a wide screen", () => {
-    const element = createComponent();
-    expect(query(element, ".card-actions_body")).toBeNull();
   });
 });
 

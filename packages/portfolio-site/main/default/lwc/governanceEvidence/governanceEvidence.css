@@ -84,14 +84,7 @@
 }
 
 .run {
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-space-3);
-  margin: 0 0 var(--pf-space-4);
-  padding: var(--pf-space-4);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius);
-  background-color: var(--pf-subtle);
+  margin: 0 0 var(--pf-space-3);
   color: var(--pf-body);
   min-width: 0;
 }
@@ -100,11 +93,81 @@
   margin-bottom: 0;
 }
 
-.run-head {
+/* Each deploy and each drill is a native details row. Its summary line reads on its own, and
+   the chain opens under it. */
+.run-fold {
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background-color: var(--pf-subtle);
+  min-width: 0;
+}
+
+.run-summary {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  min-height: var(--pf-control-height, 44px);
+  padding: var(--pf-space-3) var(--pf-space-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.run-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron says the row opens. It points down when closed and up when open. */
+.run-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.run-fold[open] > .run-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.run-summary:focus {
+  outline: none;
+}
+
+.run-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.run-facts {
+  display: flex;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--pf-space-2) var(--pf-space-3);
+  gap: var(--pf-space-1) var(--pf-space-3);
+  min-width: 0;
+  font-size: var(--pf-font-meta, 14px);
+  overflow-wrap: anywhere;
+}
+
+.run-fact {
+  color: var(--pf-body);
+}
+
+.run-exception {
+  font-weight: 600;
+  color: var(--pf-text);
+}
+
+.run-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-3);
+  padding: 0 var(--pf-space-4) var(--pf-space-4);
 }
 
 .run-time {
@@ -216,7 +279,7 @@
 .runs-drills {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--pf-space-4);
+  gap: var(--pf-space-3);
 }
 
 .runs-drills .run {
@@ -349,56 +412,13 @@
   border: 0;
 }
 
-/*
- * The passage on checking a permit. The command sits on the code pair of tokens and wraps
- * anywhere, so all of it stays in view on a phone without a sideways scroll. Wrapping is only on
- * screen, so a copy still gives one line. A file name breaks anywhere too.
- */
-.permit-check {
-  margin-top: var(--pf-space-5);
-  padding-top: var(--pf-space-4);
-  border-top: 1px solid var(--pf-border);
-}
-
-.check-heading {
-  margin-top: 0;
-  scroll-margin-top: 88px;
-}
-
-.check-heading:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
-}
-
-/* Ligatures would draw -- and >- as one long dash, so a reader typing the command sees each
-   character as it is. */
-.permit-check .mono {
-  overflow-wrap: anywhere;
-  font-variant-ligatures: none;
-}
-
-.command {
-  margin: 0 0 var(--pf-space-3);
-  padding: var(--pf-space-3);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius-sm);
-  background-color: var(--pf-code);
-  color: var(--pf-code-text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-variant-ligatures: none;
-  text-shadow: none;
-}
-
-.command code {
-  background: none;
-  color: inherit;
-  line-height: 1.6;
-}
-
 @media (max-width: 767.98px) {
-  .run {
+  .run-summary {
     padding: var(--pf-space-3);
+  }
+
+  .run-body {
+    padding: 0 var(--pf-space-3) var(--pf-space-3);
   }
 
   .steps {

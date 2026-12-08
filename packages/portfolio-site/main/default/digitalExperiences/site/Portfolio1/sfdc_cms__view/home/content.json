@@ -34,6 +34,11 @@
                       "type": "component"
                     },
                     {
+                      "definition": "c:pillarList",
+                      "id": "4f9a6c1e-2b7d-4e53-8a10-6d3c9b5e7f28",
+                      "type": "component"
+                    },
+                    {
                       "definition": "c:careerLine",
                       "id": "7b2e4c19-5d8a-4f36-9a01-c3e8d6f2b475",
                       "type": "component"

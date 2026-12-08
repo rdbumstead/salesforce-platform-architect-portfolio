@@ -25,6 +25,7 @@ import { LightningElement, wire } from "lwc";
 import { refreshApex } from "@salesforce/apex";
 import getPipelineStatus from "@salesforce/apex/GovernanceController.getPipelineStatus";
 import { trackEvent, EVENTS } from "c/analyticsService";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 const SHORT_SHA_LENGTH = 7;
 
@@ -220,9 +221,16 @@ export default class SmartChecklist extends LightningElement {
 
   connectedCallback() {
     document.addEventListener("visibilitychange", this.handleVisibilityChange);
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     document.removeEventListener(
       "visibilitychange",
       this.handleVisibilityChange

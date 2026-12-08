@@ -17,6 +17,12 @@
         label="Story key"
         description="Which story the sections belong to: business-architecture, nonprofit-solutions, delivery or glassops. Nothing is drawn when blank or unknown."
       />
+            <property
+        name="intro"
+        type="String"
+        label="Intro line"
+        description="An optional line under the Alternatives heading. Nothing is drawn when blank."
+      />
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

@@ -20,11 +20,15 @@ import GlassopsStory, {
   RELEASES_URL,
   PERMIT_CHECK_HASH,
   STEPS,
+  latestDeploy,
+  latestValue,
   countText,
   lastTestedDeploy,
   liveStats,
   liveNoteText
 } from "c/glassopsStory";
+import { jumpTo } from "c/sectionJump";
+import { EVIDENCE_RELEASE_URL } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 
 jest.mock(
@@ -143,31 +147,17 @@ describe("c-glassops-story", () => {
     );
   });
 
-  it("links the repository, docs and Marketplace listing in new tabs, and the Governance page in place", () => {
+  it("draws no links row, because the page header carries the code, docs, Marketplace and governance links", () => {
     const element = create();
-    const links = qa(element, '[data-id="links"] a');
-    expect(links.map((a) => a.getAttribute("href"))).toEqual([
-      "https://github.com/glassops-platform/glassops",
-      "https://glassops-platform.github.io/glassops/",
-      "https://github.com/marketplace/actions/glassops-cli",
-      "/portfolio/governance"
-    ]);
-    expect(links.map(text)).toEqual([
-      "View the code, opens in a new tab",
-      "Read the docs, opens in a new tab",
-      "Get it on GitHub Marketplace, opens in a new tab",
-      "See every governed deploy"
-    ]);
-    expect(REPO_URL).toBe(links[0].getAttribute("href"));
-    expect(DOCS_URL).toBe(links[1].getAttribute("href"));
-    expect(MARKETPLACE_URL).toBe(links[2].getAttribute("href"));
-    expect(links[2].dataset.id).toBe("marketplace-link");
-    links.slice(0, 3).forEach((a) => {
-      expect(a.getAttribute("target")).toBe("_blank");
-      expect(a.getAttribute("rel")).toBe("noopener noreferrer");
-    });
-    expect(links[3].getAttribute("target")).toBeNull();
-    expect(qa(element, "a")).toHaveLength(6);
+    expect(q(element, '[data-id="links"]')).toBeNull();
+    expect(q(element, '[data-id="repo-link"]')).toBeNull();
+    expect(q(element, '[data-id="governance-link"]')).toBeNull();
+    expect(qa(element, "a")).toHaveLength(2);
+    expect(REPO_URL).toBe("https://github.com/glassops-platform/glassops");
+    expect(DOCS_URL).toBe("https://glassops-platform.github.io/glassops/");
+    expect(MARKETPLACE_URL).toBe(
+      "https://github.com/marketplace/actions/glassops-cli"
+    );
   });
 
   it("lists the releases in version order and links the releases page for the rest", () => {
@@ -409,5 +399,219 @@ describe("c-glassops-story", () => {
     ).replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(css).not.toMatch(/\brgba?\(/);
+  });
+
+  describe("the chain steps as buttons", () => {
+    const RUN = deploy({
+      runId: "47749190293",
+      runUrl:
+        "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/actions/runs/47749190293",
+      commitSha: "1bd57187aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      permitId: "permit-9",
+      approver: "rdbumstead",
+      checks: [
+        { rule: "a", outcome: "pass" },
+        { rule: "b", outcome: "satisfied_by_approval" },
+        { rule: "c", outcome: "skipped" }
+      ]
+    });
+    const panels = (element) => qa(element, '[data-id="step-panel"]');
+    const buttons = (element) => qa(element, '[data-id="step-button"]');
+
+    it("draws a button with aria-expanded in each of the six steps, and a panel after it", async () => {
+      const element = create();
+      await flush();
+      expect(buttons(element)).toHaveLength(6);
+      buttons(element).forEach((button) => {
+        expect(button.getAttribute("aria-expanded")).toBe("false");
+        expect(button.nextElementSibling.dataset.id).toBe("step-panel");
+        expect(button.closest("li").dataset.step).toBe(button.dataset.key);
+      });
+    });
+
+    it("hides every closed panel until found and keeps its text in the DOM", async () => {
+      const element = create();
+      await flush();
+      panels(element).forEach((panel) => {
+        expect(panel.getAttribute("hidden")).toBe("until-found");
+        expect(text(panel.querySelector('[data-id="panel-checks"]'))).toMatch(
+          /^What it checks \S/
+        );
+        expect(text(panel.querySelector('[data-id="panel-hands"]'))).toMatch(
+          /^What it hands on \S/
+        );
+      });
+    });
+
+    it("opens one panel at a time and closes it with a second press", async () => {
+      const element = create();
+      await flush();
+      const [plan, validate] = buttons(element);
+      plan.click();
+      await flush();
+      expect(plan.getAttribute("aria-expanded")).toBe("true");
+      expect(panels(element)[0].hasAttribute("hidden")).toBe(false);
+      validate.click();
+      await flush();
+      expect(plan.getAttribute("aria-expanded")).toBe("false");
+      expect(validate.getAttribute("aria-expanded")).toBe("true");
+      expect(panels(element)[0].getAttribute("hidden")).toBe("until-found");
+      expect(
+        panels(element).filter((panel) => !panel.hasAttribute("hidden"))
+      ).toHaveLength(1);
+      validate.click();
+      await flush();
+      expect(validate.getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("opens a panel when a search finds text inside it", async () => {
+      const element = create();
+      await flush();
+      panels(element)[3].dispatchEvent(new CustomEvent("beforematch"));
+      await flush();
+      expect(buttons(element)[3].getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("keeps the gate marked by its label and permit pill only, never as pressed", async () => {
+      const element = create();
+      await flush();
+      const gate = q(element, '[data-step="gate"] [data-id="step-button"]');
+      expect(gate.getAttribute("aria-expanded")).toBe("false");
+      expect(text(gate.querySelector(".step-number"))).toBe("3 · the decision");
+    });
+
+    it("says the latest governed deploy's real values once the read answers", async () => {
+      const element = create();
+      getGovernanceEvidence.emit({
+        governedTotal: 26,
+        runs: [
+          deploy({ runId: "1", completedAt: "2026-11-01T00:00:00.000Z" }),
+          RUN
+        ]
+      });
+      await flush();
+      const latest = (key) =>
+        text(q(element, `[data-step="${key}"] [data-id="panel-latest"]`));
+      expect(latest("plan")).toBe("Latest governed deploy Commit 1bd5718.");
+      expect(latest("validate")).toBe(
+        "Latest governed deploy 1737 run, 0 failed, 99.1% coverage."
+      );
+      expect(latest("gate")).toBe(
+        "Latest governed deploy Permit permit-9. 2 of 3 checks passed or were approved."
+      );
+      expect(latest("deploy")).toBe(
+        "Latest governed deploy Run 47749190293, Success, approver rdbumstead."
+      );
+      const hrefs = qa(element, '[data-id="panel-link"]').map((link) =>
+        link.getAttribute("href")
+      );
+      expect(hrefs).toEqual(
+        expect.arrayContaining([
+          "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/download/governance-evidence/47749190293-permit.json",
+          "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/download/governance-evidence/47749190293-gate.json",
+          "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/download/governance-evidence/47749190293-validate.json",
+          "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/releases/download/governance-evidence/47749190293-verify.json",
+          EVIDENCE_RELEASE_URL
+        ])
+      );
+      qa(element, '[data-id="panel-link"]').forEach((link) => {
+        expect(link.getAttribute("target")).toBe("_blank");
+        expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+      });
+    });
+
+    it("says it could not read a deploy when the read fails, and draws no link", async () => {
+      const element = create();
+      getGovernanceEvidence.error();
+      await flush();
+      expect(qa(element, '[data-id="panel-link"]')).toHaveLength(0);
+      expect(
+        text(q(element, '[data-step="plan"] [data-id="panel-latest"]'))
+      ).toBe(
+        "Latest governed deploy No governed deploy could be read just now."
+      );
+    });
+
+    it("picks the newest deploy by date and ignores drills", () => {
+      expect(latestDeploy(undefined)).toBeNull();
+      expect(latestDeploy([drill()])).toBeNull();
+      expect(
+        latestDeploy([
+          deploy({ runId: "old", completedAt: "2026-11-01T00:00:00.000Z" }),
+          drill(),
+          deploy({ runId: "new", completedAt: "2026-12-01T00:00:00.000Z" })
+        ]).runId
+      ).toBe("new");
+    });
+
+    it("leaves out a figure the read does not carry and links the file that holds it", () => {
+      const bare = latestValue("validate", {
+        runId: "55",
+        workflow: "deploy"
+      });
+      expect(bare.text).toBe("The figures are in the validation result.");
+      expect(bare.links).toHaveLength(1);
+      const noRun = latestValue("verify", { workflow: "deploy" });
+      expect(noRun.hasLinks).toBe(false);
+      expect(latestValue("plan", { runId: "1" }).text).toBe(
+        "The commit is not recorded."
+      );
+      expect(
+        latestValue("deploy", { runId: "1", runUrl: "http://evil" }).hasLinks
+      ).toBe(false);
+    });
+  });
+
+  describe("the folds and the section jump", () => {
+    let scrolled;
+
+    beforeEach(() => {
+      scrolled = jest.fn();
+      window.HTMLElement.prototype.scrollIntoView = scrolled;
+    });
+
+    it("folds the Go paragraph and the last two Outcome bullets into native details, closed", () => {
+      const element = create();
+      const go = q(element, '[data-id="go-fold"]');
+      expect(go.tagName).toBe("DETAILS");
+      expect(go.open).toBe(false);
+      expect(text(go.querySelector("summary"))).toBe("Why I wrote it in Go");
+      expect(go.querySelector('[data-id="go-reasons"]')).not.toBeNull();
+      const more = q(element, '[data-id="outcome-more"]');
+      expect(more.open).toBe(false);
+      expect(more.querySelectorAll("li")).toHaveLength(2);
+      expect(
+        more.querySelector('[data-id="permit-check-link"]')
+      ).not.toBeNull();
+      expect(
+        q(element, '[data-id="outcome-facts"]').querySelectorAll("li")
+      ).toHaveLength(1);
+    });
+
+    it("jumps to each of the four sections and focuses it", () => {
+      const element = create();
+      ["chain", "context", "decision", "outcome"].forEach((slug) => {
+        scrolled.mockClear();
+        expect(jumpTo(slug)).toBe(true);
+        const target = q(element, `[data-section="${slug}"]`);
+        expect(scrolled).toHaveBeenCalledTimes(1);
+        expect(element.shadowRoot.activeElement).toBe(target);
+      });
+    });
+
+    it("stops hearing the contents list once it leaves the page", () => {
+      const element = create();
+      document.body.removeChild(element);
+      jumpTo("chain");
+      expect(scrolled).not.toHaveBeenCalled();
+    });
+
+    it("clears the sticky header above a marked section", () => {
+      const css = readFileSync(
+        join(__dirname, "..", "glassopsStory.css"),
+        "utf8"
+      );
+      expect(css).toMatch(/\[data-section\]\s*\{[^}]*scroll-margin-top: 88px/);
+    });
   });
 });

@@ -13,9 +13,25 @@
  * @Created           : 10/22/2026
  **/
 import { LightningElement } from "lwc";
+import { onSectionJump, revealSection } from "c/sectionJump";
 import NL_ASSETS from "@salesforce/resourceUrl/NL_Assets";
 
 export default class PillarBStory extends LightningElement {
+  _offSectionJump;
+
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
+  }
+
   get architectureImageUrl() {
     return `${NL_ASSETS}/minimalist-architecture.svg`;
   }

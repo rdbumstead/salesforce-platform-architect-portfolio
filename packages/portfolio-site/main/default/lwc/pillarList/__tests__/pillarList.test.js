@@ -1,0 +1,94 @@
+/**
+ * @description       : Unit tests for pillarList: the heading, one link row for each live pillar
+ *                      in tour order with its letter, name, summary and minutes, a link to the
+ *                      pillar's own page, a pillar in progress left out, and the tour link.
+ * @author            : Ryan Bumstead
+ * @githubRepo        : https://github.com/rdbumstead
+ * @portfolio         : https://ryanbumstead.com
+ * @Created           : 12/07/2026
+ **/
+import { createElement } from "lwc";
+import PillarList from "c/pillarList";
+import { LIVE_PILLARS, PILLARS, TOUR_MINUTES } from "c/pillarData";
+import { startTour } from "c/tourBar";
+
+jest.mock(
+  "@salesforce/community/basePath",
+  () => ({ __esModule: true, default: "/portfolio" }),
+  { virtual: true }
+);
+
+jest.mock("c/tourBar", () => ({
+  startTour: jest.fn(),
+  firstStopHref: jest.fn(() => "/business-architecture")
+}));
+
+function render() {
+  const element = createElement("c-pillar-list", { is: PillarList });
+  document.body.appendChild(element);
+  return element;
+}
+
+const rows = (element) =>
+  Array.from(element.shadowRoot.querySelectorAll('[data-id="pillar"]'));
+
+describe("c-pillar-list", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  it("heads the section Six pillars, one tour, as an h2 with an intro", () => {
+    const element = render();
+    const heading = element.shadowRoot.querySelector("h2");
+    expect(heading.textContent.trim()).toBe("Six pillars, one tour");
+    expect(heading.id).toMatch(/^pillars-heading/);
+    expect(
+      element.shadowRoot
+        .querySelector("section")
+        .getAttribute("aria-labelledby")
+    ).toBe(heading.id);
+    expect(
+      element.shadowRoot.querySelector('[data-id="pillars-intro"]').textContent
+    ).toMatch(/one small task at each stop/);
+  });
+
+  it("lists one row for each live pillar, in tour order, with its page name, summary and minutes", () => {
+    const element = render();
+    const found = rows(element);
+    expect(found).toHaveLength(LIVE_PILLARS.length);
+    expect(found).toHaveLength(6);
+    found.forEach((row, index) => {
+      const pillar = LIVE_PILLARS[index];
+      expect(row.querySelector(".letter").textContent).toBe(pillar.letter);
+      expect(row.querySelector(".name").textContent).toBe(pillar.pageLabel);
+      expect(row.querySelector(".summary").textContent).toBe(pillar.summary);
+      expect(row.querySelector('[data-id="pillar-minutes"]').textContent).toBe(
+        `${pillar.tourMinutes} min`
+      );
+    });
+  });
+
+  it("makes each row one link to that pillar's page", () => {
+    const element = render();
+    rows(element).forEach((row, index) => {
+      const links = row.querySelectorAll("a");
+      expect(links).toHaveLength(1);
+      expect(links[0].getAttribute("href")).toBe(LIVE_PILLARS[index].href);
+    });
+    expect(PILLARS.filter((pillar) => pillar.inProgress)).toHaveLength(0);
+  });
+
+  it("names the tour with its minutes, starts it on click and keeps the first stop as the link", () => {
+    const element = render();
+    const tour = element.shadowRoot.querySelector('[data-id="tour-link"]');
+    expect(tour.textContent).toMatch(
+      new RegExp(`Take the ${TOUR_MINUTES} minute tour`)
+    );
+    expect(tour.getAttribute("href")).toBe("/business-architecture");
+    tour.click();
+    expect(startTour).toHaveBeenCalledTimes(1);
+  });
+});

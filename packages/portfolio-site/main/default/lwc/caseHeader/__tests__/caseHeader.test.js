@@ -1,0 +1,389 @@
+/**
+ * @description       : Unit tests for caseHeader: what the page intro shows, the figures from the
+ *                      view and from each live source, the meta line, the action links, the
+ *                      contents pills and their jump, the phone toggle, and tokens only in the CSS.
+ * @author            : Ryan Bumstead
+ * @githubRepo        : https://github.com/rdbumstead
+ * @portfolio         : https://ryanbumstead.com
+ * @Created           : 12/07/2026
+ **/
+import { readFileSync } from "fs";
+import { join } from "path";
+import { createElement } from "@lwc/engine-dom";
+import CaseHeader, {
+  toPairs,
+  startingTotals,
+  matrixFigures,
+  deliveryFigures,
+  glassopsFigures,
+  schemaFigures
+} from "c/caseHeader";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
+import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
+import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
+import { SECTION_JUMP_EVENT } from "c/sectionJump";
+
+jest.mock(
+  "@salesforce/community/basePath",
+  () => ({ __esModule: true, default: "/portfolio" }),
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/PortfolioStatsController.getStats",
+  () => ({ __esModule: true, default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/DecisionMatrixController.getMatrix",
+  () => ({ __esModule: true, default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/GovernanceController.getGovernanceEvidence",
+  () => ({ __esModule: true, default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/SchemaService.getSchemaGraph",
+  () => ({ __esModule: true, default: jest.fn() }),
+  { virtual: true }
+);
+
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function mount(props = {}) {
+  const element = createElement("c-case-header", { is: CaseHeader });
+  Object.assign(element, props);
+  document.body.appendChild(element);
+  return element;
+}
+
+const qa = (element, selector) =>
+  Array.from(element.shadowRoot.querySelectorAll(selector));
+const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
+
+const stat = (node) =>
+  `${text(node.querySelector(".stat-value"))} ${text(node.querySelector(".stat-label"))}`;
+
+const MATRIX = {
+  options: [
+    { developerName: "a", label: "Option A" },
+    { developerName: "b", label: "Option B" },
+    { developerName: "c", label: "Option C" }
+  ],
+  criteria: [
+    { developerName: "x", defaultWeight: 10 },
+    { developerName: "y", defaultWeight: 6 }
+  ],
+  scores: [
+    { optionName: "a", criterionName: "x", score: 5 },
+    { optionName: "a", criterionName: "y", score: 4 },
+    { optionName: "b", criterionName: "x", score: 4 },
+    { optionName: "b", criterionName: "y", score: 5 },
+    { optionName: "c", criterionName: "x", score: 1 },
+    { optionName: "c", criterionName: "y", score: 1 }
+  ]
+};
+
+describe("c-case-header", () => {
+  beforeEach(() => {
+    [getStats, getMatrix, getGovernanceEvidence, getSchemaGraph].forEach(
+      (read) => read.mockReset()
+    );
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("draws the eyebrow, the one h1, the lead, the points and the design link", () => {
+    const element = mount({
+      eyebrow: "Case study",
+      heading: "Delivery",
+      lead: "How it ships.",
+      points: "One | Two",
+      designUrl: "/docs?doc=sas"
+    });
+    const root = element.shadowRoot;
+    expect(text(root.querySelector(".case-eyebrow"))).toBe("Case study");
+    expect(root.querySelectorAll("h1")).toHaveLength(1);
+    expect(text(root.querySelector("h1"))).toBe("Delivery");
+    expect(text(root.querySelector(".case-lead"))).toBe("How it ships.");
+    expect(qa(element, ".case-points li").map(text)).toEqual(["One", "Two"]);
+    const link = root.querySelector('[data-id="design-link"]');
+    expect(text(link)).toBe("Read the design");
+    expect(link.getAttribute("href")).toBe("/portfolio/docs?doc=sas");
+  });
+
+  it("draws nothing for a row with no content", () => {
+    const element = mount({ heading: "GlassOps" });
+    const root = element.shadowRoot;
+    ["stats", "meta", "actions", "contents", "design-link"].forEach((id) =>
+      expect(root.querySelector(`[data-id="${id}"]`)).toBeNull()
+    );
+  });
+
+  it("draws the three figures the view gives, with no live source", () => {
+    const element = mount({
+      heading: "Page",
+      stat1Value: "8",
+      stat1Label: "steps",
+      stat3Value: "0",
+      stat3Label: "disagreements"
+    });
+    const stats = qa(element, '[data-id="stat"]').map(stat);
+    expect(stats).toEqual(["8 steps", "0 disagreements"]);
+  });
+
+  it("draws the meta line, with and without a label", () => {
+    const element = mount({
+      heading: "Page",
+      meta: "Status=In testing|I proposed this design to the client."
+    });
+    const items = qa(element, ".meta-item").map(text);
+    expect(items).toEqual([
+      "Status In testing",
+      "I proposed this design to the client."
+    ]);
+  });
+
+  describe("live figures", () => {
+    it("fills the decision matrix figures at the starting weights", async () => {
+      getMatrix.mockResolvedValue(MATRIX);
+      const element = mount({
+        heading: "Page",
+        stat1Value: "Free",
+        stat1Label: "licence cost",
+        statSource: "matrix"
+      });
+      await flush();
+      const stats = qa(element, '[data-id="stat"]').map(stat);
+      expect(stats).toEqual([
+        "Free licence cost",
+        "74 of 80 Option A at my starting weights, 4 ahead of Option B",
+        "3 options scored on 2 criteria"
+      ]);
+    });
+
+    it("says a tie at the top and draws no figure for a missing read", () => {
+      const tied = {
+        ...MATRIX,
+        scores: MATRIX.scores.map((s) => {
+          if (s.optionName === "a" || s.optionName === "b") {
+            return { ...s, score: 3 };
+          }
+          return s;
+        })
+      };
+      expect(matrixFigures(tied)[2].label).toBe(
+        "Option A and Option B tie at my starting weights"
+      );
+      expect(matrixFigures(undefined)).toEqual({});
+      expect(
+        startingTotals({ options: [], criteria: [], scores: [] })
+      ).toBeNull();
+    });
+
+    it("fills the Delivery figures in the order the numbers panel counts them", async () => {
+      getStats.mockResolvedValue({
+        latestTestsPassed: 1001,
+        latestJestPassed: 1916,
+        deployRuns: 47
+      });
+      const element = mount({ heading: "Page", statSource: "delivery" });
+      await flush();
+      expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
+        "1,001 Apex tests passed",
+        "1,916 Jest tests passed",
+        "47 Production deploys recorded"
+      ]);
+    });
+
+    it("draws no figure for a count that cannot be read", () => {
+      expect(
+        deliveryFigures({ latestTestsPassed: null, latestJestPassed: "x" })
+      ).toEqual({});
+      expect(deliveryFigures(undefined)).toEqual({});
+    });
+
+    it("fills the governed deploys and the drills, and keeps the view's third figure", async () => {
+      getGovernanceEvidence.mockResolvedValue({
+        governedTotal: 7,
+        runs: [{ workflow: "deploy" }, { workflow: "drill" }]
+      });
+      const element = mount({
+        heading: "GlassOps",
+        stat3Value: "0",
+        stat3Label: "disagreements in 23 shadow runs",
+        statSource: "glassops"
+      });
+      await flush();
+      expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
+        "7 governed deploys, each with my approval",
+        "1 drills denied on purpose, each a signed deny",
+        "0 disagreements in 23 shadow runs"
+      ]);
+    });
+
+    it("draws no drills figure when the gate denied none", () => {
+      expect(
+        glassopsFigures({ governedTotal: 3, runs: [{ workflow: "deploy" }] })[2]
+      ).toBeUndefined();
+      expect(glassopsFigures({ runs: [] })).toEqual({});
+    });
+
+    it("fills the object count from the data model", async () => {
+      getSchemaGraph.mockResolvedValue({ nodes: new Array(9).fill({}) });
+      const element = mount({
+        heading: "Page",
+        stat1Value: "8",
+        stat1Label: "steps",
+        statSource: "schema"
+      });
+      await flush();
+      expect(getSchemaGraph).toHaveBeenCalledWith({ scope: "employerHub" });
+      expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
+        "8 steps",
+        "9 objects in the data model, read from the org"
+      ]);
+      expect(schemaFigures({ nodes: [] })).toEqual({});
+    });
+
+    it("keeps the view's own figures and draws no zero when the read fails", async () => {
+      getStats.mockRejectedValue(new Error("down"));
+      const element = mount({ heading: "Page", statSource: "delivery" });
+      await flush();
+      expect(element.shadowRoot.querySelector('[data-id="stats"]')).toBeNull();
+    });
+
+    it("reserves the row while a live read is pending", () => {
+      getStats.mockReturnValue(new Promise(() => {}));
+      const element = mount({ heading: "Page", statSource: "delivery" });
+      const stats = element.shadowRoot.querySelector('[data-id="stats"]');
+      expect(stats.classList.contains("stats-pending")).toBe(true);
+    });
+  });
+
+  it("keeps the bullet points in the page and folds them behind one control", async () => {
+    const element = mount({ heading: "Page", points: "One | Two" });
+    const toggle = element.shadowRoot.querySelector(
+      '[data-id="points-toggle"]'
+    );
+    const list = element.shadowRoot.querySelector('[data-id="points"]');
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(qa(element, ".case-points li")).toHaveLength(2);
+    toggle.click();
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(list.classList.contains("points-open")).toBe(true);
+  });
+
+  describe("action links", () => {
+    it("draws https links in a new tab and site links in place", () => {
+      const element = mount({
+        heading: "GlassOps",
+        actions:
+          "View the code=https://example.com/code|Read the docs=https://example.com/docs|See every governed deploy=/governance|Bad=javascript:alert(1)"
+      });
+      const links = qa(element, '[data-id="action"]');
+      expect(links.map((a) => a.getAttribute("href"))).toEqual([
+        "https://example.com/code",
+        "https://example.com/docs",
+        "/portfolio/governance"
+      ]);
+      expect(links[0].getAttribute("target")).toBe("_blank");
+      expect(links[0].getAttribute("rel")).toBe("noopener noreferrer");
+      expect(links[2].getAttribute("target")).toBeNull();
+      expect(text(links[0])).toBe("View the code, opens in a new tab");
+      expect(links[0].classList.contains("action-primary")).toBe(true);
+      expect(links[1].classList.contains("action-secondary")).toBe(true);
+      expect(links[2].classList.contains("action-link")).toBe(true);
+    });
+  });
+
+  describe("contents pills", () => {
+    const CONTENTS = "Numbers=numbers|Roadmap=roadmap|Decisions=decisions";
+
+    it("draws a button per pill, in order, inside a labelled nav", () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      const nav = element.shadowRoot.querySelector("nav");
+      expect(nav.getAttribute("aria-label")).toBe("On this page");
+      const pills = qa(element, '[data-id="contents-pill"]');
+      expect(pills.map(text)).toEqual(["Numbers", "Roadmap", "Decisions"]);
+      pills.forEach((pill) => expect(pill.tagName).toBe("BUTTON"));
+    });
+
+    it("asks for the section when a pill is pressed", () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      const heard = jest.fn();
+      document.addEventListener(SECTION_JUMP_EVENT, heard);
+      qa(element, '[data-id="contents-pill"]')[1].click();
+      document.removeEventListener(SECTION_JUMP_EVENT, heard);
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(heard.mock.calls[0][0].detail).toEqual({ section: "roadmap" });
+    });
+
+    it("opens and closes the list from one control on a phone", () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      const toggle = element.shadowRoot.querySelector(
+        '[data-id="contents-toggle"]'
+      );
+      const list = element.shadowRoot.querySelector(".contents");
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(list.classList.contains("contents-open")).toBe(false);
+      toggle.click();
+      return Promise.resolve()
+        .then(() => {
+          expect(toggle.getAttribute("aria-expanded")).toBe("true");
+          expect(text(toggle)).toBe("Hide contents");
+          expect(list.classList.contains("contents-open")).toBe(true);
+          qa(element, '[data-id="contents-pill"]')[0].click();
+        })
+        .then(() => {
+          expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        });
+    });
+  });
+});
+
+describe("toPairs", () => {
+  it("splits at the first equals sign, so an address keeps its own", () => {
+    expect(toPairs("Docs=/docs?doc=sas | Plain text |  | =x")).toEqual([
+      { label: "Docs", value: "/docs?doc=sas" },
+      { label: "", value: "Plain text" },
+      { label: "", value: "x" }
+    ]);
+    expect(toPairs(undefined)).toEqual([]);
+  });
+});
+
+describe("caseHeader.css", () => {
+  const css = readFileSync(
+    join(__dirname, "..", "caseHeader.css"),
+    "utf8"
+  ).replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("uses tokens for colour and no literal colour", () => {
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(css).not.toMatch(/\brgba?\(/);
+  });
+
+  it("keeps every control at least 44 px tall and shows a focus ring", () => {
+    expect(css.match(/min-height:\s*44px/g).length).toBeGreaterThanOrEqual(4);
+    expect(css).toMatch(/\.toc-pill:focus-visible/);
+    expect(css).toMatch(/\.toc-toggle:focus-visible/);
+  });
+
+  it("shows the toggle and hides the closed list only on a phone", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 767.98px)"));
+    expect(phone).toMatch(/\.points-toggle \{[^}]*display:\s*inline-flex/);
+    expect(phone).toMatch(/\.contents \{[^}]*display:\s*none/);
+    expect(css.slice(0, css.indexOf("@media"))).toMatch(
+      /\.toc-toggle \{[^}]*display:\s*none/
+    );
+  });
+});

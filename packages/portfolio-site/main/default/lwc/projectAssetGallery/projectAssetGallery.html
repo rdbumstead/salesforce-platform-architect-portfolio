@@ -6,7 +6,12 @@
       ongalleryread={handleRead}
     ></lwc:component>
   </template>
-  <section lwc:if={showGallery} class="gallery pf-panel" aria-label={heading}>
+  <section
+    lwc:if={showGallery}
+    class="gallery pf-panel"
+    aria-label={heading}
+    data-section={sectionSlug}
+  >
     <template lwc:if={hasHeading}>
       <h2 class="gallery-title section-heading">{heading}</h2>
     </template>

@@ -18,6 +18,7 @@ import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const MIN_WEIGHT = 0;
 export const MAX_WEIGHT = 10;
@@ -122,13 +123,21 @@ export default class DecisionMatrix extends LightningElement {
   // identical highlight classes, so the highlight starts again on each change.
   flashes = {};
   stopShowMe;
+  _offSectionJump;
 
   // The tour's stop B names the first weight control.
   connectedCallback() {
     this.stopShowMe = onShowMe("B", () => revealAnchor(this.template));
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     if (this.stopShowMe) {
       this.stopShowMe();
       this.stopShowMe = undefined;

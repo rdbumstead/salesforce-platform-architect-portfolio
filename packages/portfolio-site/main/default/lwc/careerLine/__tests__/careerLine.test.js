@@ -6,8 +6,8 @@
  *                      part time employer that overlaps nothing, an employer with two stints, one
  *                      employer only, ten employers with short stints, and today moved to a later
  *                      year. Also the rows (path, Also line, pills, panels),
- *                      the disclosure buttons, Expand all, no subtitle, reduced motion, the two
- *                      analytics events, the resume button and nothing on an error. Today is
+ *                      the disclosure buttons, no Expand all, no subtitle, reduced motion, the
+ *                      analytics event, the resume button and nothing on an error. Today is
  *                      fixed at 10 November 2026 unless a test moves it.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
@@ -409,7 +409,7 @@ describe("c-career-line timeline from synthetic data", () => {
     expect(timeline.scale.earliestYear).toBe(2019);
     const element = await mount(data);
     expect(all(element, "stop")).toHaveLength(1);
-    expect(one(element, "expand-all")).not.toBeNull();
+    expect(one(element, "expand-all")).toBeNull();
   });
 
   it("8. ten employers with short stints: one bar each on one lane, ticks apart, no labels", async () => {
@@ -467,7 +467,7 @@ describe("c-career-line", () => {
 
   it("renders the heading with no subtitle, the caption and one row for each employer, newest first", async () => {
     const element = await mount();
-    expect(text(one(element, "career-heading"))).toBe("Work");
+    expect(text(one(element, "career-heading"))).toBe("Experience");
     expect(one(element, "subtitle")).toBeNull();
     expect(element.shadowRoot.textContent).not.toMatch(/On Salesforce since/);
     expect(text(one(element, "caption"))).toBe(
@@ -628,33 +628,17 @@ describe("c-career-line", () => {
     ).toEqual(["false", "true", "false", "true"]);
   });
 
-  it("opens every row with Expand all and flips to Collapse all, and back", async () => {
+  it("has no Expand all control, and each row opens on its own", async () => {
     const element = await mount();
-    expect(text(one(element, "expand-all"))).toBe("Expand all");
-    one(element, "expand-all").click();
+    expect(one(element, "expand-all")).toBeNull();
+    expect(element.shadowRoot.textContent).not.toMatch(
+      /Expand all|Collapse all/
+    );
+    all(element, "toggle")[0].click();
     await flushPromises();
     expect(
-      all(element, "toggle").every(
-        (toggle) => toggle.getAttribute("aria-expanded") === "true"
-      )
-    ).toBe(true);
-    expect(text(one(element, "expand-all"))).toBe("Collapse all");
-    one(element, "expand-all").click();
-    await flushPromises();
-    expect(
-      all(element, "toggle").every(
-        (toggle) => toggle.getAttribute("aria-expanded") === "false"
-      )
-    ).toBe(true);
-  });
-
-  it("reads Collapse all once the last single row is opened by hand", async () => {
-    const element = await mount();
-    for (let i = 0; i < 4; i += 1) {
-      all(element, "toggle")[i].click();
-      await flushPromises();
-    }
-    expect(text(one(element, "expand-all"))).toBe("Collapse all");
+      all(element, "toggle").map((item) => item.getAttribute("aria-expanded"))
+    ).toEqual(["true", "false", "false", "false"]);
   });
 
   it("opens a row from its bar and pairs the hover", async () => {
@@ -685,21 +669,6 @@ describe("c-career-line", () => {
     all(element, "toggle")[2].click();
     await flushPromises();
     expect(trackEvent).toHaveBeenCalledTimes(1);
-  });
-
-  it("sends career_timeline_toggled with expanded for Expand all and Collapse all", async () => {
-    const element = await mount();
-    one(element, "expand-all").click();
-    await flushPromises();
-    expect(trackEvent).toHaveBeenLastCalledWith("career_timeline_toggled", {
-      expanded: true
-    });
-    one(element, "expand-all").click();
-    await flushPromises();
-    expect(trackEvent).toHaveBeenLastCalledWith("career_timeline_toggled", {
-      expanded: false
-    });
-    expect(trackEvent).toHaveBeenCalledTimes(2);
   });
 
   it("turns the reveal off under reduced motion", async () => {

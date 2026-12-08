@@ -117,27 +117,40 @@
 }
 
 .chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pf-space-2);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* A skill chip is a shared toggle, 44 px high, with its name and meta on one line. The chosen
-   chip has the solid pressed fill, keyed on aria-pressed. */
+/* A skill is one row: its name, five dots for the level, then the years and the evidence. The
+   row is the shared toggle, so the chosen skill takes the solid pressed fill keyed on
+   aria-pressed, and the dots draw in the current text colour so they follow it. On a phone
+   the years and the evidence drop to a second line and stay visible. */
 .chip {
   text-wrap: balance;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
   max-width: 100%;
-  justify-content: flex-start;
-  column-gap: var(--pf-space-2);
-  padding: var(--pf-space-1) var(--pf-space-3);
+  column-gap: var(--pf-space-3);
+  row-gap: 0;
+  padding: var(--pf-space-2) var(--pf-space-3);
+  border-color: transparent;
+  border-radius: var(--pf-radius-sm);
+  background-color: transparent;
   font-size: var(--pf-font-caption, 14px);
   font-weight: 400;
   line-height: 1.5;
   text-align: left;
+}
+
+.chip-item + .chip-item .chip {
+  border-top-color: var(--pf-border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 
 .chip-name {
@@ -145,15 +158,36 @@
   font-weight: 600;
 }
 
-/* The details sit beside the name, and a whole value moves to the next line when the chip is
-   full, never part of one. The dot between values trails the value before it, so no line
-   opens with one. */
+.chip-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.45;
+}
+
+.dot-on {
+  background-color: currentColor;
+  opacity: 1;
+}
+
+/* The details sit under the name on a phone and beside it from 700 px. A whole value moves to
+   the next line when the row is full, never part of one. The dot between values trails the
+   value before it, so no line opens with one. */
 .chip-meta {
   display: inline-flex;
   flex-wrap: wrap;
+  grid-column: 1 / -1;
   column-gap: var(--pf-space-2);
   font-size: 0.8125rem;
   color: inherit;
+  opacity: 0.85;
 }
 
 .chip-meta > span {
@@ -163,6 +197,17 @@
 .chip-meta > span:not(:last-child)::after {
   content: "\00B7";
   margin-left: var(--pf-space-2);
+}
+
+@media (min-width: 700px) {
+  .chip {
+    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+    column-gap: var(--pf-space-4);
+  }
+
+  .chip-meta {
+    grid-column: auto;
+  }
 }
 
 /* Selection panel, under the row of the chip that opened it, across both columns. */

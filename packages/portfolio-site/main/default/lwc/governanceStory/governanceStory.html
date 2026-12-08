@@ -2,48 +2,6 @@
   <article class="story">
     <section
       class="story-section pf-panel"
-      data-section="context"
-      aria-labelledby="context-heading"
-    >
-      <p class="story-label" data-id="part-label">Context</p>
-      <h2 id="context-heading" class="story-heading section-heading">
-        Why production change needs proof
-      </h2>
-      <p>
-        Merges to main that change metadata deploy to a real Salesforce org.
-        This page shows how that change is controlled, and it lets you check the
-        claims yourself. Each control below links the file, test or run that
-        proves it.
-      </p>
-      <p class="callout" data-id="no-certification">
-        <svg
-          class="icon"
-          aria-hidden="true"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-        >
-          <path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path>
-          <path d="M9 12l2 2 4-4"></path>
-        </svg>
-        <span
-          >This is not a certification, and nothing here says an auditor has
-          signed off. For each control I say what an IT auditor would test in
-          change management, and then I show the record.</span
-        >
-      </p>
-      <p data-id="glassops-link">
-        The release tool behind these controls is described on&#32;<a
-          class="story-link"
-          href={glassopsHref}
-          data-id="glassops-page-link"
-          >the GlassOps page</a
-        >.
-      </p>
-    </section>
-
-    <section
-      class="story-section pf-panel"
       data-section="decision"
       aria-labelledby="decision-heading"
     >
@@ -51,10 +9,26 @@
       <h2 id="decision-heading" class="story-heading section-heading">
         Six controls between a commit and production
       </h2>
-      <p>
-        For each control: what it does, what an auditor would test, and where
-        the proof is.
-      </p>
+      <div class="intro" data-section="context" data-id="intro">
+        <p>
+          Merges to main that change metadata deploy to a real Salesforce org.
+          This page shows how that change is controlled, and it lets you check
+          the claims yourself. Each control below links the file, test or run
+          that proves it.
+        </p>
+        <p data-id="auditor-line">
+          For each control I say what an IT auditor would test in change
+          management, and then I show the record.
+        </p>
+        <p data-id="glassops-link">
+          The release tool behind these controls is described on&#32;<a
+            class="story-link"
+            href={glassopsHref}
+            data-id="glassops-page-link"
+            >the GlassOps page</a
+          >.
+        </p>
+      </div>
       <ol class="controls" data-id="controls">
         <template for:each={controls} for:item="control">
           <li
@@ -64,35 +38,149 @@
             data-control={control.key}
           >
             <span class="control-number">{control.number}</span>
-            <h3 id={control.headingId} class="control-heading">
-              {control.title}
-            </h3>
-            <p class="control-text" data-id="does">{control.does}</p>
-            <p class="control-audit" data-id="audit">
-              <strong class="control-term">An auditor would test: </strong
-              >{control.audit}
-            </p>
-            <ul class="proofs" data-id="proofs">
-              <template for:each={control.proofs} for:item="proof">
-                <li key={proof.key} class="proof">
-                  <a
-                    class="story-link"
-                    href={proof.href}
-                    target={proof.target}
-                    rel={proof.rel}
-                    data-id="proof-link"
-                    >{proof.label}<template lwc:if={proof.external}
-                      ><span class="assistive"
-                        >, on GitHub, opens in a new tab</span
-                      ></template
-                    ></a
-                  >
-                </li>
-              </template>
-            </ul>
+            <template lwc:if={isPhone}>
+              <h3 id={control.headingId} class="control-heading">
+                <button
+                  type="button"
+                  class="control-toggle"
+                  aria-expanded={control.expanded}
+                  data-key={control.key}
+                  data-id="control-toggle"
+                  onclick={handleToggle}
+                >
+                  {control.title}
+                </button>
+              </h3>
+              <div
+                class="control-panel"
+                data-id="control-panel"
+                data-key={control.key}
+                onbeforematch={handleBeforeMatch}
+              >
+                <p class="control-text" data-id="does">{control.does}</p>
+                <p class="control-audit" data-id="audit">
+                  <strong class="control-term">An auditor would test: </strong
+                  >{control.audit}
+                </p>
+                <ul class="proofs" data-id="proofs">
+                  <template for:each={control.proofs} for:item="proof">
+                    <li key={proof.key} class="proof">
+                      <a
+                        class="story-link"
+                        href={proof.href}
+                        target={proof.target}
+                        rel={proof.rel}
+                        data-id="proof-link"
+                        >{proof.label}<template lwc:if={proof.external}
+                          ><span class="assistive"
+                            >, on GitHub, opens in a new tab</span
+                          ></template
+                        ></a
+                      >
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
+            <template lwc:else>
+              <h3 id={control.headingId} class="control-heading">
+                {control.title}
+              </h3>
+              <p class="control-text" data-id="does">{control.does}</p>
+              <details class="audit-fold" data-id="audit-fold">
+                <summary class="audit-summary" data-id="audit-summary">
+                  What an auditor would test
+                </summary>
+                <div class="audit-body">
+                  <p class="control-audit" data-id="audit">
+                    <strong class="control-term">An auditor would test: </strong
+                    >{control.audit}
+                  </p>
+                  <ul class="proofs" data-id="proofs">
+                    <template for:each={control.proofs} for:item="proof">
+                      <li key={proof.key} class="proof">
+                        <a
+                          class="story-link"
+                          href={proof.href}
+                          target={proof.target}
+                          rel={proof.rel}
+                          data-id="proof-link"
+                          >{proof.label}<template lwc:if={proof.external}
+                            ><span class="assistive"
+                              >, on GitHub, opens in a new tab</span
+                            ></template
+                          ></a
+                        >
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </details>
+            </template>
           </li>
         </template>
       </ol>
     </section>
+
+    <details
+      class="permit-check pf-panel"
+      data-id="permit-check"
+      data-section="permit"
+    >
+      <summary class="permit-summary" data-id="permit-summary">
+        <h3
+          class="check-heading"
+          id="check-heading"
+          tabindex="-1"
+          data-id="check-heading"
+        >
+          Check a permit yourself
+        </h3>
+      </summary>
+      <div class="permit-body">
+        <p class="lead" data-id="check-files">
+          Since this site moved to GlassOps v1.5.0 on December 5, 2026, every
+          governed deploy puts two files on my public&#32;<a
+            class="story-link note-link"
+            href={evidenceReleaseUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-id="check-release-link"
+            >evidence release<span class="assistive"
+              >, on GitHub, opens in a new tab</span
+            ></a
+          >. <span class="mono">{permitPayloadFile}</span> holds the exact bytes
+          the gate signed, and <span class="mono">{permitBundleFile}</span> is
+          the Sigstore bundle with the signature. Here&#32;<span class="mono"
+            >{runPlaceholder}</span
+          >&#32;is the deploy's run id, the number after /runs/ in its run link,
+          followed by a hyphen and the attempt number from a second attempt on.
+          Download both and run this with cosign:
+        </p>
+        <pre
+          class="command"
+          data-id="check-command"
+        ><code class="mono">{permitCheckCommand}</code></pre>
+        <p class="lead" data-id="check-pass">
+          A pass prints Verified OK. It proves my deploy workflow on main signed
+          that permit and not one byte of it has changed since. A changed file,
+          or a signature from any other workflow or branch, fails.
+        </p>
+        <p class="lead" data-id="check-scope">
+          Deploys from before the move to v1.5.0 have no such files, so they
+          cannot be checked this way. Neither can the drills, which sign with a
+          throwaway key made in the run. The full steps are in&#32;<a
+            class="story-link note-link"
+            href={permitGuideUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-id="check-guide-link"
+            >my Maintenance Guide<span class="assistive"
+              >, on GitHub, opens in a new tab</span
+            ></a
+          >.
+        </p>
+      </div>
+    </details>
   </article>
 </template>

@@ -198,7 +198,7 @@ describe("c-api-tester filter options", () => {
     expect($(element, "code.query-string").textContent).toBe(
       `?projectKey=${PROJECT_ID}`
     );
-    expect($(element, "button.disclosure")).toBeNull();
+    expect($(element, "button.disclosure")).not.toBeNull();
 
     $(element, "button.execute-button").click();
     await flush();
@@ -632,15 +632,28 @@ describe("c-api-tester phone sections", () => {
     );
   });
 
-  it("shows every section open with no disclosure on desktop", async () => {
+  it("shows the filters and Advanced open on desktop, and folds the token and tools at every width", async () => {
     mockMatchMedia(false);
     const element = create();
     await flush();
 
-    expect($$(element, "button.disclosure")).toHaveLength(0);
-    $$(element, ".section-panel").forEach((panel) =>
-      expect(panel.hidden).toBe(false)
+    expect(
+      $$(element, "button.disclosure").map((b) => b.dataset.section)
+    ).toEqual(["token", "tools"]);
+    expect(
+      $$(element, "button.disclosure").map((b) =>
+        b.getAttribute("aria-expanded")
+      )
+    ).toEqual(["false", "false"]);
+    const panel = (section) => $(element, `.${section}-section .section-panel`);
+    expect(panel("token").hidden).toBe(true);
+    expect(panel("tools").hidden).toBe(true);
+    $$(element, ".param-section .section-panel").forEach((p) =>
+      expect(p.hidden).toBe(false)
     );
+    $(element, 'button[data-section="token"]').click();
+    await flush();
+    expect(panel("token").hidden).toBe(false);
     expect($(element, ".param-section h3").textContent.trim()).toBe(
       "Query parameters"
     );
@@ -651,6 +664,7 @@ describe("c-api-tester phone sections", () => {
     const element = create();
     await flush();
     expect(disclosure(element, "filters")).toBeNull();
+    expect(disclosure(element, "token")).not.toBeNull();
 
     media.change(true);
     await flush();

@@ -36,9 +36,9 @@ test('a page places the view components in order with their properties', () => {
   const home = readRoutes().routes.find((route) => route.path === '/');
   assert.deepEqual(
     home.components.map((component) => component.name),
-    ['heroBanner', 'caseStudyGrid', 'careerLine', 'credentialsBand', 'homeTestimonials', 'contactCall']
+    ['heroBanner', 'caseStudyGrid', 'pillarList', 'careerLine', 'credentialsBand', 'homeTestimonials', 'contactCall']
   );
-  assert.equal(home.components[5].props.heading, 'Get in touch');
+  assert.equal(home.components[6].props.heading, 'Get in touch');
   assert.match(home.headTags, /rel="canonical" href="https:\/\/ryanbumstead\.com\/?"/);
 });
 

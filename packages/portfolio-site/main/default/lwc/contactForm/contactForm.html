@@ -95,7 +95,7 @@
             oninput={handleInput}
             onblur={handleBlur}
           />
-          <p id="email-hint" class="nc-hint">Ryan replies to this address.</p>
+          <p id="email-hint" class="nc-hint">I reply to this address.</p>
           <template lwc:if={emailError}>
             <p id="email-error" class="nc-error" data-id="email-error">
               {emailError}
@@ -169,7 +169,7 @@
         <template lwc:if={paused}>
           <div class="paused-note" data-id="paused-note">
             <p class="paused-text">
-              This form opens at launch. Until then, you can reach Ryan here.
+              This form opens at launch. Until then, you can reach me here.
             </p>
             <ul class="paused-links">
               <template for:each={pausedLinkItems} for:item="link">

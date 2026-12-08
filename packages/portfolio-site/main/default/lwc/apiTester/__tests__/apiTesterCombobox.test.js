@@ -299,10 +299,14 @@ describe("c-api-tester tools section", () => {
     expect($$(element, "pre.curl-block")).toHaveLength(3);
   });
 
-  it("shows the tools open under a heading on a wider screen", async () => {
+  it("folds the tools under the same button on a wider screen", async () => {
     const element = create(false);
     await tick();
-    expect($(element, 'button[data-section="tools"]')).toBeNull();
+    const button = $(element, 'button[data-section="tools"]');
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect($(element, ".tools-section .section-panel").hidden).toBe(true);
+    button.click();
+    await tick();
     expect($(element, ".tools-section .section-panel").hidden).toBe(false);
   });
 });

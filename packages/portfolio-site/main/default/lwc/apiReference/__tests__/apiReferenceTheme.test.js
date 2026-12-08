@@ -17,6 +17,7 @@ import ApiReference, {
   REDOC_PANEL_BACKGROUND,
   REDOC_HTTP_COLORS,
   REDOC_PANEL_TEXT,
+  REDOC_OPTIONS,
   REDOC_STYLE_OVERRIDES,
   REDOC_TAB_COLORS,
   V1_NOTICE,
@@ -28,6 +29,7 @@ import ApiReference, {
   markServerUrls,
   readTokens
 } from "c/apiReference";
+import { V1_NOTICE as TESTER_V1_NOTICE } from "c/apiTester";
 import { loadScript } from "lightning/platformResourceLoader";
 
 jest.mock(
@@ -328,6 +330,10 @@ describe("the reference component with the theme", () => {
     const note = element.shadowRoot.querySelector(".version-notice");
     expect(note.textContent).toContain("November 29, 2026");
     expect(V1_NOTICE).toContain("410 Gone");
+    // The API Lab says the same thing under its version picker.
+    expect(V1_NOTICE).toBe(TESTER_V1_NOTICE);
+    // Success responses start folded, so the page is not a long wall of response tables.
+    expect(REDOC_OPTIONS.expandResponses).toBe("");
     // The note follows both switches.
     const bar = element.shadowRoot.querySelector(".spec-bar");
     expect(bar.compareDocumentPosition(note)).toBe(

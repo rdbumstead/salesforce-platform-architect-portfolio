@@ -17,6 +17,7 @@
 .gallery {
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
+  scroll-margin-top: 88px;
 }
 
 .gallery-title {
@@ -150,4 +151,16 @@
 /* Holds the height of one row of cards (16:9 image and caption) while the read is pending. */
 .skeleton {
   min-height: 15rem;
+}
+
+/* On a phone the cards sit two by two, so six cards take three rows in place of six. */
+@media (max-width: 599.98px) {
+  .assets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pf-space-2);
+  }
+
+  .asset {
+    padding: var(--pf-space-2);
+  }
 }

@@ -20,6 +20,7 @@ const clean = () => ({
     { number: 700, title: 740, myPart: 790 }
   ],
   loneWordTitles: [],
+  bareNumbers: [],
   cardCount: 4
 });
 
@@ -94,6 +95,15 @@ test("a title ending with one word alone is flagged", () => {
   assert.equal(found.length, 1);
   assert.equal(found[0].kind, "lone");
   assert.match(found[0].detail, /production org/);
+});
+
+test("a number with its label on a later line is flagged", () => {
+  const measure = { ...clean(), bareNumbers: ["8"] };
+  const found = judge(measure, { width: 390 });
+  assert.equal(found.length, 1);
+  assert.equal(found[0].kind, "bare");
+  assert.match(found[0].detail, /"8" has its label on a later line/);
+  assert.deepEqual(kinds({ ...clean(), bareNumbers: [] }, { width: 390 }), []);
 });
 
 test("withProjectCount cuts and pads the saved home read", () => {

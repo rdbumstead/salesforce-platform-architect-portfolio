@@ -27,11 +27,14 @@
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-5-pillar-e-agile-delivery-devops-roadmap",
-                        "eyebrow": "",
+                        "eyebrow": "Case study",
                         "heading": "Delivery",
-                        "lead": "How this site is planned, tested and shipped. Work is tracked in Jira, and GitHub Actions tests and deploys every change. The checklist below shows whether the latest deploy and today's health check passed."
+                        "lead": "How this site is planned, tested and shipped. Work is tracked in Jira, and GitHub Actions tests and deploys every change. The checklist below shows whether the latest deploy and today's health check passed.",
+                        "statSource": "delivery",
+                        "meta": "Tracked in=Jira|Tested and deployed by=GitHub Actions",
+                        "contents": "Numbers=numbers|Checklist=checklist|Roadmap=roadmap|Latest updates=latest-updates|Alternatives=alternatives|Decisions=decisions"
                       },
-                      "definition": "c:pageIntro",
+                      "definition": "c:caseHeader",
                       "id": "34ca758c-d413-4393-a89e-d9e104b2344b",
                       "type": "component"
                     },
@@ -61,6 +64,14 @@
                       },
                       "definition": "c:storyDecisions",
                       "id": "9d9a4308-4a2a-4592-b514-89e50d775ed9",
+                      "type": "component"
+                    },
+                    {
+                      "attributes": {
+                        "current": "delivery"
+                      },
+                      "definition": "c:caseNext",
+                      "id": "34a39ab6-babe-4b75-b662-ff4e98c5d351",
                       "type": "component"
                     }
                   ],

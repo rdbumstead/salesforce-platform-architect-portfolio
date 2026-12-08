@@ -2,11 +2,13 @@
   <template lwc:if={hasFiles}>
     <button
       type="button"
-      class="nc-button nc-button_ghost view-source-button"
+      class={buttonClass}
       aria-haspopup="dialog"
+      title={buttonLabel}
       onclick={handleOpen}
     >
-      {buttonLabel}
+      <span lwc:if={isIcon} class="glyph" aria-hidden="true"></span>
+      <span class={labelClass}>{buttonLabel}</span>
     </button>
     <dialog
       class="dialog"
