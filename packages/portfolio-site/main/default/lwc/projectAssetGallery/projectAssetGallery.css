@@ -148,9 +148,34 @@
   border: 0;
 }
 
-/* Holds the height of one row of cards (16:9 image and caption) while the read is pending. */
+/* Holds the height of one row of cards (16:9 image and caption) while the read is pending,
+   for a placement that sets no placeholder count. */
 .skeleton {
   min-height: 15rem;
+}
+
+/* Placeholder cards hold the space of the loaded cards while the read is pending. They sit in
+   the same grid with the same card, frame and 16:9 picture box, so the rows and their heights
+   match at every width. The name holds two lines, which is what most asset names take in a
+   card under 480 px wide, and one line in a wider card, where a name fits on one line. The
+   phone link line holds the 44 px of the real Open full size link and goes from 768 px with
+   it. */
+.placeholder {
+  container-type: inline-size;
+}
+
+.placeholder-name {
+  min-height: 2lh;
+}
+
+@container (min-width: 480px) {
+  .placeholder-name {
+    min-height: 1lh;
+  }
+}
+
+.placeholder-link {
+  vertical-align: top;
 }
 
 /* On a phone the cards sit two by two, so six cards take three rows in place of six. */

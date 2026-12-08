@@ -4,7 +4,8 @@
  *                      ordered by Sort_Order__c. The read lives in the
  *                      c/projectAssetGalleryData child, which this component imports dynamically once
  *                      the page has loaded and the browser is idle, so the GraphQL adapter stack stays
- *                      out of its bundle. Until the read settles it holds its heading and a skeleton. Images open full size in a new tab, documents are download
+ *                      out of its bundle. Until the read settles it holds its heading and as many
+ *                      placeholder cards as the placement names. Images open full size in a new tab, documents are download
  *                      links, videos and links are external links with no embed. A URL is
  *                      used as is when it is http or https, and resource:<Name>/<path> becomes the site's
  *                      static resource path. Generic, so any project page can reuse it.
@@ -100,6 +101,13 @@ export default class ProjectAssetGallery extends LightningElement {
   @api pillar;
   /** Optional heading shown above the gallery. */
   @api heading;
+  /**
+   * How many cards to hold space for while the read is pending, set per placement to the
+   * number of assets the pillar has. The placeholders use the same grid and card frame as the
+   * loaded cards, so the page below does not move when they arrive. At 0 the gallery draws
+   * nothing until the read lands. Left unset, it keeps the single row skeleton.
+   */
+  @api placeholderCount;
 
   assets = [];
   stopShowMe;
@@ -254,7 +262,36 @@ export default class ProjectAssetGallery extends LightningElement {
     return this.validPillar && !this.settled;
   }
 
+  /**
+   * The placeholder count as a whole number from 0 to 50, or null when the placement sets
+   * none. The view can hand it over as a number or as text.
+   */
+  get reservedCount() {
+    const raw = this.placeholderCount;
+    if (raw === undefined || raw === null || raw === "") {
+      return null;
+    }
+    const count = Math.floor(Number(raw));
+    return Number.isFinite(count) ? Math.min(Math.max(count, 0), 50) : null;
+  }
+
+  /** The old single row skeleton, kept for a placement that sets no count. */
+  get showSkeleton() {
+    return this.isLoading && this.reservedCount === null;
+  }
+
+  get showPlaceholders() {
+    return this.isLoading && this.reservedCount > 0;
+  }
+
+  get placeholders() {
+    const count = this.reservedCount || 0;
+    return Array.from({ length: count }, (_, index) => ({
+      key: `placeholder-${index}`
+    }));
+  }
+
   get showGallery() {
-    return this.hasAssets || this.isLoading;
+    return this.hasAssets || this.showSkeleton || this.showPlaceholders;
   }
 }
