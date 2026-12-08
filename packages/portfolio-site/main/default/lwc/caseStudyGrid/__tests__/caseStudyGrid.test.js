@@ -303,6 +303,17 @@ describe("c-case-study-grid", () => {
     expect(second.querySelector('[data-id="client"]')).toBeNull();
   });
 
+  it("joins the label to the number with a no-break space, so a long number never stands alone on its line", async () => {
+    const element = render();
+    getHomeCaseStudies.emit(CARDS);
+    await flush();
+    const [first] = cards(element);
+    const label = first.querySelector(".metric-label").textContent;
+    expect(label).toBe(
+      `${String.fromCharCode(160)}software licence cost for 10 staff users`
+    );
+  });
+
   it("keeps the client line's separator with the word after it, so a wrapped line never ends on a dot", async () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
