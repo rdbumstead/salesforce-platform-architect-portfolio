@@ -116,7 +116,10 @@ export async function agentToken(
 }
 
 /**
- * One authorised call, asked again once with a fresh token on a 401.
+ * One authorised call, asked again once with a fresh token on a 401 or a 404. The Agent API
+ * answers a token it does not accept with a 404 and an empty body, not a 401, so a 404 may be
+ * a stale token. A second 404 with a fresh token is a real one: an unknown or ended session,
+ * or an agent with no active version.
  * @returns {Promise<{status: number, body: any}>}
  */
 async function call(env, step, build) {
@@ -136,7 +139,7 @@ async function call(env, step, build) {
     }
   };
   let response = await send(await agentToken(env));
-  if (response.status === 401)
+  if (response.status === 401 || response.status === 404)
     response = await send(await agentToken(env, { force: true }));
   const body = await response.json().catch(() => null);
   if (!response.ok) throw new AgentError(step, response.status);
@@ -188,8 +191,15 @@ export async function startSession(env, key) {
   return { sessionId: body.sessionId, greeting: informText(body) };
 }
 
+/** True when the agent answered with a Failure message, which comes back as a 200. */
+export function hasFailure(body) {
+  const messages = body && Array.isArray(body.messages) ? body.messages : [];
+  return messages.some((entry) => entry && entry.type === "Failure");
+}
+
 /**
- * Sends one visitor message and waits for the whole answer.
+ * Sends one visitor message and waits for the whole answer. A Failure message in a 200 is a
+ * failed answer, never a reply.
  * @param {number} sequenceId one more than the last message sent on this session
  * @returns {Promise<string>} the answer text, empty when the agent sent none
  */
@@ -204,6 +214,7 @@ export async function sendMessage(env, sessionId, sequenceId, text) {
       })
     }
   }));
+  if (hasFailure(body)) throw new AgentError("failure", 200);
   return informText(body);
 }
 

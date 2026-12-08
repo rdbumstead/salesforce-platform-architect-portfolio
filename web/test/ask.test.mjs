@@ -72,7 +72,10 @@ function fakeNetwork({
   turnstile = true,
   reply = "I led the GlassOps work.",
   sendStatus = 200,
-  startStatus = 200
+  startStatus = 200,
+  failure = false,
+  staleTokens = 0,
+  slowMs = 0
 } = {}) {
   const seen = [];
   const original = globalThis.fetch;
@@ -84,11 +87,16 @@ function fakeNetwork({
       return Response.json({ success: turnstile });
     if (address.endsWith("/services/oauth2/token"))
       return Response.json({
-        access_token: "agent-token",
+        access_token: `agent-token-${seen.filter((entry) => entry.url.endsWith("/oauth2/token")).length}`,
         token_type: "Bearer",
         api_instance_url: AGENT_HOST
       });
     if (address.includes("/agents/") && address.endsWith("/sessions")) {
+      // A token the API does not accept comes back as a 404 with an empty body.
+      if (staleTokens > 0) {
+        staleTokens -= 1;
+        return new Response(null, { status: 404 });
+      }
       sessions += 1;
       if (startStatus !== 200)
         return Response.json([{ errorCode: "X" }], { status: startStatus });
@@ -99,6 +107,20 @@ function fakeNetwork({
     }
     if (address.endsWith("/messages")) {
       if (sendStatus !== 200) return Response.json({}, { status: sendStatus });
+      if (slowMs) await new Promise((done) => setTimeout(done, slowMs));
+      if (failure)
+        return Response.json({
+          messages: [
+            {
+              type: "Failure",
+              code: "ACTION_FAILED",
+              message: "",
+              errors: [
+                "Unfortunately a system error occurred. Please try again."
+              ]
+            }
+          ]
+        });
       return Response.json({
         messages: [{ type: "Inform", isContentSafe: true, message: reply }]
       });
@@ -302,7 +324,7 @@ test(
       assert.deepEqual(JSON.parse(message.init.body), {
         message: { sequenceId: 1, type: "Text", text: "What did you build?" }
       });
-      assert.equal(message.init.headers.Authorization, "Bearer agent-token");
+      assert.equal(message.init.headers.Authorization, "Bearer agent-token-1");
     } finally {
       net.restore();
     }
@@ -741,3 +763,105 @@ test("the edge function source names no org, instance or secret", async () => {
     assert.ok(!/0Xx[A-Za-z0-9]{12}/.test(text), `${file} names an agent Id`);
   }
 });
+
+test(
+  "a Failure message in a 200 is a failed answer, never a reply",
+  { skip },
+  async () => {
+    fresh();
+    const net = fakeNetwork({ failure: true });
+    try {
+      const { response, body } = await call(
+        post({ action: "start", turnstileToken: "t", text: "one" }),
+        env()
+      );
+      assert.equal(response.status, 503);
+      assert.equal(body.fallback, true);
+      assert.ok(!JSON.stringify(body).includes("system error"));
+    } finally {
+      net.restore();
+    }
+  }
+);
+
+test(
+  "a 404 from a stale token is asked again once with a fresh token",
+  { skip },
+  async () => {
+    fresh();
+    const net = fakeNetwork({ staleTokens: 1 });
+    try {
+      const { response } = await call(
+        post({ action: "start", turnstileToken: "t", text: "one" }),
+        env()
+      );
+      assert.equal(response.status, 200);
+      const tokens = net.seen.filter((entry) =>
+        entry.url.endsWith("/oauth2/token")
+      );
+      assert.equal(tokens.length, 2);
+    } finally {
+      net.restore();
+    }
+    fresh();
+    const again = fakeNetwork({ staleTokens: 5 });
+    try {
+      const { body } = await call(
+        post({ action: "start", turnstileToken: "t", text: "one" }),
+        env()
+      );
+      assert.equal(
+        body.fallback,
+        true,
+        "an agent with no active version gives the fallback"
+      );
+    } finally {
+      again.restore();
+    }
+  }
+);
+
+test(
+  "one message at a time on a chat: a second at once is told to wait",
+  { skip },
+  async () => {
+    fresh();
+    const environment = env();
+    let net = fakeNetwork();
+    let handle;
+    try {
+      handle = (
+        await call(
+          post({ action: "start", turnstileToken: "t", text: "one" }),
+          environment
+        )
+      ).body.handle;
+    } finally {
+      net.restore();
+    }
+    net = fakeNetwork({ slowMs: 30 });
+    try {
+      const [first, second] = await Promise.all([
+        call(post({ action: "send", handle, text: "two" }), environment),
+        call(post({ action: "send", handle, text: "three" }), environment)
+      ]);
+      const statuses = [first.response.status, second.response.status].sort();
+      assert.deepEqual(statuses, [200, 423]);
+      const third = await call(
+        post({ action: "send", handle, text: "four" }),
+        environment
+      );
+      assert.equal(
+        third.response.status,
+        200,
+        "the chat is free again after the answer"
+      );
+      const sent = net.seen
+        .filter((entry) => entry.url.endsWith("/messages"))
+        .map((entry) => JSON.parse(entry.init.body).message.sequenceId);
+      assert.deepEqual(sent, [2, 3]);
+    } finally {
+      net.restore();
+    }
+  }
+);

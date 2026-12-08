@@ -30,7 +30,8 @@ const SCHEMA = [
      visitor TEXT NOT NULL,
      session_id TEXT NOT NULL,
      turns INTEGER NOT NULL,
-     day TEXT NOT NULL
+     day TEXT NOT NULL,
+     busy_until INTEGER NOT NULL DEFAULT 0
    )`
 ];
 
@@ -142,18 +143,40 @@ export async function findChat(db, handle, visitor, now = Date.now()) {
   return row ? { sessionId: row.session_id, turns: Number(row.turns) } : null;
 }
 
+/** How long a turn holds its chat. Longer than the agent's own 120 second limit. */
+export const TURN_HOLD_MS = 130 * 1000;
+
 /**
- * Counts one more turn on a chat, only while it is under the turn limit.
- * @returns {Promise<number|null>} the turn number taken, or null at the limit
+ * Counts one more turn on a chat and holds the chat while the agent answers, only while it is
+ * under the turn limit and no other turn holds it. The agent takes one message at a time on a
+ * session, and two at once both fail, so a second tab waits for the first.
+ * @returns {Promise<number|'busy'|null>} the turn number taken, busy, or null at the limit
  */
-export async function takeTurn(db, handle, limit) {
+export async function takeTurn(db, handle, limit, now = Date.now()) {
   const row = await db
     .prepare(
-      "UPDATE ask_chats SET turns = turns + 1 WHERE handle = ? AND turns < ? RETURNING turns"
+      `UPDATE ask_chats SET turns = turns + 1, busy_until = ?
+       WHERE handle = ? AND turns < ? AND busy_until < ?
+       RETURNING turns`
     )
-    .bind(handle, limit)
+    .bind(now + TURN_HOLD_MS, handle, limit, now)
     .first();
-  return row ? Number(row.turns) : null;
+  if (row) return Number(row.turns);
+  const held = await db
+    .prepare("SELECT turns, busy_until FROM ask_chats WHERE handle = ?")
+    .bind(handle)
+    .first();
+  return held && Number(held.turns) < limit && Number(held.busy_until) >= now
+    ? "busy"
+    : null;
+}
+
+/** Lets the chat take its next turn. */
+export async function releaseChat(db, handle) {
+  await db
+    .prepare("UPDATE ask_chats SET busy_until = 0 WHERE handle = ?")
+    .bind(handle)
+    .run();
 }
 
 export async function dropChat(db, handle) {

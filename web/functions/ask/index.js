@@ -40,6 +40,7 @@ import {
   askStore,
   dropChat,
   findChat,
+  releaseChat,
   saveChat,
   sweep,
   takeQuestion,
@@ -63,6 +64,7 @@ export const MESSAGES = {
 
 const STATUS_FOR = {
   limit: 429,
+  busy: 423,
   check: 400,
   checkDown: 503,
   down: 503
@@ -184,8 +186,13 @@ async function send(context, body, db, visitor, note) {
   const limits = askLimits(env);
   const turn = await takeTurn(db, handle, limits.turnsPerSession);
   if (turn === null) return restart();
+  if (turn === "busy") {
+    note("CHAT_BUSY", 423);
+    return fallback("busy");
+  }
   const gate = await takeQuestion(db, visitor, limits);
   if (gate !== "ok") {
+    await releaseChat(db, handle);
     note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
     return fallback("limit");
   }
@@ -205,6 +212,8 @@ async function send(context, body, db, visitor, note) {
       return restart();
     }
     return fallback("down");
+  } finally {
+    await releaseChat(db, handle).catch(() => undefined);
   }
 }
 
