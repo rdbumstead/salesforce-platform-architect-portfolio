@@ -18,6 +18,7 @@
 .hero-contents {
   display: block;
   margin-top: var(--pf-space-5);
+  padding-bottom: 0;
 }
 
 /* The photo sits beside the text, centred on it from top to bottom. */
