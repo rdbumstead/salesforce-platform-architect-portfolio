@@ -14,6 +14,12 @@
 /* The hero takes no side padding of its own. The layout sets the outer gutter, so the hero
    lines up with the header brand at every width. */
 
+/* The contents pills sit under the hero's rule. */
+.hero-contents {
+  display: block;
+  margin-top: var(--pf-space-5);
+}
+
 /* The photo sits beside the text, centred on it from top to bottom. */
 .hero {
   display: grid;

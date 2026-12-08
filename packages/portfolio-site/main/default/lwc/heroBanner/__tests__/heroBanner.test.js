@@ -10,7 +10,7 @@
  * @Created           : 12/19/2025
  **/
 import { createElement } from "@lwc/engine-dom";
-import HeroBanner from "c/heroBanner";
+import HeroBanner, { HOME_CONTENTS } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import { trackEvent } from "c/analyticsService";
@@ -587,5 +587,34 @@ describe("c-hero-banner view source", () => {
     const row = element.shadowRoot.querySelector('[data-id="hero-links"]');
     expect(row.contains(nav)).toBe(true);
     expect(row.contains(controls[0])).toBe(true);
+  });
+});
+
+describe("c-hero-banner contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("draws the home contents pills under the hero, after the hero section", () => {
+    const element = render();
+    const pills = byId(element, "hero-contents");
+    expect(pills).not.toBeNull();
+    expect(pills.contents).toBe(HOME_CONTENTS);
+    expect(
+      element.shadowRoot.querySelector("section.hero + c-contents-pills")
+    ).toBe(pills);
+  });
+
+  it("names every home section once, in page order", () => {
+    expect(HOME_CONTENTS.split("|").map((part) => part.split("=")[1])).toEqual([
+      "case-studies",
+      "pillars",
+      "experience",
+      "certifications",
+      "testimonials",
+      "contact"
+    ]);
   });
 });

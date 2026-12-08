@@ -8,6 +8,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/24/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { createElement } from "@lwc/engine-dom";
 import HomeTestimonials from "c/homeTestimonials";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
@@ -244,5 +245,48 @@ describe("c-home-testimonials", () => {
         .querySelector('[data-id="wall-link"]')
         .classList.contains("nc-button_secondary")
     ).toBe(true);
+  });
+});
+
+describe("c-home-testimonials contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () =>
+    (async () => {
+      const element = render();
+      getHomeTestimonials.emit(QUOTES);
+      await flush();
+      return element;
+    })();
+
+  it("scrolls to and focuses the testimonials section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="testimonials"]'
+    );
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("testimonials")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="testimonials"]'
+    );
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("testimonials");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

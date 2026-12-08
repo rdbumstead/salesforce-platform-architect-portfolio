@@ -26,6 +26,7 @@
 import { LightningElement, wire } from "lwc";
 import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import CERTIFICATION_BADGES from "@salesforce/resourceUrl/Certification_Badges";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 const HTTP_URL = /^https?:\/\//i;
 // No break before the dot or after it, so the year never starts a line on its own.
@@ -131,6 +132,19 @@ export default class CredentialsBand extends LightningElement {
   certifications = [];
   verificationUrl = null;
   failed = [];
+
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
+  }
 
   @wire(getTimeline)
   wiredTimeline({ data, error }) {

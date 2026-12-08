@@ -14,6 +14,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/26/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { createElement } from "@lwc/engine-dom";
 import CareerLine, {
   buildScale,
@@ -53,6 +54,7 @@ jest.mock(
 jest.mock("c/motionPreference", () => ({
   __esModule: true,
   isReduced: jest.fn(() => false),
+  scrollBehavior: jest.fn(() => "auto"),
   onMotionChange: jest.fn(() => () => {})
 }));
 
@@ -747,5 +749,42 @@ describe("c-career-line view source", () => {
     const controls = row.querySelectorAll("c-view-source");
     expect(controls).toHaveLength(1);
     expect(controls[0].sourceKey).toBe("careerLine");
+  });
+});
+
+describe("c-career-line contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () => mount();
+
+  it("scrolls to and focuses the experience section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="experience"]'
+    );
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("experience")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="experience"]'
+    );
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("experience");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

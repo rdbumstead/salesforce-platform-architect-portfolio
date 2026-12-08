@@ -40,6 +40,7 @@ import basePath from "@salesforce/community/basePath";
 import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced, onMotionChange } from "c/motionPreference";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 const FOLD_KEY = "earlier-roles";
 const FOLD_TITLE = "Earlier roles";
@@ -682,6 +683,9 @@ export default class CareerLine extends LightningElement {
 
   connectedCallback() {
     this.reduced = isReduced();
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
     this.stopMotionListener = onMotionChange((reduced) => {
       this.reduced = Boolean(reduced);
     });
@@ -704,6 +708,10 @@ export default class CareerLine extends LightningElement {
   }
 
   disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     if (typeof this.stopMotionListener === "function") {
       this.stopMotionListener();
     }

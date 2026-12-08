@@ -7,6 +7,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 12/07/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { createElement } from "lwc";
 import PillarList from "c/pillarList";
 import { LIVE_PILLARS, PILLARS, TOUR_MINUTES } from "c/pillarData";
@@ -90,5 +91,38 @@ describe("c-pillar-list", () => {
     expect(tour.getAttribute("href")).toBe("/business-architecture");
     tour.click();
     expect(startTour).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("c-pillar-list contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () => Promise.resolve(render());
+
+  it("scrolls to and focuses the pillars section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="pillars"]');
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("pillars")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="pillars"]');
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("pillars");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });
