@@ -1,8 +1,8 @@
 /**
  * The Ask switch and its limits.
  *
- * FEATURE_ASK turns the bubble and every agent call on. It is off unless it reads exactly
- * "live", and off on any host that is not a production host, so a preview deploy never spends
+ * FEATURE_ASK turns the bubble and every agent call on. It is off unless it reads "live" once
+ * spaces at either end are trimmed, in any mix of upper and lower case, and off on any host that is not a production host, so a preview deploy never spends
  * an agent call. That is the reverse of the other switches, which default to live: the agent
  * ships dark and stays dark until I turn it on.
  *

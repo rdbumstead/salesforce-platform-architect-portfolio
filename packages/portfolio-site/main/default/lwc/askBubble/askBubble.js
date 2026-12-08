@@ -355,7 +355,7 @@ export default class AskBubble extends LightningElement {
     if (target) target.focus();
   }
 
-  /** The browser's own Escape on a modal dialog: close it our way so focus returns. */
+  /** The browser's own Escape on a modal dialog: close it my way so focus returns. */
   handleCancel(event) {
     event.preventDefault();
     this.handleClose();
