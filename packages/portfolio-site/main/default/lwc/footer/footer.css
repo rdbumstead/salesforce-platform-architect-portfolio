@@ -1,9 +1,12 @@
 /* Glass Box footer. Only --pf- site token names, no literal colors. */
 /*
- * Three columns since the 2026-12-06 redesign (SPAP-128): who I am, system health and the
- * links. Under 900 px they stack in that order, which is also the tab order, so Back to top is
- * still the last stop. The footer sits straight in the layout's footer region, so the rule
- * spans the page, and the content takes the page column and the header brand's 16 px gutter.
+ * Three columns since the 2026-12-06 redesign: who I am, system health and the links. Under
+ * 900 px they stack in that order, which is also the tab order, so Back to top is still the last
+ * stop. The footer sits straight in the layout's footer region, so the rule spans the page, and
+ * the content takes the page column and the header brand's 16 px gutter.
+ * The links column is only as wide as its longest link, and system health takes most of what is
+ * left, so at the full page column the four headline readings sit on one line, with a five
+ * digit request count too. On a narrower wide screen the line wraps between whole readings.
  */
 .footer {
   margin-top: var(--pf-space-6);
@@ -16,7 +19,7 @@
 
 .footer__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 0.6fr);
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2.2fr) auto;
   gap: var(--pf-space-5) 40px;
   align-items: start;
   max-width: var(--portfolio-content-width, 1024px);
