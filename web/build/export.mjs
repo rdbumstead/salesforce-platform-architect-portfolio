@@ -22,15 +22,37 @@ import { WEB_DIR } from './site-plugin.mjs';
 export const DATA_DIR = path.join(WEB_DIR, '.data');
 export const API_VERSION = 'v62.0';
 const PARALLEL = 4;
-const IS_WINDOWS = process.platform === 'win32';
+
+/**
+ * One argument, checked for a quoted cmd string. cmd has no escape for a quote or a line
+ * break, and it expands %NAME% even inside quotes, so an argument holding any of those is
+ * refused instead of passed on. A percent encoded address is fine, because its pieces between
+ * percent signs, such as 7B or 22call, name no variable.
+ */
+export function cmdArgument(arg, env = process.env) {
+  const text = String(arg);
+  // eslint-disable-next-line no-control-regex
+  if (/["\u0000-\u001f]/.test(text)) {
+    throw new Error('An sf argument holds a quote or a control character, which cmd cannot carry safely.');
+  }
+  const names = new Set(Object.keys(env).map((name) => name.toUpperCase()));
+  const expands = text
+    .split('%')
+    .slice(1, -1)
+    .some((piece) => names.has(piece.split(':')[0].toUpperCase()));
+  if (expands) {
+    throw new Error('An sf argument holds a %NAME% that cmd would expand.');
+  }
+  return text;
+}
 
 /**
  * How to run the sf CLI. On Windows sf is a .cmd file, which Node runs only through the
- * shell, so each argument is quoted for cmd. No argument comes from a visitor.
+ * shell, so each argument is checked and quoted for cmd. No argument comes from a visitor.
  */
-export function sfCommand(args, options = {}) {
-  if (IS_WINDOWS) {
-    const quoted = args.map((arg) => `"${String(arg).replace(/"/g, '""')}"`).join(' ');
+export function sfCommand(args, options = {}, platform = process.platform) {
+  if (platform === 'win32') {
+    const quoted = args.map((arg) => `"${cmdArgument(arg)}"`).join(' ');
     return { file: `sf ${quoted}`, args: [], options: { ...options, shell: true } };
   }
   return { file: 'sf', args, options };
