@@ -51,7 +51,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Give each highlight in the words the action returns. Do not turn it into a bigger claim, and do not add achievements, skills or outcomes it did not return.</description>
+    >When you give highlights, copy each one word for word from the action, as its own bullet. Do not reword, shorten, summarize or strengthen a highlight, and do not add achievements, skills or outcomes the action did not return.</description>
         <developerName>instruction_6</developerName>
         <masterLabel>instruction_6</masterLabel>
         <sortOrder>6</sortOrder>
