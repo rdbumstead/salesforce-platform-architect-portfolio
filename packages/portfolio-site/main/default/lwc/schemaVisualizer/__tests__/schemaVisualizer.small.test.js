@@ -82,6 +82,18 @@ describe("c-schema-visualizer (Small form factor)", () => {
     expect(element.shadowRoot.querySelector(".diagram")).toBeNull();
   });
 
+  it("shows the plain alert on a phone after a failed read, with no diagram box kept", async () => {
+    const element = mount();
+    getSchemaGraph.error();
+    await Promise.resolve();
+    const alert = element.shadowRoot.querySelector('[role="alert"]');
+    expect(alert.textContent).toBe("The data model could not be loaded.");
+    expect(
+      element.shadowRoot.querySelector('[data-id="diagram-reserve"]')
+    ).toBeNull();
+    expect(element.shadowRoot.querySelector(".diagram")).toBeNull();
+  });
+
   it("shows the list as the visible view and never requests the engine", async () => {
     const element = mount();
     getSchemaGraph.emit(PAYLOAD);

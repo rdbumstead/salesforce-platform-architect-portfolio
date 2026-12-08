@@ -8,6 +8,8 @@
  *                      lookups MasterRecordId and ParentId, which say nothing about the design. The
  *                      view box is fitted to the drawn boxes and then grown to the fixed ratio
  *                      the CSS reserves, so the picture fills its box and never runs out of it.
+ *                      A failed read keeps that box with its alert inside, and a click on the
+ *                      pressed scope reads it again.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -30,6 +32,7 @@ const DEFAULT_SCOPE = "employerHub";
 const EMPLOYER_HUB_PREFIX = "eh_";
 const NARROW_VIEWPORT_QUERY = "(max-width: 767px)";
 const KIND_MASTER_DETAIL = "masterDetail";
+const LOADING_TEXT = "Loading the data model.";
 
 // Diagram geometry, in viewBox units. The SVG scales to its container.
 export const VIEW_WIDTH = 960;
@@ -481,7 +484,14 @@ export default class SchemaVisualizer extends LightningElement {
 
   handleScopeClick(event) {
     const scope = event.currentTarget.dataset.scope;
-    if (!isScope(scope) || scope === this.activeScope) {
+    if (!isScope(scope)) {
+      return;
+    }
+    // The pressed scope does nothing, unless its read failed. Then a click reads it again.
+    if (scope === this.activeScope) {
+      if (this.hasError) {
+        this.retryRead();
+      }
       return;
     }
     this.activeScope = scope;
@@ -489,6 +499,30 @@ export default class SchemaVisualizer extends LightningElement {
     this.diagram = undefined;
     this.isLoading = true;
     trackEvent(EVENTS.ERD_SCOPE_CHANGED, { scope });
+  }
+
+  // Reads the shown scope again after a failed read. The wire keeps its failed result for the
+  // same parameters, so the read is a direct call. An answer that comes back after the visitor
+  // has moved to the other scope is dropped.
+  retryRead() {
+    const scope = this.scopeParam;
+    if (!scope) {
+      return;
+    }
+    this.errorMessage = undefined;
+    this.isLoading = true;
+    getSchemaGraph({ scope }).then(
+      (data) => {
+        if (this.scopeParam === scope) {
+          this.receiveGraph(data ? { data } : { error: true });
+        }
+      },
+      (error) => {
+        if (this.scopeParam === scope) {
+          this.receiveGraph({ error: error || true });
+        }
+      }
+    );
   }
 
   handleNodeClick(event) {
@@ -548,10 +582,27 @@ export default class SchemaVisualizer extends LightningElement {
 
   // While the data loads, on first view or after a scope switch, a viewport that will draw the
   // diagram keeps the caption line, the diagram box and the legend in place, so the page below
-  // does not move when the data arrives. A phone shows the plain loading line, as its list
-  // has no fixed height to keep.
+  // does not move when the data arrives. A failed read keeps the same box and shows its alert
+  // inside it. A phone shows the plain loading line and the plain alert, as its list has no
+  // fixed height to keep.
   get reserveDiagram() {
     return !this.isSmall;
+  }
+
+  get showReserve() {
+    return this.reserveDiagram && (this.isLoading || this.hasError);
+  }
+
+  get reserveStatus() {
+    return this.isLoading ? LOADING_TEXT : "";
+  }
+
+  get showPlainLoading() {
+    return !this.reserveDiagram && this.isLoading;
+  }
+
+  get showPlainError() {
+    return !this.reserveDiagram && this.hasError;
   }
 
   get diagramReady() {

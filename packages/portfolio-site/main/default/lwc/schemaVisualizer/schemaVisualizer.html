@@ -31,39 +31,41 @@
       </template>
     </div>
 
-    <template lwc:if={isLoading}>
-      <template lwc:if={reserveDiagram}>
-        <div class="diagram-reserve" data-id="diagram-reserve">
-          <p class="status caption" role="status">Loading the data model.</p>
-          <div class="diagram" aria-hidden="true"></div>
-          <ul class="legend" aria-hidden="true">
-            <li class="legend-item">
-              <svg class="legend-swatch" viewBox="0 0 40 12">
-                <line class="legend-line" x1="2" y1="6" x2="32" y2="6"></line>
-                <circle class="edge-dot" cx="33" cy="6" r="4"></circle>
-              </svg>
-              Master-detail, the dot marks the parent
-            </li>
-            <li class="legend-item">
-              <svg class="legend-swatch" viewBox="0 0 40 12">
-                <line
-                  class="legend-line legend-line_lookup"
-                  x1="2"
-                  y1="6"
-                  x2="38"
-                  y2="6"
-                ></line>
-              </svg>
-              Lookup
-            </li>
-          </ul>
+    <template lwc:if={showReserve}>
+      <div class="diagram-reserve" data-id="diagram-reserve">
+        <p class="status caption reserve-line" role="status">{reserveStatus}</p>
+        <div class="diagram">
+          <template lwc:if={hasError}>
+            <p class="status status_error" role="alert">{errorMessage}</p>
+          </template>
         </div>
-      </template>
-      <template lwc:else>
-        <p class="status" role="status">Loading the data model.</p>
-      </template>
+        <ul class="legend" aria-hidden="true">
+          <li class="legend-item">
+            <svg class="legend-swatch" viewBox="0 0 40 12">
+              <line class="legend-line" x1="2" y1="6" x2="32" y2="6"></line>
+              <circle class="edge-dot" cx="33" cy="6" r="4"></circle>
+            </svg>
+            Master-detail, the dot marks the parent
+          </li>
+          <li class="legend-item">
+            <svg class="legend-swatch" viewBox="0 0 40 12">
+              <line
+                class="legend-line legend-line_lookup"
+                x1="2"
+                y1="6"
+                x2="38"
+                y2="6"
+              ></line>
+            </svg>
+            Lookup
+          </li>
+        </ul>
+      </div>
     </template>
-    <template lwc:if={hasError}>
+    <template lwc:if={showPlainLoading}>
+      <p class="status" role="status">Loading the data model.</p>
+    </template>
+    <template lwc:if={showPlainError}>
       <p class="status status_error" role="alert">{errorMessage}</p>
     </template>
     <template lwc:if={isEmpty}>

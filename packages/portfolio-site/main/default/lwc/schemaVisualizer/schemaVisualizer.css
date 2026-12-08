@@ -89,13 +89,20 @@
   background-color: var(--pf-subtle);
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius-sm);
-  min-height: 240px;
   /* Holds the height of the drawn diagram while it is drawn, so the page below does not move
      when the picture arrives. The script draws every picture at this same ratio (DIAGRAM_RATIO
      in schemaVisualizer.js), whatever the number of objects, so the two must change together.
      The ratio applies to the content box, which is exactly the width the picture is drawn at. */
   box-sizing: content-box;
   aspect-ratio: 8 / 5;
+}
+
+.reserve-line {
+  min-height: 1lh;
+}
+
+.diagram > .status_error {
+  margin: var(--pf-space-4);
 }
 
 .diagram-svg {

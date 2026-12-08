@@ -122,6 +122,7 @@ describe("c-schema-visualizer", () => {
       document.body.removeChild(document.body.firstChild);
     }
     jest.clearAllMocks();
+    getSchemaGraph.mockReset();
   });
 
   it("places View source with the schemaVisualizer key last in the title row", async () => {
@@ -389,6 +390,118 @@ describe("c-schema-visualizer", () => {
     expect(loadGraphEngine).not.toHaveBeenCalled();
   });
 
+  it("keeps the diagram box with the alert inside it when the other scope fails to load", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+
+    q(element, '.scope-button[data-scope="portfolio"]').click();
+    await flushPromises();
+    getSchemaGraph.error();
+    await flushPromises();
+
+    const reserve = q(element, '[data-id="diagram-reserve"]');
+    expect(reserve).not.toBeNull();
+    expect(qa(element, ".diagram")).toHaveLength(1);
+    const alert = reserve.querySelector('.diagram [role="alert"]');
+    expect(alert.textContent).toBe("The data model could not be loaded.");
+    expect(qa(element, '[role="alert"]')).toHaveLength(1);
+    // The caption line stays in place and empty, and the legend copy stays below the box.
+    const line = reserve.querySelector("p.caption.reserve-line");
+    expect(line.textContent).toBe("");
+    expect(reserve.querySelector(".legend")).not.toBeNull();
+    expect(reserve.querySelector(".diagram").getAttribute("aria-hidden")).toBe(
+      null
+    );
+  });
+
+  it("reads the pressed scope again when it is clicked after a failed read", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+    q(element, '.scope-button[data-scope="portfolio"]').click();
+    await flushPromises();
+    getSchemaGraph.error();
+    await flushPromises();
+    const textBefore = element.shadowRoot.textContent;
+    getSchemaGraph.mockResolvedValue(PAYLOAD);
+
+    q(element, '.scope-button[data-scope="portfolio"]').click();
+    await flushPromises();
+
+    expect(getSchemaGraph).toHaveBeenCalledTimes(1);
+    expect(getSchemaGraph).toHaveBeenCalledWith({ scope: "portfolio" });
+    expect(q(element, '[role="alert"]')).toBeNull();
+    expect(q(element, '[data-id="diagram-reserve"]')).toBeNull();
+    expect(q(element, ".diagram .diagram-svg")).not.toBeNull();
+    // The retry tracks no second scope change and adds no text of its own.
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+    expect(textBefore).not.toContain("again");
+    expect(element.shadowRoot.textContent).not.toContain("again");
+  });
+
+  it("shows the loading line in the kept box while the retry runs, and the alert again if it fails", async () => {
+    const element = mount();
+    getSchemaGraph.error();
+    await flushPromises();
+    let fail;
+    getSchemaGraph.mockReturnValue(
+      new Promise((resolve, reject) => {
+        fail = reject;
+      })
+    );
+
+    q(element, '.scope-button[data-scope="employerHub"]').click();
+    await flushPromises();
+    expect(q(element, "p.reserve-line").textContent).toBe(
+      "Loading the data model."
+    );
+    expect(q(element, '[role="alert"]')).toBeNull();
+    expect(qa(element, ".diagram")).toHaveLength(1);
+
+    fail(new Error("500"));
+    await flushPromises();
+    expect(q(element, '.diagram [role="alert"]').textContent).toBe(
+      "The data model could not be loaded."
+    );
+    expect(q(element, "p.reserve-line").textContent).toBe("");
+  });
+
+  it("drops a retry answer that arrives after the visitor moved to the other scope", async () => {
+    const element = mount();
+    getSchemaGraph.error();
+    await flushPromises();
+    let answer;
+    getSchemaGraph.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    q(element, '.scope-button[data-scope="employerHub"]').click();
+    await flushPromises();
+    q(element, '.scope-button[data-scope="portfolio"]').click();
+    await flushPromises();
+
+    answer(PAYLOAD);
+    await flushPromises();
+    expect(q(element, "p.reserve-line").textContent).toBe(
+      "Loading the data model."
+    );
+    expect(q(element, ".diagram-svg")).toBeNull();
+  });
+
+  it("does not read again when the pressed scope is clicked with no failure", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+
+    q(element, '.scope-button[data-scope="employerHub"]').click();
+    await flushPromises();
+
+    expect(getSchemaGraph).not.toHaveBeenCalled();
+    expect(q(element, ".diagram .diagram-svg")).not.toBeNull();
+  });
+
   it("never requests the engine on a narrow viewport", async () => {
     const original = window.matchMedia;
     window.matchMedia = jest.fn(() => ({ matches: true }));
@@ -464,34 +577,76 @@ describe("c-schema-visualizer type scale", () => {
     }
   });
 
-  it("reserves the diagram height at the ratio the picture is drawn at, in every rule", () => {
-    const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
-    // Every rule in the file, media query bodies included, as selector and declarations.
+  // Every way a stylesheet could set the diagram box height, or break the ratio, in any rule,
+  // media query bodies included. Returns what it found, so a clean sheet gives an empty list.
+  function boxRuleProblems(sheet) {
+    const plain = sheet.replace(/\/\*[\s\S]*?\*\//g, "");
     const rules = [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
       selector: m[1].trim(),
       body: m[2]
     }));
-    const ratios = [...plain.matchAll(/aspect-ratio:\s*([^;}]+)/g)].map((m) =>
-      m[1].trim()
-    );
-    expect(ratios.length).toBeGreaterThan(0);
-    ratios.forEach((value) => {
-      const [across, down] = value.split("/").map((part) => Number(part));
-      expect(across / down).toBeCloseTo(DIAGRAM_RATIO, 6);
+    const problems = [];
+    [...plain.matchAll(/aspect-ratio:\s*([^;}]+)/g)].forEach((m) => {
+      const [across, down] = m[1]
+        .trim()
+        .split("/")
+        .map((part) => Number(part));
+      if (Math.abs(across / down - DIAGRAM_RATIO) > 1e-6) {
+        problems.push(`aspect-ratio ${m[1].trim()}`);
+      }
     });
     const boxRules = rules.filter((rule) =>
       /\.diagram(?![\w-])/.test(rule.selector)
     );
-    expect(boxRules.length).toBeGreaterThan(0);
+    if (boxRules.length === 0) {
+      problems.push("no .diagram rule");
+    }
     boxRules.forEach((rule) => {
-      // Nothing may set the box height another way, or switch the ratio to the border box.
-      expect(rule.body).not.toMatch(/(^|[\s;])(max-)?height\s*:/);
-      expect(rule.body).not.toMatch(/box-sizing:\s*border-box/);
+      const sizes = rule.body.match(
+        /(^|[\s;])((min-|max-)?(height|block-size))\s*:/g
+      );
+      (sizes || []).forEach((size) =>
+        problems.push(`${rule.selector} sets ${size.replace(/[\s;:]/g, "")}`)
+      );
+      if (/box-sizing:\s*border-box/.test(rule.body)) {
+        problems.push(`${rule.selector} uses border-box`);
+      }
     });
     const main = boxRules.find((rule) => rule.selector === ".diagram");
-    // The ratio holds the content box, which is the width the picture is drawn at.
-    expect(main.body).toMatch(/box-sizing:\s*content-box/);
-    expect(main.body).toMatch(/aspect-ratio/);
+    if (!main || !/box-sizing:\s*content-box/.test(main.body)) {
+      problems.push(".diagram is not content-box");
+    }
+    if (!main || !/aspect-ratio/.test(main.body)) {
+      problems.push(".diagram has no aspect-ratio");
+    }
+    return problems;
+  }
+
+  it("reserves the diagram height at the ratio the picture is drawn at, in every rule", () => {
+    expect(css).toMatch(/aspect-ratio/);
+    expect(boxRuleProblems(css)).toEqual([]);
+  });
+
+  it.each([
+    ["height", "height: 400px", ".diagram sets height"],
+    ["max-height", "max-height: 400px", ".diagram sets max-height"],
+    ["min-height", "min-height: 240px", ".diagram sets min-height"],
+    ["block-size", "block-size: 400px", ".diagram sets block-size"],
+    ["max-block-size", "max-block-size: 400px", ".diagram sets max-block-size"],
+    ["min-block-size", "min-block-size: 240px", ".diagram sets min-block-size"],
+    ["border-box", "box-sizing: border-box", ".diagram uses border-box"],
+    ["another ratio", "aspect-ratio: 2.35 / 1", "aspect-ratio 2.35 / 1"]
+  ])(
+    "fails a media query that gives the box %s",
+    (name, declaration, problem) => {
+      const sheet = `${css}\n@media (min-width: 1200px) {\n  .diagram {\n    ${declaration};\n  }\n}\n`;
+      expect(boxRuleProblems(sheet)).toEqual([problem]);
+    }
+  );
+
+  it("does not count the diagram picture or the reserve wrapper as the box", () => {
+    const sheet = `${css}\n.diagram-svg { height: auto; }\n.diagram-reserve { min-height: 0; }\n`;
+    expect(boxRuleProblems(sheet)).toEqual([]);
   });
 });
 
