@@ -19,7 +19,8 @@
  *                                                           production figures
  *
  * A refresh reads the public home page, so it needs no Salesforce login, and it refuses a page
- * built from fixtures. Every run prints how old the saved figures are, and a run on figures
+ * built from fixtures and exits 2. A page read from a file records its source as "local file",
+ * never the path, because the saved file is tracked. Every run prints how old the saved figures are, and a run on figures
  * older than STALE_AFTER_DAYS says so in its summary, so the file never goes stale silently.
  */
 import fs from "node:fs";
@@ -194,9 +195,18 @@ async function readPage(from) {
   return fs.readFileSync(path.resolve(from), "utf8");
 }
 
+/**
+ * What the saved file records as its source. A page address is kept. A file on this machine is
+ * recorded as LOCAL_SOURCE only, because the saved file is tracked and must never hold a path.
+ */
+export const LOCAL_SOURCE = "local file";
+export function sourceOf(from) {
+  return /^https?:\/\//.test(from) ? from : LOCAL_SOURCE;
+}
+
 export async function refresh({ from = LIVE_HOME, file = FIGURES_FILE } = {}) {
   const html = await readPage(from);
-  const figures = figuresFromHtml(html, { source: from });
+  const figures = figuresFromHtml(html, { source: sourceOf(from) });
   const before = fs.existsSync(file) ? readFigures(file) : null;
   fs.writeFileSync(file, `${JSON.stringify(figures, null, 2)}\n`);
   return { figures, changes: figureChanges(before, figures) };

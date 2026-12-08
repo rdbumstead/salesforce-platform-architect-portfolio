@@ -5,8 +5,11 @@ import os from "node:os";
 import path from "node:path";
 import {
   FIGURES_FILE,
+  LOCAL_SOURCE,
   READ_KEY,
   STALE_AFTER_DAYS,
+  refresh,
+  sourceOf,
   ageInDays,
   ageNote,
   figureChanges,
@@ -107,6 +110,38 @@ test("withProductionFigures replaces only the home read and keeps the rest of th
     () => withProductionFigures(page({ reads: {} }), { cards: [{ key: "a" }] }),
     /no home case study read/
   );
+});
+
+test("a refresh from a local file records a fixed word, never the path", async () => {
+  assert.equal(
+    sourceOf("https://ryanbumstead.com/"),
+    "https://ryanbumstead.com/"
+  );
+  assert.equal(sourceOf("http://127.0.0.1:8805/"), "http://127.0.0.1:8805/");
+  assert.equal(sourceOf(path.join(os.tmpdir(), "page.html")), LOCAL_SOURCE);
+  assert.equal(sourceOf("./dist/index.html"), LOCAL_SOURCE);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "figures-refresh-"));
+  try {
+    const from = path.join(dir, "home.html");
+    const file = path.join(dir, "figures.json");
+    fs.writeFileSync(
+      from,
+      page({
+        build: { fixture: false, builtAt: "2026-12-07T08:00:00Z", commit: "c" },
+        ...homeRead([{ key: "k", title: "T", headlineMetric: "35" }])
+      })
+    );
+    const { figures } = await refresh({ from, file });
+    assert.equal(figures.source, LOCAL_SOURCE);
+    const saved = fs.readFileSync(file, "utf8");
+    assert.equal(JSON.parse(saved).source, "local file");
+    assert.ok(
+      !saved.includes(path.basename(dir)),
+      "the saved file holds no local path"
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("readsHomeCards tells a home page from any other page", () => {

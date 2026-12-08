@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   judge,
+  countsFor,
   withProjectCount,
   formatReport,
   scanShowcase,
@@ -104,6 +105,34 @@ test("a number with its label on a later line is flagged", () => {
   assert.equal(found[0].kind, "bare");
   assert.match(found[0].detail, /"8" has its label on a later line/);
   assert.deepEqual(kinds({ ...clean(), bareNumbers: [] }, { width: 390 }), []);
+});
+
+test("a headline number drawn on more than one line is flagged", () => {
+  const measure = {
+    ...clean(),
+    brokenNumbers: [{ text: "35,353,535,353,535,355", lines: 4 }]
+  };
+  const found = judge(measure, { width: 360 });
+  assert.deepEqual(
+    found.map((f) => f.kind),
+    ["split"]
+  );
+  assert.match(found[0].detail, /"35,353,535,353,535,355" is drawn on 4 lines/);
+  // Flagged at every width the check scans, not only on phones.
+  assert.deepEqual(kinds(measure, { width: 1280, fold: true }), ["split"]);
+  assert.deepEqual(
+    kinds({ ...clean(), brokenNumbers: [] }, { width: 360 }),
+    []
+  );
+});
+
+test("with production figures the real card count is drawn as well", () => {
+  const six = {
+    cards: Array.from({ length: 6 }, (_, i) => ({ key: `k${i}` }))
+  };
+  assert.deepEqual(countsFor([3, 4, 5, 8], six), [3, 4, 5, 8, 6]);
+  assert.deepEqual(countsFor([3, 4, 6], six), [3, 4, 6]);
+  assert.deepEqual(countsFor([3, 4, 5, 8], null), [3, 4, 5, 8]);
 });
 
 test("withProjectCount cuts and pads the saved home read", () => {

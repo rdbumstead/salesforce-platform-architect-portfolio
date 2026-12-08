@@ -17,9 +17,8 @@
  * of the box stays empty. Under 768 px the component shows a list in place of the picture, and
  * the width is reported as "no diagram".
  *
- * The limit is MAX_MISMATCH, in px either way. It has no value yet, so the check only measures
- * and exits 0. With --max-mismatch, or once MAX_MISMATCH is set, it flags every width past the
- * limit and exits 1.
+ * The limit is MAX_MISMATCH, 8 px either way. Every width past it is flagged and the check exits
+ * 1. --max-mismatch sets another limit for one run.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -34,8 +33,8 @@ export const DEFAULT_ROUTES = ["/business-architecture"];
 export const DEFAULT_WIDTHS = [390, 820, 1280, 1440];
 export const DEFAULT_SCHEMES = ["light"];
 export const VIEWPORT_HEIGHT = 900;
-/** The most the drawn picture may differ from the reserved height, in px. Not chosen yet. */
-export const MAX_MISMATCH = null;
+/** The most the drawn picture may differ from the reserved height, in px. */
+export const MAX_MISMATCH = 8;
 const HOST = "c-schema-visualizer";
 
 /**
@@ -91,7 +90,7 @@ export function mismatchOf(measure) {
   return measure.svgHeight + measure.chrome - measure.reservedHeight;
 }
 
-/** Applies the limit to one measurement. With no limit it never flags. */
+/** Applies the limit to one measurement. A limit that is not a number never flags. */
 export function judge(measure, maxMismatch = MAX_MISMATCH) {
   const mismatch = mismatchOf(measure);
   if (typeof maxMismatch !== "number" || mismatch === null) return [];
@@ -274,11 +273,7 @@ async function main() {
     fs.writeFileSync(options.json, `${JSON.stringify(rows, null, 2)}\n`);
   console.log(formatReport(rows));
   const flagged = rows.reduce((sum, row) => sum + row.findings.length, 0);
-  console.log(
-    typeof options.maxMismatch === "number"
-      ? `Limit ${options.maxMismatch} px: ${flagged} flagged.`
-      : "No limit is set, so nothing is flagged. Pass --max-mismatch to apply one."
-  );
+  console.log(`Limit ${options.maxMismatch} px: ${flagged} flagged.`);
   process.exitCode = flagged ? 1 : 0;
 }
 

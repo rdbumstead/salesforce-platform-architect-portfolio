@@ -20,9 +20,10 @@ const drawn = (svgHeight, reservedHeight) => ({
   chrome: 2
 });
 
-test("the limit has no value until one is chosen", () => {
-  assert.equal(MAX_MISMATCH, null);
-  assert.equal(parseArgs([]).maxMismatch, null);
+test("the default limit is 8 px and the option overrides it", () => {
+  assert.equal(MAX_MISMATCH, 8);
+  assert.equal(parseArgs([]).maxMismatch, 8);
+  assert.equal(parseArgs(["--max-mismatch", "200"]).maxMismatch, 200);
 });
 
 test("the mismatch is the picture with its border less the reserved height", () => {
@@ -32,8 +33,17 @@ test("the mismatch is the picture with its border less the reserved height", () 
   assert.equal(mismatchOf(undefined), null);
 });
 
-test("with no limit nothing is flagged, however far apart", () => {
-  assert.deepEqual(judge(drawn(900, 240)), []);
+test("the default limit flags past 8 px and passes at 8 px", () => {
+  assert.deepEqual(
+    judge(drawn(900, 240)).map((f) => f.kind),
+    ["shift"]
+  );
+  assert.match(judge(drawn(900, 240))[0].detail, /the limit is 8$/);
+  // 439 px of picture and 2 px of border is 8 px over a 433 px box.
+  assert.deepEqual(judge(drawn(439, 433)), []);
+  assert.equal(judge(drawn(440, 433)).length, 1);
+  assert.equal(judge({ ...drawn(398, 433) }).length, 1, "an empty band too");
+  // A limit that is not a number never flags.
   assert.deepEqual(judge(drawn(900, 240), null), []);
 });
 
