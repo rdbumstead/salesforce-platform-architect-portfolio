@@ -55,7 +55,7 @@ export const JEST_GROUPS = [
   },
   {
     name: "Delivery, docs and pillar pages",
-    tests: 698
+    tests: 706
   },
   {
     name: "Skills, graphs and resume",
