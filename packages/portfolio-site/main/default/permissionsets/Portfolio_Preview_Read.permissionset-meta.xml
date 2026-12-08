@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <description
-  >Pull request preview reader. Reads the same objects and fields the site guest reads, every one read only. It grants no create, edit or delete, no Apex class, no custom or user permission, and no page, flow, tab or app. It is paired with Portfolio Site Build, which opens the site export, and never with Portfolio Guest. SiteExportPreviewReadTest keeps its reads equal to the guest set.</description>
+  >Pull request preview reader. Reads the same objects and fields the site guest reads, every one read only. No create, edit or delete, no Apex class, no custom or user permission. Paired with Portfolio Site Build, never with Portfolio Guest.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Experience__c.End_Date__c</field>
@@ -216,16 +216,6 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Testimonial__c</object>
-        <viewAllFields>false</viewAllFields>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>UserExternalCredential</object>
         <viewAllFields>false</viewAllFields>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>

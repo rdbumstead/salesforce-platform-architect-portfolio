@@ -222,10 +222,15 @@ public with sharing class SiteExportTestSupport {
     System.runAs(build) {
       exported = resultText(call, get(call, JSON.serialize(params)));
     }
-    Assert.areEqual(
-      masked(guestJson),
-      masked(exported),
-      call + ' ' + JSON.serialize(params) + ' differs from what the guest reads'
+    String guestMasked = masked(guestJson);
+    String exportedMasked = masked(exported);
+    Assert.isTrue(
+      guestMasked == exportedMasked,
+      call +
+        ' ' +
+        JSON.serialize(params) +
+        ' differs from what the guest reads. ' +
+        firstDifference(guestMasked, exportedMasked)
     );
     Assert.isFalse(
       exported.contains(SiteGuestTestSupport.OWNER_EMAIL),
@@ -235,5 +240,31 @@ public with sharing class SiteExportTestSupport {
       exported.contains(SiteGuestTestSupport.OWNER_PHONE),
       call + ' must not carry my phone'
     );
+  }
+
+  /**
+   * @description Says where two texts first differ, with the text around that place from each.
+   *              A whole result is too long for a failure message, which the platform cuts short.
+   * @param expected what the guest read
+   * @param actual what the export returned
+   * @return one line naming the position and showing both sides of it
+   */
+  public static String firstDifference(String expected, String actual) {
+    Integer shorter = Math.min(expected.length(), actual.length());
+    Integer at = 0;
+    while (at < shorter && expected.charAt(at) == actual.charAt(at)) {
+      at++;
+    }
+    Integer fromIndex = Math.max(0, at - 160);
+    return 'First difference at character ' +
+      at +
+      ' of ' +
+      expected.length() +
+      ' and ' +
+      actual.length() +
+      '. Guest: ' +
+      expected.substring(fromIndex, Math.min(expected.length(), at + 120)) +
+      ' Export: ' +
+      actual.substring(fromIndex, Math.min(actual.length(), at + 120));
   }
 }
