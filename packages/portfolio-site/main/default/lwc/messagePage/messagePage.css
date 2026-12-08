@@ -1,7 +1,10 @@
 /*
- * Built on the --pf- site tokens, with a plain fallback beside each one because this component also
- * draws on the busy and unavailable pages, which have no site header. It follows the light and dark
- * themes wherever the tokens exist.
+ * Drawn in the same look as c/pageIntro, so a missing, busy or unavailable page reads like every
+ * other page: left aligned, a short accent eyebrow in sentence case, the h1 on the page title
+ * tokens, the sentence at lead size, and a band with a soft accent glow on its right side. The
+ * intro's rule underneath is left off, because nothing follows the message but the footer, which
+ * draws its own. Each --pf- token keeps a plain fallback beside it, because the busy and
+ * unavailable pages can be drawn in a layout with no site header.
  */
 :host {
   display: block;
@@ -10,47 +13,54 @@
 .message {
   display: block;
   box-sizing: border-box;
-  max-width: 40rem;
-  margin: 0 auto;
-  padding: 4rem var(--pf-space-4, 1rem);
-  color: var(--pf-text, #1b2230);
+  padding: var(--pf-space-6, 32px) 0 var(--pf-space-6, 32px);
+  background: radial-gradient(
+    closest-side at 80% 45%,
+    color-mix(in srgb, var(--pf-accent, #2563eb) 12%, transparent),
+    transparent
+  );
+  color: var(--pf-text, #101828);
   font-family: var(--pf-font-sans, system-ui, sans-serif);
-  text-align: center;
   overflow-wrap: anywhere;
 }
 
 .message-eyebrow {
-  margin: 0 0 var(--pf-space-2, 0.5rem);
-  color: var(--pf-muted, #4b5563);
-  font-size: 0.875rem;
+  margin: 0 0 var(--pf-space-2, 8px);
+  color: var(--pf-accent, #2563eb);
+  font-size: var(--pf-font-meta, 13px);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .message-heading {
   margin: 0;
-  color: var(--pf-text, #1b2230);
-  font-size: 2.5rem;
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+  max-width: 22ch;
+  color: var(--pf-text, #101828);
+  font-size: var(--pf-font-page, 48px);
+  line-height: var(--pf-line-page, 1.08);
+  font-weight: var(--pf-weight-page, 800);
+  letter-spacing: var(--pf-tracking-page, -0.025em);
+  text-wrap: balance;
 }
 
+/*
+ * The message is one or two short sentences, so balanced wrapping evens its lines and keeps a
+ * word or two from sitting alone on the last one.
+ */
 .message-body {
-  margin: var(--pf-space-4, 1rem) 0 0;
-  color: var(--pf-body, #374151);
-  font-size: 1.125rem;
-  line-height: 1.65;
+  margin: var(--pf-space-4, 16px) 0 0;
+  max-width: 48rem;
+  color: var(--pf-body, #344054);
+  font-size: var(--pf-font-lead, 18px);
+  line-height: var(--pf-line-lead, 1.65);
+  text-wrap: balance;
 }
 
 .message-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: var(--pf-space-2, 0.5rem) var(--pf-space-4, 1rem);
-  margin: var(--pf-space-5, 1.5rem) 0 0;
+  gap: var(--pf-space-2, 8px) var(--pf-space-4, 16px);
+  margin: var(--pf-space-5, 24px) 0 0;
 }
 
 .message-retry {
@@ -58,10 +68,10 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 44px;
-  padding: 0 var(--pf-space-5, 1.5rem);
+  min-height: var(--pf-control-height, 44px);
+  padding: 0 var(--pf-space-5, 24px);
   border: 0;
-  border-radius: var(--pf-radius-sm, 4px);
+  border-radius: var(--pf-radius-sm, 8px);
   background-color: var(--pf-btn, #2563eb);
   color: var(--pf-btn-text, #ffffff);
   font: inherit;
@@ -74,17 +84,15 @@
 }
 
 .message-retry:focus-visible {
-  outline: 2px solid var(--pf-focus, #0b5cab);
+  outline: 2px solid var(--pf-focus, #2563eb);
   outline-offset: 2px;
 }
 
 .message-home {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 var(--pf-space-4, 1rem);
-  color: var(--pf-accent, #0b5cab);
+  min-height: var(--pf-control-height, 44px);
+  color: var(--pf-accent, #2563eb);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -95,18 +103,18 @@
 }
 
 .message-home:focus-visible {
-  outline: 2px solid var(--pf-focus, #0b5cab);
+  outline: 2px solid var(--pf-focus, #2563eb);
   outline-offset: 2px;
-  border-radius: var(--pf-radius-sm, 4px);
+  border-radius: var(--pf-radius-sm, 8px);
 }
 
 @media (max-width: 767.98px) {
   .message {
-    padding: var(--pf-space-6, 2rem) var(--pf-space-4, 1rem);
+    padding: var(--pf-space-4, 16px) 0 var(--pf-space-5, 24px);
   }
 
   .message-heading {
-    font-size: 2rem;
+    font-size: var(--pf-font-page-sm, 34px);
   }
 
   .message-body {
