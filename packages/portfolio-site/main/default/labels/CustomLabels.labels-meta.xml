@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomLabels xmlns="http://soap.sforce.com/2006/04/metadata">
+    <labels>
+        <fullName>Contact_Form_Daily_Cap</fullName>
+        <categories>Contact form</categories>
+        <language>en_US</language>
+        <protected>false</protected>
+        <shortDescription>Contact form daily cap message</shortDescription>
+        <value
+    >The form has had a lot of messages today. Try again tomorrow, or reach me on LinkedIn.</value>
+    </labels>
+</CustomLabels>

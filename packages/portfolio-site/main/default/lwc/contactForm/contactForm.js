@@ -21,6 +21,12 @@
  **/
 import { LightningElement, api } from "lwc";
 import submitContact from "@salesforce/apex/ContactFormController.submitContact";
+// The daily cap message has one copy, the Contact_Form_Daily_Cap custom label in the
+// package's labels folder. ContactFormController throws it as System.Label, Salesforce hands
+// it to this import, and the static build reads the same labels file at build time. A test
+// mocks this import with the value it reads from that file. The text never needs a second
+// copy here, so the analytics outcome below cannot drift from what the server sends.
+import DAILY_CAP_LABEL from "@salesforce/label/c.Contact_Form_Daily_Cap";
 import { trackEvent, EVENTS } from "c/analyticsService";
 
 // Limits mirror ContactFormController. The server stays the authority.
@@ -67,11 +73,6 @@ function emptyForm() {
   };
 }
 
-// ContactFormController's message when the daily cap is reached. The analytics outcome is
-// the only thing that reads it.
-export const RATE_LIMITED_TEXT =
-  "The form has had a lot of messages today. Try again tomorrow, or reach Ryan on LinkedIn.";
-
 export function errorMessage(error) {
   if (error && error.body && typeof error.body.message === "string") {
     return error.body.message;
@@ -85,7 +86,7 @@ export function errorMessage(error) {
  * @returns {string} rate_limited for the daily cap, invalid for every other refusal.
  */
 export function refusedOutcome(message) {
-  return message === RATE_LIMITED_TEXT ? "rate_limited" : "invalid";
+  return message === DAILY_CAP_LABEL ? "rate_limited" : "invalid";
 }
 
 export default class ContactForm extends LightningElement {

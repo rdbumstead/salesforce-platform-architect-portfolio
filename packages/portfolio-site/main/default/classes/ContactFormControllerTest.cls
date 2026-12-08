@@ -188,9 +188,9 @@ private class ContactFormControllerTest {
       Assert.fail('Over the cap the visitor is told');
     } catch (AuraHandledException e) {
       Assert.areEqual(
-        ContactFormController.RATE_LIMITED_MESSAGE,
+        System.Label.Contact_Form_Daily_Cap,
         e.getMessage(),
-        'Readable cap message'
+        'The cap message is the custom label text'
       );
     }
     Test.stopTest();
