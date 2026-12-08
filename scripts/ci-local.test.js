@@ -251,7 +251,7 @@ test("an LWC change selects the Static site step and never the layout step", () 
   );
 });
 
-test("the layout step runs showcase and alignment on the fixtures and then on production figures", () => {
+test("the layout step runs showcase and alignment on the fixtures and on production figures, then the schema height check", () => {
   const step = STEPS.find((s) => s.name === "Static site layout");
   const commands = step.commands.map((c) => c.site || c.local);
   assert.deepStrictEqual(commands, [
@@ -259,13 +259,26 @@ test("the layout step runs showcase and alignment on the fixtures and then on pr
     "npm run check:showcase",
     "npm run check:alignment",
     "node build/check-showcase.mjs --figures production",
-    "node build/check-alignment.mjs --figures production"
+    "node build/check-alignment.mjs --figures production",
+    "node build/check-schema-height.mjs"
   ]);
   step.commands.forEach((c) => assert.strictEqual(c.cwd, "web"));
-  // The production runs are not in site.yml, so they must stay local and out of the drift test.
+  // The production runs and the schema height check are not in site.yml, so they must stay
+  // local and out of the drift test.
   step.commands
-    .filter((c) => /--figures/.test(c.local || ""))
+    .filter((c) => /--figures|check-schema-height/.test(c.local || ""))
     .forEach((c) => assert.strictEqual(c.site, undefined));
+  assert.strictEqual(
+    step.commands.filter((c) => c.local).length,
+    3,
+    "three local commands in the layout step"
+  );
+  assert.ok(
+    fs.existsSync(
+      path.join(__dirname, "..", "web", "build", "check-schema-height.mjs")
+    ),
+    "the schema height check is committed"
+  );
   assert.ok(
     fs.existsSync(
       path.join(
