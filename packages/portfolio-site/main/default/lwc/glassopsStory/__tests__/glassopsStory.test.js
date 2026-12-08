@@ -157,24 +157,26 @@ describe("c-glassops-story", () => {
     expect(answers).toEqual([
       null,
       `What it answers ${questions[1]}`,
-      `What it answers ${questions[0]}`,
+      null,
       `What it answers ${questions[2]}`,
       `What it answers ${questions[3]}`,
       null
     ]);
-    expect(STEPS.filter((step) => step.answers)).toHaveLength(4);
+    // No source says the gate settles whether this was the change that was reviewed.
+    expect(STEPS.filter((step) => step.answers)).toHaveLength(3);
+    expect(STEPS.find((step) => step.key === "gate").answers).toBeUndefined();
   });
 
-  it("draws the business outcome under each call and under the reasons for Go", () => {
+  it("draws the business outcome under the first two calls and under the reasons for Go", () => {
     const element = create();
     expect(qa(element, '[data-id="call-outcome"]').map(text)).toEqual([
-      "Why it matters: For a governed deploy, whether this was the change that was reviewed is answered by a signed file, not by a CI log, a chat thread or somebody's memory.",
-      "Why it matters: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away.",
-      "Why it matters: A governed deploy ships the change that was tested against the org it went to, and the tests do not run again before it ships."
+      "Why it matters: Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.",
+      "Why it matters: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away."
     ]);
-    qa(element, '[data-id="calls"] .call').forEach((call) => {
-      expect(call.querySelectorAll('[data-id="call-outcome"]')).toHaveLength(1);
-    });
+    const perCall = qa(element, '[data-id="calls"] .call').map(
+      (call) => call.querySelectorAll('[data-id="call-outcome"]').length
+    );
+    expect(perCall).toEqual([1, 1, 0]);
     const go = q(element, '[data-id="go-fold"] [data-id="go-outcome"]');
     expect(text(go)).toBe(
       "Why it matters: The tool is not tied to one CI system, as my earlier pipeline was, even though this site runs it on GitHub Actions."

@@ -174,10 +174,10 @@
             the record shows what was blocked and why.
           </p>
           <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span>&#32;For
-            a governed deploy, whether this was the change that was reviewed is
-            answered by a signed file, not by a CI log, a chat thread or
-            somebody's memory.
+            <span class="business-outcome-label">Why it matters:</span>&#32;Each
+            governed deploy waits for my approval, and the record that the
+            change was allowed is a signed permit that names the commit, not a
+            CI log, a chat thread or somebody's memory.
           </p>
         </div>
         <div class="call pf-panel">
@@ -225,11 +225,6 @@
             already validated change without running the tests again. What ships
             is the thing that was tested. After the deploy, verify reads the org
             back and compares it with the plan.
-          </p>
-          <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span>&#32;A
-            governed deploy ships the change that was tested against the org it
-            went to, and the tests do not run again before it ships.
           </p>
         </div>
       </div>

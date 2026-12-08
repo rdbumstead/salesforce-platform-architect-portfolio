@@ -136,8 +136,15 @@ describe("c-story-decisions", () => {
       "041": `Why it matters: ${STORIES.delivery.outcomes["041"]}`
     });
     expect(byAdr["041"]).toContain("mobile LCP route medians");
-    expect(byAdr["041"]).toContain("lab data");
+    expect(byAdr["041"]).toContain("lab runs");
     expect(byAdr["041"]).toContain("of the same kind and not exact");
+    // Each range names its own run, so two runs never read as one.
+    expect(byAdr["041"]).toContain(
+      "2.22 to 2.92 s for the static pages (Lighthouse 12.6.1, 2026-11-12)"
+    );
+    expect(byAdr["041"]).toContain(
+      "7.57 to 10.62 s for the Experience Cloud site (Lighthouse 11.4.0, 2026-10-29)"
+    );
     const nonprofit = create("nonprofit-solutions");
     expect(qa(nonprofit, '[data-id="related-outcome"]').map(text)).toEqual([
       `Why it matters: ${STORIES["nonprofit-solutions"].outcomes["030"]}`

@@ -145,7 +145,7 @@ export const STORIES = Object.freeze({
       "019":
         'Each item comes from evidence, never from code, and an item with no data shows "No signal yet", never a tick.',
       "041":
-        "In a production Lighthouse audit, which is lab data, mobile LCP route medians were 2.22 to 2.92 s on the static pages against 7.57 to 10.62 s on the Experience Cloud site, a comparison of the same kind and not exact."
+        "In Lighthouse lab runs on the live site, mobile LCP route medians were 2.22 to 2.92 s for the static pages (Lighthouse 12.6.1, 2026-11-12) against 7.57 to 10.62 s for the Experience Cloud site (Lighthouse 11.4.0, 2026-10-29). The tool versions differ and Google Analytics ran only in the older run, so the comparison is of the same kind and not exact."
     },
     alternatives: [
       {

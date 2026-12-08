@@ -71,7 +71,7 @@ describe("c-pillar-a-walkthrough", () => {
     expect(STEP_OUTCOMES).toEqual([
       null,
       "Designed so each partner has one home, where departments see each other's work with that partner.",
-      "Designed so the case records the service, and the employer's industry decides the queue.",
+      null,
       null,
       null,
       "Leadership had no shared investment numbers, and the design puts them in the pipeline.",
