@@ -241,8 +241,10 @@ export default class CaseStudyGrid extends LightningElement {
       ),
       hasHeadline: Boolean(metric && label),
       headlineMetric: metric ? groupLeadingNumber(metric) : null,
-      // The leading space keeps "$0 software licence cost" apart when read as one line.
-      headlineLabel: label ? ` ${label}` : null,
+      // The leading space keeps "$0 software licence cost" apart when read as one line. It is
+      // a no-break space, so the label's first word always shares a line with the number's
+      // last word, and a long number such as "35 production deploys" never stands alone.
+      headlineLabel: label ? String.fromCharCode(160) + label : null,
       myPart,
       contextLine,
       decisionLine,
