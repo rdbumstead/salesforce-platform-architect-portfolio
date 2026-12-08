@@ -160,7 +160,8 @@
         "fieldLimit/*",
         "analyticsEvents/*",
         "analyticsService/*",
-        "graphqlProbe/*"
+        "graphqlProbe/*",
+        "askBubble/*"
       ]
     },
     {

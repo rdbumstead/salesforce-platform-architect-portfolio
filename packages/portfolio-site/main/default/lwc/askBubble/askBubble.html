@@ -1,0 +1,104 @@
+<template>
+  <template lwc:if={enabled}>
+    <button
+      type="button"
+      class="ask-button"
+      style={buttonStyle}
+      aria-haspopup="dialog"
+      aria-label={copy.buttonName}
+      onclick={handleOpen}
+    >
+      <svg
+        class="ask-icon"
+        aria-hidden="true"
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+        ></path>
+      </svg>
+      <span class="ask-label">{copy.button}</span>
+    </button>
+    <dialog
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="ask-heading"
+      aria-describedby="ask-intro"
+      onkeydown={handleDialogKeydown}
+      onfocusout={handleDialogFocusOut}
+      oncancel={handleCancel}
+      onclick={handleDialogClick}
+    >
+      <div class="dialog-panel">
+        <header class="dialog-header">
+          <h2 id="ask-heading" class="dialog-heading">{copy.heading}</h2>
+          <button type="button" class="close-button" onclick={handleClose}>
+            {copy.close}
+          </button>
+        </header>
+        <p id="ask-intro" class="intro">{copy.intro}</p>
+        <div
+          class="log"
+          role="log"
+          aria-live="polite"
+          aria-relevant="additions"
+        >
+          <template for:each={shownMessages} for:item="entry">
+            <p key={entry.key} class={entry.className}>
+              <span class="who">{entry.label}</span>
+              <template lwc:if={entry.fallback}>
+                <span class="text"
+                  >{copy.fallbackBefore}<a href={contactUrl}
+                    >{copy.fallbackLink}</a
+                  >{copy.fallbackAfter}</span
+                >
+              </template>
+              <template lwc:else>
+                <span class="text">{entry.text}</span>
+              </template>
+            </p>
+          </template>
+        </div>
+        <p class="status" role="status">
+          <template lwc:if={busy}>{copy.waiting}</template>
+        </p>
+        <form class="ask-form" onsubmit={handleSubmit}>
+          <label class="question-label" for="ask-question">{copy.label}</label>
+          <textarea
+            id="ask-question"
+            class="question"
+            rows="2"
+            maxlength="500"
+            aria-describedby="ask-note"
+            oninput={handleInput}
+            onkeydown={handleQuestionKeydown}
+          ></textarea>
+          <p id="ask-note" class="note">{noteText}</p>
+          <div class="actions">
+            <template lwc:if={hasMessages}>
+              <button
+                type="button"
+                class="new-chat-button"
+                onclick={handleNewChat}
+              >
+                {copy.newChat}
+              </button>
+            </template>
+            <button type="submit" class="send-button" disabled={sendDisabled}>
+              {copy.send}
+            </button>
+          </div>
+        </form>
+        <div class="check-holder" lwc:dom="manual"></div>
+      </div>
+    </dialog>
+  </template>
+</template>
