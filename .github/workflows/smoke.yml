@@ -49,6 +49,9 @@ jobs:
     env:
       SITE_BASE: ${{ inputs.site_base || 'https://ryanbumstead.com' }}
       PLAYWRIGHT_VERSION: "1.64.0"
+      # The footer rows: the four CI badges, and Details opening and closing its groups. On since
+      # the redesigned footer went live, after a run with this set passed against the live site.
+      SMOKE_FOOTER_CHECK: "1"
     steps:
       - uses: actions/checkout@v4
 
