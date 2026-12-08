@@ -1,8 +1,9 @@
 /**
  * /ask, the edge side of the Ask bubble.
  *
- * GET answers { state: "on" } or { state: "off" }, and the bubble renders nothing unless it
- * reads on. POST takes one of three actions:
+ * GET answers { state: "on" } only when everything a question needs is set, and otherwise
+ * { state: "off" }. The bubble renders nothing unless it reads on. POST takes one of three
+ * actions:
  *
  *   { action: "start", turnstileToken, text }  checks Turnstile, takes one question from the
  *       visitor's and the site's daily caps, opens an agent session, asks the question and
@@ -288,10 +289,25 @@ async function closeChat(context, db, handle, sessionId, endAgent = true) {
   if (endAgent) later(context, endSession(context.env, sessionId));
 }
 
+/**
+ * True only when everything a question needs is set: the switch, the agent's four settings,
+ * the salt, the database and the Turnstile secret. The bubble shows only then, so it never
+ * offers a question the edge would have to refuse.
+ */
+export function askReady(request, env) {
+  return Boolean(
+    askOn(request, env) &&
+    agentConfigured(env) &&
+    env.IP_HASH_SALT &&
+    env.TURNSTILE_SECRET &&
+    askStore(env)
+  );
+}
+
 export async function onRequest(context) {
   const { request, env } = context;
-  const on = askOn(request, env) && agentConfigured(env);
-  if (request.method === "GET") return json({ state: on ? "on" : "off" });
+  if (request.method === "GET")
+    return json({ state: askReady(request, env) ? "on" : "off" });
   if (request.method !== "POST") return methodNotAllowed("GET, POST");
   const requestId = request.headers.get("X-Request-Id") || undefined;
   const note = (error, status) =>
@@ -309,7 +325,7 @@ export async function onRequest(context) {
     return bad(MESSAGES.badRequest, 415);
   if (declaredTooLarge(request)) return bad(MESSAGES.tooLarge, 413);
   const db = askStore(env);
-  if (!agentConfigured(env) || !env.IP_HASH_SALT || !db) {
+  if (!askReady(request, env)) {
     note(db ? "NOT_CONFIGURED" : "NO_STORE", 503);
     return fallback("down");
   }

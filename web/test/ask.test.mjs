@@ -197,6 +197,35 @@ test("the switch is off unless FEATURE_ASK reads live on a production host", () 
   );
 });
 
+test("GET says on only when every setting a question needs is present", async () => {
+  fresh();
+  const read = async (environment) =>
+    (
+      await ask({ request: new Request(`${HOST}/ask`), env: environment })
+    ).json();
+  const missing = [
+    "FEATURE_ASK",
+    "SF_AGENT_DOMAIN",
+    "SF_AGENT_CLIENT_ID",
+    "SF_AGENT_CLIENT_SECRET",
+    "SF_AGENT_ID",
+    "IP_HASH_SALT",
+    "TURNSTILE_SECRET",
+    "ASK_DB"
+  ];
+  for (const name of missing)
+    assert.deepEqual(
+      await read(env({ [name]: undefined })),
+      { state: "off" },
+      `${name} missing`
+    );
+  assert.deepEqual(await read(env({ ASK_DB: {} })), { state: "off" });
+  assert.deepEqual(await read(env({ PRODUCTION_HOSTS: "other.example" })), {
+    state: "off"
+  });
+  assert.deepEqual(await read(env()), { state: "on" });
+});
+
 test("GET says off with the switch off, with no secrets, and on only with both", async () => {
   fresh();
   const read = async (environment) =>
@@ -352,8 +381,9 @@ test(
         post({ action: "start", turnstileToken: "tok", text: "hi" }),
         env({ TURNSTILE_SECRET: undefined })
       );
+      // With no Turnstile secret the edge is not ready, so it answers down before any check.
       assert.equal(result.response.status, 503);
-      assert.equal(result.body.reason, "check");
+      assert.equal(result.body.reason, "down");
       assert.ok(net.seen.every((entry) => entry.url.includes("/turnstile/")));
     } finally {
       net.restore();
