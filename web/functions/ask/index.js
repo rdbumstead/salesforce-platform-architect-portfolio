@@ -115,6 +115,16 @@ export function crossSite(request) {
   }
 }
 
+/**
+ * True only for application/json, with or without parameters after a semicolon. Look alikes
+ * such as application/json-seq are refused.
+ */
+export function jsonType(request) {
+  return /^[ \t]*application\/json[ \t]*(?:;.*)?$/i.test(
+    request.headers.get("Content-Type") || ""
+  );
+}
+
 /** True when the request says up front that its body is over the limit. */
 function declaredTooLarge(request) {
   const declared = Number(request.headers.get("Content-Length"));
@@ -321,8 +331,7 @@ export async function onRequest(context) {
     note("CROSS_SITE", 403);
     return json({ error: "FORBIDDEN", message: MESSAGES.forbidden }, 403);
   }
-  if (!/^application\/json\b/i.test(request.headers.get("Content-Type") || ""))
-    return bad(MESSAGES.badRequest, 415);
+  if (!jsonType(request)) return bad(MESSAGES.badRequest, 415);
   if (declaredTooLarge(request)) return bad(MESSAGES.tooLarge, 413);
   const db = askStore(env);
   if (!askReady(request, env)) {

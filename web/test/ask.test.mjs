@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequest as ask, crossSite } from "../functions/ask/index.js";
+import {
+  onRequest as ask,
+  crossSite,
+  jsonType
+} from "../functions/ask/index.js";
 import { askOn, askLimits } from "../functions/_lib/ask/settings.js";
 import {
   scrubReply,
@@ -291,6 +295,25 @@ test(
       });
       result = await call(plain, env());
       assert.equal(result.response.status, 415);
+      for (const type of ["application/json-seq", "application/jsonp"]) {
+        result = await call(
+          post({ action: "proxy" }, { headers: { "Content-Type": type } }),
+          env()
+        );
+        assert.equal(result.response.status, 415, type);
+      }
+      for (const type of [
+        "application/json",
+        "Application/JSON; charset=utf-8",
+        "application/json;charset=UTF-8"
+      ])
+        assert.equal(
+          jsonType(
+            new Request(`${HOST}/ask`, { headers: { "Content-Type": type } })
+          ),
+          true,
+          type
+        );
       result = await call(
         post({ action: "proxy", path: "/services/data" }),
         env()
