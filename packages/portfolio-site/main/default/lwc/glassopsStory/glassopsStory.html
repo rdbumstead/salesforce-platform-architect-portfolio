@@ -40,6 +40,14 @@
                 <span class="panel-label">What it hands on</span
                 >&#32;{step.hands}
               </p>
+              <p
+                lwc:if={step.answers}
+                class="panel-line"
+                data-id="panel-answers"
+              >
+                <span class="panel-label">What it answers</span
+                >&#32;{step.answers}
+              </p>
               <p class="panel-line" data-id="panel-latest">
                 <span class="panel-label">Latest governed deploy</span
                 >&#32;{step.latest.text}
@@ -165,6 +173,11 @@
             permit for exactly that change. A deny is signed and kept too, so
             the record shows what was blocked and why.
           </p>
+          <p class="business-outcome" data-id="call-outcome">
+            <span class="business-outcome-label">Why it matters:</span
+            >&#32;Whether this was the change that was reviewed is answered by a
+            signed file, not by a CI log, a chat thread or somebody's memory.
+          </p>
         </div>
         <div class="call pf-panel">
           <svg
@@ -186,6 +199,11 @@
             config names, so a wrong credential stops the run before it can do
             anything.
           </p>
+          <p class="business-outcome" data-id="call-outcome">
+            <span class="business-outcome-label">Why it matters:</span>&#32;A
+            deploy to the wrong org, or of a change nobody validated, stops
+            before it starts instead of being one bad variable away.
+          </p>
         </div>
         <div class="call pf-panel">
           <svg
@@ -206,6 +224,11 @@
             is the thing that was tested. After the deploy, verify reads the org
             back and compares it with the plan.
           </p>
+          <p class="business-outcome" data-id="call-outcome">
+            <span class="business-outcome-label">Why it matters:</span
+            >&#32;Every release can show it was tested against the org it went
+            to, and the deploy does not wait for the tests to run twice.
+          </p>
         </div>
       </div>
       <details class="fold" data-id="go-fold">
@@ -219,6 +242,11 @@
           also compiles to one binary for any platform with no runtime to
           install, which keeps the tool independent of any one CI system and
           leaves room to add providers beyond Salesforce.
+        </p>
+        <p class="business-outcome" data-id="go-outcome">
+          <span class="business-outcome-label">Why it matters:</span>&#32;My
+          release path is not tied to one CI system, as the pipeline I had
+          before was.
         </p>
       </details>
     </section>

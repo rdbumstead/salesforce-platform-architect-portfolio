@@ -384,4 +384,26 @@ describe("c-pillar-b-story", () => {
     });
     expect(qa(element, "h2")).toHaveLength(7);
   });
+
+  it("draws the business outcome under each architecture decision that has one", () => {
+    const element = createComponent();
+    const items = qa(element, ".decisions > li");
+    expect(items).toHaveLength(7);
+    const outcomes = items.map((li) => {
+      const line = li.querySelector('[data-id="decision-outcome"]');
+      return line ? text(line) : null;
+    });
+    expect(outcomes).toEqual([
+      "Why it matters: A small staff with no one assigned to look after Salesforce can keep it running after go live.",
+      "Why it matters: Staff keep the household model they already know, in place of learning Person Accounts.",
+      "Why it matters: Assessment, employment and referral outcomes sit on the learner's record, ready for the state report.",
+      "Why it matters: Volunteer tutors, their shifts and their hours are managed on the platform with a free package.",
+      "Why it matters: There is one custom object fewer for a small staff to keep running.",
+      "Why it matters: Staff record an observation the same way they record attendance, with no extra object to keep running.",
+      null
+    ]);
+    outcomes.filter(Boolean).forEach((line) => {
+      expect(line).not.toMatch(/[\u2013\u2014;]| - /);
+    });
+  });
 });

@@ -34,3 +34,17 @@
 .step {
   margin-bottom: var(--pf-space-2);
 }
+
+/* The business outcome a step serves, under the step. */
+.business-outcome {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 75ch;
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
+.business-outcome-label {
+  color: var(--pf-text);
+  font-weight: 600;
+}

@@ -167,3 +167,17 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* The business outcome a story gives a related decision, under its note. */
+.business-outcome {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 75ch;
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
+.business-outcome-label {
+  color: var(--pf-text);
+  font-weight: 600;
+}

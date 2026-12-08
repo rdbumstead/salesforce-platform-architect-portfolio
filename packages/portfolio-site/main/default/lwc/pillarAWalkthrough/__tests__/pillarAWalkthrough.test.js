@@ -6,7 +6,10 @@
  * @Created           : 10/26/2026
  **/
 import { createElement } from "@lwc/engine-dom";
-import PillarAWalkthrough, { WALKTHROUGH_STEPS } from "c/pillarAWalkthrough";
+import PillarAWalkthrough, {
+  STEP_OUTCOMES,
+  WALKTHROUGH_STEPS
+} from "c/pillarAWalkthrough";
 import { jumpTo } from "c/sectionJump";
 
 jest.mock(
@@ -48,8 +51,30 @@ describe("c-pillar-a-walkthrough", () => {
     expect(items).toHaveLength(8);
     expect(WALKTHROUGH_STEPS).toHaveLength(8);
     items.forEach((li, i) => {
-      expect(li.textContent.trim()).toBe(WALKTHROUGH_STEPS[i]);
+      expect(li.querySelector(".step-text").textContent.trim()).toBe(
+        WALKTHROUGH_STEPS[i]
+      );
     });
+  });
+
+  it("draws the business outcome under each step that has one, and nothing under the rest", () => {
+    const element = build();
+    const items = element.shadowRoot.querySelectorAll("ol.steps > li");
+    expect(STEP_OUTCOMES).toHaveLength(WALKTHROUGH_STEPS.length);
+    const drawn = Array.from(items).map((li) => {
+      const outcome = li.querySelector('[data-id="step-outcome"]');
+      return outcome ? outcome.textContent.replace(/\s+/g, " ").trim() : null;
+    });
+    expect(drawn).toEqual(
+      STEP_OUTCOMES.map((line) => (line ? `Why it matters: ${line}` : null))
+    );
+    expect(STEP_OUTCOMES[0]).toBe(
+      "Partners get one front door, by form or by email."
+    );
+    expect(STEP_OUTCOMES[7]).toBe(
+      "Departments see each other's work with a partner, and leadership reports on the whole relationship."
+    );
+    expect(STEP_OUTCOMES.filter(Boolean)).toHaveLength(6);
   });
 
   it("starts at the employer form and ends at the partner's account", () => {

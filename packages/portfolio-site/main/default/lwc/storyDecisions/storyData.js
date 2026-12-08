@@ -5,8 +5,10 @@
  *                      with onDocs true opens in the docs viewer at /docs?doc=adr-NNN, which
  *                      works only for the decision records that have a Source_File record, and
  *                      any other entry carries its file name and opens on GitHub. Each
- *                      alternative is a one line option and a short reason. The text is the
- *                      mine to edit before release.
+ *                      alternative is a one line option and a short reason. A story may give
+ *                      a related entry a one sentence business outcome in its outcomes map,
+ *                      keyed by the decision number, so the sentence shows on that page only.
+ *                      The text is mine to edit before release.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -103,6 +105,12 @@ export const STORIES = Object.freeze({
   "business-architecture": {
     outcome: "I proposed this design to the client.",
     related: [SCHEMA, MOBILE_SVG, GRAPHQL],
+    outcomes: {
+      "029":
+        "Anyone reviewing the design sees the data model as it is deployed, never a drawing that has fallen out of date.",
+      "021":
+        "The gallery's reader no longer loads before the page draws, about 1,165 KB of uncompressed script, though I measured no load time gain from it."
+    },
     alternatives: [
       {
         option: "Route by the service the partner asks for.",
@@ -120,6 +128,10 @@ export const STORIES = Object.freeze({
   },
   "nonprofit-solutions": {
     related: [MATRIX],
+    outcomes: {
+      "030":
+        "Moving a weight reranks the options at once with no server call, and the matrix uses no data storage in my org."
+    },
     alternatives: [
       {
         option: "Choose Education Cloud.",
@@ -133,6 +145,16 @@ export const STORIES = Object.freeze({
   },
   delivery: {
     related: [JIRA, GITHUB_CACHE, GOVERNANCE, JWT, GLASSOPS, STATIC_FRONT_END],
+    outcomes: {
+      "007":
+        "When GitHub's API limit runs out or GitHub is down, the page keeps showing the last commits and roadmap it read instead of failing.",
+      "019":
+        "Each tick comes from evidence, and an item with no data says so instead of showing a tick.",
+      "044":
+        "Every production change on this site has my approval and a signed record that it was allowed.",
+      "041":
+        "Mobile load times on the six audited routes went from 6.5 to 8.3 s on the Experience Cloud site to 2.22 to 2.92 s on the static pages, measured with different tool versions."
+    },
     alternatives: [
       {
         option: "Stay on the Experience Cloud site.",

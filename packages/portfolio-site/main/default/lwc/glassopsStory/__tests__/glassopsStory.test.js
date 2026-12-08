@@ -147,6 +147,40 @@ describe("c-glassops-story", () => {
     );
   });
 
+  it("says which Context question each step answers, where it answers one", () => {
+    const element = create();
+    const questions = qa(element, '[data-id="questions"] li').map(text);
+    const answers = qa(element, '[data-id="step-panel"]').map((panel) => {
+      const line = panel.querySelector('[data-id="panel-answers"]');
+      return line ? text(line) : null;
+    });
+    expect(answers).toEqual([
+      null,
+      `What it answers ${questions[1]}`,
+      `What it answers ${questions[0]}`,
+      `What it answers ${questions[2]}`,
+      `What it answers ${questions[3]}`,
+      "What it answers Where an auditor finds the evidence later, in public files and not a CI log."
+    ]);
+    expect(STEPS.filter((step) => step.answers)).toHaveLength(5);
+  });
+
+  it("draws the business outcome under each call and under the reasons for Go", () => {
+    const element = create();
+    expect(qa(element, '[data-id="call-outcome"]').map(text)).toEqual([
+      "Why it matters: Whether this was the change that was reviewed is answered by a signed file, not by a CI log, a chat thread or somebody's memory.",
+      "Why it matters: A deploy to the wrong org, or of a change nobody validated, stops before it starts instead of being one bad variable away.",
+      "Why it matters: Every release can show it was tested against the org it went to, and the deploy does not wait for the tests to run twice."
+    ]);
+    qa(element, '[data-id="calls"] .call').forEach((call) => {
+      expect(call.querySelectorAll('[data-id="call-outcome"]')).toHaveLength(1);
+    });
+    const go = q(element, '[data-id="go-fold"] [data-id="go-outcome"]');
+    expect(text(go)).toBe(
+      "Why it matters: My release path is not tied to one CI system, as the pipeline I had before was."
+    );
+  });
+
   it("draws no links row, because the page header carries the code, docs, Marketplace and governance links", () => {
     const element = create();
     expect(q(element, '[data-id="links"]')).toBeNull();

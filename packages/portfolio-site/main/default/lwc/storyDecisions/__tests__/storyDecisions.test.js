@@ -119,6 +119,37 @@ describe("c-story-decisions", () => {
     );
   });
 
+  it("draws a business outcome under a related decision only on the story that gives it", () => {
+    const delivery = create("delivery");
+    const byAdr = {};
+    qa(delivery, '[data-id="related-item"]').forEach((item) => {
+      const adr = item.querySelector('[data-id="adr-link"]').dataset.adr;
+      const line = item.querySelector('[data-id="related-outcome"]');
+      byAdr[adr] = line ? text(line) : null;
+    });
+    expect(byAdr).toEqual({
+      "008": null,
+      "007": `Why it matters: ${STORIES.delivery.outcomes["007"]}`,
+      "019": `Why it matters: ${STORIES.delivery.outcomes["019"]}`,
+      "006": null,
+      "044": `Why it matters: ${STORIES.delivery.outcomes["044"]}`,
+      "041": `Why it matters: ${STORIES.delivery.outcomes["041"]}`
+    });
+    expect(byAdr["041"]).toContain("2.22 to 2.92 s");
+    const hub = create("business-architecture");
+    expect(qa(hub, '[data-id="related-outcome"]').map(text)).toEqual([
+      `Why it matters: ${STORIES["business-architecture"].outcomes["029"]}`,
+      `Why it matters: ${STORIES["business-architecture"].outcomes["021"]}`
+    ]);
+    const nonprofit = create("nonprofit-solutions");
+    expect(qa(nonprofit, '[data-id="related-outcome"]').map(text)).toEqual([
+      `Why it matters: ${STORIES["nonprofit-solutions"].outcomes["030"]}`
+    ]);
+    ["glassops", "governance"].forEach((key) => {
+      expect(qa(create(key), '[data-id="related-outcome"]')).toHaveLength(0);
+    });
+  });
+
   it("opens a record the docs viewer lists in the viewer, under the base path", () => {
     const element = create("nonprofit-solutions");
     const links = qa(element, '[data-id="adr-link"]');
@@ -251,6 +282,15 @@ describe("the story data", () => {
     expect(Object.keys(STORIES).sort()).toEqual([...KEYS].sort());
   });
 
+  it("gives an outcome only to a decision the same story lists", () => {
+    KEYS.forEach((key) => {
+      const listed = STORIES[key].related.map((entry) => entry.adr);
+      Object.keys(STORIES[key].outcomes || {}).forEach((adr) => {
+        expect(listed).toContain(adr);
+      });
+    });
+  });
+
   it.each(entries)("%s names a decision record that exists", (_key, entry) => {
     const file = readdirSync(ADR_DIR).find((name) =>
       name.startsWith(`${entry.adr}-`)
@@ -281,6 +321,9 @@ describe("the story data", () => {
       );
       STORIES[key].related.forEach((entry) => all.push(entry.note));
       if (STORIES[key].outcome) all.push(STORIES[key].outcome);
+      Object.values(STORIES[key].outcomes || {}).forEach((line) =>
+        all.push(line)
+      );
     });
     all.forEach((line) => {
       expect(line).not.toMatch(/[–—;]/);
