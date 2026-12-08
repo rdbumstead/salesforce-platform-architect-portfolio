@@ -7,7 +7,9 @@ import {
   cleanQuestion,
   cleanText,
   REMOVED,
-  MAX_QUESTION_CHARS
+  MAX_QUESTION_CHARS,
+  MAX_RAW_REPLY_CHARS,
+  MAX_REPLY_CHARS
 } from "../functions/_lib/ask/guard.js";
 import {
   informText,
@@ -1001,13 +1003,134 @@ test("the reply guard sees through disguised addresses and numbers", () => {
   }
 });
 
+/** Each pair: a leak that must go, and an ordinary sentence close to it that must stay. */
+const GAP_CASES = {
+  "line breaks inside a number": [
+    ["555\n867\n5309", "555 867\n\n5309", "555\r\n867-5309"],
+    ["I ran 36 deploys\nin 2026.", "Chapter 3\n\nPage 12"]
+  ],
+  "commas and other marks between groups": [
+    [
+      "555, 867, 5309",
+      "555,867,5309",
+      "555_867_5309",
+      "555\u00B7867\u00B75309",
+      "555\u2022867\u20225309",
+      "555|867|5309",
+      "555~867~5309",
+      "555:867:5309",
+      "555 - 867 - 5309"
+    ],
+    [
+      "I have 1,722 Apex tests and 1,722,341 rows.",
+      "It was built on Nov 18, 2026, 7:27 PM EST.",
+      "Headings at 32, 24, 22, 20, 18 and 16 px.",
+      "Scores 100, 100, 100 on three runs.",
+      "Medians 1.85, 2.22, 2.34 seconds.",
+      "Phase 8 - 2027-2028 is designed.",
+      "I shipped in 2019, 2020 and 2021.",
+      "Shown as 2026-10-24 12:06 UTC (8:06 AM EDT).",
+      "Measured on 2026-10-22: 141 ms."
+    ]
+  ],
+  "digits from other scripts": [
+    [
+      "\u0665\u0665\u0665\u0668\u0666\u0667\u0665\u0663\u0660\u0669",
+      "\u096B\u096B\u096B\u096E\u096C\u096D\u096B\u0969\u0966\u096F",
+      "\u09EB\u09EB\u09EB-\u09EE\u09EC\u09ED-\u09EB\u09E9\u09E6\u09EF"
+    ],
+    ["\u0665\u0665 tests passed", "Page \u096B\u096B"]
+  ],
+  "addresses with letters outside ASCII": [
+    [
+      "j\u0430ne@ex\u0430mple.com",
+      "jane@b\u00FCcher.de",
+      "\u0436\u0435\u043D\u044F@\u043F\u0440\u0438\u043C\u0435\u0440.\u0440\u0444"
+    ],
+    [
+      "I read b\u00FCcher.de and \u043F\u0440\u0438\u043C\u0435\u0440.\u0440\u0444 for fun."
+    ]
+  ],
+  "bracketed and spaced dots": [
+    [
+      "jane@example[.]com",
+      "jane@example(.)com",
+      "jane@example{.}com",
+      "jane @ example . com"
+    ],
+    ["Email me @ the office. Then call.", "See example . com style notes."]
+  ],
+  "HTML character references": [
+    [
+      "jane&#64;example.com",
+      "jane&#x40;example.com",
+      "jane&commat;example.com",
+      "jane@example&#46;com",
+      "jane@example&period;com",
+      "555&#45;867&#45;5309"
+    ],
+    ["Salt &amp; pepper, 3 &lt; 4."]
+  ],
+  "version and year holes": [
+    ["555.867.530.9", "1999 2012 2034", "20.7946.0958"],
+    [
+      "API 65.0, release 1.5.0, 12.6.1, 4.156.2 and Windows 10.0.26300.",
+      "From 2019 2024 I led it."
+    ]
+  ]
+};
+
+for (const [name, [leaks, keeps]] of Object.entries(GAP_CASES)) {
+  test(`the reply guard closes the gap for ${name}, both ways`, () => {
+    for (const leak of leaks) {
+      const { text, removed } = scrubReply(`Reach me on ${leak} today.`);
+      assert.ok(removed >= 1, `${JSON.stringify(leak)} was found`);
+      assert.equal(text, `Reach me on ${REMOVED} today.`, JSON.stringify(leak));
+    }
+    for (const keep of keeps)
+      assert.deepEqual(
+        scrubReply(keep),
+        { text: cleanText(keep), removed: 0 },
+        JSON.stringify(keep)
+      );
+  });
+}
+
+test("digits split by ordinary words come through, as the header says", () => {
+  assert.equal(scrubReply("555 then 867 then 5309").removed, 0);
+});
+
+test("a huge reply is cut before cleaning and the work stays linear", () => {
+  assert.equal(MAX_RAW_REPLY_CHARS, 8000);
+  const shapes = {
+    "a.": "a.".repeat(50000),
+    "1 and fifty hyphens": ("1" + "-".repeat(50)).repeat(1961),
+    spaces: "a" + " ".repeat(100000) + "at",
+    digits: "1".repeat(100000),
+    "at signs": "@".repeat(100000),
+    "digit words": "five ".repeat(20000),
+    "dotted labels": "jane@" + "ab.".repeat(34000)
+  };
+  for (const [name, text] of Object.entries(shapes)) {
+    assert.ok(text.length >= 100000, name);
+    const started = performance.now();
+    const result = scrubReply(text);
+    const took = performance.now() - started;
+    assert.ok(took < 250, `${name} took ${took.toFixed(1)} ms`);
+    assert.ok(result.text.length <= MAX_REPLY_CHARS, name);
+  }
+  // A number broken by the cut does not slip through as a short part.
+  const hidden = `${ZW.repeat(7990)}5558675309 and then ${"x".repeat(3000)}`;
+  assert.ok(!/\d{3}/.test(scrubReply(hidden).text));
+});
+
 test("the reply guard leaves counts, years, Ids, versions and plain prose alone", () => {
   const keeps = [
     "I worked at Salesforce.com for six years.",
     "Write to jane at example.com is not an address I give out.",
     "From 2019 to 2024 I led the platform team.",
     "I led it 2019-2024 and again 2025\u20132026.",
-    "Released in 2019 2020 2021 and 2022.",
+    "Released in 2019, 2020 and 2021.",
     "It ran 1,722 Apex tests and moved 15,000 records.",
     "14,693 of 15,000 rows loaded on the first pass.",
     "Over 1,000,000 rows a night.",
@@ -1016,7 +1139,14 @@ test("the reply guard leaves counts, years, Ids, versions and plain prose alone"
     "It runs on version 4.156.2 of the tool and API 62.0.",
     "The cutover was on 2026-12-07, or 12/07/2026 in US form.",
     "I ran two or three pilots with one of the five teams.",
-    "Seven of the nine stories shipped in sprint 12."
+    "Seven of the nine stories shipped in sprint 12.",
+    "I made 36 production deploys and keep 2,047 Jest tests.",
+    // Real page text from the fixture build, every number in it kept.
+    "This section was read from my Salesforce records when the site was built, on Nov 18, 2026, 7:27 PM EST (Nov 19, 2026, 12:27 AM UTC). Each build reads them through an allowlisted API, after every change and every 6 hours.",
+    "Cloudflare site: 100 on all 18 runs of the production audit of 2026-11-12, six routes. Salesforce site: 100 on every run on a scratch copy, a separate result ( ). The manual audit of 2026-10-29 found gaps Lighthouse does not score, fixed and re-audited on a scratch copy on 2026-10-30 (SAS Appendix G.6)",
+    "Environment. Lighthouse CI 0.15.1 running Lighthouse 12.6.1 against https://ryanbumstead.com , on 2026-11-12 (01:55 to 01:59 UTC on 2026-11-13), after the merge of the pull request that fixed the site's accessibility and the audit route. It used config/lighthouserc.cjs , which sets no preset, so Lighthouse's default mobile emulation applied, read from each report's settings: form factor mobile, a 412 by 823 screen at device scale 1.75, the emulated device Moto G Power (2022), and simulated throttling (round trip 150 ms, throughput 1638.4 Kbps, CPU slowdown 4x). Three runs per route, six routes, 18 runs.",
+    "The style audits of 2026-11-15 found the same role drawn several ways: five pressed looks for toggles, two tab looks, section headings at 32, 24, 22, 20, 18 and 16 px, panels at 4, 12 and 16 px with and without a shadow, and three pill shapes.",
+    "Accepted. Amended 2026-10-01, 2026-10-21 and 2026-10-28 (see below). The 2026-10-28 amendment corrects the Context and Rationale."
   ];
   // The answer comes back folded, so the en dash in one range reads as a hyphen.
   for (const keep of keeps)
