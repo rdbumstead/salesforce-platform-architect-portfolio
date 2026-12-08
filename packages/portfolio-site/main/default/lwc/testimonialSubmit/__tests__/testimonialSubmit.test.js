@@ -283,7 +283,7 @@ describe("c-testimonial-submit", () => {
     const text = (name) =>
       q(element, `[data-id="${name}-error"]`).textContent.trim();
     expect(text("authorName")).toBe("Enter your name.");
-    expect(text("relationship")).toBe("Choose how you know Ryan.");
+    expect(text("relationship")).toBe("Choose how you know me.");
     expect(text("strength")).toBe("Choose a strength.");
     expect(text("outcome")).toBe("Choose a result.");
     expect(q(element, '[name="authorName"]').getAttribute("aria-invalid")).toBe(
@@ -439,8 +439,8 @@ describe("c-testimonial-submit", () => {
     const element = createComponent();
     getFragments.error();
     await flushPromises();
-    expect(q(element, '[data-id="load-error"]').textContent.trim()).toMatch(
-      /could not load/
+    expect(q(element, '[data-id="load-error"]').textContent.trim()).toBe(
+      "The sentence builder could not load. Try again later, or reach me on LinkedIn."
     );
     // Submit stays on, and a send says nothing more and calls nothing.
     expect(q(element, '[data-id="submit"]').disabled).toBe(false);
@@ -675,6 +675,13 @@ describe("c-testimonial-submit, written in the reviewer's own words", () => {
     expect(q(element, '[name="relationship"]')).not.toBeNull();
     expect(q(element, '[name="ownWords"]').getAttribute("maxlength")).toBe(
       String(MAX_OWN_WORDS_LENGTH)
+    );
+  });
+
+  it("asks how the visitor knows me in my own words", async () => {
+    const element = await ownWordsForm();
+    expect(q(element, '[data-id="own-words"] label').textContent.trim()).toBe(
+      "How do you know me?"
     );
   });
 
