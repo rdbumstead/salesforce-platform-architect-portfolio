@@ -8,7 +8,10 @@
  * @Created           : 01/03/2026
  **/
 import { createElement } from "@lwc/engine-dom";
-import SchemaVisualizer from "c/schemaVisualizer";
+import SchemaVisualizer, {
+  DIAGRAM_RATIO,
+  fitToRatio
+} from "c/schemaVisualizer";
 import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
 import { loadGraphEngine, layoutGraph } from "c/graphEngine";
 import { trackEvent } from "c/analyticsService";
@@ -427,7 +430,128 @@ describe("c-schema-visualizer type scale", () => {
     }
   });
 
-  it("reserves the diagram height so the page does not shift", () => {
-    expect(css).toMatch(/\.diagram \{[^}]*aspect-ratio:\s*2\.35 \/ 1/);
+  it("reserves the diagram height at the ratio the picture is drawn at", () => {
+    const rule = css.match(/\.diagram \{[^}]*\}/)[0];
+    const [, across, down] = rule.match(/aspect-ratio:\s*([\d.]+) \/ ([\d.]+)/);
+    expect(Number(across) / Number(down)).toBeCloseTo(DIAGRAM_RATIO, 6);
+    // The ratio holds the content box, which is the width the picture is drawn at.
+    expect(rule).toMatch(/box-sizing:\s*content-box/);
   });
+});
+
+describe("c-schema-visualizer picture ratio", () => {
+  beforeEach(() => {
+    loadGraphEngine.mockResolvedValue(FAKE_D3);
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  it("grows a wide view box downwards about its centre", () => {
+    const fitted = fitToRatio(
+      { left: 58.2, top: 116.2, width: 816.9, height: 475.8 },
+      DIAGRAM_RATIO
+    );
+    expect(fitted.width).toBeCloseTo(816.9, 6);
+    expect(fitted.left).toBeCloseTo(58.2, 6);
+    expect(fitted.width / fitted.height).toBeCloseTo(DIAGRAM_RATIO, 6);
+    expect(fitted.top + fitted.height / 2).toBeCloseTo(116.2 + 475.8 / 2, 6);
+  });
+
+  it("grows a tall view box sideways about its centre", () => {
+    const fitted = fitToRatio(
+      { left: -14, top: 73.5, width: 988, height: 654.5 },
+      DIAGRAM_RATIO
+    );
+    expect(fitted.height).toBeCloseTo(654.5, 6);
+    expect(fitted.top).toBeCloseTo(73.5, 6);
+    expect(fitted.width / fitted.height).toBeCloseTo(DIAGRAM_RATIO, 6);
+    expect(fitted.left + fitted.width / 2).toBeCloseTo(-14 + 988 / 2, 6);
+  });
+
+  it("leaves a view box already at the ratio as it is", () => {
+    const view = { left: 0, top: 0, width: 800, height: 500 };
+    expect(fitToRatio(view, DIAGRAM_RATIO)).toEqual(view);
+  });
+
+  it.each([
+    ["one object far from the rest", [[0, 0]]],
+    [
+      "a wide row of objects",
+      [
+        [100, 300],
+        [400, 300],
+        [700, 300],
+        [1000, 300],
+        [1300, 300]
+      ]
+    ],
+    [
+      "a tall column of objects",
+      [
+        [400, 50],
+        [400, 250],
+        [400, 450],
+        [400, 650],
+        [400, 850]
+      ]
+    ]
+  ])(
+    "draws %s at the reserved ratio with every box inside the view",
+    async (_name, positions) => {
+      const nodes = positions.map((_position, index) => ({
+        apiName: `Object_${index}__c`,
+        label: `Object ${index}`,
+        fieldCount: 3,
+        isCustom: true
+      }));
+      layoutGraph.mockReturnValue({
+        // The script stretches x by its layout factor, so hand it x already squeezed.
+        nodes: positions.map(([x, y], index) => ({
+          id: `Object_${index}__c`,
+          x: x / 2.2,
+          y
+        })),
+        edges: []
+      });
+      const element = createElement("c-schema-visualizer", {
+        is: SchemaVisualizer
+      });
+      document.body.appendChild(element);
+      getSchemaGraph.emit({
+        scope: "employerHub",
+        objectCount: nodes.length,
+        cpuMs: 4,
+        nodes,
+        edges: []
+      });
+      await flushPromises();
+      await flushPromises();
+      const svg = element.shadowRoot.querySelector("svg.diagram-svg");
+      const [left, top, width, height] = svg
+        .getAttribute("viewBox")
+        .split(" ")
+        .map(Number);
+      expect(width / height).toBeCloseTo(DIAGRAM_RATIO, 2);
+      expect(element.shadowRoot.querySelectorAll("g.node rect")).toHaveLength(
+        positions.length
+      );
+      element.shadowRoot.querySelectorAll("g.node rect").forEach((rect) => {
+        const x = Number(rect.getAttribute("x"));
+        const y = Number(rect.getAttribute("y"));
+        expect(x).toBeGreaterThanOrEqual(left);
+        expect(y).toBeGreaterThanOrEqual(top);
+        expect(x + Number(rect.getAttribute("width"))).toBeLessThanOrEqual(
+          left + width
+        );
+        expect(y + Number(rect.getAttribute("height"))).toBeLessThanOrEqual(
+          top + height
+        );
+      });
+    }
+  );
 });

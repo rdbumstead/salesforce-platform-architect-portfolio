@@ -6,7 +6,8 @@
  *                      visible view and never request the engine. The list mirrors every node and edge
  *                      in every mode (SAS App. G shadow structure), apart from the platform self
  *                      lookups MasterRecordId and ParentId, which say nothing about the design. The
- *                      view box is fitted to the drawn boxes, so the canvas has no empty band.
+ *                      view box is fitted to the drawn boxes and then grown to the fixed ratio
+ *                      the CSS reserves, so the picture fills its box and never runs out of it.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -49,6 +50,34 @@ const DOT_RADIUS = 5;
 // fitted view box, so a small diagram is not drawn more than a quarter larger than before.
 const FIT_MARGIN = 24;
 const MIN_FIT_WIDTH = 768;
+// Width over height of the drawn picture, whatever the layout. The CSS reserves the diagram box
+// at the same ratio (aspect-ratio: 8 / 5 on .diagram) before the picture is drawn, and the view
+// box is widened or deepened to this ratio round the drawn boxes, so the picture always fills
+// that box exactly. Every node and line stays inside it, and the page does not move when the
+// picture arrives or the scope changes.
+export const DIAGRAM_RATIO = 8 / 5;
+
+/**
+ * Grows a view box about its centre until its width over height is the given ratio. It only
+ * adds room, so everything inside the box before stays inside it after.
+ * @param {{left: number, top: number, width: number, height: number}} view the view box
+ * @param {number} ratio the width over height to reach
+ * @returns {{left: number, top: number, width: number, height: number}} the grown view box
+ */
+export function fitToRatio(view, ratio) {
+  let { left, top, width, height } = view;
+  if (width / height > ratio) {
+    const grown = width / ratio;
+    top -= (grown - height) / 2;
+    height = grown;
+  } else {
+    const grown = height * ratio;
+    left -= (grown - width) / 2;
+    width = grown;
+  }
+  return { left, top, width, height };
+}
+
 // Platform self lookups on standard objects, left out of the list.
 const PLATFORM_SELF_LOOKUPS = Object.freeze(["MasterRecordId", "ParentId"]);
 
@@ -556,8 +585,9 @@ export default class SchemaVisualizer extends LightningElement {
     return `${count} ${objectWord}, described in ${this.graph.cpuMs} ms of server CPU`;
   }
 
-  // The drawn boxes plus a margin, so the diagram fills its canvas. The layout box is the
-  // fallback before anything is drawn.
+  // The drawn boxes plus a margin, so the diagram fills its canvas, grown to the reserved
+  // ratio so it fills the box the CSS keeps for it. The layout box is the fallback before
+  // anything is drawn.
   get viewBox() {
     const bounds = boundsOf(
       this.svgNodes.map((node) => ({
@@ -568,18 +598,21 @@ export default class SchemaVisualizer extends LightningElement {
       })),
       FIT_MARGIN
     );
-    if (!bounds) {
-      return `0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`;
+    let view = { left: 0, top: 0, width: VIEW_WIDTH, height: VIEW_HEIGHT };
+    if (bounds) {
+      const width = Math.max(bounds.right - bounds.left, MIN_FIT_WIDTH);
+      view = {
+        left: (bounds.left + bounds.right) / 2 - width / 2,
+        top: bounds.top,
+        width,
+        height: bounds.bottom - bounds.top
+      };
     }
+    const fitted = fitToRatio(view, DIAGRAM_RATIO);
     const round = (value) => Math.round(value * 10) / 10;
-    const width = Math.max(bounds.right - bounds.left, MIN_FIT_WIDTH);
-    const left = (bounds.left + bounds.right) / 2 - width / 2;
-    return [
-      round(left),
-      round(bounds.top),
-      round(width),
-      round(bounds.bottom - bounds.top)
-    ].join(" ");
+    return [fitted.left, fitted.top, fitted.width, fitted.height]
+      .map(round)
+      .join(" ");
   }
 
   get diagramLabel() {
