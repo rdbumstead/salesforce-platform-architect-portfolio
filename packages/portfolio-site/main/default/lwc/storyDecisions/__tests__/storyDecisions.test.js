@@ -132,20 +132,17 @@ describe("c-story-decisions", () => {
       "007": `Why it matters: ${STORIES.delivery.outcomes["007"]}`,
       "019": `Why it matters: ${STORIES.delivery.outcomes["019"]}`,
       "006": null,
-      "044": `Why it matters: ${STORIES.delivery.outcomes["044"]}`,
+      "044": null,
       "041": `Why it matters: ${STORIES.delivery.outcomes["041"]}`
     });
-    expect(byAdr["041"]).toContain("2.22 to 2.92 s");
-    const hub = create("business-architecture");
-    expect(qa(hub, '[data-id="related-outcome"]').map(text)).toEqual([
-      `Why it matters: ${STORIES["business-architecture"].outcomes["029"]}`,
-      `Why it matters: ${STORIES["business-architecture"].outcomes["021"]}`
-    ]);
+    expect(byAdr["041"]).toContain("mobile LCP route medians");
+    expect(byAdr["041"]).toContain("lab data");
+    expect(byAdr["041"]).toContain("of the same kind and not exact");
     const nonprofit = create("nonprofit-solutions");
     expect(qa(nonprofit, '[data-id="related-outcome"]').map(text)).toEqual([
       `Why it matters: ${STORIES["nonprofit-solutions"].outcomes["030"]}`
     ]);
-    ["glassops", "governance"].forEach((key) => {
+    ["business-architecture", "glassops", "governance"].forEach((key) => {
       expect(qa(create(key), '[data-id="related-outcome"]')).toHaveLength(0);
     });
   });

@@ -394,12 +394,12 @@ describe("c-pillar-b-story", () => {
       return line ? text(line) : null;
     });
     expect(outcomes).toEqual([
-      "Why it matters: A small staff with no one assigned to look after Salesforce can keep it running after go live.",
-      "Why it matters: Staff keep the household model they already know, in place of learning Person Accounts.",
+      "Why it matters: The aim is the least to keep running, because no one is assigned to look after Salesforce.",
+      "Why it matters: Staff keep the household model they know, where Person Accounts would be a change from it.",
       "Why it matters: Assessment, employment and referral outcomes sit on the learner's record, ready for the state report.",
-      "Why it matters: Volunteer tutors, their shifts and their hours are managed on the platform with a free package.",
-      "Why it matters: There is one custom object fewer for a small staff to keep running.",
-      "Why it matters: Staff record an observation the same way they record attendance, with no extra object to keep running.",
+      "Why it matters: Volunteer tutors, their shifts and hours can be managed on the platform, with a free package.",
+      null,
+      "Why it matters: Attendance is a service delivery too, so staff record an observation the way they record attendance.",
       null
     ]);
     outcomes.filter(Boolean).forEach((line) => {

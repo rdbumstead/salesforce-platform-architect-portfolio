@@ -205,6 +205,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The answer is one short question, so it wraps in even lines and never leaves a lone word. */
+.panel-line_answers {
+  text-wrap: balance;
+}
+
 .panel-label {
   display: block;
   font-size: 13px;

@@ -42,7 +42,7 @@
               </p>
               <p
                 lwc:if={step.answers}
-                class="panel-line"
+                class="panel-line panel-line_answers"
                 data-id="panel-answers"
               >
                 <span class="panel-label">What it answers</span
@@ -174,9 +174,10 @@
             the record shows what was blocked and why.
           </p>
           <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span
-            >&#32;Whether this was the change that was reviewed is answered by a
-            signed file, not by a CI log, a chat thread or somebody's memory.
+            <span class="business-outcome-label">Why it matters:</span>&#32;For
+            a governed deploy, whether this was the change that was reviewed is
+            answered by a signed file, not by a CI log, a chat thread or
+            somebody's memory.
           </p>
         </div>
         <div class="call pf-panel">
@@ -200,9 +201,10 @@
             anything.
           </p>
           <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span>&#32;A
-            deploy to the wrong org, or of a change nobody validated, stops
-            before it starts instead of being one bad variable away.
+            <span class="business-outcome-label">Why it matters:</span>&#32;In a
+            governed deploy, a wrong login stops the run before it changes an
+            org, so a deploy to the wrong org is no longer one bad variable
+            away.
           </p>
         </div>
         <div class="call pf-panel">
@@ -225,9 +227,9 @@
             back and compares it with the plan.
           </p>
           <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span
-            >&#32;Every release can show it was tested against the org it went
-            to, and the deploy does not wait for the tests to run twice.
+            <span class="business-outcome-label">Why it matters:</span>&#32;A
+            governed deploy ships the change that was tested against the org it
+            went to, and the tests do not run again before it ships.
           </p>
         </div>
       </div>
@@ -244,9 +246,9 @@
           leaves room to add providers beyond Salesforce.
         </p>
         <p class="business-outcome" data-id="go-outcome">
-          <span class="business-outcome-label">Why it matters:</span>&#32;My
-          release path is not tied to one CI system, as the pipeline I had
-          before was.
+          <span class="business-outcome-label">Why it matters:</span>&#32;The
+          tool is not tied to one CI system, as my earlier pipeline was, even
+          though this site runs it on GitHub Actions.
         </p>
       </details>
     </section>

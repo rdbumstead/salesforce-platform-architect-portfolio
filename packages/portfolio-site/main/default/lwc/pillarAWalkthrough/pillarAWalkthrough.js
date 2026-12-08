@@ -26,18 +26,19 @@ export const WALKTHROUGH_STEPS = [
 ];
 
 /**
- * The business outcome each step serves, in step order, or null where the design states none.
+ * What the proposed design means each step to give the business, in step order, or null where
+ * the page states nothing beyond the step itself.
  * A step with an outcome shows it under its text, after "Why it matters".
  */
 export const STEP_OUTCOMES = [
-  "Partners get one front door, by form or by email.",
-  "Each partner has one home, so no department starts a second record for an employer another department already works with.",
-  "Each request can go to the right team on its own, even when one partner asks for several things.",
-  "Every request reaches the team that owns the relationships with employers in that industry.",
   null,
-  "Leadership gets the shared investment numbers it did not have, from the pipeline.",
+  "Designed so each partner has one home, where departments see each other's work with that partner.",
+  "Designed so the case records the service, and the employer's industry decides the queue.",
   null,
-  "Departments see each other's work with a partner, and leadership reports on the whole relationship."
+  null,
+  "Leadership had no shared investment numbers, and the design puts them in the pipeline.",
+  null,
+  null
 ];
 
 export default class PillarAWalkthrough extends LightningElement {

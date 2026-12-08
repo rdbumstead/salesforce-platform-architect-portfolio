@@ -105,12 +105,6 @@ export const STORIES = Object.freeze({
   "business-architecture": {
     outcome: "I proposed this design to the client.",
     related: [SCHEMA, MOBILE_SVG, GRAPHQL],
-    outcomes: {
-      "029":
-        "Anyone reviewing the design sees the data model as it is deployed, never a drawing that has fallen out of date.",
-      "021":
-        "The gallery's reader no longer loads before the page draws, about 1,165 KB of uncompressed script, though I measured no load time gain from it."
-    },
     alternatives: [
       {
         option: "Route by the service the partner asks for.",
@@ -130,7 +124,7 @@ export const STORIES = Object.freeze({
     related: [MATRIX],
     outcomes: {
       "030":
-        "Moving a weight reranks the options at once with no server call, and the matrix uses no data storage in my org."
+        "Moving a weight makes no server call, and the matrix needs no data load and uses no data storage."
     },
     alternatives: [
       {
@@ -147,13 +141,11 @@ export const STORIES = Object.freeze({
     related: [JIRA, GITHUB_CACHE, GOVERNANCE, JWT, GLASSOPS, STATIC_FRONT_END],
     outcomes: {
       "007":
-        "When GitHub's API limit runs out or GitHub is down, the page keeps showing the last commits and roadmap it read instead of failing.",
+        "A failed refresh inserts nothing, so the last good row stays, and an outage never empties the page.",
       "019":
-        "Each tick comes from evidence, and an item with no data says so instead of showing a tick.",
-      "044":
-        "Every production change on this site has my approval and a signed record that it was allowed.",
+        'Each item comes from evidence, never from code, and an item with no data shows "No signal yet", never a tick.',
       "041":
-        "Mobile load times on the six audited routes went from 6.5 to 8.3 s on the Experience Cloud site to 2.22 to 2.92 s on the static pages, measured with different tool versions."
+        "In a production Lighthouse audit, which is lab data, mobile LCP route medians were 2.22 to 2.92 s on the static pages against 7.57 to 10.62 s on the Experience Cloud site, a comparison of the same kind and not exact."
     },
     alternatives: [
       {

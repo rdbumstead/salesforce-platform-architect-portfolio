@@ -160,24 +160,24 @@ describe("c-glassops-story", () => {
       `What it answers ${questions[0]}`,
       `What it answers ${questions[2]}`,
       `What it answers ${questions[3]}`,
-      "What it answers Where an auditor finds the evidence later, in public files and not a CI log."
+      null
     ]);
-    expect(STEPS.filter((step) => step.answers)).toHaveLength(5);
+    expect(STEPS.filter((step) => step.answers)).toHaveLength(4);
   });
 
   it("draws the business outcome under each call and under the reasons for Go", () => {
     const element = create();
     expect(qa(element, '[data-id="call-outcome"]').map(text)).toEqual([
-      "Why it matters: Whether this was the change that was reviewed is answered by a signed file, not by a CI log, a chat thread or somebody's memory.",
-      "Why it matters: A deploy to the wrong org, or of a change nobody validated, stops before it starts instead of being one bad variable away.",
-      "Why it matters: Every release can show it was tested against the org it went to, and the deploy does not wait for the tests to run twice."
+      "Why it matters: For a governed deploy, whether this was the change that was reviewed is answered by a signed file, not by a CI log, a chat thread or somebody's memory.",
+      "Why it matters: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away.",
+      "Why it matters: A governed deploy ships the change that was tested against the org it went to, and the tests do not run again before it ships."
     ]);
     qa(element, '[data-id="calls"] .call').forEach((call) => {
       expect(call.querySelectorAll('[data-id="call-outcome"]')).toHaveLength(1);
     });
     const go = q(element, '[data-id="go-fold"] [data-id="go-outcome"]');
     expect(text(go)).toBe(
-      "Why it matters: My release path is not tied to one CI system, as the pipeline I had before was."
+      "Why it matters: The tool is not tied to one CI system, as my earlier pipeline was, even though this site runs it on GitHub Actions."
     );
   });
 

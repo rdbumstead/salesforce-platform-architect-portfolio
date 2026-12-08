@@ -117,9 +117,7 @@ export const STEPS = Object.freeze([
     checks:
       "That every earlier step left its record, so the summary has nothing missing.",
     hands:
-      "The run summary, and the evidence files published to a public release.",
-    answers:
-      "Where an auditor finds the evidence later, in public files and not a CI log."
+      "The run summary, and the evidence files published to a public release."
   }
 ]);
 

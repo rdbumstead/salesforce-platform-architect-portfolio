@@ -68,13 +68,16 @@ describe("c-pillar-a-walkthrough", () => {
     expect(drawn).toEqual(
       STEP_OUTCOMES.map((line) => (line ? `Why it matters: ${line}` : null))
     );
-    expect(STEP_OUTCOMES[0]).toBe(
-      "Partners get one front door, by form or by email."
-    );
-    expect(STEP_OUTCOMES[7]).toBe(
-      "Departments see each other's work with a partner, and leadership reports on the whole relationship."
-    );
-    expect(STEP_OUTCOMES.filter(Boolean)).toHaveLength(6);
+    expect(STEP_OUTCOMES).toEqual([
+      null,
+      "Designed so each partner has one home, where departments see each other's work with that partner.",
+      "Designed so the case records the service, and the employer's industry decides the queue.",
+      null,
+      null,
+      "Leadership had no shared investment numbers, and the design puts them in the pipeline.",
+      null,
+      null
+    ]);
   });
 
   it("starts at the employer form and ends at the partner's account", () => {
