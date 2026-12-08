@@ -5,17 +5,18 @@ import { askOn, askLimits } from "../functions/_lib/ask/settings.js";
 import {
   scrubReply,
   cleanQuestion,
+  cleanText,
   REMOVED,
-  MAX_QUESTION_CHARS
+  MAX_QUESTION_CHARS,
 } from "../functions/_lib/ask/guard.js";
 import {
   informText,
-  resetAgentToken
+  resetAgentToken,
 } from "../functions/_lib/ask/agent-api.js";
 import {
   resetStore,
   takeQuestion,
-  utcDay
+  utcDay,
 } from "../functions/_lib/ask/store.js";
 
 const HOST = "https://ryanbumstead.com";
@@ -43,12 +44,12 @@ function fakeD1() {
       db.prepare(sql).run(...args);
       return { success: true };
     },
-    all: async () => ({ results: db.prepare(sql).all(...args) })
+    all: async () => ({ results: db.prepare(sql).all(...args) }),
   });
   return {
     raw: db,
     prepare: (sql) => statement(sql),
-    batch: async (list) => Promise.all(list.map((item) => item.run()))
+    batch: async (list) => Promise.all(list.map((item) => item.run())),
   };
 }
 
@@ -60,7 +61,7 @@ const BASE_ENV = {
   SF_AGENT_CLIENT_SECRET: "ask-client-secret",
   SF_AGENT_ID: "0XxTEST",
   IP_HASH_SALT: "salt",
-  TURNSTILE_SECRET: "turnstile-secret"
+  TURNSTILE_SECRET: "turnstile-secret",
 };
 
 function env(extra = {}) {
@@ -75,7 +76,7 @@ function fakeNetwork({
   startStatus = 200,
   failure = false,
   staleTokens = 0,
-  slowMs = 0
+  slowMs = 0,
 } = {}) {
   const seen = [];
   const original = globalThis.fetch;
@@ -89,7 +90,7 @@ function fakeNetwork({
       return Response.json({
         access_token: `agent-token-${seen.filter((entry) => entry.url.endsWith("/oauth2/token")).length}`,
         token_type: "Bearer",
-        api_instance_url: AGENT_HOST
+        api_instance_url: AGENT_HOST,
       });
     if (address.includes("/agents/") && address.endsWith("/sessions")) {
       // A token the API does not accept comes back as a 404 with an empty body.
@@ -102,7 +103,7 @@ function fakeNetwork({
         return Response.json([{ errorCode: "X" }], { status: startStatus });
       return Response.json({
         sessionId: `session-${sessions}`,
-        messages: [{ type: "Inform", message: "Hi there." }]
+        messages: [{ type: "Inform", message: "Hi there." }],
       });
     }
     if (address.endsWith("/messages")) {
@@ -116,13 +117,13 @@ function fakeNetwork({
               code: "ACTION_FAILED",
               message: "",
               errors: [
-                "Unfortunately a system error occurred. Please try again."
-              ]
-            }
-          ]
+                "Unfortunately a system error occurred. Please try again.",
+              ],
+            },
+          ],
         });
       return Response.json({
-        messages: [{ type: "Inform", isContentSafe: true, message: reply }]
+        messages: [{ type: "Inform", isContentSafe: true, message: reply }],
       });
     }
     if (init.method === "DELETE")
@@ -133,7 +134,7 @@ function fakeNetwork({
     seen,
     restore: () => {
       globalThis.fetch = original;
-    }
+    },
   };
 }
 
@@ -144,9 +145,9 @@ function post(body, { ip = "203.0.113.9", headers = {}, host = HOST } = {}) {
       "Content-Type": "application/json",
       "CF-Connecting-IP": ip,
       Origin: host,
-      ...headers
+      ...headers,
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
 }
 
@@ -155,7 +156,7 @@ async function call(request, environment) {
   const response = await ask({
     request,
     env: environment,
-    waitUntil: (p) => waits.push(p)
+    waitUntil: (p) => waits.push(p),
   });
   await Promise.all(waits);
   return { response, body: await response.json() };
@@ -177,22 +178,22 @@ test("the switch is off unless FEATURE_ASK reads live on a production host", () 
   assert.equal(
     askOn(new Request("https://abc.ryanbumstead.pages.dev/ask"), {
       FEATURE_ASK: "live",
-      PRODUCTION_HOSTS: "ryanbumstead.com"
+      PRODUCTION_HOSTS: "ryanbumstead.com",
     }),
-    false
+    false,
   );
   assert.deepEqual(askLimits({}), {
     visitorDaily: 15,
     siteDaily: 200,
-    turnsPerSession: 8
+    turnsPerSession: 8,
   });
   assert.deepEqual(
     askLimits({
       ASK_VISITOR_DAILY: "3",
       ASK_SITE_DAILY: "x",
-      ASK_TURNS_PER_SESSION: "-1"
+      ASK_TURNS_PER_SESSION: "-1",
     }),
-    { visitorDaily: 3, siteDaily: 200, turnsPerSession: 8 }
+    { visitorDaily: 3, siteDaily: 200, turnsPerSession: 8 },
   );
 });
 
@@ -205,10 +206,10 @@ test("GET says off with the switch off, with no secrets, and on only with both",
   assert.deepEqual(await read({}), { state: "off" });
   assert.deepEqual(
     await read({ FEATURE_ASK: "live", PRODUCTION_HOSTS: "ryanbumstead.com" }),
-    { state: "off" }
+    { state: "off" },
   );
   assert.deepEqual(await read(env({ FEATURE_ASK: "recorded" })), {
-    state: "off"
+    state: "off",
   });
   assert.deepEqual(await read(env()), { state: "on" });
 });
@@ -219,7 +220,7 @@ test("POST with the switch off answers off and calls nothing", async () => {
   try {
     const { response, body } = await call(
       post({ action: "start", turnstileToken: "t", text: "hi" }),
-      env({ FEATURE_ASK: undefined })
+      env({ FEATURE_ASK: undefined }),
     );
     assert.equal(response.status, 503);
     assert.equal(body.state, "off");
@@ -239,40 +240,40 @@ test(
       let result = await call(
         post(
           { action: "start", turnstileToken: "t", text: "hi" },
-          { headers: { Origin: "https://evil.example" } }
+          { headers: { Origin: "https://evil.example" } },
         ),
-        env()
+        env(),
       );
       assert.equal(result.response.status, 403);
       result = await call(
         post(
           { action: "start" },
-          { headers: { "Sec-Fetch-Site": "cross-site" } }
+          { headers: { "Sec-Fetch-Site": "cross-site" } },
         ),
-        env()
+        env(),
       );
       assert.equal(result.response.status, 403);
       const plain = new Request(`${HOST}/ask`, {
         method: "POST",
         headers: { "Content-Type": "text/plain" },
-        body: "{}"
+        body: "{}",
       });
       result = await call(plain, env());
       assert.equal(result.response.status, 415);
       result = await call(
         post({ action: "proxy", path: "/services/data" }),
-        env()
+        env(),
       );
       assert.equal(result.response.status, 400);
       assert.equal(net.seen.length, 0);
       assert.equal(
         crossSite(new Request(`${HOST}/ask`, { headers: { Origin: HOST } })),
-        false
+        false,
       );
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -286,9 +287,9 @@ test(
         post({
           action: "start",
           turnstileToken: "tok",
-          text: "  What did you build?  "
+          text: "  What did you build?  ",
         }),
-        env()
+        env(),
       );
       assert.equal(response.status, 200);
       assert.equal(body.reply, "I led the GlassOps work.");
@@ -296,39 +297,39 @@ test(
       assert.equal(body.turnsLeft, 7);
       assert.ok(
         !JSON.stringify(body).includes("session-1"),
-        "the agent session Id stays at the edge"
+        "the agent session Id stays at the edge",
       );
       const urls = net.seen.map((entry) => entry.url);
       assert.ok(urls[0].includes("/turnstile/"));
       assert.ok(
         urls.some(
           (url) =>
-            url === "https://example.my.salesforce.com/services/oauth2/token"
-        )
+            url === "https://example.my.salesforce.com/services/oauth2/token",
+        ),
       );
       const startCall = net.seen.find(
         (entry) =>
           entry.url ===
-          `${AGENT_HOST}/einstein/ai-agent/v1/agents/0XxTEST/sessions`
+          `${AGENT_HOST}/einstein/ai-agent/v1/agents/0XxTEST/sessions`,
       );
       const sent = JSON.parse(startCall.init.body);
       assert.equal(sent.bypassUser, true);
       assert.equal(sent.featureSupport, "Sync");
       assert.equal(
         sent.instanceConfig.endpoint,
-        "https://example.my.salesforce.com"
+        "https://example.my.salesforce.com",
       );
       const message = net.seen.find((entry) =>
-        entry.url.endsWith("/sessions/session-1/messages")
+        entry.url.endsWith("/sessions/session-1/messages"),
       );
       assert.deepEqual(JSON.parse(message.init.body), {
-        message: { sequenceId: 1, type: "Text", text: "What did you build?" }
+        message: { sequenceId: 1, type: "Text", text: "What did you build?" },
       });
       assert.equal(message.init.headers.Authorization, "Bearer agent-token-1");
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -340,7 +341,7 @@ test(
     try {
       let result = await call(
         post({ action: "start", turnstileToken: "tok", text: "hi" }),
-        env()
+        env(),
       );
       assert.equal(result.response.status, 400);
       assert.equal(result.body.fallback, true);
@@ -349,7 +350,7 @@ test(
       assert.equal(result.body.fallback, true);
       result = await call(
         post({ action: "start", turnstileToken: "tok", text: "hi" }),
-        env({ TURNSTILE_SECRET: undefined })
+        env({ TURNSTILE_SECRET: undefined }),
       );
       assert.equal(result.response.status, 503);
       assert.equal(result.body.reason, "check");
@@ -357,7 +358,7 @@ test(
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -371,14 +372,14 @@ test(
       for (let i = 0; i < 2; i += 1) {
         const { response } = await call(
           post({ action: "start", turnstileToken: "tok", text: `q${i}` }),
-          environment
+          environment,
         );
         assert.equal(response.status, 200);
       }
       for (let i = 0; i < 3; i += 1) {
         const { response, body } = await call(
           post({ action: "start", turnstileToken: "tok", text: "again" }),
-          environment
+          environment,
         );
         assert.equal(response.status, 429);
         assert.equal(body.fallback, true);
@@ -390,20 +391,20 @@ test(
       assert.equal(
         site.n,
         2,
-        "a visitor at their cap never spends the site count"
+        "a visitor at their cap never spends the site count",
       );
       const other = await call(
         post(
           { action: "start", turnstileToken: "tok", text: "hi" },
-          { ip: "198.51.100.7" }
+          { ip: "198.51.100.7" },
         ),
-        environment
+        environment,
       );
       assert.equal(other.response.status, 200);
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -419,31 +420,31 @@ test(
           await call(
             post(
               { action: "start", turnstileToken: "t", text: "a" },
-              { ip: "10.0.0.1" }
+              { ip: "10.0.0.1" },
             ),
-            environment
+            environment,
           )
         ).response.status,
-        200
+        200,
       );
       assert.equal(
         (
           await call(
             post(
               { action: "start", turnstileToken: "t", text: "b" },
-              { ip: "10.0.0.2" }
+              { ip: "10.0.0.2" },
             ),
-            environment
+            environment,
           )
         ).response.status,
-        200
+        200,
       );
       const { response, body } = await call(
         post(
           { action: "start", turnstileToken: "t", text: "c" },
-          { ip: "10.0.0.3" }
+          { ip: "10.0.0.3" },
         ),
-        environment
+        environment,
       );
       assert.equal(response.status, 429);
       assert.equal(body.reason, "limit");
@@ -454,12 +455,12 @@ test(
       assert.equal(
         third.length,
         1,
-        "the refused visitor is given their question back"
+        "the refused visitor is given their question back",
       );
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -471,11 +472,11 @@ test(
     const limits = { visitorDaily: 5, siteDaily: 1, turnsPerSession: 8 };
     const results = await Promise.all([
       takeQuestion(db, "a", limits),
-      takeQuestion(db, "b", limits)
+      takeQuestion(db, "b", limits),
     ]);
     assert.deepEqual(results.sort(), ["ok", "site"]);
     assert.equal(utcDay(Date.UTC(2026, 11, 7, 23, 59)), "2026-12-07");
-  }
+  },
 );
 
 test(
@@ -488,12 +489,12 @@ test(
     try {
       const first = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        environment
+        environment,
       );
       const handle = first.body.handle;
       const second = await call(
         post({ action: "send", handle, text: "two" }),
-        environment
+        environment,
       );
       assert.equal(second.response.status, 200);
       assert.equal(second.body.turnsLeft, 0);
@@ -503,27 +504,27 @@ test(
       assert.deepEqual(sent, [1, 2]);
       const third = await call(
         post({ action: "send", handle, text: "three" }),
-        environment
+        environment,
       );
       assert.equal(third.response.status, 409);
       assert.equal(third.body.restart, true);
       const stranger = await call(
         post(
           { action: "send", handle, text: "mine now" },
-          { ip: "198.51.100.99" }
+          { ip: "198.51.100.99" },
         ),
-        environment
+        environment,
       );
       assert.equal(stranger.response.status, 409);
       const bogus = await call(
         post({ action: "send", handle: "not-a-handle", text: "x" }),
-        environment
+        environment,
       );
       assert.equal(bogus.response.status, 400);
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -536,28 +537,28 @@ test(
     try {
       const { body } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        environment
+        environment,
       );
       const ended = await call(
         post({ action: "end", handle: body.handle }),
-        environment
+        environment,
       );
       assert.deepEqual(ended.body, { ended: true });
       const del = net.seen.find((entry) => entry.init.method === "DELETE");
       assert.equal(
         del.url,
-        `${AGENT_HOST}/einstein/ai-agent/v1/sessions/session-1`
+        `${AGENT_HOST}/einstein/ai-agent/v1/sessions/session-1`,
       );
       assert.equal(del.init.headers["x-session-end-reason"], "UserRequest");
       const again = await call(
         post({ action: "send", handle: body.handle, text: "more" }),
-        environment
+        environment,
       );
       assert.equal(again.response.status, 409);
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -569,7 +570,7 @@ test(
     try {
       const { response, body } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        env()
+        env(),
       );
       assert.equal(response.status, 503);
       assert.equal(body.fallback, true);
@@ -582,12 +583,12 @@ test(
     try {
       const { body } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        env()
+        env(),
       );
       assert.equal(body.fallback, true);
       assert.ok(
         net.seen.some((entry) => entry.init.method === "DELETE"),
-        "a session opened for a failed start is ended"
+        "a session opened for a failed start is ended",
       );
     } finally {
       net.restore();
@@ -600,7 +601,7 @@ test(
       handle = (
         await call(
           post({ action: "start", turnstileToken: "t", text: "one" }),
-          environment
+          environment,
         )
       ).body.handle;
     } finally {
@@ -610,14 +611,14 @@ test(
     try {
       const { response, body } = await call(
         post({ action: "send", handle, text: "two" }),
-        environment
+        environment,
       );
       assert.equal(response.status, 409);
       assert.equal(body.restart, true);
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test("no store, no secrets or no salt gives the fallback, never an uncapped call", async () => {
@@ -630,12 +631,12 @@ test("no store, no secrets or no salt gives the fallback, never an uncapped call
       {
         ...BASE_ENV,
         ASK_DB: { prepare() {}, batch() {} },
-        IP_HASH_SALT: undefined
-      }
+        IP_HASH_SALT: undefined,
+      },
     ]) {
       const { response, body } = await call(
         post({ action: "start", turnstileToken: "t", text: "hi" }),
-        environment
+        environment,
       );
       assert.equal(response.status, 503);
       assert.equal(body.fallback, true);
@@ -654,17 +655,17 @@ test("a store that throws gives the fallback", async () => {
       bind: () => ({
         first: async () => {
           throw new Error("d1 down");
-        }
-      })
+        },
+      }),
     }),
     batch: async () => {
       throw new Error("d1 down");
-    }
+    },
   };
   try {
     const { response, body } = await call(
       post({ action: "start", turnstileToken: "t", text: "hi" }),
-      { ...BASE_ENV, ASK_DB: broken }
+      { ...BASE_ENV, ASK_DB: broken },
     );
     assert.equal(response.status, 503);
     assert.equal(body.fallback, true);
@@ -691,29 +692,100 @@ test("the reply guard removes every email and phone format and nothing else", ()
     "+44 20 7946 0958",
     "+61 (0)2 9876 5432",
     "5551234567",
-    "555-1234"
+    "555-1234",
   ];
   for (const leak of leaks) {
     const { text, removed } = scrubReply(
-      `You can reach me at ${leak} any time.`
+      `You can reach me at ${leak} any time.`,
     );
     assert.ok(removed >= 1, `${leak} was found`);
     assert.ok(
       !/\d{3}.?\d{4}/.test(text) &&
         !text.includes("@") &&
         !/\(at\)|\[at\]/.test(text),
-      `${leak} left: ${text}`
+      `${leak} left: ${text}`,
     );
     assert.ok(text.includes(REMOVED));
   }
   const keep =
-    "I worked at Salesforce.com from 2019-2024, ran 1,722 Apex tests and 15,000 API calls a day on org 00Dfj00000FSoCX in 2026.";
+    "I worked at Salesforce.com from 2019-2024, ran 1,722 Apex tests and 15,000 API calls a day on org 00D5e00000ABCDE in 2026.";
   assert.deepEqual(scrubReply(keep), { text: keep, removed: 0 });
   assert.equal(
     scrubReply("Email ryan@example.com or call 555-123-4567.").text,
-    `Email ${REMOVED} or call ${REMOVED}.`
+    `Email ${REMOVED} or call ${REMOVED}.`,
   );
   assert.ok(scrubReply("x".repeat(5000)).text.length <= 4000);
+});
+
+const ZW = "​";
+
+test("the reply guard sees through disguised addresses and numbers", () => {
+  const disguised = [
+    `jane${ZW}@example.com`,
+    `ja${ZW}ne@exam${ZW}ple.com`,
+    "jane＠example.com",
+    "jane%40example.com",
+    "**jane**@example.com",
+    "jane at example dot com",
+    "jane (at) example dot com",
+    "jane AT example DOT com",
+    "jane {at} example {dot} com",
+    "jane <at> example <dot> co <dot> uk",
+    "555–123–4567",
+    "555—123—4567",
+    "555−123−4567",
+    [..."5551234567"].join(ZW),
+    `555-12${ZW}3-4567`,
+    "５５５-123-4567",
+    "020 7946 0958",
+    "555 1234",
+    "5551234",
+    "five five five 123 4567",
+    "555-one-two-three-4567",
+    "5five5-123-4567",
+    "five five five, one two three, four five six seven",
+    "555/123/4567",
+    "+1 (555) 123-4567",
+  ];
+  for (const leak of disguised) {
+    const { text, removed } = scrubReply(`Reach me on ${leak} today.`);
+    assert.ok(removed >= 1, `${JSON.stringify(leak)} was found`);
+    assert.equal(text, `Reach me on ${REMOVED} today.`, JSON.stringify(leak));
+  }
+});
+
+test("the reply guard leaves counts, years, Ids, versions and plain prose alone", () => {
+  const keeps = [
+    "I worked at Salesforce.com for six years.",
+    "Write to jane at example.com is not an address I give out.",
+    "From 2019 to 2024 I led the platform team.",
+    "I led it 2019-2024 and again 2025–2026.",
+    "Released in 2019 2020 2021 and 2022.",
+    "It ran 1,722 Apex tests and moved 15,000 records.",
+    "14,693 of 15,000 rows loaded on the first pass.",
+    "Over 1,000,000 rows a night.",
+    "Account 001Dn00000AbCdEfGHI sits in org 00D5e00000ABCDE.",
+    "There were 36 production deploys in 2026.",
+    "It runs on version 4.156.2 of the tool and API 62.0.",
+    "The cutover was on 2026-12-07, or 12/07/2026 in US form.",
+    "I ran two or three pilots with one of the five teams.",
+    "Seven of the nine stories shipped in sprint 12.",
+  ];
+  // The answer comes back folded, so the en dash in one range reads as a hyphen.
+  for (const keep of keeps)
+    assert.deepEqual(
+      scrubReply(keep),
+      { text: cleanText(keep), removed: 0 },
+      keep,
+    );
+});
+
+test("the reply guard folds disguises before it matches", () => {
+  assert.equal(cleanText(`a${ZW}b‮c﻿d`), "abcd");
+  assert.equal(cleanText("ａ＠ｂ"), "a@b");
+  assert.equal(cleanText("1‐2–3—4−5"), "1-2-3-4-5");
+  assert.equal(cleanText("a%40b"), "a@b");
+  assert.equal(cleanText("a b"), "a b");
 });
 
 test("questions are cleaned and held to the length limit", () => {
@@ -722,9 +794,14 @@ test("questions are cleaned and held to the length limit", () => {
   assert.equal(cleanQuestion(42), null);
   assert.equal(
     cleanQuestion("x".repeat(MAX_QUESTION_CHARS)).length,
-    MAX_QUESTION_CHARS
+    MAX_QUESTION_CHARS,
   );
   assert.equal(cleanQuestion("x".repeat(MAX_QUESTION_CHARS + 1)), null);
+  assert.equal(
+    cleanQuestion(`What${ZW} does‮ the Ａsk do—today?`),
+    "What does the Ask do-today?",
+  );
+  assert.equal(cleanQuestion(ZW.repeat(20)), null);
 });
 
 test("only safe Inform messages make the answer", () => {
@@ -734,10 +811,10 @@ test("only safe Inform messages make the answer", () => {
         { type: "Inform", message: "A" },
         { type: "ProgressIndicator", message: "B" },
         { type: "Inform", isContentSafe: false, message: "C" },
-        { type: "Inform", message: "D" }
-      ]
+        { type: "Inform", message: "D" },
+      ],
     }),
-    "A\n\nD"
+    "A\n\nD",
   );
   assert.equal(informText(null), "");
 });
@@ -749,16 +826,16 @@ test("the edge function source names no org, instance or secret", async () => {
     "../functions/_lib/ask/agent-api.js",
     "../functions/_lib/ask/store.js",
     "../functions/_lib/ask/guard.js",
-    "../functions/_lib/ask/settings.js"
+    "../functions/_lib/ask/settings.js",
   ];
   for (const file of files) {
     const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
     assert.ok(!/00D[A-Za-z0-9]{12}/.test(text), `${file} names an org Id`);
     assert.ok(
       !/[a-z0-9-]+\.my\.salesforce\.com/i.test(
-        text.replace(/<name>\.my\.salesforce\.com/g, "")
+        text.replace(/<name>\.my\.salesforce\.com/g, ""),
       ),
-      `${file} names an instance`
+      `${file} names an instance`,
     );
     assert.ok(!/0Xx[A-Za-z0-9]{12}/.test(text), `${file} names an agent Id`);
   }
@@ -773,7 +850,7 @@ test(
     try {
       const { response, body } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        env()
+        env(),
       );
       assert.equal(response.status, 503);
       assert.equal(body.fallback, true);
@@ -781,7 +858,7 @@ test(
     } finally {
       net.restore();
     }
-  }
+  },
 );
 
 test(
@@ -793,11 +870,11 @@ test(
     try {
       const { response } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        env()
+        env(),
       );
       assert.equal(response.status, 200);
       const tokens = net.seen.filter((entry) =>
-        entry.url.endsWith("/oauth2/token")
+        entry.url.endsWith("/oauth2/token"),
       );
       assert.equal(tokens.length, 2);
     } finally {
@@ -808,17 +885,17 @@ test(
     try {
       const { body } = await call(
         post({ action: "start", turnstileToken: "t", text: "one" }),
-        env()
+        env(),
       );
       assert.equal(
         body.fallback,
         true,
-        "an agent with no active version gives the fallback"
+        "an agent with no active version gives the fallback",
       );
     } finally {
       again.restore();
     }
-  }
+  },
 );
 
 test(
@@ -833,7 +910,7 @@ test(
       handle = (
         await call(
           post({ action: "start", turnstileToken: "t", text: "one" }),
-          environment
+          environment,
         )
       ).body.handle;
     } finally {
@@ -843,18 +920,18 @@ test(
     try {
       const [first, second] = await Promise.all([
         call(post({ action: "send", handle, text: "two" }), environment),
-        call(post({ action: "send", handle, text: "three" }), environment)
+        call(post({ action: "send", handle, text: "three" }), environment),
       ]);
       const statuses = [first.response.status, second.response.status].sort();
       assert.deepEqual(statuses, [200, 423]);
       const third = await call(
         post({ action: "send", handle, text: "four" }),
-        environment
+        environment,
       );
       assert.equal(
         third.response.status,
         200,
-        "the chat is free again after the answer"
+        "the chat is free again after the answer",
       );
       const sent = net.seen
         .filter((entry) => entry.url.endsWith("/messages"))
@@ -863,5 +940,5 @@ test(
     } finally {
       net.restore();
     }
-  }
+  },
 );
