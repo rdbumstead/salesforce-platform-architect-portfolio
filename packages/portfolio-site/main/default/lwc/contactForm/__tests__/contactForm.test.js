@@ -468,7 +468,9 @@ describe("c-contact-form", () => {
     it("shows one note with the https links only", async () => {
       const element = await paused();
       const note = q(element, '[data-id="paused-note"]');
-      expect(note.textContent).toContain("opens at launch");
+      expect(q(element, ".paused-text").textContent.trim()).toBe(
+        "This form opens at launch. Until then, you can reach me here."
+      );
       const anchors = [...note.querySelectorAll("a")];
       expect(anchors.map((a) => a.textContent)).toEqual(["LinkedIn"]);
       expect(anchors[0].getAttribute("href")).toBe(

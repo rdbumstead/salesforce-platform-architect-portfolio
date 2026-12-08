@@ -67,6 +67,6 @@ export const JEST_GROUPS = [
   },
   {
     name: "Contact and testimonial forms",
-    tests: 87
+    tests: 88
   }
 ];

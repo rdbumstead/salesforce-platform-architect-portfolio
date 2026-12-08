@@ -52,7 +52,7 @@ export const SUCCESS_MESSAGE =
   "Your review was received and will appear once it is approved.";
 const FALLBACK_ERROR = "Your testimonial could not be saved. Try again later.";
 const LOAD_ERROR =
-  "The sentence builder could not load. Try again later, or reach Ryan on LinkedIn.";
+  "The sentence builder could not load. Try again later, or reach me on LinkedIn.";
 const PREVIEW_PROMPT = "Pick all three blanks to see your sentence.";
 // TestimonialController's message when one address sends too many reviews in a minute. The
 // analytics outcome is the only thing that reads it.
@@ -63,7 +63,7 @@ export const FIELD_ERRORS = {
   authorName: "Enter your name.",
   authorNameLong: `Use ${MAX_NAME_LENGTH} characters or fewer.`,
   authorTitle: `Use ${MAX_TITLE_LENGTH} characters or fewer.`,
-  relationship: "Choose how you know Ryan.",
+  relationship: "Choose how you know me.",
   strength: "Choose a strength.",
   outcome: "Choose a result.",
   note: `Use ${MAX_NOTE_LENGTH} characters or fewer.`,
