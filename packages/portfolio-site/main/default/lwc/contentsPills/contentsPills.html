@@ -1,0 +1,31 @@
+<template>
+  <template lwc:if={hasPills}>
+    <nav class="toc" aria-label="On this page" data-id="contents">
+      <button
+        type="button"
+        class="toc-toggle"
+        aria-expanded={expandedText}
+        aria-controls="contents-list"
+        data-id="contents-toggle"
+        onclick={handleToggle}
+      >
+        {toggleLabel}
+      </button>
+      <ul id="contents-list" class={contentsClass}>
+        <template for:each={pills} for:item="pill">
+          <li key={pill.key}>
+            <button
+              type="button"
+              class="toc-pill"
+              data-id="contents-pill"
+              data-slug={pill.slug}
+              onclick={handlePill}
+            >
+              {pill.label}
+            </button>
+          </li>
+        </template>
+      </ul>
+    </nav>
+  </template>
+</template>
