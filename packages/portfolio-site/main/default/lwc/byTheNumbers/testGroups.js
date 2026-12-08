@@ -11,7 +11,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/26/2026
  **/
-export const COUNTED_ON = "2026-12-07";
+export const COUNTED_ON = "2026-12-08";
 
 export const APEX_GROUPS = [
   {
@@ -58,12 +58,12 @@ export const JEST_GROUPS = [
     tests: 691
   },
   {
-    name: "API Lab, API reference and AI Lab",
-    tests: 293
+    name: "Skills, graphs and resume",
+    tests: 299
   },
   {
-    name: "Skills, graphs and resume",
-    tests: 284
+    name: "API Lab, API reference and AI Lab",
+    tests: 293
   },
   {
     name: "Contact and testimonial forms",
