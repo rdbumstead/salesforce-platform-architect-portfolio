@@ -16,6 +16,7 @@
  **/
 import { LightningElement, api } from "lwc";
 import basePath from "@salesforce/community/basePath";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const OLD_CONTACT_HASH = "#contact";
 export const CONTACT_PATH = "contact";
@@ -46,11 +47,18 @@ export default class ContactCall extends LightningElement {
 
   connectedCallback() {
     window.addEventListener("hashchange", this.boundHashChange);
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
     this.redirectIfOldLink();
   }
 
   disconnectedCallback() {
     window.removeEventListener("hashchange", this.boundHashChange);
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
   }
 
   redirectIfOldLink() {

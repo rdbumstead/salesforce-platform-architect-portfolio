@@ -14,6 +14,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/26/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { createElement } from "@lwc/engine-dom";
 import CaseStudyGrid, {
   isShownCase,
@@ -1015,5 +1016,48 @@ describe("c-case-study-grid view source", () => {
     );
     expect(css).toMatch(/\.tools\s*\{[^}]*order:\s*99/);
     expect(element.shadowRoot.querySelector(".tools")).not.toBeNull();
+  });
+});
+
+describe("c-case-study-grid contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () =>
+    (async () => {
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      return element;
+    })();
+
+  it("scrolls to and focuses the case-studies section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="case-studies"]'
+    );
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("case-studies")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="case-studies"]'
+    );
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("case-studies");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

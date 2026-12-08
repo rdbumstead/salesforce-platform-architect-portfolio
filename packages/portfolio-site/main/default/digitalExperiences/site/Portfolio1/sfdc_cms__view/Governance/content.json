@@ -36,6 +36,14 @@
                       "type": "component"
                     },
                     {
+                      "attributes": {
+                        "contents": "The record=record|Six controls=controls|Check a permit=permit|Alternatives=alternatives|Decisions=decisions"
+                      },
+                      "definition": "c:contentsPills",
+                      "id": "17ec2776-b630-4b2e-add7-eaed1cdd66ab",
+                      "type": "component"
+                    },
+                    {
                       "definition": "c:governanceEvidence",
                       "id": "607cc2d7-948a-4435-9a5a-31d564cdf563",
                       "type": "component"

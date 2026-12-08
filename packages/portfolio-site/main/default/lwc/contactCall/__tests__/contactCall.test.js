@@ -7,6 +7,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/23/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { createElement } from "@lwc/engine-dom";
 import ContactCall, { contactHref } from "c/contactCall";
 
@@ -151,5 +152,38 @@ describe("c-contact-call", () => {
 
   it("builds the contact href under the base path", () => {
     expect(contactHref()).toBe("/portfolio/contact");
+  });
+});
+
+describe("c-contact-call contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () => Promise.resolve(render());
+
+  it("scrolls to and focuses the contact section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="contact"]');
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("contact")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="contact"]');
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("contact");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

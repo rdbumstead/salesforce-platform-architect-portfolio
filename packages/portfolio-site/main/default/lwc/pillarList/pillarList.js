@@ -16,6 +16,7 @@
 import { LightningElement } from "lwc";
 import { LIVE_PILLARS, TOUR_MINUTES } from "c/pillarData";
 import { startTour, firstStopHref } from "c/tourBar";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const HEADING = "Six pillars, one tour";
 
@@ -25,6 +26,19 @@ export default class PillarList extends LightningElement {
     "Each pillar is a page that shows one part of the job working in my org, from the data model to the release gate. The tour visits all of them, with one small task at each stop.";
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
+
+  connectedCallback() {
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
+  }
 
   get items() {
     return LIVE_PILLARS.map((pillar) => ({

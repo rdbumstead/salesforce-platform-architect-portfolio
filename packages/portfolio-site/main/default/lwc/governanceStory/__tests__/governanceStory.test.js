@@ -9,6 +9,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 11/21/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
@@ -527,5 +528,59 @@ describe("c-governance-story", () => {
         window.HTMLElement.prototype.scrollIntoView
       ).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("c-governance-story contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () => Promise.resolve(create());
+
+  it("scrolls to and focuses the controls section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="controls"]'
+    );
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("controls")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("scrolls to and focuses the permit section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="permit"]');
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("permit")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+    expect(
+      element.shadowRoot.querySelector('[data-id="permit-check"]').open
+    ).toBe(true);
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector(
+      '[data-section="controls"]'
+    );
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("controls");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

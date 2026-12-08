@@ -11,6 +11,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 11/21/2026
  **/
+import { jumpTo } from "c/sectionJump";
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
@@ -1156,5 +1157,38 @@ describe("c-governance-evidence", () => {
         expect(template).not.toContain(name);
       });
     });
+  });
+});
+
+describe("c-governance-evidence contents pills", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  const mountForJump = () => render({ governedTotal: 1, runs: [deploy()] });
+
+  it("scrolls to and focuses the record section when a pill asks for it", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="record"]');
+    expect(target).not.toBeNull();
+    target.scrollIntoView = jest.fn();
+    const focus = jest.spyOn(target, "focus");
+    expect(jumpTo("record")).toBe(true);
+    expect(target.scrollIntoView).toHaveBeenCalledWith(
+      expect.objectContaining({ block: "start" })
+    );
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(target.getAttribute("tabindex")).toBe("-1");
+  });
+
+  it("stops listening for a jump once it is removed", async () => {
+    const element = await mountForJump();
+    const target = element.shadowRoot.querySelector('[data-section="record"]');
+    target.scrollIntoView = jest.fn();
+    document.body.removeChild(element);
+    jumpTo("record");
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });

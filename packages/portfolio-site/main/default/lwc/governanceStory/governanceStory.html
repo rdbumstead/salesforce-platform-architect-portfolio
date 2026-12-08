@@ -2,14 +2,14 @@
   <article class="story">
     <section
       class="story-section pf-panel"
-      data-section="decision"
+      data-section="controls"
       aria-labelledby="decision-heading"
     >
       <p class="story-label" data-id="part-label">Decision</p>
       <h2 id="decision-heading" class="story-heading section-heading">
         Six controls between a commit and production
       </h2>
-      <div class="intro" data-section="context" data-id="intro">
+      <div class="intro" data-id="intro">
         <p>
           Merges to main that change metadata deploy to a real Salesforce org.
           This page shows how that change is controlled, and it lets you check
@@ -122,17 +122,14 @@
       </ol>
     </section>
 
-    <details
-      class="permit-check pf-panel"
-      data-id="permit-check"
-      data-section="permit"
-    >
+    <details class="permit-check pf-panel" data-id="permit-check">
       <summary class="permit-summary" data-id="permit-summary">
         <h3
           class="check-heading"
           id="check-heading"
           tabindex="-1"
           data-id="check-heading"
+          data-section="permit"
         >
           Check a permit yourself
         </h3>

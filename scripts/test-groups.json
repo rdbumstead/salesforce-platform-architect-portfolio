@@ -145,6 +145,7 @@
         "credentialsBand/*",
         "pageIntro/*",
         "caseHeader/*",
+        "contentsPills/*",
         "caseNext/*",
         "profileLinks/*",
         "siteHost/*",

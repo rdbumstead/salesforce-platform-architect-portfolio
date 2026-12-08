@@ -347,6 +347,73 @@ describe("c-case-header", () => {
           expect(toggle.getAttribute("aria-expanded")).toBe("false");
         });
     });
+
+    it("closes the open phone list first and asks for the section only after that render", async () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      element.shadowRoot.querySelector('[data-id="contents-toggle"]').click();
+      await Promise.resolve();
+      const list = element.shadowRoot.querySelector(".contents");
+      const heard = [];
+      const listener = (event) =>
+        heard.push({
+          section: event.detail.section,
+          listOpen: list.classList.contains("contents-open")
+        });
+      document.addEventListener(SECTION_JUMP_EVENT, listener);
+      qa(element, '[data-id="contents-pill"]')[2].click();
+      expect(heard).toEqual([]);
+      await Promise.resolve();
+      document.removeEventListener(SECTION_JUMP_EVENT, listener);
+      expect(heard).toEqual([{ section: "decisions", listOpen: false }]);
+    });
+
+    it("closes the open list on Escape and puts focus back on its control", async () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      const toggle = element.shadowRoot.querySelector(
+        '[data-id="contents-toggle"]'
+      );
+      toggle.click();
+      await Promise.resolve();
+      const pill = qa(element, '[data-id="contents-pill"]')[1];
+      pill.focus();
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      });
+      pill.dispatchEvent(event);
+      await Promise.resolve();
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(element.shadowRoot.activeElement).toBe(toggle);
+      expect(event.defaultPrevented).toBe(true);
+      expect(toggle.getAttribute("aria-controls")).toBe(
+        element.shadowRoot.querySelector(".contents").id
+      );
+    });
+
+    it("leaves Escape alone when the list is closed", async () => {
+      const element = mount({ heading: "Page", contents: CONTENTS });
+      const toggle = element.shadowRoot.querySelector(
+        '[data-id="contents-toggle"]'
+      );
+      const outer = jest.fn();
+      document.addEventListener("keydown", outer);
+      toggle.focus();
+      const event = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      });
+      toggle.dispatchEvent(event);
+      await Promise.resolve();
+      document.removeEventListener("keydown", outer);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(event.defaultPrevented).toBe(false);
+      expect(outer).toHaveBeenCalledTimes(1);
+      expect(text(toggle)).toBe("On this page");
+    });
   });
 });
 
