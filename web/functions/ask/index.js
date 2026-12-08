@@ -16,6 +16,10 @@
  * fallback: true and the bubble points the visitor to my contact page. A chat the edge no
  * longer knows answers restart: true, and the bubble starts a new one.
  *
+ * A turn a cap refuses is given back, because nothing reached the agent. When the agent fails
+ * the caps stay spent and the chat ends with its session. A chat also ends, session and row,
+ * once it answers its last allowed turn.
+ *
  * Only the page's own origin may call it. There are no CORS headers, a cross site Origin or
  * Sec-Fetch-Site is refused, and a POST must be JSON, so a browser on another site cannot send
  * one without a preflight this function never grants. Nothing in a request is passed to the
@@ -40,6 +44,7 @@ import {
   askStore,
   dropChat,
   findChat,
+  giveTurnBack,
   releaseChat,
   saveChat,
   sweep,
@@ -163,7 +168,10 @@ async function start(context, body, db, visitor, note) {
     if (!reply)
       throw Object.assign(new Error("empty"), { step: "empty", status: 200 });
     const handle = crypto.randomUUID();
-    await saveChat(db, { handle, visitor, sessionId, turns: 1 });
+    // A limit of one turn means the chat is over once it starts, so it is never kept.
+    if (limits.turnsPerSession > 1)
+      await saveChat(db, { handle, visitor, sessionId, turns: 1 });
+    else later(context, endSession(env, sessionId));
     return answer(reply, 1, limits, { handle });
   } catch (error) {
     note(
@@ -185,14 +193,19 @@ async function send(context, body, db, visitor, note) {
   if (!chat) return restart();
   const limits = askLimits(env);
   const turn = await takeTurn(db, handle, limits.turnsPerSession);
-  if (turn === null) return restart();
+  if (turn === null) {
+    // The chat is at its turn limit, so it is over. Its agent session ends and its row goes.
+    await closeChat(context, db, handle, chat.sessionId);
+    return restart();
+  }
   if (turn === "busy") {
     note("CHAT_BUSY", 423);
     return fallback("busy");
   }
   const gate = await takeQuestion(db, visitor, limits);
   if (gate !== "ok") {
-    await releaseChat(db, handle);
+    // Nothing reached the agent, so the turn is given back along with the hold.
+    await giveTurnBack(db, handle);
     note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
     return fallback("limit");
   }
@@ -200,18 +213,24 @@ async function send(context, body, db, visitor, note) {
     const reply = await sendMessage(env, chat.sessionId, turn, question);
     if (!reply)
       throw Object.assign(new Error("empty"), { step: "empty", status: 200 });
+    // The last turn the chat allows ends it here, rather than leaving the session open.
+    if (turn >= limits.turnsPerSession)
+      await closeChat(context, db, handle, chat.sessionId);
     return answer(reply, turn, limits);
   } catch (error) {
     note(
       `AGENT_${String(error.step || "send").toUpperCase()}_${error.status || 0}`,
       503
     );
-    // A session the agent no longer has (timed out or ended) cannot take another message.
-    if (error.status === 404 || error.status === 410) {
-      await dropChat(db, handle);
-      return restart();
-    }
-    return fallback("down");
+    // The agent failed or never answered. Both caps stay spent, because the calls were made
+    // and a refund would let a failing agent take calls without limit. The chat ends with its
+    // session, so a sequence number is never sent twice or skipped, and the visitor's next
+    // question opens a new chat. A session the agent already lost is not ended again.
+    const lost = error.status === 404 || error.status === 410;
+    await closeChat(context, db, handle, chat.sessionId, !lost).catch(
+      () => undefined
+    );
+    return lost ? restart() : fallback("down");
   } finally {
     await releaseChat(db, handle).catch(() => undefined);
   }
@@ -221,11 +240,14 @@ async function end(context, body, db, visitor) {
   const handle = typeof body.handle === "string" ? body.handle : "";
   if (!HANDLE_SHAPE.test(handle)) return bad(MESSAGES.badRequest);
   const chat = await findChat(db, handle, visitor);
-  if (chat) {
-    await dropChat(db, handle);
-    later(context, endSession(context.env, chat.sessionId));
-  }
+  if (chat) await closeChat(context, db, handle, chat.sessionId);
   return json({ ended: true });
+}
+
+/** Removes a chat's row and, unless told not to, ends its agent session after the answer. */
+async function closeChat(context, db, handle, sessionId, endAgent = true) {
+  await dropChat(db, handle);
+  if (endAgent) later(context, endSession(context.env, sessionId));
 }
 
 export async function onRequest(context) {

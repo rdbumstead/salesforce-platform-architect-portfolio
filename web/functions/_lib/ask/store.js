@@ -171,6 +171,19 @@ export async function takeTurn(db, handle, limit, now = Date.now()) {
     : null;
 }
 
+/**
+ * Gives back a turn that never reached the agent, and lets the chat take its next one. The
+ * next message then reuses the same sequence number, which the agent has not seen.
+ */
+export async function giveTurnBack(db, handle) {
+  await db
+    .prepare(
+      "UPDATE ask_chats SET turns = turns - 1, busy_until = 0 WHERE handle = ? AND turns > 0"
+    )
+    .bind(handle)
+    .run();
+}
+
 /** Lets the chat take its next turn. */
 export async function releaseChat(db, handle) {
   await db
