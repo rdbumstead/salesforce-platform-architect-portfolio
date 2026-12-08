@@ -1,8 +1,8 @@
 {
-  "readAt": "2026-12-08T02:16:26.563Z",
+  "readAt": "2026-12-08T04:13:26.822Z",
   "source": "https://ryanbumstead.com/",
-  "builtAt": "2026-12-07T08:31:53.978Z",
-  "commit": "1bd57187ee550b7ecacf87e7bd3c79335943ef56",
+  "builtAt": "2026-12-08T02:59:51.438Z",
+  "commit": "87d07142719e4e8bc757e7e14c8c60847ef69825",
   "cards": [
     {
       "key": "a0Afj0000047jHnEAI",
@@ -30,8 +30,8 @@
       "challenge": "Several departments at an education provider worked with the same employer partners, each from its own inbox and spreadsheet. Partners repeated themselves, and nobody could see the whole relationship. Leadership had no shared numbers for engagement, investment or hiring.",
       "solution": "A working Employer Hub demo built on Salesforce. Every inquiry is captured once from a web form, matched to the partner's account and routed by the employer's industry. Service requests are fulfilled from the case, and monetary requests run through an opportunity to a contract. Operations and executive dashboards report from the same records.",
       "businessValue": "Designed so that employer partners get one front door and a faster answer, departments stop duplicating outreach and see each other's work with a partner, and leadership can report on the employer relationship as a whole.",
-      "headlineMetric": "8",
-      "headlineLabel": "steps of a partner inquiry, mapped end to end from the web form to the leadership dashboard",
+      "headlineMetric": "8 steps",
+      "headlineLabel": "from web form to dashboard",
       "headlineSource": "stored",
       "myPart": "I designed the data model and the request flow, and built the demo I presented to the client.",
       "contextLine": "Several departments worked with the same employer partners from their own inboxes, so partners repeated themselves and no one saw the whole relationship.",
@@ -48,7 +48,7 @@
       "solution": "This site is its own delivery evidence. Every pull request is validated in a fresh scratch org with the local Apex tests and static analysis, and every merge that changes the app deploys to production through GitHub Actions and runs the local tests. Each run publishes a governance event that is stored as a pipeline run record. The Delivery page shows the latest run per workflow, the Jira roadmap and the recent commits, read from caches that scheduled jobs refresh.",
       "businessValue": "The test count on this card and the checklist on the Delivery page come from those stored runs, so they change when the pipeline does. A reviewer sees the roadmap, the commits and the latest pipeline results on one page.",
       "headlineMetric": "1771 Apex tests",
-      "headlineLabel": "passing at the last deploy, with 99% org-wide coverage",
+      "headlineLabel": "passing, with 99% org-wide coverage",
       "headlineSource": "Apex tests",
       "myPart": "I designed and built all of it: the data model, the APIs, the components, the static front end and the pipeline that deploys it.",
       "contextLine": "A resume can say someone practises architecture and DevOps, but it gives a reviewer nothing to check.",
@@ -70,8 +70,8 @@
       "challenge": "Salesforce teams often deploy through CI scripts that report success without proving what reached production. A green job can hide a skipped test, a partial deploy or a change nobody approved. When an auditor asks who approved a change, against which commit, and what actually landed, the answer comes from memory and chat history instead of evidence.",
       "solution": "GlassOps is a command line tool written in Go that acts as the CI/CD layer itself. It plans the change set between two commits and validates it check only. It then gates the change with policy rules into a signed PERMIT bound to the target, commit and plan. Deploy runs only under a valid PERMIT. Verify checks production against the plan, and report writes the evidence. GlassOps Knowledge builds a searchable index of the GlassOps documentation and reports duplicate content across it, so the docs stay consistent as the tool grows.",
       "businessValue": "Every production change carries signed evidence of what was checked, who approved it and what landed. A failed check stops the run before anything reaches production. Because the commands run in a container rather than living in one vendor's workflow files, a team keeps the same release controls if it changes CI systems later.",
-      "headlineMetric": "35 production deploys",
-      "headlineLabel": "through GlassOps since November 18, 2026, each under a signed permit and verified against its plan",
+      "headlineMetric": "36 production deploys",
+      "headlineLabel": "signed and verified since Nov 18, 2026",
       "headlineSource": "GlassOps deploys",
       "myPart": "I designed and built GlassOps end to end, from the permit model and policy rules to the release pipeline, and moved this site's production deploys onto it.",
       "contextLine": "Most release pipelines ask whether the deploy succeeded. I wanted mine to ask whether this change should be in production at all.",
@@ -87,7 +87,7 @@
       "solution": "The AI Lab page writes a cover letter from a job title and description. The prompt is grounded in this org's own records: featured projects and experience highlights, ranked by keywords from the job description, with email addresses and phone numbers stripped out. Agentforce writes the letter first, through a Prompt Builder template. When it fails, Gemini takes over, and when Gemini fails or its circuit breaker is open, a local template built from the same records answers. Every response names the provider that served it, and requests from the site are rate limited per minute.",
       "businessValue": "The letter draws only on facts the portfolio already shows, and the visitor can see which provider wrote it. A provider outage gives a plainer letter instead of an error, and the breaker stops repeated calls to a provider that is down.",
       "headlineMetric": "2 AI models",
-      "headlineLabel": "Agentforce first, then Gemini, and a plain template if both are down",
+      "headlineLabel": "Agentforce, then Gemini, then a plain template",
       "headlineSource": "stored",
       "myPart": "I built the AI generation grounded in this org's records, the fallback between the two models with circuit breakers, and the page that shows what wrote each letter."
     },
@@ -100,7 +100,7 @@
       "solution": "A system API and a process API, both Apex REST on this org, documented in two OpenAPI specs. The API reference page renders the same spec files the site serves at /openapi.json. Every request goes through one request context that sets the request id and version headers and pages results, and calls are counted per caller per minute in a custom object. An evaluator can get a short lived token from the token endpoint, and the API Lab page sends live GET requests through a Named Credential and shows the status, latency and headers that come back.",
       "businessValue": "Anyone can call the API and compare each answer with the spec, so the contract is checked by use, not just described. The rate limits, the daily token cap and an audit row for every token request show how an open API is kept safe.",
       "headlineMetric": "23 API paths",
-      "headlineLabel": "across a system API and a process API, each with a spec you can test live",
+      "headlineLabel": "across two APIs, each with a spec to test live",
       "headlineSource": "API paths",
       "myPart": "I designed both APIs and their contracts, and built the token, rate limit and audit controls that keep them safe to leave open."
     }
