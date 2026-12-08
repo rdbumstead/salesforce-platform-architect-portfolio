@@ -53,23 +53,12 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
-        with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          is_dev_hub: "true"
-          alias: "portfolio"
-
-      # The Dev Hub is production and serves the public site, so the drill takes no scratch org
-      # and no API requests from the reserve the site needs.
-      - name: Check the API Reserve
-        run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "Governance drill"
-
       # One container runs every step, so the scratch login that env create writes to the
-      # container's temp folder is there for plan, validate, gate and env delete.
+      # container's temp folder is there for plan, validate, gate and env delete. The Dev Hub
+      # is production and serves the public site, so env create first reads the hub's limits
+      # (the reserve in the drill's config) and creates nothing when less than 40% of the
+      # daily API requests are left or no scratch org is left. The drill then ends with no
+      # deny, and the next step fails it.
       - name: GlassOps Env Create, Plan, Validate, Gate and Env Delete
         id: glassops
         env:
@@ -113,6 +102,11 @@ jobs:
           esac
           ALLOW=$(jq -r '.allow' .glassops/permit.json 2>/dev/null || echo missing)
           echo "create $CREATE_EXIT, plan $PLAN_EXIT, validate $VALIDATE_EXIT, gate $GATE_EXIT, env delete $DELETE_EXIT, allow $ALLOW"
+          if [ "$CREATE_EXIT" != "0" ]; then
+             jq -r '"Dev Hub reserve: API requests \(.facts["env.reserve.api_remaining"] // "not read") of \(.facts["env.reserve.api_max"] // "?") left with \(.facts["env.reserve.api_reserve"] // "?") kept back, scratch orgs today \(.facts["env.reserve.scratch_daily_remaining"] // "?") of \(.facts["env.reserve.scratch_daily_max"] // "?"), at once \(.facts["env.reserve.scratch_active_remaining"] // "?") of \(.facts["env.reserve.scratch_active_max"] // "?")"' .glassops/results/env-create.json 2>/dev/null || true
+             echo "::error::No scratch org was created (env create exit $CREATE_EXIT: 1 the Dev Hub reserve is reached or the org's settings were refused, 2 a login, guard or signup error), so there is no drill result."
+             exit 1
+          fi
           if [ "$GATE_EXIT" != "1" ] || [ "$ALLOW" != "false" ]; then
              echo "::error::The drill did not end in a signed deny (gate exit $GATE_EXIT, allow $ALLOW)."
              exit 1
@@ -137,13 +131,32 @@ jobs:
           echo "Deny $DENY_ID, failed checks $CHECKS"
           jq -r '.checks[] | "check \(.rule): \(.outcome) \(.detail // "")"' .glassops/permit.json
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
       # The one production write: a governance event that records the deny as a drill run. It is
       # never counted as a governed deploy, and the Delivery success rate counts deploy runs only.
+      # An operation needs the default branch and a drill never runs there, so this step installs
+      # plain sf and logs in itself, only once there is a deny to publish. The key file lives
+      # only for this step and is never in the workspace.
       - name: Publish the Deny
         env:
           DENY_ID: ${{ steps.verdict.outputs.deny_id }}
           CHECKS: ${{ steps.verdict.outputs.checks }}
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
         run: |
+          npm install --global --no-audit --no-fund @salesforce/cli
+          sf --version
+          KEY="$RUNNER_TEMP/jwt.key"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$SFDX_JWT_KEY" > "$KEY")
+          sf org login jwt --client-id "$SFDX_CLIENT_ID" --jwt-key-file "$KEY" --username "$SFDX_USERNAME" --instance-url https://login.salesforce.com --alias portfolio
+
+
           # The checks are JSON, and the record create command reads a JSON looking value as JSON
           # and refuses it for a text field, so the event goes as a REST body with the checks as text.
           BODY=$(jq -n -c \
