@@ -1,9 +1,9 @@
 /**
- * @description       : API Lab console. A version picker sends v2 by default, which returns
- *                      public keys only, or v1, labelled deprecated while it lasts. The call
- *                      goes through ApiLabController.invokeVersioned, and the response headers
- *                      include X-API-Version, Deprecation, Sunset and Link, so a v1 call shows
- *                      its own deprecation notice. The path list, each path's query
+ * @description       : API Lab console. Every call is sent as v2, which returns public keys
+ *                      only, and one line under the endpoint row says v1 reached its sunset and
+ *                      what it answers now. The call goes through
+ *                      ApiLabController.invokeVersioned, and the response headers include
+ *                      X-API-Version, Deprecation, Sunset and Link. The path list, each path's query
  *                      parameters and its response shapes come from ApiLabController.getCatalog,
  *                      which serves the API_Lab_Catalog resource that scripts/sync-specs.js
  *                      builds from the specs, so a new spec path needs no change here. Each
@@ -87,15 +87,10 @@ export const TOKEN_ENDPOINT_PATH_V1 =
   "/portfoliovforcesite/services/apexrest/papi/v1/auth/token";
 export const API_PATH_V1 = "/services/apexrest/papi/v1";
 
-/** The API versions the Lab can send, in the picker's order. v2 is the default. */
-export const API_VERSIONS = [
-  { value: "v2", label: "v2" },
-  { value: "v1", label: "v1 (deprecated)" }
-];
-export const DEFAULT_VERSION = "v2";
-export const DEPRECATED_VERSION = "v1";
+/** The API version every Lab call and curl example sends. */
+export const API_VERSION = "v2";
 
-/** One plain line shown while v1 is picked. */
+/** One plain line under the endpoint row that says what happened to v1. */
 export const V1_NOTICE =
   "v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
 export const PLACEHOLDER_INSTANCE_URL = "<instance_url>";
@@ -236,7 +231,7 @@ export function isPostmanRunUrl(value) {
 export function buildCurlExamples(
   origin,
   token,
-  apiVersion = DEFAULT_VERSION,
+  apiVersion = API_VERSION,
   versionless = true
 ) {
   const apiPath = versionless ? API_PATH : API_PATH_V1;
@@ -432,9 +427,9 @@ export function parseCatalog(text) {
 /**
  * The picker values for a parameter. getOptions returns one list per parameter name, the
  * version 1 names (projectId) and the version 2 names (projectKey) both, so the list is the
- * one whose name is the picked version's parameter.
+ * one whose name is the version 2 parameter.
  * @param {object} options the map getOptions returned
- * @param {string} name the parameter's name for the picked version
+ * @param {string} name the parameter's name
  * @returns {Array|undefined} the options, when there are any
  */
 export function optionsFor(options, name) {
@@ -606,7 +601,7 @@ export default class ApiTester extends LightningElement {
   catalogError = "";
   optionsError = "";
   selectedPath;
-  apiVersion = DEFAULT_VERSION;
+  versionNotice = V1_NOTICE;
   paramValues = {};
   queryText = "";
   isLoading = false;
@@ -1068,30 +1063,10 @@ export default class ApiTester extends LightningElement {
     this.closeCombo();
   }
 
-  get versionOptions() {
-    return API_VERSIONS.map((option) => ({
-      ...option,
-      selected: option.value === this.apiVersion
-    }));
-  }
-
-  get isDeprecatedVersion() {
-    return this.apiVersion === DEPRECATED_VERSION;
-  }
-
-  get versionNotice() {
-    return V1_NOTICE;
-  }
-
-  /** The path's parameters as the picked version names them. v1 uses the catalog's v1Params. */
+  /** The path's parameters as version 2 names them. */
   get currentParams() {
     const entry = this.currentEntry;
-    if (!entry) {
-      return [];
-    }
-    return this.isDeprecatedVersion && entry.v1Params
-      ? entry.v1Params
-      : entry.params;
+    return entry && Array.isArray(entry.params) ? entry.params : [];
   }
 
   get currentEntry() {
@@ -1331,11 +1306,7 @@ export default class ApiTester extends LightningElement {
       return { summary: "The body is not JSON, so it was not checked." };
     }
     const entry = this.currentEntry;
-    // A v1 call is checked against the v1 shapes, which still hold id, when the catalog has them.
-    const shapes =
-      entry && this.isDeprecatedVersion && entry.v1Responses
-        ? entry.v1Responses
-        : entry && entry.responses;
+    const shapes = entry && entry.responses;
     const shape = shapes ? shapes[status] : undefined;
     const check = checkAgainstSchema(parsed, shape);
     if (check.status === "noSchema") {
@@ -1449,21 +1420,6 @@ export default class ApiTester extends LightningElement {
     return withKeys(fields);
   }
 
-  handleVersionChange(event) {
-    const value = event.target.value;
-    this.apiVersion = API_VERSIONS.some((option) => option.value === value)
-      ? value
-      : DEFAULT_VERSION;
-    // The filters are named per version (projectKey, projectId), so a value set under one
-    // version does not carry to the other. That covers the Advanced text as well, where a
-    // name typed under v1 would be refused by v2.
-    this.paramValues = {};
-    this.queryText = "";
-    // The shown answer belongs to the version that made it.
-    this.result = undefined;
-    this.invokeError = "";
-  }
-
   setParam(name, value) {
     const next = { ...this.paramValues };
     if (value === undefined || value === null || value === "") {
@@ -1549,12 +1505,7 @@ export default class ApiTester extends LightningElement {
   get curlExamples() {
     const origin = siteOrigin();
     const token = this.tokenIssued ? this.tokenResult.token : undefined;
-    return buildCurlExamples(
-      origin,
-      token,
-      DEFAULT_VERSION,
-      this.versionlessUrls
-    );
+    return buildCurlExamples(origin, token, API_VERSION, this.versionlessUrls);
   }
 
   handleCollectionDownload() {
@@ -1635,7 +1586,7 @@ export default class ApiTester extends LightningElement {
       this.result = await invoke({
         path,
         params,
-        apiVersion: this.apiVersion
+        apiVersion: API_VERSION
       });
       trackEvent(EVENTS.API_TEST_EXECUTED, {
         path,

@@ -318,23 +318,21 @@ describe("the reference component with the theme", () => {
     ).toBe(false);
   });
 
-  it("labels both switches and gives the v1 note its date under them", async () => {
+  it("labels the switch and gives the v1 note its date under it", async () => {
     const element = create();
     await flush();
     const labels = Array.from(
       element.shadowRoot.querySelectorAll(".toggle-label")
     ).map((label) => label.textContent.trim());
-    expect(labels).toEqual(["Version", "Specification"]);
-    element.shadowRoot.querySelector('button[data-version="v1"]').click();
-    await flush();
+    expect(labels).toEqual(["Specification"]);
     const note = element.shadowRoot.querySelector(".version-notice");
     expect(note.textContent).toContain("November 29, 2026");
     expect(V1_NOTICE).toContain("410 Gone");
-    // The API Lab says the same thing under its version picker.
+    // The API Lab says the same thing under its endpoint row.
     expect(V1_NOTICE).toBe(TESTER_V1_NOTICE);
     // Success responses start folded, so the page is not a long wall of response tables.
     expect(REDOC_OPTIONS.expandResponses).toBe("");
-    // The note follows both switches.
+    // The note follows the switch.
     const bar = element.shadowRoot.querySelector(".spec-bar");
     expect(bar.compareDocumentPosition(note)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
