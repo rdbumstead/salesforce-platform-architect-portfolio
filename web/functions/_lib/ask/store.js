@@ -1,10 +1,10 @@
 /**
- * The day's counts and the open chats, kept in a D1 database bound as ASK_DB.
+ * The day's counts and the open chats, kept in Cloudflare's SQL database bound as ASK_DB.
  *
- * D1 is used rather than KV because a cap needs a count every isolate agrees on at once. One
- * upsert adds to a count only while it is under its cap, in a single statement, so two
- * visitors at the same moment cannot both take the last question. KV is eventually consistent
- * and its free plan allows far fewer writes a day.
+ * A SQL database is used rather than the key value store because a cap needs a count every
+ * isolate agrees on at once. One upsert adds to a count only while it is under its cap, in a
+ * single statement, so two visitors at the same moment cannot both take the last question. The
+ * key value store is eventually consistent and its free plan allows far fewer writes a day.
  *
  * A visitor is a SHA-256 of IP_HASH_SALT, the UTC day and the IP, so the raw IP is never
  * stored and the same visitor reads as someone new the next day. A chat row maps the opaque

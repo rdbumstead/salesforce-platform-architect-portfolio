@@ -29,7 +29,7 @@ try {
   sqlite = null;
 }
 
-/** A D1 stand in over an in memory SQLite, with the calls the store makes. */
+/** A database stand in over an in memory SQLite, with the calls the store makes. */
 function fakeD1() {
   const db = new sqlite.DatabaseSync(":memory:");
   const statement = (sql, args = []) => ({
