@@ -61,7 +61,63 @@ test("with a limit a taller picture is a shift and a shorter one leaves the box 
     [],
     "exactly at the limit passes"
   );
-  assert.deepEqual(judge({ present: true, diagram: false }, 0), []);
+  assert.deepEqual(
+    judge({ present: true, diagram: false, listShown: true }, 0, 390),
+    []
+  );
+});
+
+test("a route with no diagram host fails at every width", () => {
+  for (const width of [390, 820, 1280]) {
+    const found = judge({ present: false }, 8, width);
+    assert.deepEqual(
+      found.map((f) => f.kind),
+      ["missing"]
+    );
+    assert.match(found[0].detail, /no c-schema-visualizer on the page/);
+  }
+  // Even with no limit, nothing to measure is still a finding.
+  assert.equal(judge({ present: false }, null, 1280).length, 1);
+});
+
+test("a box whose picture never drew fails", () => {
+  const found = judge(
+    { present: true, diagram: true, drawn: false, width: 1214 },
+    8,
+    1280
+  );
+  assert.deepEqual(
+    found.map((f) => f.kind),
+    ["undrawn"]
+  );
+  assert.match(found[0].detail, /picture was never drawn/);
+});
+
+test("no diagram from 768 px up fails, even when the list shows", () => {
+  const measure = { present: true, diagram: false, listShown: true };
+  assert.deepEqual(
+    judge(measure, 8, 768).map((f) => f.kind),
+    ["undrawn"]
+  );
+  assert.match(judge(measure, 8, 1280)[0].detail, /no diagram at 1280 px/);
+  assert.deepEqual(judge(measure, 8, 767), []);
+});
+
+test("below 768 px the list must really show", () => {
+  const found = judge(
+    { present: true, diagram: false, listShown: false },
+    8,
+    390
+  );
+  assert.deepEqual(
+    found.map((f) => f.kind),
+    ["missing"]
+  );
+  assert.match(found[0].detail, /neither the diagram nor the object list/);
+  assert.deepEqual(
+    judge({ present: true, diagram: false, listShown: true }, 8, 390),
+    []
+  );
 });
 
 test("a picture taller than a box that keeps its height spills out of it", () => {
@@ -90,6 +146,9 @@ test("--max-mismatch takes px and refuses anything else", () => {
   assert.equal(parseArgs(["--max-mismatch", "0"]).maxMismatch, 0);
   assert.throws(() => parseArgs(["--max-mismatch", "big"]), /number of px/);
   assert.throws(() => parseArgs(["--max-mismatch", "-1"]), /number of px/);
+  assert.throws(() => parseArgs(["--max-mismatch", ""]), /number of px/);
+  assert.throws(() => parseArgs(["--max-mismatch", "  "]), /number of px/);
+  assert.throws(() => parseArgs(["--max-mismatch"]), /number of px/);
   assert.deepEqual(parseArgs(["--widths", "390,1440"]).widths, [390, 1440]);
 });
 
@@ -106,7 +165,7 @@ test("the report gives each width its heights and names what is missing", () => 
       route: "/business-architecture",
       width: 390,
       scheme: "light",
-      measure: { present: true, diagram: false },
+      measure: { present: true, diagram: false, listShown: true },
       findings: []
     },
     {
@@ -114,9 +173,18 @@ test("the report gives each width its heights and names what is missing", () => 
       width: 820,
       scheme: "light",
       measure: { present: false },
+      findings: judge({ present: false }, 8, 820)
+    },
+    {
+      route: "/business-architecture",
+      width: 360,
+      scheme: "light",
+      measure: { present: true, diagram: false, listShown: false },
       findings: []
     }
   ]);
+  assert.match(text, /missing {2}no c-schema-visualizer on the page/);
+  assert.match(text, /360px light {2}no diagram and no list/);
   assert.match(
     text,
     /1280px light {2}reserved 433 px, drawn 500 px, picture 498 px, mismatch \+67 px/

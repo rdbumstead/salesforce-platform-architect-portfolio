@@ -15,7 +15,11 @@
  * mismatch is the drawn picture's height, with the box's border and padding, less the reserved
  * height. Above 0 the picture needs that much more room than was kept for it. Below 0 that much
  * of the box stays empty. Under 768 px the component shows a list in place of the picture, and
- * the width is reported as "no diagram".
+ * the width is reported as "no diagram" when that list really shows.
+ *
+ * Nothing to measure is a failure, not a pass: a route with no c-schema-visualizer (a renamed
+ * component, a moved or mistyped route), a box whose picture never drew within 10 seconds, no
+ * picture at 768 px or wider, or no list below that width. Each is a finding and exits 1.
  *
  * The limit is MAX_MISMATCH, 8 px either way. Every width past it is flagged and the check exits
  * 1. --max-mismatch sets another limit for one run.
@@ -35,6 +39,8 @@ export const DEFAULT_SCHEMES = ["light"];
 export const VIEWPORT_HEIGHT = 900;
 /** The most the drawn picture may differ from the reserved height, in px. */
 export const MAX_MISMATCH = 8;
+/** The narrowest width at which the component draws the picture, not the object list. */
+export const DIAGRAM_MIN_WIDTH = 768;
 const HOST = "c-schema-visualizer";
 
 /**
@@ -55,12 +61,24 @@ export function scanSchema(hostName) {
   };
   const host = find(document);
   if (!host || !host.shadowRoot) return { present: false };
+  // The object list shows in place of the picture on a narrow screen. It counts as shown only
+  // when it has a size, holds at least one object, and is not the list kept for screen readers.
+  const list = host.shadowRoot.querySelector(".object-list");
+  const listBox = list && list.getBoundingClientRect();
+  const listShown = Boolean(
+    list &&
+    !list.classList.contains("object-list_assistive") &&
+    listBox.width > 2 &&
+    listBox.height > 2 &&
+    list.querySelector(".object-item")
+  );
   const box = host.shadowRoot.querySelector(".diagram");
-  if (!box) return { present: true, diagram: false };
+  if (!box) return { present: true, diagram: false, listShown };
   const svg = box.querySelector(".diagram-svg");
   const width = box.getBoundingClientRect().width;
   const drawnHeight = box.getBoundingClientRect().height;
-  if (!svg) return { present: true, diagram: true, drawn: false, width };
+  if (!svg)
+    return { present: true, diagram: true, drawn: false, width, listShown };
   const style = getComputedStyle(box);
   const chrome =
     parseFloat(style.borderTopWidth) +
@@ -90,8 +108,54 @@ export function mismatchOf(measure) {
   return measure.svgHeight + measure.chrome - measure.reservedHeight;
 }
 
-/** Applies the limit to one measurement. A limit that is not a number never flags. */
-export function judge(measure, maxMismatch = MAX_MISMATCH) {
+/**
+ * What the page should hold at a width: the picture from DIAGRAM_MIN_WIDTH up, the object list
+ * below it. A page that holds neither is a finding, so a renamed component, a moved route or a
+ * picture that never drew fails the check instead of passing with nothing measured.
+ */
+export function missingFindings(measure, width) {
+  if (!measure || !measure.present)
+    return [
+      {
+        kind: "missing",
+        detail: `no ${HOST} on the page, so there is nothing to measure`
+      }
+    ];
+  if (measure.diagram && !measure.drawn)
+    return [
+      {
+        kind: "undrawn",
+        detail: "the diagram box is there but its picture was never drawn"
+      }
+    ];
+  if (
+    !measure.diagram &&
+    typeof width === "number" &&
+    width >= DIAGRAM_MIN_WIDTH
+  )
+    return [
+      {
+        kind: "undrawn",
+        detail: `no diagram at ${width} px, where it is expected from ${DIAGRAM_MIN_WIDTH} px`
+      }
+    ];
+  if (!measure.diagram && !measure.listShown)
+    return [
+      {
+        kind: "missing",
+        detail: "neither the diagram nor the object list shows"
+      }
+    ];
+  return [];
+}
+
+/**
+ * Applies the limit to one measurement at one width. A page with nothing to measure is a
+ * finding whatever the limit. A limit that is not a number never flags a height.
+ */
+export function judge(measure, maxMismatch = MAX_MISMATCH, width) {
+  const missing = missingFindings(measure, width);
+  if (missing.length) return missing;
   const mismatch = mismatchOf(measure);
   if (typeof maxMismatch !== "number" || mismatch === null) return [];
   if (Math.abs(mismatch) <= maxMismatch) return [];
@@ -131,16 +195,19 @@ export function formatReport(rows) {
     .map((row) => {
       const m = row.measure;
       const where = `${row.route}  ${row.width}px ${row.scheme}`;
-      if (!m.present) return `${where}  no data model diagram on the page`;
+      const findings = row.findings.map((f) => `    ${f.kind}  ${f.detail}`);
+      const head = (text) => [`${where}  ${text}`, ...findings].join("\n");
+      if (!m.present) return head("no data model diagram on the page");
       if (!m.diagram)
-        return `${where}  no diagram, the list shows in its place`;
-      if (!m.drawn) return `${where}  the diagram was not drawn`;
+        return head(
+          m.listShown
+            ? "no diagram, the list shows in its place"
+            : "no diagram and no list"
+        );
+      if (!m.drawn) return head("the diagram was not drawn");
       const mismatch = Math.round(mismatchOf(m));
       const line = `${where}  reserved ${Math.round(m.reservedHeight)} px, drawn ${Math.round(m.drawnHeight)} px, picture ${Math.round(m.svgHeight)} px, mismatch ${mismatch > 0 ? "+" : ""}${mismatch} px`;
-      return [
-        line,
-        ...row.findings.map((f) => `    ${f.kind}  ${f.detail}`)
-      ].join("\n");
+      return [line, ...findings].join("\n");
     })
     .join("\n");
 }
@@ -161,8 +228,10 @@ export function parseArgs(argv) {
       options.widths = argv[++i].split(",").map(Number);
     else if (arg === "--schemes") options.schemes = argv[++i].split(",");
     else if (arg === "--max-mismatch") {
-      const value = Number(argv[++i]);
-      if (!Number.isFinite(value) || value < 0)
+      const text = argv[++i];
+      const value = Number(text);
+      // Number("") and Number("  ") are 0, so an empty value is refused before it can read as 0.
+      if (!text || !text.trim() || !Number.isFinite(value) || value < 0)
         throw new Error("--max-mismatch needs a number of px, 0 or more");
       options.maxMismatch = value;
     } else if (arg === "--json") options.json = argv[++i];
@@ -253,7 +322,7 @@ export async function runCheck(options) {
             width,
             scheme,
             measure,
-            findings: judge(measure, options.maxMismatch)
+            findings: judge(measure, options.maxMismatch, width)
           });
           await context.close();
         }
