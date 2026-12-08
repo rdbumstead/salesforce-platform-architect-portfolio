@@ -281,3 +281,49 @@ test('the stopped path that serves a letter adds no failure line of its own', as
     org.restore();
   }
 });
+
+const THROWING_CHECKS = {
+  validateLetter: () => {
+    throw new Error(`a step broke on ${POSTING.company} for ${FIXTURE.owner.name}`);
+  },
+  checkGrounding: () => ({ ok: true })
+};
+
+test('a letter step that throws returns null and logs exactly one EDGE_LETTER_FAILED line, with nothing from the error', async () => {
+  const { value, lines } = await captured(() =>
+    edgeTemplateLetter({ fields: FIELDS, snapshot: SNAPSHOT, env: ENV, requestId: REQUEST_ID, checks: THROWING_CHECKS })
+  );
+  assert.equal(value, null);
+  assert.deepEqual(lines, [{ route: LOG_ROUTE, error: FAILURES.failed, status: 503, requestId: REQUEST_ID }]);
+  assertPlainLine(lines[0]);
+  assert.ok(!JSON.stringify(lines[0]).includes('a step broke'), 'the error message stays out of the line');
+});
+
+test('a snapshot whose roles are not a list makes the template throw, and that is caught and logged the same way', async () => {
+  const { value, lines } = await captured(() =>
+    edgeTemplateLetter({ fields: FIELDS, snapshot: { ...SNAPSHOT, roles: 'not a list' }, env: ENV, requestId: REQUEST_ID })
+  );
+  assert.equal(value, null);
+  assert.deepEqual(lines, [{ route: LOG_ROUTE, error: FAILURES.failed, status: 503, requestId: REQUEST_ID }]);
+});
+
+test('the stopped path with a letter step that throws still answers 503 with the recorded fallback', async () => {
+  fresh();
+  const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
+  try {
+    const request = post(FIELDS);
+    request.headers.set('X-Request-Id', REQUEST_ID);
+    const { value: response, lines } = await captured(() =>
+      createHandler({ load: async () => ({ ...SNAPSHOT, roles: 'not a list' }) })({ request, env: ENV })
+    );
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
+    assert.deepEqual(lines.slice(-2), [
+      { route: 'cover-letter', error: 'STOPPED_REFUSED', status: 503, requestId: REQUEST_ID },
+      { route: 'cover-letter', error: FAILURES.failed, status: 503, requestId: REQUEST_ID }
+    ]);
+    for (const line of lines) assertPlainLine(line);
+  } finally {
+    org.restore();
+  }
+});

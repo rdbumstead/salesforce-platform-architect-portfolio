@@ -46,7 +46,8 @@ export const FAILURES = {
   noSnapshot: "EDGE_LETTER_NO_SNAPSHOT",
   view: "EDGE_LETTER_VIEW_FAILED",
   check: "EDGE_LETTER_CHECK_FAILED",
-  grounding: "EDGE_LETTER_UNGROUNDED"
+  grounding: "EDGE_LETTER_UNGROUNDED",
+  failed: "EDGE_LETTER_FAILED"
 };
 
 /** Logs why no letter was written and returns null, so each failing path reads as one line. */
@@ -89,34 +90,10 @@ export function plainName(value) {
 }
 
 /**
- * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
- *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
- *   visitors), requestId, now, and checks, the two letter checks, which a test may replace to
- *   reach a path the real checks rarely take
+ * The letter itself: the selection, the template and the two checks. Returns { content } when
+ * the letter passes, or { code } naming the check it failed.
  */
-export function edgeTemplateLetter({
-  fields = {},
-  snapshot,
-  env = {},
-  reason = "refused",
-  requestId,
-  now = () => Date.now(),
-  checks = { validateLetter, checkGrounding }
-}) {
-  const started = now();
-  if (!snapshot || !Array.isArray(snapshot.items) || !snapshot.owner)
-    return noLetter(FAILURES.noSnapshot, requestId);
-  const posting = {
-    company: plainName(text(fields.companyName, 200)),
-    title: plainName(text(fields.jobTitle, 200)),
-    text: text(fields.jobDescription, MAX_JOB_TEXT_CHARS)
-  };
-  let view;
-  try {
-    view = viewForMode(snapshot, MODE);
-  } catch {
-    return noLetter(FAILURES.view, requestId);
-  }
+function writeLetter({ posting, view, env, checks }) {
   const picked = templateSelection(
     buildRuleSelection({ posting, snapshot: view, categories: CATEGORIES }),
     view
@@ -147,8 +124,50 @@ export function edgeTemplateLetter({
       title: posting.title
     })
   });
-  if (!letterCheck.ok) return noLetter(FAILURES.check, requestId);
-  if (!grounding.ok) return noLetter(FAILURES.grounding, requestId);
+  if (!letterCheck.ok) return { code: FAILURES.check };
+  if (!grounding.ok) return { code: FAILURES.grounding };
+  return { content };
+}
+
+/**
+ * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
+ *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
+ *   visitors), requestId, now, and checks, the two letter checks, which a test may replace to
+ *   reach a path the real checks rarely take
+ */
+export function edgeTemplateLetter({
+  fields = {},
+  snapshot,
+  env = {},
+  reason = "refused",
+  requestId,
+  now = () => Date.now(),
+  checks = { validateLetter, checkGrounding }
+}) {
+  const started = now();
+  if (!snapshot || !Array.isArray(snapshot.items) || !snapshot.owner)
+    return noLetter(FAILURES.noSnapshot, requestId);
+  const posting = {
+    company: plainName(text(fields.companyName, 200)),
+    title: plainName(text(fields.jobTitle, 200)),
+    text: text(fields.jobDescription, MAX_JOB_TEXT_CHARS)
+  };
+  let view;
+  try {
+    view = viewForMode(snapshot, MODE);
+  } catch {
+    return noLetter(FAILURES.view, requestId);
+  }
+  // A throw from any step after the view logs one line with a fixed code and nothing from the
+  // error, so the visitor gets the same recorded fallback as every other failed letter.
+  let written;
+  try {
+    written = writeLetter({ posting, view, env, checks });
+  } catch {
+    return noLetter(FAILURES.failed, requestId);
+  }
+  if (written.code) return noLetter(written.code, requestId);
+  const { content } = written;
   const ms = Math.max(0, now() - started);
   return {
     content,
