@@ -42,6 +42,7 @@ export const COPY = {
   button: "Ask",
   buttonName: "Ask my portfolio agent",
   heading: "Ask about my work",
+  conversation: "Conversation",
   intro:
     "Answers come from an AI agent that reads my portfolio data. It can get things wrong, so the pages themselves are the record.",
   label: "Your question",
@@ -350,7 +351,7 @@ export default class AskBubble extends LightningElement {
     if (event.key !== "Tab") return;
     const stops = Array.from(
       this.template.querySelectorAll(
-        ".dialog-panel button:not([disabled]), .dialog-panel a[href], .dialog-panel textarea"
+        ".dialog-panel button:not([disabled]), .dialog-panel a[href], .dialog-panel textarea, .log"
       )
     );
     if (!stops.length) return;

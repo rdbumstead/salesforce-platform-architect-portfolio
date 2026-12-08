@@ -7,10 +7,10 @@
  * value that names the org (its My Domain URL, the agent Id, the app's key and secret) comes
  * from the function environment, never from this file.
  *
- *   ASK_SF_DOMAIN_URL     the org's My Domain URL, https://<name>.my.salesforce.com
- *   ASK_SF_CLIENT_ID      the External Client App consumer key
- *   ASK_SF_CLIENT_SECRET  the External Client App consumer secret
- *   ASK_AGENT_ID          the agent's Id
+ *   SF_AGENT_DOMAIN         the org's My Domain URL, https://<name>.my.salesforce.com
+ *   SF_AGENT_CLIENT_ID      the External Client App consumer key
+ *   SF_AGENT_CLIENT_SECRET  the External Client App consumer secret
+ *   SF_AGENT_ID             the agent's Id (the BotDefinition Id)
  *
  * The API host comes from the token response (api_instance_url). DEFAULT_API_HOST is the
  * documented public host, used when a token response leaves it out.
@@ -33,15 +33,15 @@ export function resetAgentToken() {
 export function agentConfigured(env) {
   return Boolean(
     env &&
-    env.ASK_SF_DOMAIN_URL &&
-    env.ASK_SF_CLIENT_ID &&
-    env.ASK_SF_CLIENT_SECRET &&
-    env.ASK_AGENT_ID
+    env.SF_AGENT_DOMAIN &&
+    env.SF_AGENT_CLIENT_ID &&
+    env.SF_AGENT_CLIENT_SECRET &&
+    env.SF_AGENT_ID
   );
 }
 
 function domain(env) {
-  return String(env.ASK_SF_DOMAIN_URL).replace(/\/+$/, "");
+  return String(env.SF_AGENT_DOMAIN).replace(/\/+$/, "");
 }
 
 function trimmed(url) {
@@ -78,8 +78,8 @@ async function fetchToken(env, now) {
       },
       body: new URLSearchParams({
         grant_type: "client_credentials",
-        client_id: env.ASK_SF_CLIENT_ID,
-        client_secret: env.ASK_SF_CLIENT_SECRET
+        client_id: env.SF_AGENT_CLIENT_ID,
+        client_secret: env.SF_AGENT_CLIENT_SECRET
       }).toString()
     });
   } catch {
@@ -170,13 +170,14 @@ export function informText(body) {
  */
 export async function startSession(env, key) {
   const { body } = await call(env, "start", () => ({
-    path: `/agents/${encodeURIComponent(env.ASK_AGENT_ID)}/sessions`,
+    path: `/agents/${encodeURIComponent(env.SF_AGENT_ID)}/sessions`,
     init: {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         externalSessionKey: key,
         instanceConfig: { endpoint: domain(env) },
+        featureSupport: "Sync",
         streamingCapabilities: { chunkTypes: ["Text"] },
         bypassUser: true
       })

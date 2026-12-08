@@ -55,10 +55,10 @@ function fakeD1() {
 const BASE_ENV = {
   FEATURE_ASK: "live",
   PRODUCTION_HOSTS: "ryanbumstead.com",
-  ASK_SF_DOMAIN_URL: "https://example.my.salesforce.com",
-  ASK_SF_CLIENT_ID: "ask-client-id",
-  ASK_SF_CLIENT_SECRET: "ask-client-secret",
-  ASK_AGENT_ID: "0XxTEST",
+  SF_AGENT_DOMAIN: "https://example.my.salesforce.com",
+  SF_AGENT_CLIENT_ID: "ask-client-id",
+  SF_AGENT_CLIENT_SECRET: "ask-client-secret",
+  SF_AGENT_ID: "0XxTEST",
   IP_HASH_SALT: "salt",
   TURNSTILE_SECRET: "turnstile-secret"
 };
@@ -291,6 +291,7 @@ test(
       );
       const sent = JSON.parse(startCall.init.body);
       assert.equal(sent.bypassUser, true);
+      assert.equal(sent.featureSupport, "Sync");
       assert.equal(
         sent.instanceConfig.endpoint,
         "https://example.my.salesforce.com"
@@ -603,7 +604,7 @@ test("no store, no secrets or no salt gives the fallback, never an uncapped call
   try {
     for (const environment of [
       { ...BASE_ENV },
-      { ...BASE_ENV, ASK_DB: {}, ASK_AGENT_ID: undefined },
+      { ...BASE_ENV, ASK_DB: {}, SF_AGENT_ID: undefined },
       {
         ...BASE_ENV,
         ASK_DB: { prepare() {}, batch() {} },

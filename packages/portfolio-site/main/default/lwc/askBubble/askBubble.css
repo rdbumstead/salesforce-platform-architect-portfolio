@@ -116,6 +116,12 @@
   padding: 4px 2px;
 }
 
+.log:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
 .msg {
   margin: 0;
   max-width: 88%;
