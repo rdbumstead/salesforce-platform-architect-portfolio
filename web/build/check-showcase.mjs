@@ -21,8 +21,16 @@
  *   lone      a card or row title ends with one word alone on its last line
  *   bare      a card or row number has its label on a later line, so the number stands alone
  *   split     a card or row headline figure (the number itself, not the words after it) is
- *             drawn on more than one line
+ *             drawn on more than one line. FIGURE_PATTERNS says which part is the figure
  *   heading   the section heading takes more than one line, or is squeezed to no width
+ *
+ * What no check here catches, so nobody assumes otherwise:
+ *   - a short figure followed by one long word that the card breaks in the middle of the word.
+ *     The figure stays on its line, and alignment does not flag a word broken inside its box.
+ *   - check:overflow takes no production figures. It scans only the fixture cards.
+ *   - the in browser part of the split rule (line boxes of the figure's text range in
+ *     scanShowcase) has no unit test. figureOf and judge do, and only a browser run against a
+ *     long figure shows the rest works.
  *
  * Every request that is not to the local server is refused, so the page's analytics tag never
  * loads and no event can reach a real property. CHROME_PATH points at an installed Chrome, as
@@ -141,10 +149,37 @@ export function judge(measure, context) {
 }
 
 /**
- * Runs in the page. It has no imports because Playwright serialises the function. It walks the
- * open shadow roots under the showcase host and returns the raw measurements.
+ * How the headline figure is told apart from its words. The card component draws the stored
+ * headline as one text in .metric-number ("35 production deploys"), with only a leading run of
+ * four or more digits grouped by commas, so the markup does not mark the figure. The data does:
+ * the figure comes first. The first pattern takes a leading number, an optional currency sign
+ * and digit groups that ordinary or no-break spaces may separate, with an optional percent or
+ * plus. The second, for a headline that does not start with a digit, takes the first run of
+ * text, where a no-break space joins words into one run, because that is what it asks for.
  */
-export function scanShowcase() {
+export const FIGURE_PATTERNS = [
+  "^\\s*(?:[$£€]\\s?)?\\d[\\d.,]*(?:\\s+\\d[\\d.,]*)*(?:\\s?[%+])?",
+  "^[ \\t\\n\\r\\f\\v]*[^ \\t\\n\\r\\f\\v]+"
+];
+
+/** The figure in a headline text: where it starts and what it reads, or null. */
+export function figureOf(text, patterns = FIGURE_PATTERNS) {
+  for (const source of patterns) {
+    const match = new RegExp(source).exec(text);
+    if (match && match[0].trim()) {
+      const lead = match[0].length - match[0].trimStart().length;
+      return { index: match.index + lead, text: match[0].trim() };
+    }
+  }
+  return null;
+}
+
+/**
+ * Runs in the page. It has no imports because Playwright serialises the function. It walks the
+ * open shadow roots under the showcase host and returns the raw measurements. `patterns` is
+ * FIGURE_PATTERNS, passed in by the caller.
+ */
+export function scanShowcase(patterns) {
   const host = document.querySelector("c-case-study-grid");
   const empty = {
     scrollWidth: document.documentElement.scrollWidth,
@@ -251,31 +286,41 @@ export function scanShowcase() {
       bareNumbers.push(number.textContent.trim());
     }
   });
-  // A headline figure is read as one number, so it must sit on one line. The figure is the first
-  // run of text without a space in the number element ("35" in "35 production deploys", or a
-  // long "35,353,535" that breaks between its digits). The words after it may wrap as text
-  // does. The figure is set out in lines by the tops of its line boxes, and boxes within 2 px of
-  // each other share a line.
+  // A headline figure is read as one number, so it must sit on one line. The words after it may
+  // wrap as text does. The figure is found with the same patterns as figureOf, passed in as
+  // `patterns` because this function cannot import. Its line boxes are set out in lines by
+  // their tops, and boxes within 2 px of each other share a line.
   const brokenNumbers = [];
+  const findFigure = (text) => {
+    for (const source of patterns || []) {
+      const match = new RegExp(source).exec(text);
+      if (match && match[0].trim()) {
+        const lead = match[0].length - match[0].trimStart().length;
+        return { index: match.index + lead, text: match[0].trim() };
+      }
+    }
+    return null;
+  };
   root.querySelectorAll(".metric-number").forEach((number) => {
     if (!visible(number)) return;
     const textNode = Array.from(number.childNodes).find(
-      (node) => node.nodeType === 3 && /\S/.test(node.textContent)
+      (node) => node.nodeType === 3 && node.textContent.trim()
     );
     if (!textNode) return;
-    const figure = /\S+/.exec(textNode.textContent);
+    const figure = findFigure(textNode.textContent);
+    if (!figure) return;
     const range = document.createRange();
     range.setStart(textNode, figure.index);
-    range.setEnd(textNode, figure.index + figure[0].length);
+    range.setEnd(textNode, figure.index + figure.text.length);
     const tops = [];
     Array.from(range.getClientRects())
       .filter((rect) => rect.width > 0 && rect.height > 0)
       .forEach((rect) => {
-        if (!tops.some((top) => Math.abs(top - rect.top) <= 2))
+        if (!tops.some((seen) => Math.abs(seen - rect.top) <= 2))
           tops.push(rect.top);
       });
     if (tops.length > 1)
-      brokenNumbers.push({ text: figure[0], lines: tops.length });
+      brokenNumbers.push({ text: figure.text, lines: tops.length });
   });
   return {
     scrollWidth: document.documentElement.scrollWidth,
@@ -386,7 +431,7 @@ export async function runCheck(options) {
           await page.goto(`${base}/`, { waitUntil: "networkidle" });
           await page.waitForSelector("c-case-study-grid", { timeout: 5000 });
           await page.waitForTimeout(400);
-          const measure = await page.evaluate(scanShowcase);
+          const measure = await page.evaluate(scanShowcase, FIGURE_PATTERNS);
           const found = judge(measure, { width, fold: true });
           if (measure.cardCount !== count)
             found.push({

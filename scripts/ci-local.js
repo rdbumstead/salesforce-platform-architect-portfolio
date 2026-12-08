@@ -236,7 +236,8 @@ const STEPS = [
     // The fixture cards carry short sample numbers, so showcase and alignment run a second time
     // with the home cards production served, saved in web/build/check-production-figures.json.
     // CI builds from Salesforce on main and on a preview that needs production data, and the
-    // site.yml checks then see the real cards, so these two runs are local only.
+    // site.yml checks then see the real cards, so these two runs are local only. The schema
+    // height check is local only too, because site.yml does not run it.
     name: "Static site layout",
     paths: SITE_PATHS,
     allOnly: true,
@@ -251,7 +252,8 @@ const STEPS = [
       {
         local: "node build/check-alignment.mjs --figures production",
         cwd: "web"
-      }
+      },
+      { local: "node build/check-schema-height.mjs", cwd: "web" }
     ]
   }
 ];
