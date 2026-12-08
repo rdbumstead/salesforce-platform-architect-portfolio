@@ -48,7 +48,6 @@ import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
 import { IS_STATIC } from "c/siteHost";
 
-/** The proof panel's opening line on the Salesforce site, where every section reads live. */
 /**
  * The home page's contents pills under the hero, as Label=section pairs. Each section name is
  * the data-section mark on that section's heading in its own component.
@@ -56,6 +55,7 @@ import { IS_STATIC } from "c/siteHost";
 export const HOME_CONTENTS =
   "Case studies=case-studies|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
 
+/** The proof panel's opening line on the Salesforce site, where every section reads live. */
 export const PROOF_LIVE =
   "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API.";
 
