@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { modeOf } from './calls.mjs';
 import { adoptedCss } from './layout.mjs';
 import { codeString } from './code-string.mjs';
+import customLabels from '../../scripts/custom-labels.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const WEB_DIR = path.resolve(here, '..');
@@ -61,6 +62,9 @@ export function componentFile(name) {
  * A Jest test gets the label's own name back by default (c.<Name>), so a test that needs the
  * real text mocks the import with the value it reads from the same file.
  *
+ * The build and the tests read the file through one reader, scripts/custom-labels.js, so
+ * they cannot disagree about what a label says.
+ *
  * The static build always serves the value in the source file. A translation or a value
  * edited in the org does not reach it.
  */
@@ -71,29 +75,14 @@ export const LABELS_FILE = path.join(
 
 const LABEL_PREFIX = '@salesforce/label/';
 
-const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-
-function xmlText(text) {
-  return text.replace(/&(amp|lt|gt|quot|apos);/g, (match, name) => XML_ENTITIES[name]);
-}
-
 /**
- * Every label in a CustomLabels file, by API name. A missing file holds no labels.
+ * Every label in a CustomLabels file, by API name. A missing file holds no labels. A file the
+ * reader cannot read safely throws, naming the label.
  * @param {string} file the labels metadata file
  * @returns {Map<string, string>} API name to value
  */
 export function readLabels(file = LABELS_FILE) {
-  const labels = new Map();
-  if (!fs.existsSync(file)) return labels;
-  const xml = fs.readFileSync(file, 'utf8');
-  // A tag may hold a line break before its closing bracket, as the XML formatter writes a
-  // long value, so each pattern allows white space there.
-  for (const [, block] of xml.matchAll(/<labels\s*>([\s\S]*?)<\/labels\s*>/g)) {
-    const name = /<fullName\s*>([\s\S]*?)<\/fullName\s*>/.exec(block);
-    const value = /<value\s*>([\s\S]*?)<\/value\s*>/.exec(block);
-    if (name && value) labels.set(name[1].trim(), xmlText(value[1]));
-  }
-  return labels;
+  return customLabels.readCustomLabels(file);
 }
 
 export function sitePlugin(options = {}) {
@@ -161,7 +150,13 @@ export function sitePlugin(options = {}) {
       }
       if (spec.startsWith('label:')) {
         const name = spec.slice(6);
-        if (!labels) labels = readLabels(labelsFile);
+        if (!labels) {
+          try {
+            labels = readLabels(labelsFile);
+          } catch (error) {
+            this.error(`Cannot read custom labels: ${error.message}`);
+          }
+        }
         if (!labels.has(name)) {
           this.error(
             `No custom label named ${name} in ${slash(path.relative(REPO_DIR, labelsFile))}. Add it there or fix the import of @salesforce/label/c.${name}`

@@ -5,8 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { rollup } from 'rollup';
 import { sitePlugin, readLabels, LABELS_FILE } from '../build/site-plugin.mjs';
+import customLabels from '../../scripts/custom-labels.js';
 
-const DAILY_CAP = 'The form has had a lot of messages today. Try again tomorrow, or reach me on LinkedIn.';
+// The sentence itself is pinned once, in the contactForm Jest test. Here it is read from the
+// labels file, so a reword changes the XML and that one pin only.
+const DAILY_CAP = readLabels().get('Contact_Form_Daily_Cap');
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'site-plugin-'));
@@ -37,9 +40,9 @@ async function buildEntry(source, options = {}) {
 }
 
 test('the package labels file holds the contact form daily cap message', () => {
-  const labels = readLabels();
-  assert.equal(labels.get('Contact_Form_Daily_Cap'), DAILY_CAP);
   assert.ok(fs.existsSync(LABELS_FILE));
+  assert.equal(typeof DAILY_CAP, 'string');
+  assert.ok(DAILY_CAP.length > 0, 'the label has a value');
 });
 
 test('readLabels reads every label and decodes XML entities', () => {
@@ -107,4 +110,18 @@ test('any other unknown @salesforce import still fails as before', async () => {
     buildEntry(`import id from '@salesforce/user/Id';\nexport const value = id;\n`),
     /No static site shim for @salesforce\/user\/Id/
   );
+});
+
+test('a labels file the reader refuses fails the build and names the label', async () => {
+  const file = path.join(tempDir(), 'CustomLabels.labels-meta.xml');
+  fs.writeFileSync(file, labelsXml([['Twice', 'one'], ['Twice', 'two']]));
+  await assert.rejects(
+    buildEntry(`import twice from '@salesforce/label/c.Twice';\nexport const text = twice;\n`, { labelsFile: file }),
+    /Cannot read custom labels: .* holds the label Twice twice\. Keep one\./
+  );
+});
+
+test('the build and the shared reader give the same value for every label', () => {
+  const shared = customLabels.readCustomLabels(LABELS_FILE);
+  assert.deepEqual([...readLabels().entries()], [...shared.entries()]);
 });

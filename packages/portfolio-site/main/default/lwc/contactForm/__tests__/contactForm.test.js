@@ -30,39 +30,26 @@ jest.mock(
 );
 
 // Left alone, Jest hands a label import its own name, c.Contact_Form_Daily_Cap. The mock
-// gives it the value from the package's labels file instead, so these tests read the same
-// text Salesforce and the static build serve.
+// gives it the value from the package's labels file instead, read by the same reader the
+// static build uses, so these tests read the text Salesforce and the static build serve.
 jest.mock(
   "@salesforce/label/c.Contact_Form_Daily_Cap",
   () => {
-    const { readFileSync: read } = require("fs");
     const { join: joinPath } = require("path");
-    const xml = read(
-      joinPath(
-        __dirname,
-        "..",
-        "..",
-        "..",
-        "labels",
-        "CustomLabels.labels-meta.xml"
-      ),
-      "utf8"
+    const root = joinPath(__dirname, "..", "..", "..", "..", "..", "..", "..");
+    const { readCustomLabels } = require(
+      joinPath(root, "scripts", "custom-labels.js")
     );
-    const label = xml
-      .split("<labels>")
-      .find((block) =>
-        block.includes("<fullName>Contact_Form_Daily_Cap</fullName>")
-      );
-    // The XML formatter may break a long value's opening tag before its bracket.
-    const value = /<value\s*>([\s\S]*?)<\/value\s*>/.exec(label)[1];
-    return {
-      default: value
-        .replace(/&apos;/g, "'")
-        .replace(/&quot;/g, '"')
-        .replace(/&lt;/g, "<")
-        .replace(/&gt;/g, ">")
-        .replace(/&amp;/g, "&")
-    };
+    const labels = readCustomLabels(
+      joinPath(
+        root,
+        "packages/portfolio-site/main/default/labels/CustomLabels.labels-meta.xml"
+      )
+    );
+    if (!labels.has("Contact_Form_Daily_Cap")) {
+      throw new Error("The labels file has no Contact_Form_Daily_Cap label.");
+    }
+    return { default: labels.get("Contact_Form_Daily_Cap") };
   },
   { virtual: true }
 );
