@@ -98,11 +98,7 @@
 }
 
 @media (min-width: 768px) {
-  .control-row_invoke {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-
-  /* Execute GET sits at the start edge, on its own row under the endpoint and version. */
+  /* Execute GET sits at the start edge, on its own row under the endpoint. */
   .control-row.control-row_invoke .row-action {
     grid-row: 3;
     grid-column: 1;
@@ -680,7 +676,7 @@
   overflow-wrap: anywhere;
 }
 
-/* The line under the endpoint row while the deprecated version is picked. */
+/* The line under the endpoint row that says v1 reached its sunset. */
 .version-notice {
   margin: 0.75rem 0 0;
   padding: 0.5rem 0.75rem;

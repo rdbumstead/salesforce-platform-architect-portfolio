@@ -59,7 +59,7 @@ export const JEST_GROUPS = [
   },
   {
     name: "API Lab, API reference and AI Lab",
-    tests: 293
+    tests: 288
   },
   {
     name: "Skills, graphs and resume",

@@ -229,7 +229,7 @@ describe("c-api-tester filter options", () => {
       [keyName]: [{ label: "Record one", value: key }]
     };
 
-    async function run(version) {
+    async function run() {
       invoke.mockResolvedValue({
         statusCode: 200,
         latencyMs: 10,
@@ -239,17 +239,11 @@ describe("c-api-tester filter options", () => {
       const element = create(LISTS);
       await flush();
       await choosePath(element, path);
-      if (version === "v1") {
-        const versionSelect = $(element, "select.version-picker");
-        versionSelect.value = "v1";
-        versionSelect.dispatchEvent(new CustomEvent("change"));
-        await flush();
-      }
       return element;
     }
 
     it("is a picker filled from the key list under v2 and sends the key", async () => {
-      const element = await run("v2");
+      const element = await run();
       expect($(element, `select[data-name="${keyName}"]`)).not.toBeNull();
       expect($(element, `input[data-name="${keyName}"]`)).toBeNull();
       expect($(element, `[data-name="${idName}"]`)).toBeNull();
@@ -261,28 +255,6 @@ describe("c-api-tester filter options", () => {
         path,
         params: { [keyName]: key },
         apiVersion: "v2"
-      });
-    });
-
-    it("is a picker filled from the Id list under v1 and sends the v1 name", async () => {
-      const element = await run("v1");
-      const select = $(element, `select[data-name="${idName}"]`);
-      expect(select).not.toBeNull();
-      expect($(element, `input[data-name="${idName}"]`)).toBeNull();
-      expect($(element, `[data-name="${keyName}"]`)).toBeNull();
-      expect(
-        Array.from(select.querySelectorAll("option")).map(
-          (option) => option.value
-        )
-      ).toEqual(["", "a0Xdh000009IdOnlyAA"]);
-      pick(element, idName, "a0Xdh000009IdOnlyAA");
-      await flush();
-      $(element, "button.execute-button").click();
-      await flush();
-      expect(invoke).toHaveBeenLastCalledWith({
-        path,
-        params: { [idName]: "a0Xdh000009IdOnlyAA" },
-        apiVersion: "v1"
       });
     });
   });
