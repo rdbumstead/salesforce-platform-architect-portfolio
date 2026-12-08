@@ -112,6 +112,54 @@ describe("c-contents-pills", () => {
     expect(list.classList.contains("contents-open")).toBe(false);
     expect(heard).toEqual(["contact"]);
   });
+
+  it("closes the open list on Escape and puts focus back on its control", async () => {
+    const element = mount();
+    const toggle = element.shadowRoot.querySelector(
+      '[data-id="contents-toggle"]'
+    );
+    toggle.click();
+    await Promise.resolve();
+    const pill = qa(element, '[data-id="contents-pill"]')[1];
+    pill.focus();
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
+    pill.dispatchEvent(event);
+    await Promise.resolve();
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(element.shadowRoot.activeElement).toBe(toggle);
+    expect(event.defaultPrevented).toBe(true);
+    expect(toggle.getAttribute("aria-controls")).toBe(
+      element.shadowRoot.querySelector(".contents").id
+    );
+  });
+
+  it("leaves Escape alone when the list is closed", async () => {
+    const element = mount();
+    const toggle = element.shadowRoot.querySelector(
+      '[data-id="contents-toggle"]'
+    );
+    const outer = jest.fn();
+    document.addEventListener("keydown", outer);
+    toggle.focus();
+    const event = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+      cancelable: true
+    });
+    toggle.dispatchEvent(event);
+    await Promise.resolve();
+    document.removeEventListener("keydown", outer);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(event.defaultPrevented).toBe(false);
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(text(toggle)).toBe("On this page");
+  });
 });
 
 describe("toPills", () => {

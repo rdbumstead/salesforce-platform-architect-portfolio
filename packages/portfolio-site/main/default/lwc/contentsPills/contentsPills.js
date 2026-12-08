@@ -70,6 +70,23 @@ export default class ContentsPills extends LightningElement {
   }
 
   /**
+   * Escape closes the open phone list and puts focus back on its control. With the list closed
+   * the key is left alone, so a dialog or the tour can still use it.
+   */
+  handleContentsKeydown(event) {
+    if (event.key !== "Escape" || !this.contentsOpen) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.contentsOpen = false;
+    const toggle = this.template.querySelector('[data-id="contents-toggle"]');
+    if (toggle) {
+      toggle.focus();
+    }
+  }
+
+  /**
    * On a phone the open list closes first and the jump waits for that render, because the list
    * closing after the scroll starts would move the section up by the list's height.
    */

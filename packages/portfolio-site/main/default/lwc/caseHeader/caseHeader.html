@@ -74,7 +74,12 @@
     </template>
 
     <template lwc:if={hasPills}>
-      <nav class="toc" aria-label="On this page" data-id="contents">
+      <nav
+        class="toc"
+        aria-label="On this page"
+        data-id="contents"
+        onkeydown={handleContentsKeydown}
+      >
         <button
           type="button"
           class="toc-toggle"
