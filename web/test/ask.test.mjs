@@ -717,13 +717,13 @@ test("the reply guard removes every email and phone format and nothing else", ()
   assert.ok(scrubReply("x".repeat(5000)).text.length <= 4000);
 });
 
-const ZW = "​";
+const ZW = "\u200B";
 
 test("the reply guard sees through disguised addresses and numbers", () => {
   const disguised = [
     `jane${ZW}@example.com`,
     `ja${ZW}ne@exam${ZW}ple.com`,
-    "jane＠example.com",
+    "jane\uFF20example.com",
     "jane%40example.com",
     "**jane**@example.com",
     "jane at example dot com",
@@ -731,12 +731,12 @@ test("the reply guard sees through disguised addresses and numbers", () => {
     "jane AT example DOT com",
     "jane {at} example {dot} com",
     "jane <at> example <dot> co <dot> uk",
-    "555–123–4567",
-    "555—123—4567",
-    "555−123−4567",
+    "555\u2013123\u20134567",
+    "555\u2014123\u20144567",
+    "555\u2212123\u22124567",
     [..."5551234567"].join(ZW),
     `555-12${ZW}3-4567`,
-    "５５５-123-4567",
+    "\uFF15\uFF15\uFF15-123-4567",
     "020 7946 0958",
     "555 1234",
     "5551234",
@@ -759,7 +759,7 @@ test("the reply guard leaves counts, years, Ids, versions and plain prose alone"
     "I worked at Salesforce.com for six years.",
     "Write to jane at example.com is not an address I give out.",
     "From 2019 to 2024 I led the platform team.",
-    "I led it 2019-2024 and again 2025–2026.",
+    "I led it 2019-2024 and again 2025\u20132026.",
     "Released in 2019 2020 2021 and 2022.",
     "It ran 1,722 Apex tests and moved 15,000 records.",
     "14,693 of 15,000 rows loaded on the first pass.",
@@ -781,11 +781,11 @@ test("the reply guard leaves counts, years, Ids, versions and plain prose alone"
 });
 
 test("the reply guard folds disguises before it matches", () => {
-  assert.equal(cleanText(`a${ZW}b‮c﻿d`), "abcd");
-  assert.equal(cleanText("ａ＠ｂ"), "a@b");
-  assert.equal(cleanText("1‐2–3—4−5"), "1-2-3-4-5");
+  assert.equal(cleanText(`a${ZW}b\u202Ec\uFEFFd`), "abcd");
+  assert.equal(cleanText("\uFF41\uFF20\uFF42"), "a@b");
+  assert.equal(cleanText("1\u20102\u20133\u20144\u22125"), "1-2-3-4-5");
   assert.equal(cleanText("a%40b"), "a@b");
-  assert.equal(cleanText("a b"), "a b");
+  assert.equal(cleanText("a\u00A0b"), "a b");
 });
 
 test("questions are cleaned and held to the length limit", () => {
@@ -798,7 +798,7 @@ test("questions are cleaned and held to the length limit", () => {
   );
   assert.equal(cleanQuestion("x".repeat(MAX_QUESTION_CHARS + 1)), null);
   assert.equal(
-    cleanQuestion(`What${ZW} does‮ the Ａsk do—today?`),
+    cleanQuestion(`What${ZW} does\u202E the \uFF21sk do\u2014today?`),
     "What does the Ask do-today?",
   );
   assert.equal(cleanQuestion(ZW.repeat(20)), null);
