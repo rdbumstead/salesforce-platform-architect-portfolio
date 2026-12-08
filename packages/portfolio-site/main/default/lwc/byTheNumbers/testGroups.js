@@ -55,15 +55,15 @@ export const JEST_GROUPS = [
   },
   {
     name: "Delivery, docs and pillar pages",
-    tests: 692
+    tests: 698
+  },
+  {
+    name: "Skills, graphs and resume",
+    tests: 299
   },
   {
     name: "API Lab, API reference and AI Lab",
     tests: 288
-  },
-  {
-    name: "Skills, graphs and resume",
-    tests: 275
   },
   {
     name: "Contact and testimonial forms",

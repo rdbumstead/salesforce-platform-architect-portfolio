@@ -77,6 +77,14 @@
                 ></a
               >
               <p class="note">{item.note}</p>
+              <p
+                lwc:if={item.outcome}
+                class="business-outcome"
+                data-id="related-outcome"
+              >
+                <span class="business-outcome-label">Why it matters:</span
+                >&#32;{item.outcome}
+              </p>
             </li>
           </template>
         </ul>

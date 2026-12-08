@@ -51,7 +51,10 @@ export const RELEASES_URL = `${REPO_URL}/releases`;
 /** The passage on the Governance page that says how to check a permit with cosign. */
 export const PERMIT_CHECK_HASH = "#check-a-permit";
 
-/** The chain from plan to report, in order. The gate is the step that decides. */
+/**
+ * The chain from plan to report, in order. The gate is the step that decides. A step's answers
+ * names the question from the Context section it settles for the business, where it settles one.
+ */
 export const STEPS = Object.freeze([
   {
     key: "plan",
@@ -71,7 +74,8 @@ export const STEPS = Object.freeze([
     checks:
       "That the tests pass in a check only run against production, with the coverage the policy asks for.",
     hands:
-      "The validation id. The gate binds it into the permit, so the deploy ships the change that was tested."
+      "The validation id. The gate binds it into the permit, so the deploy ships the change that was tested.",
+    answers: "Was it tested against the org it went to?"
   },
   {
     key: "gate",
@@ -81,7 +85,8 @@ export const STEPS = Object.freeze([
     checks:
       "The policy rules. Ten checks feed every deploy permit, from the org Id guard to a passed validation, and nine of them can deny it.",
     hands:
-      "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config."
+      "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config.",
+    answers: "Was this the change that was reviewed?"
   },
   {
     key: "deploy",
@@ -91,7 +96,8 @@ export const STEPS = Object.freeze([
     checks:
       "That a valid permit exists for this exact change and this org. Without one it stops.",
     hands:
-      "The quick deploy of the validated change, run after my approval in a protected environment."
+      "The quick deploy of the validated change, run after my approval in a protected environment.",
+    answers: "Who approved it?"
   },
   {
     key: "verify",
@@ -100,7 +106,8 @@ export const STEPS = Object.freeze([
     record: "read back",
     checks:
       "What the org holds after the deploy, read back and compared with the plan.",
-    hands: "The read back result, kept as a file for the run."
+    hands: "The read back result, kept as a file for the run.",
+    answers: "Did the org end up holding what we meant to ship?"
   },
   {
     key: "report",

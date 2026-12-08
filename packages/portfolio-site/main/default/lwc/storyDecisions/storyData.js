@@ -5,8 +5,10 @@
  *                      with onDocs true opens in the docs viewer at /docs?doc=adr-NNN, which
  *                      works only for the decision records that have a Source_File record, and
  *                      any other entry carries its file name and opens on GitHub. Each
- *                      alternative is a one line option and a short reason. The text is the
- *                      mine to edit before release.
+ *                      alternative is a one line option and a short reason. A story may give
+ *                      a related entry a one sentence business outcome in its outcomes map,
+ *                      keyed by the decision number, so the sentence shows on that page only.
+ *                      The text is mine to edit before release.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -120,6 +122,10 @@ export const STORIES = Object.freeze({
   },
   "nonprofit-solutions": {
     related: [MATRIX],
+    outcomes: {
+      "030":
+        "Moving a weight makes no server call, and the matrix needs no data load and uses no data storage."
+    },
     alternatives: [
       {
         option: "Choose Education Cloud.",
@@ -133,6 +139,14 @@ export const STORIES = Object.freeze({
   },
   delivery: {
     related: [JIRA, GITHUB_CACHE, GOVERNANCE, JWT, GLASSOPS, STATIC_FRONT_END],
+    outcomes: {
+      "007":
+        "A failed refresh inserts nothing, so the last good row stays, and an outage never empties the page.",
+      "019":
+        'Each item comes from evidence, never from code, and an item with no data shows "No signal yet", never a tick.',
+      "041":
+        "In Lighthouse lab runs on the live site, mobile LCP route medians were 2.22 to 2.92 s for the static pages (Lighthouse 12.6.1, 2026-11-12) against 7.57 to 10.62 s for the Experience Cloud site (Lighthouse 11.4.0, 2026-10-29). The tool versions differ and Google Analytics ran only in the older run, so the comparison is of the same kind and not exact."
+    },
     alternatives: [
       {
         option: "Stay on the Experience Cloud site.",

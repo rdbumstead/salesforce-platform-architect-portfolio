@@ -147,6 +147,44 @@ describe("c-glassops-story", () => {
     );
   });
 
+  it("says which Context question each step answers, where it answers one", () => {
+    const element = create();
+    const questions = qa(element, '[data-id="questions"] li').map(text);
+    const answers = qa(element, '[data-id="step-panel"]').map((panel) => {
+      const line = panel.querySelector('[data-id="panel-answers"]');
+      return line ? text(line) : null;
+    });
+    expect(answers).toEqual([
+      null,
+      `What it answers ${questions[1]}`,
+      `What it answers ${questions[0]}`,
+      `What it answers ${questions[2]}`,
+      `What it answers ${questions[3]}`,
+      null
+    ]);
+    // The gate's permit names the commit, so the gate settles the first question.
+    expect(STEPS.filter((step) => step.answers)).toHaveLength(4);
+    expect(STEPS.find((step) => step.key === "gate").answers).toBe(
+      questions[0]
+    );
+  });
+
+  it("draws the business outcome under the first two calls and under the reasons for Go", () => {
+    const element = create();
+    expect(qa(element, '[data-id="call-outcome"]').map(text)).toEqual([
+      "Why it matters: Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.",
+      "Why it matters: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away."
+    ]);
+    const perCall = qa(element, '[data-id="calls"] .call').map(
+      (call) => call.querySelectorAll('[data-id="call-outcome"]').length
+    );
+    expect(perCall).toEqual([1, 1, 0]);
+    const go = q(element, '[data-id="go-fold"] [data-id="go-outcome"]');
+    expect(text(go)).toBe(
+      "Why it matters: The tool is not tied to one CI system, as my earlier pipeline was, even though this site runs it on GitHub Actions."
+    );
+  });
+
   it("draws no links row, because the page header carries the code, docs, Marketplace and governance links", () => {
     const element = create();
     expect(q(element, '[data-id="links"]')).toBeNull();

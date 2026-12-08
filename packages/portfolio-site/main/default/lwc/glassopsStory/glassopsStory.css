@@ -205,6 +205,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The answer is one short question, so it wraps in even lines and never leaves a lone word. */
+.panel-line_answers {
+  text-wrap: balance;
+}
+
 .panel-label {
   display: block;
   font-size: 13px;
@@ -337,6 +342,12 @@
 .fold > .go-reasons,
 .fold > .outcome-facts {
   margin: 0;
+  padding: 0 var(--pf-space-4) var(--pf-space-4);
+}
+
+/* The outcome under the Go reasons keeps the same inset as the reasons above it. */
+.fold > .go-reasons + .business-outcome {
+  margin: calc(-1 * var(--pf-space-2)) 0 0;
   padding: 0 var(--pf-space-4) var(--pf-space-4);
 }
 
@@ -575,4 +586,18 @@
     flex: 1 1 100%;
     justify-content: center;
   }
+}
+
+/* The business outcome a claim serves, under the claim. */
+.business-outcome {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 75ch;
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
+.business-outcome-label {
+  color: var(--pf-text);
+  font-weight: 600;
 }
