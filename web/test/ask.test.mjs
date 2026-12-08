@@ -527,6 +527,65 @@ test(
   }
 );
 
+/** A POST whose body is a stream of 1 KB pieces, counting how many pieces were read. */
+function streamedPost(pieces, headers = {}) {
+  const state = { pulled: 0 };
+  const body = new ReadableStream(
+    {
+      pull(controller) {
+        if (state.pulled >= pieces) return controller.close();
+        state.pulled += 1;
+        controller.enqueue(new TextEncoder().encode(" ".repeat(1024)));
+      }
+    },
+    { highWaterMark: 0 }
+  );
+  const request = {
+    method: "POST",
+    url: `${HOST}/ask`,
+    headers: new Headers({
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": "203.0.113.9",
+      Origin: HOST,
+      ...headers
+    }),
+    body,
+    text: () => {
+      throw new Error("the whole body was read");
+    }
+  };
+  return { request, state };
+}
+
+test(
+  "a body over 4 KB is refused from its declared length, or as soon as the stream passes it",
+  { skip },
+  async () => {
+    fresh();
+    const net = fakeNetwork();
+    try {
+      const declared = streamedPost(8, { "Content-Length": "8192" });
+      let result = await call(declared.request, env());
+      assert.equal(result.response.status, 413);
+      assert.equal(declared.state.pulled, 0, "nothing was read");
+      const undeclared = streamedPost(64);
+      result = await call(undeclared.request, env());
+      assert.equal(result.response.status, 413);
+      assert.ok(
+        undeclared.state.pulled <= 6,
+        `stopped after ${undeclared.state.pulled} of 64 pieces`
+      );
+      const understated = streamedPost(64, { "Content-Length": "10" });
+      result = await call(understated.request, env());
+      assert.equal(result.response.status, 413);
+      assert.ok(understated.state.pulled <= 6);
+      assert.equal(net.seen.length, 0);
+    } finally {
+      net.restore();
+    }
+  }
+);
+
 const chatRows = (environment) =>
   environment.ASK_DB.raw
     .prepare("SELECT turns, busy_until FROM ask_chats")

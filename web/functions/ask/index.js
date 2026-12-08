@@ -54,7 +54,8 @@ import {
 } from "../_lib/ask/store.js";
 
 export const ROUTE = "ask";
-export const MAX_BODY_CHARS = 4096;
+export const MAX_BODY_BYTES = 4096;
+const TOO_LARGE = Symbol("too large");
 const HANDLE_SHAPE = /^[0-9a-f-]{36}$/;
 
 export const MESSAGES = {
@@ -64,7 +65,8 @@ export const MESSAGES = {
   tooLong: `A question can be up to ${MAX_QUESTION_CHARS} characters.`,
   restart: "That chat has ended. Ask again to start a new one.",
   forbidden: "This is not allowed.",
-  badRequest: "The request could not be read."
+  badRequest: "The request could not be read.",
+  tooLarge: "The request is too large."
 };
 
 const STATUS_FOR = {
@@ -112,10 +114,46 @@ export function crossSite(request) {
   }
 }
 
+/** True when the request says up front that its body is over the limit. */
+function declaredTooLarge(request) {
+  const declared = Number(request.headers.get("Content-Length"));
+  return Number.isFinite(declared) && declared > MAX_BODY_BYTES;
+}
+
+/**
+ * The body as text, read a piece at a time and given up on as soon as it passes the limit, so
+ * a body that does not say its length, or says it wrongly, is never read whole.
+ * @returns {Promise<string|typeof TOO_LARGE>}
+ */
+async function readLimited(request) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const parts = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY_BYTES) {
+      await reader.cancel().catch(() => undefined);
+      return TOO_LARGE;
+    }
+    parts.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+/** @returns {Promise<object|null|typeof TOO_LARGE>} */
 async function readBody(request) {
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY_CHARS) return null;
+    const text = await readLimited(request);
+    if (text === TOO_LARGE) return TOO_LARGE;
     const value = JSON.parse(text);
     return value && typeof value === "object" && !Array.isArray(value)
       ? value
@@ -269,12 +307,14 @@ export async function onRequest(context) {
   }
   if (!/^application\/json\b/i.test(request.headers.get("Content-Type") || ""))
     return bad(MESSAGES.badRequest, 415);
+  if (declaredTooLarge(request)) return bad(MESSAGES.tooLarge, 413);
   const db = askStore(env);
   if (!agentConfigured(env) || !env.IP_HASH_SALT || !db) {
     note(db ? "NOT_CONFIGURED" : "NO_STORE", 503);
     return fallback("down");
   }
   const body = await readBody(request);
+  if (body === TOO_LARGE) return bad(MESSAGES.tooLarge, 413);
   if (!body) return bad(MESSAGES.badRequest);
   try {
     const visitor = await visitorKey(request, env);
