@@ -72,6 +72,16 @@ describe("c-schema-visualizer (Small form factor)", () => {
     jest.clearAllMocks();
   });
 
+  it("shows the plain loading line on a phone, with no diagram box kept", () => {
+    const element = mount();
+    const status = element.shadowRoot.querySelector(".status");
+    expect(status.textContent).toBe("Loading the data model.");
+    expect(
+      element.shadowRoot.querySelector('[data-id="diagram-reserve"]')
+    ).toBeNull();
+    expect(element.shadowRoot.querySelector(".diagram")).toBeNull();
+  });
+
   it("shows the list as the visible view and never requests the engine", async () => {
     const element = mount();
     getSchemaGraph.emit(PAYLOAD);

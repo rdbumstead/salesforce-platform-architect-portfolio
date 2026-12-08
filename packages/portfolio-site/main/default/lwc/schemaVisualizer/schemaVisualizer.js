@@ -546,6 +546,14 @@ export default class SchemaVisualizer extends LightningElement {
     return this.showContent && !this.isSmall && !this.engineErrorMessage;
   }
 
+  // While the data loads, on first view or after a scope switch, a viewport that will draw the
+  // diagram keeps the caption line, the diagram box and the legend in place, so the page below
+  // does not move when the data arrives. A phone shows the plain loading line, as its list
+  // has no fixed height to keep.
+  get reserveDiagram() {
+    return !this.isSmall;
+  }
+
   get diagramReady() {
     return Boolean(this.diagram);
   }

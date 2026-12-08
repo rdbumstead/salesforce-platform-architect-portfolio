@@ -327,6 +327,40 @@ describe("c-schema-visualizer", () => {
     expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the caption line, the diagram box and the legend in place while the data loads", async () => {
+    const element = mount();
+    await flushPromises();
+
+    const reserve = q(element, '[data-id="diagram-reserve"]');
+    expect(reserve).not.toBeNull();
+    expect(reserve.querySelector("p.caption").textContent).toBe(
+      "Loading the data model."
+    );
+    expect(reserve.querySelector(".diagram")).not.toBeNull();
+    expect(reserve.querySelector(".legend").getAttribute("aria-hidden")).toBe(
+      "true"
+    );
+    expect(q(element, ".diagram-svg")).toBeNull();
+  });
+
+  it("keeps the diagram box in the page while the other scope loads", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+    expect(q(element, ".diagram-svg")).not.toBeNull();
+
+    q(element, '.scope-button[data-scope="portfolio"]').click();
+    await flushPromises();
+
+    expect(q(element, '[data-id="diagram-reserve"] .diagram')).not.toBeNull();
+    expect(qa(element, ".diagram")).toHaveLength(1);
+
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+    expect(q(element, '[data-id="diagram-reserve"]')).toBeNull();
+    expect(q(element, ".diagram .diagram-svg")).not.toBeNull();
+  });
+
   it("shows the list when the engine fails to load", async () => {
     loadGraphEngine.mockRejectedValue(new Error("blocked"));
     const element = mount();
@@ -430,12 +464,34 @@ describe("c-schema-visualizer type scale", () => {
     }
   });
 
-  it("reserves the diagram height at the ratio the picture is drawn at", () => {
-    const rule = css.match(/\.diagram \{[^}]*\}/)[0];
-    const [, across, down] = rule.match(/aspect-ratio:\s*([\d.]+) \/ ([\d.]+)/);
-    expect(Number(across) / Number(down)).toBeCloseTo(DIAGRAM_RATIO, 6);
+  it("reserves the diagram height at the ratio the picture is drawn at, in every rule", () => {
+    const plain = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    // Every rule in the file, media query bodies included, as selector and declarations.
+    const rules = [...plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+      selector: m[1].trim(),
+      body: m[2]
+    }));
+    const ratios = [...plain.matchAll(/aspect-ratio:\s*([^;}]+)/g)].map((m) =>
+      m[1].trim()
+    );
+    expect(ratios.length).toBeGreaterThan(0);
+    ratios.forEach((value) => {
+      const [across, down] = value.split("/").map((part) => Number(part));
+      expect(across / down).toBeCloseTo(DIAGRAM_RATIO, 6);
+    });
+    const boxRules = rules.filter((rule) =>
+      /\.diagram(?![\w-])/.test(rule.selector)
+    );
+    expect(boxRules.length).toBeGreaterThan(0);
+    boxRules.forEach((rule) => {
+      // Nothing may set the box height another way, or switch the ratio to the border box.
+      expect(rule.body).not.toMatch(/(^|[\s;])(max-)?height\s*:/);
+      expect(rule.body).not.toMatch(/box-sizing:\s*border-box/);
+    });
+    const main = boxRules.find((rule) => rule.selector === ".diagram");
     // The ratio holds the content box, which is the width the picture is drawn at.
-    expect(rule).toMatch(/box-sizing:\s*content-box/);
+    expect(main.body).toMatch(/box-sizing:\s*content-box/);
+    expect(main.body).toMatch(/aspect-ratio/);
   });
 });
 
