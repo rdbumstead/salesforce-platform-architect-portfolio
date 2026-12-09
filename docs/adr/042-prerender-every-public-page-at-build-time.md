@@ -5,7 +5,7 @@
 - **Decision:** Accepted.
 - **Build:** In progress (SPAP-98). The step is in [prerender.mjs](../../web/build/prerender.mjs) and the hand over in [mount.js](../../web/src/shims/mount.js), and it runs only when the build is given `--prerender`. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
 
-Accepted on 2026-11-12. The step is in the code and switched off. It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on when Lighthouse mobile LCP rises by 200 ms or less on each of the six audited routes against the current build. In the measurements below it rose by 541 to 876 ms, so the flag stays off until a change or a better measurement says otherwise.
+Accepted on 2026-11-12. The step is in the code and switched off. It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on when Lighthouse mobile LCP rises by 200 ms or less on each of the six audited routes against the current build. In the measurements below it rose by 541 to 876 ms locally and by 68 to 716 ms on a CI runner, so the flag stays off until a change or a better measurement says otherwise.
 
 ## Context
 
@@ -36,10 +36,16 @@ ADR-041 moved the public front end to static pages, but each page is still an em
 - A head preload for the shared files and skipping layout of the sections below the first screen did not change the result.
 - The build gains about 21 s locally for 12 routes.
 
+## Measured (Prerender Audit, CI runner, 2026-11-14)
+
+- `prerender-audit.yml`, run by hand, builds the site from the org as the site workflow does, prerenders a copy and audits both builds on the same runner in turns. Run 43561085483 audited 5 rounds per side.
+- LCP with the prerender minus without: `/` +68 ms, `/api-lab` +566, `/business-architecture` +127, `/nonprofit-solutions` +716, `/resume` +428 and `/skills` +654. First contentful paint rose by 245 to 712 ms. Layout shift was about equal, and accessibility stayed at 100 on both sides.
+- The prerender was slower on every page on the runner, and four of the six routes missed the 200 ms line, so the flag stays off.
+
 ## Implications
 
 - Nothing changes for visitors until the flag is on.
-- The real test is a Lighthouse audit of a Cloudflare preview with the flag on, served over HTTP/2 with Cloudflare's compression. No job runs that today.
+- The real test is a Lighthouse audit of a Cloudflare preview with the flag on, served over HTTP/2 with Cloudflare's compression. No job runs that today. Prerender Audit measures on a runner instead, because Lighthouse cannot reach a preview behind Cloudflare Access.
 - The build needs Chrome and `playwright-core`, installed outside `web/package.json`, which `site.yml` would provide when the flag goes on.
 
 ## Rollback
