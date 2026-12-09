@@ -241,8 +241,9 @@
   outline-offset: 2px;
 }
 
-/* The art grid is drawn from 900px only, behind the proof panel, inside the content column. A
-   radial mask fades it out before every edge. It never takes a click. */
+/* The art grid is drawn from 900px only, behind the proof panel. It covers the panel column and
+   half the gap beside it, never the text column, and a radial mask fades it out before every
+   edge. It never takes a click. */
 .hero-art {
   display: none;
 }
@@ -303,7 +304,7 @@
     position: absolute;
     top: -24px;
     right: 0;
-    width: 38%;
+    width: calc(25rem + var(--pf-space-6) / 2);
     height: calc(100% + 24px);
     pointer-events: none;
     -webkit-mask-image: radial-gradient(
