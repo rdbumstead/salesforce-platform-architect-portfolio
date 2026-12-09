@@ -327,3 +327,17 @@
     display: none;
   }
 }
+
+/* The business outcome a claim serves, under the claim. */
+.business-outcome {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 75ch;
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
+.business-outcome-label {
+  color: var(--pf-text);
+  font-weight: 600;
+}

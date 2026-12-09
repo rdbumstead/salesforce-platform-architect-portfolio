@@ -40,6 +40,14 @@
                 <span class="panel-label">What it hands on</span
                 >&#32;{step.hands}
               </p>
+              <p
+                lwc:if={step.answers}
+                class="panel-line panel-line_answers"
+                data-id="panel-answers"
+              >
+                <span class="panel-label">What it answers</span
+                >&#32;{step.answers}
+              </p>
               <p class="panel-line" data-id="panel-latest">
                 <span class="panel-label">Latest governed deploy</span
                 >&#32;{step.latest.text}
@@ -165,6 +173,12 @@
             permit for exactly that change. A deny is signed and kept too, so
             the record shows what was blocked and why.
           </p>
+          <p class="business-outcome" data-id="call-outcome">
+            <span class="business-outcome-label">Why it matters:</span>&#32;Each
+            governed deploy waits for my approval, and the record that the
+            change was allowed is a signed permit that names the commit, not a
+            CI log, a chat thread or somebody's memory.
+          </p>
         </div>
         <div class="call pf-panel">
           <svg
@@ -185,6 +199,12 @@
             org, a guard compares the org the login reached with the org the
             config names, so a wrong credential stops the run before it can do
             anything.
+          </p>
+          <p class="business-outcome" data-id="call-outcome">
+            <span class="business-outcome-label">Why it matters:</span>&#32;In a
+            governed deploy, a wrong login stops the run before it changes an
+            org, so a deploy to the wrong org is no longer one bad variable
+            away.
           </p>
         </div>
         <div class="call pf-panel">
@@ -219,6 +239,11 @@
           also compiles to one binary for any platform with no runtime to
           install, which keeps the tool independent of any one CI system and
           leaves room to add providers beyond Salesforce.
+        </p>
+        <p class="business-outcome" data-id="go-outcome">
+          <span class="business-outcome-label">Why it matters:</span>&#32;The
+          tool is not tied to one CI system, as my earlier pipeline was, even
+          though this site runs it on GitHub Actions.
         </p>
       </details>
     </section>

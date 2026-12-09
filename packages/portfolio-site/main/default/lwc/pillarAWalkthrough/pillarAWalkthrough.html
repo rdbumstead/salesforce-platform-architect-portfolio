@@ -10,7 +10,17 @@
     </h2>
     <ol class="steps">
       <template for:each={steps} for:item="step">
-        <li key={step.key} class="step">{step.text}</li>
+        <li key={step.key} class="step">
+          <span class="step-text" data-id="step-text">{step.text}</span>
+          <p
+            lwc:if={step.outcome}
+            class="business-outcome"
+            data-id="step-outcome"
+          >
+            <span class="business-outcome-label">Why it matters:</span
+            >&#32;{step.outcome}
+          </p>
+        </li>
       </template>
     </ol>
   </section>

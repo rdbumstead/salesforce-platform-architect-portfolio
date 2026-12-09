@@ -13,7 +13,9 @@
  *                      line option and a short reason. Related decisions are links to decision
  *                      records in docs/adr. A record the docs viewer lists opens in the viewer at
  *                      /docs?doc=adr-NNN, and any other opens its file on GitHub in a new tab. An
- *                      unknown or blank key draws nothing and takes no space.
+ *                      unknown or blank key draws nothing and takes no space. A related
+ *                      decision the story gives an outcome sentence shows it under its note,
+ *                      after "Why it matters".
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -99,10 +101,22 @@ export default class StoryDecisions extends LightningElement {
           key: `adr-${entry.adr}`,
           href: hrefFor(entry),
           external: !entry.onDocs,
+          outcome: this.outcomeFor(entry.adr),
           target: entry.onDocs ? null : "_blank",
           rel: entry.onDocs ? null : "noopener noreferrer"
         }))
       : [];
+  }
+
+  /**
+   * The business outcome this story gives a related decision, or null when it gives none.
+   * @param {string} adr the decision number
+   * @returns {string|null} the sentence
+   */
+  outcomeFor(adr) {
+    const outcomes = this.story && this.story.outcomes;
+    const value = outcomes ? outcomes[adr] : null;
+    return typeof value === "string" && value.trim() ? value.trim() : null;
   }
 
   get hasRelated() {

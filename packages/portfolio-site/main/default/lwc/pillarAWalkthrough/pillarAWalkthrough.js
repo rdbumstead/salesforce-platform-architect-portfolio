@@ -1,7 +1,8 @@
 /**
  * @description       : The Pillar A walkthrough: how one partner inquiry moves through the
  *                      Employer Hub, as eight numbered steps under a heading drawn like the
- *                      other section headings on the page. The steps live in this file so the
+ *                      other section headings on the page. A step the design gives a business
+ *                      outcome shows it under the step. The steps live in this file so the
  *                      page needs no rich text block, whose heading could not be styled from the
  *                      view.
  * @author            : Ryan Bumstead
@@ -24,6 +25,22 @@ export const WALKTHROUGH_STEPS = [
   "Every email, call, meeting, case, opportunity and contract sits on the partner's account, and dashboards report new inquiries by queue and the pipeline by stage."
 ];
 
+/**
+ * What the proposed design means each step to give the business, in step order, or null where
+ * the page states nothing beyond the step itself.
+ * A step with an outcome shows it under its text, after "Why it matters".
+ */
+export const STEP_OUTCOMES = [
+  null,
+  "Designed so each partner has one home, where departments see each other's work with that partner.",
+  null,
+  null,
+  null,
+  "Leadership had no shared investment numbers, and the design puts them in the pipeline.",
+  null,
+  null
+];
+
 export default class PillarAWalkthrough extends LightningElement {
   _offSectionJump;
 
@@ -43,7 +60,8 @@ export default class PillarAWalkthrough extends LightningElement {
   get steps() {
     return WALKTHROUGH_STEPS.map((text, index) => ({
       key: `step-${index + 1}`,
-      text
+      text,
+      outcome: STEP_OUTCOMES[index] || null
     }));
   }
 }
