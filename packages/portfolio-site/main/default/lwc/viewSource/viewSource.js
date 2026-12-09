@@ -1,8 +1,9 @@
 /**
  * @description       : The "View source" control. Placed once near
  *                      a showcase component's heading with a fixed source key. By default it is
- *                      the small </> button, named "View source". A label or variant="text"
- *                      draws the name as text instead. It reads the
+ *                      the small </> button, named "View source" and then what it shows the
+ *                      source of, as in "View source: Case studies", so the buttons on one page
+ *                      differ. A label or variant="text" draws the name as text instead. It reads the
  *                      component's files from SourceController.getSourceFiles, which serves a
  *                      cache only, and renders nothing when the key is unknown or the cache is
  *                      empty. Pressed, it opens a native modal dialog in the top layer, with
@@ -136,6 +137,13 @@ export default class ViewSource extends LightningElement {
    * label of its own is always drawn as text, because the mark could not tell two apart.
    */
   @api variant;
+  /**
+   * What this button shows the source of, for example "Case studies", so several buttons on one
+   * page have different names. Blank uses the component's entry in COMPONENT_LABELS. It goes
+   * after the visible text in the button's name, so a voice command that says the visible text
+   * still finds the button.
+   */
+  @api sourceName;
 
   files = [];
   isOpen = false;
@@ -158,6 +166,21 @@ export default class ViewSource extends LightningElement {
 
   get buttonLabel() {
     return (this.label || "").trim() || "View source";
+  }
+
+  /**
+   * The button's full name: the visible text, then what it shows the source of, as in
+   * "View source: Case studies". With nothing to add, or when the visible text already says it,
+   * the visible text alone.
+   */
+  get accessibleName() {
+    const name =
+      (this.sourceName || "").trim() || COMPONENT_LABELS[this.sourceKey] || "";
+    const visible = this.buttonLabel;
+    if (!name || visible.toLowerCase().includes(name.toLowerCase())) {
+      return visible;
+    }
+    return `${visible}: ${name}`;
   }
 
   get isIcon() {

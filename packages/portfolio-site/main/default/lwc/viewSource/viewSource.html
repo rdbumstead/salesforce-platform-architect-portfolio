@@ -4,7 +4,8 @@
       type="button"
       class={buttonClass}
       aria-haspopup="dialog"
-      title={buttonLabel}
+      aria-label={accessibleName}
+      title={accessibleName}
       onclick={handleOpen}
     >
       <span lwc:if={isIcon} class="glyph" aria-hidden="true"></span>
