@@ -497,11 +497,39 @@ describe("c-career-line", () => {
     );
   });
 
+  it("reads a hidden word between two titles where the arrow is hidden", async () => {
+    const element = await mount();
+    const path = within(rowFor(element, "Lakeside College"), "stop-path");
+    // The text a screen reader gets: everything except what is aria-hidden.
+    const spoken = (node) =>
+      [...node.childNodes]
+        .map((child) => {
+          if (child.nodeType === Node.TEXT_NODE) {
+            return child.textContent;
+          }
+          if (child.nodeType !== Node.ELEMENT_NODE) {
+            return "";
+          }
+          return child.getAttribute("aria-hidden") === "true"
+            ? ""
+            : spoken(child);
+        })
+        .join("");
+    expect(spoken(path).replace(/\s+/g, " ").trim()).toBe(
+      "Associate Analyst then Application Specialist"
+    );
+    const then = path.querySelector('[data-id="step-then"]');
+    expect(then.className).toBe("assistive");
+    expect(then.previousElementSibling.getAttribute("aria-hidden")).toBe(
+      "true"
+    );
+  });
+
   it("shows the path ending on the newest full time title, and the Also line", async () => {
     const element = await mount();
     const lakeside = rowFor(element, "Lakeside College");
     expect(text(within(lakeside, "stop-path"))).toBe(
-      "Associate Analyst→Application Specialist"
+      "Associate Analyst→ then Application Specialist"
     );
     expect(text(within(lakeside, "stop-also"))).toBe(
       "Also Evening Instructor, part time"

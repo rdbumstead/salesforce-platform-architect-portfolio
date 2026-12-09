@@ -666,6 +666,9 @@ export default class CareerLine extends LightningElement {
   reduced = false;
   stopMotionListener = null;
   resizeObserver = null;
+  // Read in place of the hidden arrow between two titles. It carries its own spaces, because
+  // the template drops the spaces around plain text, and the titles would run together.
+  thenWord = " then ";
 
   @wire(getTimeline)
   wiredTimeline({ data, error }) {

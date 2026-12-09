@@ -9,7 +9,9 @@
  *                      view box is fitted to the drawn boxes and then grown to the fixed ratio
  *                      the CSS reserves, so the picture fills its box and never runs out of it.
  *                      A failed read keeps that box with its alert inside, and a click on the
- *                      pressed scope reads it again.
+ *                      pressed scope reads it again. A button in the object list moves focus to
+ *                      the field table's heading, and Close returns focus to the list button or
+ *                      diagram box that opened the table.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -378,6 +380,10 @@ export default class SchemaVisualizer extends LightningElement {
   }
 
   renderedCallback() {
+    if (this.focusPanel) {
+      this.focusPanel = false;
+      this.focusPanelTitle();
+    }
     if (!this.showDiagram || this.engineRequested) {
       return;
     }
@@ -526,13 +532,40 @@ export default class SchemaVisualizer extends LightningElement {
   }
 
   handleNodeClick(event) {
+    this.panelOpener = event.currentTarget;
     this.selectNode(event.currentTarget.dataset.api);
   }
 
   handleNodeKeydown(event) {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
+      this.panelOpener = event.currentTarget;
       this.selectNode(event.currentTarget.dataset.api);
+    }
+  }
+
+  /**
+   * A button in the object list opens the field table, which is drawn above the list. Focus
+   * moves to the table's heading so a screen reader says what opened and where, and Close
+   * brings it back to this button. A diagram box reports its pressed state instead and keeps
+   * focus, because the table follows the diagram.
+   * @param {MouseEvent} event the click on an object list button
+   */
+  handleListClick(event) {
+    const apiName = event.currentTarget.dataset.api;
+    this.panelOpener = event.currentTarget;
+    if (apiName && apiName === this.selectedApiName) {
+      this.focusPanelTitle();
+      return;
+    }
+    this.focusPanel = true;
+    this.selectNode(apiName);
+  }
+
+  focusPanelTitle() {
+    const title = this.template.querySelector('[data-id="panel-title"]');
+    if (title) {
+      title.focus();
     }
   }
 
@@ -544,8 +577,14 @@ export default class SchemaVisualizer extends LightningElement {
     trackEvent(EVENTS.ERD_NODE_SELECTED, { object: apiName });
   }
 
+  // Close removes the button that has focus, so focus goes back to what opened the table.
   handleClosePanel() {
     this.selectedApiName = undefined;
+    const opener = this.panelOpener;
+    this.panelOpener = undefined;
+    if (opener && opener.isConnected && typeof opener.focus === "function") {
+      opener.focus();
+    }
   }
 
   get nodes() {

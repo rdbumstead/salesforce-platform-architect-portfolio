@@ -82,6 +82,18 @@
   margin-top: 1.25rem;
 }
 
+/*
+ * While a send is in flight the button keeps focus and says it is unavailable with
+ * aria-disabled, so it takes the shared disabled look here.
+ */
+.submit-button[aria-disabled="true"],
+.submit-button[aria-disabled="true"]:hover {
+  background-color: var(--pf-chip);
+  color: var(--pf-chip-text);
+  border-color: var(--pf-chip);
+  cursor: not-allowed;
+}
+
 /* On a phone the one action is the full row, so it is an easy target. */
 @media (max-width: 39.99em) {
   .submit-button {
@@ -135,8 +147,9 @@
   }
 }
 
+/* The note opens the form, so a screen reader meets it before the fields it explains. */
 .paused-note {
-  margin: 1.25rem 0 0;
+  margin: 0 0 1.25rem;
   color: var(--pf-muted);
   font-size: var(--pf-font-caption, 14px);
 }

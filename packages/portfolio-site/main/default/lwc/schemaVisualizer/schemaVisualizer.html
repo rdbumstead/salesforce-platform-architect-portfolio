@@ -189,7 +189,9 @@
       <template lwc:if={hasSelection}>
         <div class="panel" role="region" aria-label={panelHeading}>
           <div class="panel-header">
-            <h3 class="panel-title">{panelHeading}</h3>
+            <h3 class="panel-title" tabindex="-1" data-id="panel-title">
+              {panelHeading}
+            </h3>
             <button
               type="button"
               class="nc-button nc-button_secondary panel-close"
@@ -232,7 +234,7 @@
                 type="button"
                 class="object-button"
                 data-api={item.apiName}
-                onclick={handleNodeClick}
+                onclick={handleListClick}
               >
                 {item.text}
               </button>

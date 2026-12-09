@@ -549,6 +549,83 @@ describe("c-testimonial-submit", () => {
     expect(source).toContain(`RATE_LIMITED_MESSAGE = '${RATE_LIMITED_TEXT}';`);
   });
 
+  describe("for a screen reader", () => {
+    it("moves focus only once the first invalid field shows its error", async () => {
+      const element = await ready();
+      const field = q(element, '[name="authorName"]');
+      const seen = [];
+      const focus = field.focus.bind(field);
+      field.focus = () => {
+        seen.push({
+          invalid: field.getAttribute("aria-invalid"),
+          error: q(element, '[data-id="authorName-error"]')
+        });
+        focus();
+      };
+      await submit(element);
+      expect(seen).toHaveLength(1);
+      expect(seen[0].invalid).toBe("true");
+      expect(seen[0].error.textContent.trim()).toBe("Enter your name.");
+      expect(element.shadowRoot.activeElement).toBe(field);
+
+      // A second send with the same message renders nothing new and still moves focus.
+      q(element, '[data-id="submit"]').focus();
+      await submit(element);
+      expect(seen).toHaveLength(2);
+      expect(element.shadowRoot.activeElement).toBe(field);
+    });
+
+    it("keeps the submit button focusable while sending and after a refusal", async () => {
+      let refuse;
+      submitTestimonial.mockReturnValue(
+        new Promise((resolve, reject) => {
+          refuse = reject;
+        })
+      );
+      const element = await ready();
+      await fillValid(element);
+      const button = q(element, '[data-id="submit"]');
+      button.focus();
+      await submit(element);
+
+      expect(button.textContent.trim()).toBe("Sending");
+      expect(button.disabled).toBe(false);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      expect(element.shadowRoot.activeElement).toBe(button);
+      await submit(element);
+      expect(submitTestimonial).toHaveBeenCalledTimes(1);
+
+      refuse({ body: { message: RATE_LIMITED_TEXT } });
+      await flushPromises();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
+        RATE_LIMITED_TEXT
+      );
+      expect(button.getAttribute("aria-disabled")).toBeNull();
+      expect(element.shadowRoot.activeElement).toBe(button);
+    });
+
+    it("puts the paused note before the first field and describes the form with it", async () => {
+      const element = createComponent();
+      getFragments.emit(FRAGMENTS);
+      element.paused = true;
+      await flushPromises();
+      const note = q(element, '[data-id="paused-note"]');
+      const form = q(element, "form");
+      expect(form.firstElementChild).toBe(note);
+      expect(
+        note.compareDocumentPosition(q(element, '[name="authorName"]')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+      expect(form.getAttribute("aria-describedby")).toBe(note.id);
+      expect(note.id).toMatch(/^paused-note/);
+    });
+
+    it("gives a live form no description", async () => {
+      const element = await ready();
+      expect(q(element, "form").hasAttribute("aria-describedby")).toBe(false);
+    });
+  });
+
   describe("analytics", () => {
     beforeEach(() => {
       window.gtag = jest.fn();
