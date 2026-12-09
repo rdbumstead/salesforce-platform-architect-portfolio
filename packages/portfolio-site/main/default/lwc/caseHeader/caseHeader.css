@@ -17,9 +17,11 @@
   margin-bottom: var(--pf-space-5);
   border-bottom: 1px solid var(--pf-border);
   /* The site glow. The header is a box inside the page column, not a full width band, so the
-     glow sits inside it and fades out before it reaches any edge, where a cut would show. */
+     glow sits inside it and fades out before it reaches any edge, where a cut would show. It
+     sits high, behind the title and the lead, and is gone above the figures, whose muted labels
+     need the plain page behind them for 4.5:1. */
   background: radial-gradient(
-    closest-side at 80% 40%,
+    closest-side at 82% 22%,
     var(--pf-glow),
     transparent
   );
