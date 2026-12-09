@@ -25,7 +25,7 @@
 import { LightningElement, wire } from "lwc";
 import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import { trackEvent, EVENTS } from "c/analyticsService";
-import { isReduced, onMotionChange } from "c/motionPreference";
+import { isReduced } from "c/motionPreference";
 import { watchCountUp } from "c/countUp";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { onSectionJump, revealSection } from "c/sectionJump";
@@ -138,7 +138,6 @@ export default class DecisionMatrix extends LightningElement {
   barProgress = 1;
   motionOn = false;
   stopFill;
-  _offMotion;
 
   // The tour's stop B names the first weight control.
   connectedCallback() {
@@ -146,10 +145,9 @@ export default class DecisionMatrix extends LightningElement {
     this._offSectionJump = onSectionJump((section) =>
       revealSection(this.template, section)
     );
+    // Read once here. The stylesheet also turns the easing off when the system setting changes
+    // later, so the matrix needs no listener of its own.
     this.motionOn = !isReduced();
-    this._offMotion = onMotionChange((reduced) => {
-      this.motionOn = !reduced;
-    });
   }
 
   renderedCallback() {
@@ -168,10 +166,6 @@ export default class DecisionMatrix extends LightningElement {
     if (this.stopFill) {
       this.stopFill();
       this.stopFill = undefined;
-    }
-    if (this._offMotion) {
-      this._offMotion();
-      this._offMotion = undefined;
     }
     if (this._offSectionJump) {
       this._offSectionJump();
