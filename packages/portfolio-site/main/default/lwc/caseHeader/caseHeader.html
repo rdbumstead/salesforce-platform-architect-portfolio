@@ -28,7 +28,16 @@
       <ul class={statsClass} data-id="stats">
         <template for:each={statItems} for:item="stat">
           <li key={stat.key} class="stat" data-id="stat">
-            <p class="stat-value">{stat.value}</p>
+            <p class="stat-value">
+              <span class={stat.cellClass}
+                ><span class={stat.finalClass}>{stat.value}</span
+                ><template lwc:if={stat.isCounting}
+                  ><span class="count-live" aria-hidden="true"
+                    >{stat.live}</span
+                  ></template
+                ></span
+              >
+            </p>
             <p class="stat-label">{stat.label}</p>
           </li>
         </template>
