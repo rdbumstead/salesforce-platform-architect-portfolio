@@ -852,7 +852,7 @@ The `/governance` page is Pillar F. It shows that production change is controlle
 
 ### 2.28 The Ask Bubble (`c-ask-bubble`) and `/ask`
 
-A chat with the Portfolio Guide Agent ([ADR-036](../adr/036-portfolio-guide-agent.md)), shipped dark. Its switch, `FEATURE_ASK`, is off, and the agent is inactive in production.
+A chat with the Portfolio Guide Agent ([ADR-036](../adr/036-portfolio-guide-agent.md)), shipped dark. Its switch, `FEATURE_ASK`, has no line in `web/wrangler.toml` yet, so it reads as off. It is on only when it reads `live`, in any case and with spaces trimmed, on a production host (`web/functions/_lib/ask/settings.js`), so turning Ask on means adding `FEATURE_ASK = "live"` under `[vars]`. The agent is inactive in production.
 
 - **The button.** An Ask button at the end of every page, just above the footer, that floats in the right margin on a wide screen. `lwc/portfolioThemeLayout` places `c-ask-bubble` once, between the content and the footer. It renders nothing until `GET /ask` says on, and nothing on the Salesforce site (`IS_STATIC` from `c/siteHost`). While on it takes an 80 px strip of its own, and it floats as a round button only where the margin beside the content column is 72 px or more, until the strip is on screen, so it never covers a control. The three `/resume/text` pages have no layout and no bubble.
 - **The chat.** The button opens a modal chat whose intro says answers come from an AI agent that reads my portfolio data and that the pages themselves are the record. A question is at most 500 characters.
