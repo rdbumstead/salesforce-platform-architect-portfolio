@@ -18,6 +18,9 @@
  *                      Close on open and back to the thumbnail on close, the page behind does not
  *                      scroll, and the dialog fades in only when the system "reduce motion"
  *                      setting is off. The large picture loads only when the dialog opens.
+ *                      A featured card whose figureKey has a drawing in caseArt.js also carries
+ *                      an art strip across its top: an inline SVG drawn from the real case on
+ *                      the site tokens, hidden from assistive technology, shorter on a phone.
  *                      Row five on is "More work": compact rows with
  *                      the number, the title, my part and the link, and no picture. A line with
  *                      no text is left out, never a placeholder. No status pill is shown. A row
@@ -53,6 +56,7 @@ import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
 import { watchMedia } from "c/mediaWatch";
 import { onSectionJump, revealSection } from "c/sectionJump";
+import { artFor, ART_VIEWBOX } from "./caseArt";
 
 export const ANCHOR_ID = "case-studies";
 const ANCHOR_HASH = `#${ANCHOR_ID}`;
@@ -201,6 +205,10 @@ export default class CaseStudyGrid extends LightningElement {
     return this.rows.length > 0;
   }
 
+  get artViewBox() {
+    return ART_VIEWBOX;
+  }
+
   get shownRows() {
     return this.rows.slice(0, MAX_CARDS);
   }
@@ -262,6 +270,8 @@ export default class CaseStudyGrid extends LightningElement {
       detailsFor: ` for ${title}`,
       // The picture exists on a featured card with a key only. More work has no picture.
       figureKey: isFeatured ? figureKey : null,
+      // The art strip across the card's top, drawn from the case, on featured cards only.
+      art: isFeatured ? artFor(figureKey) : null,
       // The thumbnail is drawn from 720 px only, so a phone renders and fetches nothing.
       showFigure: Boolean(isFeatured && figureKey && this.isWide),
       figureLabel: `Enlarge the picture: ${title}`,

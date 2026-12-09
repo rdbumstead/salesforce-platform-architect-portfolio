@@ -24,6 +24,56 @@
         <ul class="cards featured" data-id="cards">
           <template for:each={featuredCards} for:item="card">
             <li key={card.key} class="card" data-id="card" data-tier="featured">
+              <template lwc:if={card.art}>
+                <div class="card-art" data-id="card-art" aria-hidden="true">
+                  <svg
+                    class="art"
+                    viewBox={artViewBox}
+                    preserveAspectRatio="xMidYMid meet"
+                    focusable="false"
+                  >
+                    <template for:each={card.art.paths} for:item="shape">
+                      <path
+                        key={shape.key}
+                        class={shape.cls}
+                        d={shape.d}
+                      ></path>
+                    </template>
+                    <template for:each={card.art.rects} for:item="shape">
+                      <rect
+                        key={shape.key}
+                        class={shape.cls}
+                        x={shape.x}
+                        y={shape.y}
+                        width={shape.width}
+                        height={shape.height}
+                        rx={shape.rx}
+                        fill-opacity={shape.opacity}
+                      ></rect>
+                    </template>
+                    <template for:each={card.art.circles} for:item="shape">
+                      <circle
+                        key={shape.key}
+                        class={shape.cls}
+                        cx={shape.cx}
+                        cy={shape.cy}
+                        r={shape.r}
+                      ></circle>
+                    </template>
+                    <template for:each={card.art.texts} for:item="shape">
+                      <text
+                        key={shape.key}
+                        class={shape.cls}
+                        x={shape.x}
+                        y={shape.y}
+                        text-anchor={shape.anchor}
+                      >
+                        {shape.text}
+                      </text>
+                    </template>
+                  </svg>
+                </div>
+              </template>
               <article class="card-body">
                 <div class="card-text">
                   <div class="card-head">

@@ -1061,3 +1061,100 @@ describe("c-case-study-grid contents pills", () => {
     expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });
+
+describe("c-case-study-grid art strip", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  it("draws a strip hidden from assistive technology on each featured card with a drawing", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      CARDS[0],
+      { ...CARDS[1], figureKey: "employer-hub" },
+      { ...CARDS[2], figureKey: "site-org" },
+      {
+        key: "g",
+        title: "Pipeline",
+        liveUrl: "/glassops",
+        figureKey: "glassops"
+      },
+      {
+        key: "n",
+        title: "No drawing",
+        liveUrl: "/delivery",
+        figureKey: "other"
+      }
+    ]);
+    await flush();
+    const strips = cards(element).map((card) =>
+      card.querySelector('[data-id="card-art"]')
+    );
+    expect(strips.slice(0, 4).every(Boolean)).toBe(true);
+    // The fifth row is in More work, which has no strip.
+    expect(strips[4]).toBeNull();
+    strips.slice(0, 4).forEach((strip) => {
+      expect(strip.getAttribute("aria-hidden")).toBe("true");
+      expect(strip.querySelector("svg").getAttribute("viewBox")).toBe(
+        "0 0 340 120"
+      );
+    });
+  });
+
+  it("draws the literacy matrix from its real scores and each drawing's own labels", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      CARDS[0],
+      { ...CARDS[1], figureKey: "employer-hub" },
+      { ...CARDS[2], figureKey: "site-org" },
+      {
+        key: "g",
+        title: "Pipeline",
+        liveUrl: "/glassops",
+        figureKey: "glassops"
+      }
+    ]);
+    await flush();
+    const [matrix, flow, org, pipe] = cards(element).map((card) =>
+      card.querySelector('[data-id="card-art"]')
+    );
+    const words = (strip) =>
+      Array.from(strip.querySelectorAll("text")).map((node) => text(node));
+    expect(words(matrix)).toEqual(
+      expect.arrayContaining(["NPSP", "Licence cost", "Upkeep"])
+    );
+    expect(matrix.querySelectorAll("rect.art-cell")).toHaveLength(15);
+    expect(
+      matrix.querySelector("rect.art-cell").getAttribute("fill-opacity")
+    ).toBe("0.85");
+    expect(words(flow)).toEqual(
+      expect.arrayContaining(["Web form", "Case", "Opportunity", "Contract"])
+    );
+    expect(words(org)).toEqual(
+      expect.arrayContaining(["Salesforce org", "GitHub build", "Cloudflare"])
+    );
+    expect(words(pipe)).toEqual([
+      "Plan",
+      "Validate",
+      "Gate",
+      "Deploy",
+      "Verify",
+      "Report"
+    ]);
+  });
+
+  it("draws no strip for a featured card with no figure key or an unknown one", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      { key: "x", title: "No key", liveUrl: "/delivery" },
+      { key: "y", title: "Unknown", liveUrl: "/delivery", figureKey: "nope" }
+    ]);
+    await flush();
+    expect(
+      element.shadowRoot.querySelectorAll('[data-id="card-art"]')
+    ).toHaveLength(0);
+  });
+});

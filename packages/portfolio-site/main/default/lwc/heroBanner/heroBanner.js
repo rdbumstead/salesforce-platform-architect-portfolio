@@ -32,7 +32,11 @@
  *                      Under the hero sits the page's contents pills (c/contentsPills), one
  *                      button per home section, folded behind one "On this page" control on a
  *                      phone.
- * @author            : Ryan Bumstead
+ *                      From 900px a grid with a path of nodes (heroArt.js) sits behind the
+ *                      proof panel, faded out before every edge and hidden from assistive
+ *                      technology. Its nodes glow in turn only while the system allows motion
+ *                      (c/motionPreference), and they stay still until the page has checked.
+ * @author           : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
@@ -47,6 +51,8 @@ import { TOUR_MINUTES } from "c/pillarData";
 import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
 import { IS_STATIC } from "c/siteHost";
+import { isReduced, onMotionChange } from "c/motionPreference";
+import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
 
 /**
  * The home page's contents pills under the hero, as Label=section pairs. Each section name is
@@ -105,7 +111,31 @@ export default class HeroBanner extends LightningElement {
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
   proofIntro = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
   contents = HOME_CONTENTS;
+  art = heroArt();
+  artViewBox = HERO_ART_VIEWBOX;
+  // The nodes glow only once the page knows motion is allowed. They start still.
+  motionOn = false;
+  _offMotion;
   header;
+
+  connectedCallback() {
+    this.motionOn = !isReduced();
+    this._offMotion = onMotionChange((reduced) => {
+      this.motionOn = !reduced;
+    });
+  }
+
+  disconnectedCallback() {
+    if (this._offMotion) {
+      this._offMotion();
+      this._offMotion = undefined;
+    }
+  }
+
+  get artClass() {
+    return this.motionOn ? "hero-art hero-art-live" : "hero-art";
+  }
+
   // Undefined until the build counts read returns. An error keeps the stats line off.
   counts;
   @wire(getHeader)

@@ -618,3 +618,54 @@ describe("c-hero-banner contents pills", () => {
     ]);
   });
 });
+
+describe("c-hero-banner art", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  function setReduced(reduced) {
+    window.matchMedia = jest.fn(() => ({
+      matches: reduced,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn()
+    }));
+  }
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    window.matchMedia = originalMatchMedia;
+    jest.clearAllMocks();
+  });
+
+  it("draws the grid, its path and nine nodes, hidden from assistive technology", () => {
+    setReduced(false);
+    const element = render();
+    const art = byId(element, "hero-art");
+    expect(art.getAttribute("aria-hidden")).toBe("true");
+    expect(art.querySelectorAll("path.art-grid").length).toBeGreaterThan(10);
+    expect(art.querySelectorAll("path.art-link")).toHaveLength(8);
+    expect(art.querySelectorAll("circle")).toHaveLength(9);
+  });
+
+  it("lets the nodes glow only while motion is allowed", async () => {
+    setReduced(false);
+    const element = render();
+    expect(byId(element, "hero-art").getAttribute("class")).toContain(
+      "hero-art-live"
+    );
+    document.dispatchEvent(
+      new CustomEvent("portfolio-motion", { detail: { reduced: true } })
+    );
+    await flush();
+    expect(byId(element, "hero-art").getAttribute("class")).not.toContain(
+      "hero-art-live"
+    );
+  });
+
+  it("keeps the nodes still when the system asks for reduced motion", () => {
+    setReduced(true);
+    const element = render();
+    expect(byId(element, "hero-art").getAttribute("class")).toBe("hero-art");
+  });
+});
