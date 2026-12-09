@@ -8,6 +8,9 @@
  *                      fonts cannot be fetched the PDF is still written, in the spec's fallback
  *                      font. A failed load says what happened in a plain sentence and never
  *                      shows the empty state, which is kept for a persona with no content.
+ *                      When the visitor picks another focus, the paper fades back in from a
+ *                      quarter of its strength as the new resume arrives, only while the system
+ *                      allows motion (c/motionPreference). The text never waits on the fade.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -17,6 +20,7 @@
 import { LightningElement, wire } from "lwc";
 import getResume from "@salesforce/apex/ResumeController.getResume";
 import { trackEvent, EVENTS } from "c/analyticsService";
+import { isReduced, onMotionChange } from "c/motionPreference";
 import { createPdfLoader } from "c/documentPdf";
 import {
   buildViewModel,
@@ -97,6 +101,35 @@ export default class ResumeBuilder extends LightningElement {
 
   personaOptions = PERSONA_OPTIONS;
   paperStyle = PAPER_STYLE;
+  // How many times the paper has faded in after a focus change. The odd or even count picks
+  // one of two identical fade classes, so the fade starts again on each change.
+  fades = 0;
+  focusChanged = false;
+  motionOn = false;
+  _offMotion;
+
+  connectedCallback() {
+    this.motionOn = !isReduced();
+    this._offMotion = onMotionChange((reduced) => {
+      this.motionOn = !reduced;
+    });
+  }
+
+  disconnectedCallback() {
+    if (this._offMotion) {
+      this._offMotion();
+      this._offMotion = undefined;
+    }
+  }
+
+  get paperClass() {
+    if (!this.motionOn || this.fades === 0) {
+      return "preview-paper";
+    }
+    return this.fades % 2
+      ? "preview-paper paper-fade-a"
+      : "preview-paper paper-fade-b";
+  }
 
   @wire(getResume, { persona: "$selectedPersona" })
   wiredResume({ data, error }) {
@@ -110,6 +143,10 @@ export default class ResumeBuilder extends LightningElement {
       this.resume = data;
       this.errorMessage = "";
       this.isLoading = false;
+      if (this.focusChanged) {
+        this.focusChanged = false;
+        this.fades += 1;
+      }
     } else if (error) {
       this.resume = undefined;
       this.errorMessage = reduceError(error);
@@ -204,6 +241,7 @@ export default class ResumeBuilder extends LightningElement {
     this.errorMessage = "";
     this.exportMessage = "";
     this.exportError = "";
+    this.focusChanged = true;
     this.selectedPersona = value;
   }
 

@@ -100,7 +100,7 @@
         </div>
 
         <div class="preview-column">
-          <div class="preview-paper" style={paperStyle} aria-busy={isLoading}>
+          <div class={paperClass} style={paperStyle} aria-busy={isLoading}>
             <template lwc:if={isLoading}>
               <div
                 class="loading-state slds-is-relative slds-p-around_xx-large"

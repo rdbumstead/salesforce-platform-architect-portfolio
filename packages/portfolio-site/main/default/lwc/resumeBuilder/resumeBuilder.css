@@ -79,6 +79,44 @@ a.text-version:visited:hover {
   overflow-wrap: anywhere;
 }
 
+/* After a focus change the paper fades back in from a quarter of its strength. The two classes
+   are the same, so the fade starts again on each change. The component sets them only while the
+   system allows motion, and the media query below is a second guard. */
+.paper-fade-a {
+  animation: paper-in-a 0.3s ease-out;
+}
+
+.paper-fade-b {
+  animation: paper-in-b 0.3s ease-out;
+}
+
+@keyframes paper-in-a {
+  from {
+    opacity: 0.25;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes paper-in-b {
+  from {
+    opacity: 0.25;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper-fade-a,
+  .paper-fade-b {
+    animation: none;
+  }
+}
+
 .preview-paper h2,
 .preview-paper h3,
 .preview-paper h4,
