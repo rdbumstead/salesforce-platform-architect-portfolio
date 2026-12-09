@@ -433,6 +433,127 @@ describe("c-project-asset-gallery", () => {
     expect(q(element, ".gallery")).toBeNull();
   });
 
+  describe("placeholder cards", () => {
+    const placed = {
+      pillar: "A",
+      heading: "Process maps and dashboards",
+      placeholderCount: 4
+    };
+
+    it("holds as many cards as the placement names, in the same grid and card frame", async () => {
+      const element = mount(placed);
+      await flushPromises();
+
+      expect(q(element, ".gallery-title").textContent).toBe(
+        "Process maps and dashboards"
+      );
+      expect(q(element, ".skeleton")).toBeNull();
+      const list = q(element, "ul.assets.placeholders");
+      expect(list).not.toBeNull();
+      expect(list.getAttribute("aria-hidden")).toBe("true");
+      const cards = qa(element, "li.asset.placeholder");
+      expect(cards).toHaveLength(4);
+      cards.forEach((card) => {
+        expect(card.querySelector(".image-link .image")).not.toBeNull();
+        expect(card.querySelector(".asset-name")).not.toBeNull();
+        expect(card.querySelector(".full-size-link")).not.toBeNull();
+        expect(card.querySelector("a, img")).toBeNull();
+      });
+      expect(element.shadowRoot.textContent.trim()).toBe(
+        "Process maps and dashboards"
+      );
+    });
+
+    it("swaps the placeholders for the loaded cards in the same list position", async () => {
+      const element = mount(placed);
+      runIdle();
+      await flushPromises();
+      expect(qa(element, "li.placeholder")).toHaveLength(4);
+
+      graphql.emit({ data: PAYLOAD, errors: undefined });
+      await flushPromises();
+      expect(qa(element, "li.placeholder")).toHaveLength(0);
+      expect(q(element, "ul.placeholders")).toBeNull();
+      expect(qa(element, "ul.assets > li.asset")).toHaveLength(6);
+    });
+
+    it("draws nothing while loading when the placement holds no cards, then shows what the read finds", async () => {
+      const element = mount({ ...placed, placeholderCount: 0 });
+      await flushPromises();
+      expect(element.shadowRoot.querySelector("section")).toBeNull();
+      expect(q(element, ".skeleton")).toBeNull();
+
+      runIdle();
+      await flushPromises();
+      graphql.emit({ data: PAYLOAD, errors: undefined });
+      await flushPromises();
+      expect(q(element, ".gallery-title")).not.toBeNull();
+      expect(qa(element, "ul.assets > li.asset")).toHaveLength(6);
+    });
+
+    it("reads the count from text and keeps it between 0 and 50", async () => {
+      const fromText = mount({ ...placed, placeholderCount: "3" });
+      const negative = mount({ ...placed, placeholderCount: -2 });
+      const large = mount({ ...placed, placeholderCount: 500 });
+      await flushPromises();
+      expect(qa(fromText, "li.placeholder")).toHaveLength(3);
+      expect(negative.shadowRoot.querySelector("section")).toBeNull();
+      expect(qa(large, "li.placeholder")).toHaveLength(50);
+    });
+
+    it("keeps the single row skeleton when the count is missing or not a number", async () => {
+      const unset = mount();
+      const wrong = mount({ ...placed, placeholderCount: "many" });
+      await flushPromises();
+      [unset, wrong].forEach((element) => {
+        expect(q(element, ".skeleton")).not.toBeNull();
+        expect(q(element, "li.placeholder")).toBeNull();
+      });
+    });
+
+    it("collapses to nothing once the read comes back empty or fails", async () => {
+      const empty = mount(placed);
+      const failed = mount(placed);
+      runIdle();
+      await flushPromises();
+      const [emptyChild, failedChild] = [empty, failed].map((element) =>
+        q(element, CHILD)
+      );
+      emptyChild.dispatchEvent(
+        new CustomEvent("galleryread", {
+          detail: { data: { uiapi: { query: { Project__c: { edges: [] } } } } }
+        })
+      );
+      failedChild.dispatchEvent(
+        new CustomEvent("galleryread", { detail: { failed: true } })
+      );
+      await flushPromises();
+      [empty, failed].forEach((element) => {
+        expect(q(element, ".gallery")).toBeNull();
+        expect(q(element, "li.placeholder")).toBeNull();
+        expect(element.shadowRoot.textContent).toBe("");
+      });
+    });
+
+    it("keeps the process maps mark on the section while the cards are pending", async () => {
+      const element = mount(placed);
+      await flushPromises();
+      expect(q(element, '[data-section="process-maps"]')).not.toBeNull();
+    });
+
+    it("styles the placeholders with the loaded card rules and reserves the name lines", () => {
+      const css = readFileSync(
+        join(__dirname, "..", "projectAssetGallery.css"),
+        "utf8"
+      );
+      expect(css).toMatch(/\.placeholder-name \{\s*min-height: 2lh;/);
+      expect(css).toMatch(
+        /@container \(min-width: 480px\) \{\s*\.placeholder-name \{\s*min-height: 1lh;/
+      );
+      expect(css).toMatch(/\.placeholder \{\s*container-type: inline-size;/);
+    });
+  });
+
   it("starts the load itself when the tour asks for stop A early, then shows the link", async () => {
     const element = mount();
     await flushPromises();

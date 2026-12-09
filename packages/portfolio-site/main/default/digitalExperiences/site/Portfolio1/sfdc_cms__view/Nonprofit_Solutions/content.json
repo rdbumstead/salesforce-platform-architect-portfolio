@@ -53,7 +53,8 @@
                     {
                       "attributes": {
                         "heading": "Prototype and media",
-                        "pillar": "B"
+                        "pillar": "B",
+                        "placeholderCount": 0
                       },
                       "definition": "c:projectAssetGallery",
                       "id": "d1adcdba-cf97-4bab-95b2-90bfa3aa72d5",

@@ -49,7 +49,8 @@
                     {
                       "attributes": {
                         "heading": "Process maps and dashboards",
-                        "pillar": "A"
+                        "pillar": "A",
+                        "placeholderCount": 4
                       },
                       "definition": "c:projectAssetGallery",
                       "id": "26381aff-3de1-4bf9-a7a6-c8368e6ebd23",
