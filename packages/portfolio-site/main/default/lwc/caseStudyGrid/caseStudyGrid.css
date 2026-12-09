@@ -151,16 +151,18 @@
   }
 }
 
-/* The art strip: a drawing of the case across the card's top, on the second panel colour, with
-   the card's rounded corners. It is decoration, hidden from assistive technology, and it is
-   shorter on a phone so the card's title stays close under it. */
+/* The art strip: a drawing of the case across the card's foot, on the second panel colour, with
+   the card's rounded corners. It is decoration, hidden from assistive technology. It sits after
+   the text so the title and the outcome figure keep their place above the fold, and it is
+   shorter on a phone. */
 .card-art {
   flex: none;
+  order: 2;
   height: 112px;
   overflow: hidden;
-  border-bottom: 1px solid var(--pf-border);
-  border-radius: calc(var(--pf-radius-lg) - 1px) calc(var(--pf-radius-lg) - 1px)
-    0 0;
+  border-top: 1px solid var(--pf-border);
+  border-radius: 0 0 calc(var(--pf-radius-lg) - 1px)
+    calc(var(--pf-radius-lg) - 1px);
   background: color-mix(in srgb, var(--pf-border) 30%, var(--pf-surface));
   color: var(--pf-text);
 }

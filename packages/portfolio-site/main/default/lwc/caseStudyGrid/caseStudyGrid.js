@@ -19,7 +19,7 @@
  *                      scroll, and the dialog fades in only when the system "reduce motion"
  *                      setting is off. The large picture loads only when the dialog opens.
  *                      A featured card whose figureKey has a drawing in caseArt.js also carries
- *                      an art strip across its top: an inline SVG drawn from the real case on
+ *                      an art strip across its foot: an inline SVG drawn from the real case on
  *                      the site tokens, hidden from assistive technology, shorter on a phone.
  *                      Each card number counts up once through c/countUp, the first time the
  *                      cards scroll into view after a scroll, unless the system asks for reduced
@@ -299,7 +299,7 @@ export default class CaseStudyGrid extends LightningElement {
       detailsFor: ` for ${title}`,
       // The picture exists on a featured card with a key only. More work has no picture.
       figureKey: isFeatured ? figureKey : null,
-      // The art strip across the card's top, drawn from the case, on featured cards only.
+      // The art strip across the card's foot, drawn from the case, on featured cards only.
       art: isFeatured ? artFor(figureKey) : null,
       // The thumbnail is drawn from 720 px only, so a phone renders and fetches nothing.
       showFigure: Boolean(isFeatured && figureKey && this.isWide),
