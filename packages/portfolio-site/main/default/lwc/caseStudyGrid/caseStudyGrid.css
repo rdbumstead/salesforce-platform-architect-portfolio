@@ -329,6 +329,31 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The count up: the real number and its counting copy share one grid cell, so nothing shifts.
+   The copy is drawn only while it counts. */
+.count-cell {
+  display: inline-grid;
+}
+
+.count-final,
+.count-live {
+  grid-area: 1 / 1;
+}
+
+.count-final {
+  transition: opacity 0.15s ease;
+}
+
+.count-hidden {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count-final {
+    transition: none;
+  }
+}
+
 .metric-label {
   font-size: 13px;
   line-height: 1.3;

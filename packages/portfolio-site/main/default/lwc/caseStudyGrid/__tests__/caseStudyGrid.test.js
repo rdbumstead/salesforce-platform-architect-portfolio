@@ -926,7 +926,8 @@ describe("c-case-study-grid case_studies_seen", () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
-    expect(observers).toHaveLength(1);
+    // The first watches the section for case_studies_seen, the second the cards for the count up.
+    expect(observers).toHaveLength(2);
     expect(observers[0].observe).toHaveBeenCalledWith(
       element.shadowRoot.querySelector("section")
     );
@@ -957,6 +958,87 @@ describe("c-case-study-grid case_studies_seen", () => {
     await flush();
     expect(trackEvent).not.toHaveBeenCalled();
     expect(element.shadowRoot.querySelector("section")).not.toBeNull();
+  });
+
+  describe("count up", () => {
+    const originalFrame = window.requestAnimationFrame;
+    let frames;
+
+    beforeEach(() => {
+      frames = [];
+      window.requestAnimationFrame = jest.fn((fn) => {
+        frames.push(fn);
+        return frames.length;
+      });
+      window.cancelAnimationFrame = jest.fn();
+      window.scrollY = 300;
+    });
+
+    afterEach(() => {
+      window.requestAnimationFrame = originalFrame;
+      window.scrollY = 0;
+    });
+
+    function metrics(element) {
+      return Array.from(
+        element.shadowRoot.querySelectorAll('[data-id="metric"]')
+      );
+    }
+
+    it("keeps the real number in the markup and counts a copy hidden from assistive technology", async () => {
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      const counter = observers[1];
+      expect(counter.observe).toHaveBeenCalledWith(
+        element.shadowRoot.querySelector('[data-id="cards"]')
+      );
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      counter.callback([{ isIntersecting: true }]);
+      frames.shift()(1000);
+      frames.shift()(1450);
+      await flush();
+      // The second card has no label, so it shows no number.
+      const [zero, tests] = metrics(element);
+      // "$0" has nothing to count, so it never hides.
+      expect(zero.querySelector(".count-live")).toBeNull();
+      expect(zero.querySelector(".count-final").className).not.toContain(
+        "count-hidden"
+      );
+      const live = tests.querySelector(".count-live");
+      expect(live.getAttribute("aria-hidden")).toBe("true");
+      expect(live.textContent).toMatch(/^\d[\d,]* Apex tests$/);
+      expect(tests.querySelector(".count-final").textContent).toBe(
+        "1,000 Apex tests"
+      );
+      expect(tests.querySelector(".count-final").className).toContain(
+        "count-hidden"
+      );
+      frames.shift()(5000);
+      await flush();
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      expect(tests.querySelector(".count-final").className).toBe("count-final");
+    });
+
+    it("leaves the numbers as they are when the cards are on screen before any scroll", async () => {
+      window.scrollY = 0;
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      observers[1].callback([{ isIntersecting: true }]);
+      await flush();
+      expect(frames).toHaveLength(0);
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+    });
+
+    it("does not count when the system asks for reduced motion", async () => {
+      setWidth(true);
+      render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      // The fake matchMedia answers true to every query, reduced motion included.
+      expect(observers).toHaveLength(1);
+    });
   });
 
   it("does not watch an empty read", async () => {

@@ -27,7 +27,10 @@
  *                      which imports its text constants from here. The section is marked
  *                      data-section="record" and answers the contents pills through
  *                      c/sectionJump.
- * @author            : Ryan Bumstead
+ *                      The two tile numbers count up once through c/countUp, the first time the
+ *                      tiles scroll into view after a scroll, unless the system asks for reduced
+ *                      motion. The real numbers are in the markup from the start.
+ * @author           : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
@@ -40,6 +43,7 @@ import { IS_STATIC } from "c/siteHost";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { timeView, shortSha } from "c/smartChecklist";
+import { watchCountUp, figureAt, canCount } from "c/countUp";
 
 /** The tour stop whose control is the first run link. */
 export const TOUR_STOP = "F";
@@ -518,6 +522,10 @@ export default class GovernanceEvidence extends LightningElement {
   boundHashChange = () => this.revealRecord();
   deployViews = [];
   drillViews = [];
+  // The count up of the tile numbers: progress from 0 to 1 and whether it is running.
+  countProgress = 1;
+  counting = false;
+  stopCount;
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data, error }) {
@@ -573,6 +581,10 @@ export default class GovernanceEvidence extends LightningElement {
       this._offSectionJump();
       this._offSectionJump = undefined;
     }
+    if (this.stopCount) {
+      this.stopCount();
+      this.stopCount = undefined;
+    }
   }
 
   // I wait until the record is drawn, because the tiles above it move it down.
@@ -582,6 +594,45 @@ export default class GovernanceEvidence extends LightningElement {
       this.revealRecord();
       document.dispatchEvent(new CustomEvent(RECORD_DRAWN_EVENT));
     }
+    this.watchCount();
+  }
+
+  // Counts the tile numbers up once, the first time the tiles scroll into view after a scroll.
+  watchCount() {
+    if (this.stopCount) {
+      return;
+    }
+    const tiles = this.template.querySelector('[data-id="stat-tiles"]');
+    if (!tiles) {
+      return;
+    }
+    this.stopCount = watchCountUp(tiles, (progress, counting) => {
+      this.countProgress = progress;
+      this.counting = counting;
+    });
+  }
+
+  /**
+   * The count up parts of one tile number: the real number hides while its copy counts.
+   * @param {string|null} figure the number as shown
+   * @returns {object} cellClass, finalClass, isCounting and live
+   */
+  countParts(figure) {
+    const isCounting = Boolean(this.counting && canCount(figure));
+    return {
+      cellClass: isCounting ? "count-cell" : "count-plain",
+      finalClass: isCounting ? "count-final count-hidden" : "count-final",
+      isCounting,
+      live: isCounting ? figureAt(figure, this.countProgress) : null
+    };
+  }
+
+  get totalCount() {
+    return this.countParts(this.totalText);
+  }
+
+  get drillCountUp() {
+    return this.countParts(this.drillCount);
   }
 
   /** Scrolls to the record heading and focuses it when the address names it. */
