@@ -77,28 +77,12 @@
               <article class="card-body">
                 <div class="card-text">
                   <div class="card-head">
-                    <div class="card-head-text">
-                      <h3 class="card-title">{card.title}</h3>
-                      <template lwc:if={card.clientText}>
-                        <p class="client" data-id="client">{card.clientText}</p>
-                      </template>
-                    </div>
-                    <template lwc:if={card.showFigure}>
-                      <button
-                        type="button"
-                        class="card-figure"
-                        data-id="figure"
-                        data-key={card.key}
-                        data-figure-key={card.figureKey}
-                        aria-label={card.figureLabel}
-                        aria-haspopup="dialog"
-                        onclick={handleOpenFigure}
-                      >
-                        <c-case-study-figure
-                          figure-key={card.figureKey}
-                          decorative
-                        ></c-case-study-figure>
-                      </button>
+                    <p class="pillar-line" data-id="pillar-line">
+                      {card.pillarLine}
+                    </p>
+                    <h3 class="card-title">{card.title}</h3>
+                    <template lwc:if={card.clientText}>
+                      <p class="client" data-id="client">{card.clientText}</p>
                     </template>
                   </div>
                   <template lwc:if={card.hasHeadline}>
@@ -212,39 +196,6 @@
           only. I'm glad to walk through any of it on a call.
         </p>
       </section>
-      <template lwc:if={openCard}>
-        <dialog
-          class="dialog"
-          aria-modal="true"
-          aria-labelledby="picture-caption"
-          data-id="figure-dialog"
-          onkeydown={handleDialogKeydown}
-          oncancel={handleCancel}
-          onclick={handleDialogClick}
-        >
-          <div class="dialog-body">
-            <div class="dialog-figure">
-              <c-case-study-figure
-                figure-key={openCard.figureKey}
-                full
-              ></c-case-study-figure>
-            </div>
-            <div class="dialog-bar">
-              <p id="picture-caption" class="caption" data-id="caption">
-                {openCard.title}
-              </p>
-              <button
-                type="button"
-                class="nc-button close-button"
-                data-id="figure-close"
-                onclick={handleClose}
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </dialog>
-      </template>
     </div>
   </template>
 </template>
