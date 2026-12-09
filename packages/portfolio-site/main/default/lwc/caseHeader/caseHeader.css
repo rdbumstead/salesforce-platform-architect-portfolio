@@ -16,9 +16,11 @@
   padding: var(--pf-space-6) 0 var(--pf-space-5);
   margin-bottom: var(--pf-space-5);
   border-bottom: 1px solid var(--pf-border);
+  /* The site glow. The header is a box inside the page column, not a full width band, so the
+     glow sits inside it and fades out before it reaches any edge, where a cut would show. */
   background: radial-gradient(
     closest-side at 80% 40%,
-    color-mix(in srgb, var(--pf-accent) 12%, transparent),
+    var(--pf-glow),
     transparent
   );
   overflow-wrap: anywhere;
