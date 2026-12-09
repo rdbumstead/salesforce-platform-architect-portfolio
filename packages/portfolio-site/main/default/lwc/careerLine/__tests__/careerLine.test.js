@@ -31,6 +31,7 @@ import CareerLine, {
 import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import { trackEvent } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
+import { fillOnView } from "c/revealOnScroll";
 
 jest.mock(
   "@salesforce/community/basePath",
@@ -56,6 +57,11 @@ jest.mock("c/motionPreference", () => ({
   isReduced: jest.fn(() => false),
   scrollBehavior: jest.fn(() => "auto"),
   onMotionChange: jest.fn(() => () => {})
+}));
+
+jest.mock("c/revealOnScroll", () => ({
+  __esModule: true,
+  fillOnView: jest.fn(() => jest.fn())
 }));
 
 jest.mock(
@@ -814,5 +820,64 @@ describe("c-career-line contents pills", () => {
     document.body.removeChild(element);
     jumpTo("experience");
     expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe("c-career-line bars fill on view", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  it("hands every ribbon bar to fillOnView once, each carrying its length as a full scale", async () => {
+    const element = await mount();
+    const bars = all(element, "bar");
+    expect(bars.length).toBeGreaterThan(0);
+    expect(fillOnView).toHaveBeenCalledTimes(1);
+    expect(Array.from(fillOnView.mock.calls[0][0])).toEqual(bars);
+    bars.forEach((bar) => {
+      expect(bar.style.getPropertyValue("--s")).toBe("1");
+      expect(bar.getAttribute("style")).toMatch(
+        /left: [\d.]+%; width: [\d.]+%/
+      );
+    });
+    // A later render does not wire the bars a second time.
+    element.shadowRoot
+      .querySelector('[data-id="toggle"]')
+      .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await flushPromises();
+    expect(fillOnView).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets go of the watch when the section is removed", async () => {
+    const element = await mount();
+    const stop = fillOnView.mock.results[0].value;
+    document.body.removeChild(element);
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts nothing when there are no bars", async () => {
+    await mount({ work: [], salesforceStartYear: 2017 });
+    expect(fillOnView).not.toHaveBeenCalled();
+  });
+
+  it("draws the bar at full length in the stylesheet and animates it only with motion allowed", () => {
+    const css = require("fs").readFileSync(
+      require("path").join(__dirname, "..", "careerLine.css"),
+      "utf8"
+    );
+    expect(css).toMatch(/\.bar \{[^}]*transform: scaleX\(var\(--s, 1\)\)/);
+    expect(css).toMatch(/\.bar \{[^}]*transform-origin: left center/);
+    const motion = css.match(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.bar \{([^}]*)\}/
+    );
+    expect(motion).not.toBeNull();
+    expect(motion[1]).toMatch(/transition:\s*transform/);
   });
 });

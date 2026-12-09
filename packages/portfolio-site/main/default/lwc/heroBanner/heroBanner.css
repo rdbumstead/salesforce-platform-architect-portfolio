@@ -4,7 +4,7 @@
 .home {
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: 40px 0 0;
+  padding: 24px 0 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
   font-size: 16px;
@@ -17,7 +17,7 @@
 /* The contents pills sit under the hero's rule. */
 .hero-contents {
   display: block;
-  margin-top: var(--pf-space-5);
+  margin-top: var(--pf-space-4);
   padding-bottom: 0;
 }
 
@@ -27,7 +27,7 @@
   grid-template-columns: 132px minmax(0, 1fr);
   gap: 28px;
   align-items: center;
-  padding-bottom: 24px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--pf-border);
 }
 
@@ -62,6 +62,11 @@
   text-wrap: pretty;
   font-size: 13px;
   color: var(--pf-muted);
+}
+
+/* The location stays on one line, so it never splits as "Greater / Toledo, Ohio". */
+.nowrap {
+  white-space: nowrap;
 }
 
 /* The page h1 size and weight (--pf-font-page, --pf-weight-page), as c/pageIntro has. The
@@ -118,33 +123,25 @@
   gap: var(--pf-space-2);
 }
 
-/* The panel is as wide as the value sentence above it: the same 58ch at the same 17px, with
-   its border and padding inside that width. Every child sets its own font size. */
-.proof-panel {
+/* The proof facts sit under the headline with no box of their own: the test counts as one line,
+   then the two buttons, then the sentence that says what the numbers are. */
+.hero-proof {
   box-sizing: border-box;
   max-width: 58ch;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--pf-space-3);
   margin-top: 6px;
-  padding: var(--pf-space-4);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius);
   font-size: 17px;
-}
-
-/* The tour is the hero's one primary button, on its own row above the architecture button. */
-.tour-link {
-  align-self: flex-start;
 }
 
 .proof-intro {
   margin: 0;
   font-size: 14px;
-  color: var(--pf-body);
+  color: var(--pf-muted);
 }
 
-/* Each count stays whole. The line starts 3ch left of the panel's edge, and the clip hides
+/* Each count stays whole. The line starts 3ch left of the block's edge, and the clip hides
    that strip, so a separator that wraps to the start of a line is never seen and a line
    never ends on one. The first count is pushed back to the edge. */
 .proof-stats {
@@ -241,9 +238,8 @@
   outline-offset: 2px;
 }
 
-/* The art grid is drawn from 900px only, behind the proof panel. It covers the panel column and
-   half the gap beside it, never the text column, and a radial mask fades it out before every
-   edge. It never takes a click. */
+/* The art is the hero's right column from 900px, a grid item of its own, so it never sits under
+   any text. Below 900px it is not drawn. It never takes a click. */
 .hero-art {
   display: none;
 }
@@ -292,66 +288,44 @@
   }
 }
 
-/* From 900px the text sits on the left and the proof box on the right. The box spans the
-   rows beside the text, so the name, line, sentence and links keep the left edge. */
+/* From 900px the photo and the text sit on the left and the art is the right column, as tall as
+   the hero. The art fades softly at its edges and stays whole in the middle. */
 @media (min-width: 900px) {
   .hero {
-    position: relative;
+    grid-template-columns: 132px minmax(0, 1fr) minmax(14rem, 34%);
+    align-items: stretch;
+  }
+
+  .hero-photo {
+    align-self: start;
+  }
+
+  .hero-body {
+    justify-content: start;
   }
 
   .hero-art {
     display: block;
-    position: absolute;
-    top: -24px;
-    right: 0;
-    width: calc(25rem + var(--pf-space-6) / 2);
-    height: calc(100% + 24px);
+    grid-column: 3;
+    grid-row: 1;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
     pointer-events: none;
     -webkit-mask-image: radial-gradient(
-      ellipse 70% 72% at 50% 50%,
-      #000 45%,
+      ellipse 80% 80% at 50% 50%,
+      #000 55%,
       transparent 100%
     );
     mask-image: radial-gradient(
-      ellipse 70% 72% at 50% 50%,
-      #000 45%,
+      ellipse 80% 80% at 50% 50%,
+      #000 55%,
       transparent 100%
     );
   }
-
-  .hero-photo,
-  .hero-body {
-    position: relative;
-  }
-
-  /* The panel sits over the art on the page colour, so its text keeps full contrast. */
-  .proof-panel {
-    background: var(--pf-bg);
-    color: var(--pf-text);
-  }
-
-  .hero-body {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 25rem);
-    column-gap: var(--pf-space-6);
-    row-gap: var(--pf-space-3);
-    align-content: start;
-  }
-
-  .hero-body > * {
-    grid-column: 1;
-  }
-
-  .hero-body > .proof-panel {
-    grid-column: 2;
-    grid-row: 1 / span 4;
-    align-self: start;
-    max-width: none;
-    margin-top: 0;
-  }
 }
 
-/* Under 900px the photo stacks above the name and the box sits under the sentence. */
+/* Under 900px the photo stacks above the name and the proof facts sit under the sentence. */
 @media (max-width: 899.98px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
@@ -401,7 +375,7 @@
 
   .hero-line-slot,
   .hero-value-slot,
-  .proof-panel,
+  .hero-proof,
   .hero-links {
     grid-column: 1 / -1;
   }

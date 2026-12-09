@@ -2,25 +2,21 @@
  * @description       : The home page project showcase, directly under the hero: a heading and a
  *                      short intro, then up to eight projects from
  *                      ProjectCardController.getHomeCaseStudies in two tiers. The first four rows
- *                      are the featured tier: full cards with the title and the client line
- *                      first (ending in "private" when c/caseStudyFigure marks the work as
- *                      private client work), then the number with its label, my part, one
- *                      "Context and decision" control that opens a native details holding a
- *                      line each labelled "Context" and "Decision" (the card's title is in its
- *                      summary for a screen reader, hidden from sight), and "Read the case
- *                      study" last, always on a row of its own. A card with a figureKey also has
- *                      a thumbnail at the right of its title row, 120 px wide at 16 to 7, drawn from
- *                      720 px and not at all below it, so a phone fetches no picture. The thumbnail
- *                      is a button, after the title in the reading order, named "Enlarge the
- *                      picture" and the title. It opens a native modal dialog with the picture as
- *                      large as the window allows, a caption with the title and a Close button.
- *                      Escape, Close and a click outside the picture close it. Focus moves to
- *                      Close on open and back to the thumbnail on close, the page behind does not
- *                      scroll, and the dialog fades in only when the system "reduce motion"
- *                      setting is off. The large picture loads only when the dialog opens.
- *                      A featured card whose figureKey has a drawing in caseArt.js also carries
- *                      an art strip across its foot: an inline SVG drawn from the real case on
- *                      the site tokens, hidden from assistive technology, shorter on a phone.
+ *                      are the featured tier: full cards. A featured card whose figureKey has a
+ *                      drawing in caseArt.js opens with an art strip across its top: an inline
+ *                      SVG drawn from the real case on the site tokens, hidden from assistive
+ *                      technology, shorter on a phone. Under the strip comes one line naming
+ *                      the pillar the case belongs to, such as "Pillar B · Solution
+ *                      Architecture · client work" (from c/pillarData), or "built and run
+ *                      myself" for my own projects. A case that belongs to no pillar gets no
+ *                      "Pillar" prefix. Then the title and the client line (ending in "private"
+ *                      when c/caseStudyFigure marks the work as private client work), the
+ *                      number with its label, my part, one "Context and decision" control that
+ *                      opens a native details holding a line each labelled "Context" and
+ *                      "Decision" (the card's title is in its summary for a screen reader,
+ *                      hidden from sight), and "Read the case study" last, always on a row of
+ *                      its own. The full size picture is not on the home page. Each case page
+ *                      has it.
  *                      Each card number counts up once through c/countUp, the first time the
  *                      cards scroll into view after a scroll, unless the system asks for reduced
  *                      motion. The real number is in the markup from the start.
@@ -57,7 +53,7 @@ import { toExternalUrl } from "c/externalUrl";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
-import { watchMedia } from "c/mediaWatch";
+import { PILLARS } from "c/pillarData";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { artFor, ART_VIEWBOX } from "./caseArt";
 import { watchCountUp, figureAt, canCount } from "c/countUp";
@@ -68,8 +64,12 @@ const MAX_CARDS = 8;
 export const FEATURED_COUNT = 4;
 export const TIER_FEATURED = "featured";
 export const TIER_MORE = "more";
-// The thumbnail shows from this width up. Below it a card has no picture and fetches none.
-export const THUMB_QUERY = "(min-width: 720px)";
+
+// Pages that belong to no pillar but have a name of their own on the card's line.
+const OWN_PAGE_NAMES = Object.freeze({ glassops: "The GlassOps story" });
+
+// A client line that marks the work as my own project, not an engagement.
+const OWN_WORK = /personal project|open source/i;
 
 /**
  * The client line with each " · " kept with the word after it, by a no break space, so a
@@ -133,6 +133,59 @@ export function toCaseHref(value) {
 }
 
 /**
+ * The path of a case's link without a host, query, hash or edge slashes, or null for none.
+ * @param {string} value the stored Live_URL__c
+ * @returns {string|null} the path such as "business-architecture"
+ */
+function pathOf(value) {
+  const text = textOrNull(value);
+  if (!text) {
+    return null;
+  }
+  const path = text
+    .replace(/^https?:\/\/[^/]+/i, "")
+    .replace(/[?#].*$/, "")
+    .replace(/^\/+|\/+$/g, "");
+  return path || null;
+}
+
+/**
+ * The pillar a case's page belongs to: the pillar whose page, or one of whose sub pages, the
+ * case links to.
+ * @param {string} value the stored Live_URL__c
+ * @returns {object|undefined} the pillar from c/pillarData, or undefined
+ */
+export function pillarOf(value) {
+  const path = pathOf(value);
+  if (!path) {
+    return undefined;
+  }
+  return PILLARS.find(
+    (pillar) =>
+      pillar.url === path || pillar.subLinks.some((link) => link.url === path)
+  );
+}
+
+/**
+ * The line under a featured card's art strip: "Pillar B · Solution Architecture · client work",
+ * or "built and run myself" for my own project. A case with no pillar has no "Pillar" prefix and
+ * keeps the name of its own page when it has one.
+ * @param {object} row a ProjectCardController.CaseStudy
+ * @returns {string} the line
+ */
+export function pillarLineOf(row) {
+  const origin = OWN_WORK.test(textOrNull(row.clientLine) || "")
+    ? "built and run myself"
+    : "client work";
+  const pillar = pillarOf(row.liveUrl);
+  if (pillar) {
+    return `Pillar ${pillar.letter} · ${pillar.pageLabel} · ${origin}`;
+  }
+  const own = OWN_PAGE_NAMES[pathOf(row.liveUrl)];
+  return own ? `${own} · ${origin}` : origin;
+}
+
+/**
  * Whether a case study row can show as a card: it has a title and a usable link.
  * @param {object} row a ProjectCardController.CaseStudy
  * @returns {boolean} true when the card shows
@@ -147,11 +200,6 @@ export default class CaseStudyGrid extends LightningElement {
   pendingHashReveal = false;
   seenSent = false;
   observer;
-  isWide = false;
-  openKey = null;
-  stopMedia;
-  focusAfterRender;
-  savedOverflow = null;
   // The count up of the card numbers: progress from 0 to 1 and whether it is running.
   countProgress = 1;
   counting = false;
@@ -163,12 +211,6 @@ export default class CaseStudyGrid extends LightningElement {
       revealSection(this.template, section)
     );
     this.pendingHashReveal = this.hashMatches();
-    this.stopMedia = watchMedia(THUMB_QUERY, (wide) => {
-      this.isWide = wide;
-      if (!wide && this.openKey) {
-        this.closeDialog(false);
-      }
-    });
   }
 
   disconnectedCallback() {
@@ -182,15 +224,9 @@ export default class CaseStudyGrid extends LightningElement {
       this.stopCount();
       this.stopCount = undefined;
     }
-    if (this.stopMedia) {
-      this.stopMedia();
-      this.stopMedia = undefined;
-    }
-    this.unlockScroll();
   }
 
   renderedCallback() {
-    this.syncDialog();
     if (this.hasCards) {
       this.watchSeen();
       this.watchCount();
@@ -253,13 +289,6 @@ export default class CaseStudyGrid extends LightningElement {
     return this.cards.filter((card) => !card.isFeatured);
   }
 
-  /** The featured card whose picture is open in the dialog, or undefined. */
-  get openCard() {
-    return this.openKey
-      ? this.featuredCards.find((card) => card.key === this.openKey)
-      : undefined;
-  }
-
   get hasMore() {
     return this.moreCards.length > 0;
   }
@@ -297,13 +326,10 @@ export default class CaseStudyGrid extends LightningElement {
       // while closed. A card with neither line has no control at all.
       hasDetails: Boolean(contextLine || decisionLine),
       detailsFor: ` for ${title}`,
-      // The picture exists on a featured card with a key only. More work has no picture.
-      figureKey: isFeatured ? figureKey : null,
-      // The art strip across the card's foot, drawn from the case, on featured cards only.
+      // The art strip across the card's top and the pillar line under it, on featured cards
+      // only. More work has neither.
       art: isFeatured ? artFor(figureKey) : null,
-      // The thumbnail is drawn from 720 px only, so a phone renders and fetches nothing.
-      showFigure: Boolean(isFeatured && figureKey && this.isWide),
-      figureLabel: `Enlarge the picture: ${title}`,
+      pillarLine: isFeatured ? pillarLineOf(row) : null,
       href: toCaseHref(row.liveUrl),
       buttonLabel: `Read the case study: ${title}`
     };
@@ -344,93 +370,6 @@ export default class CaseStudyGrid extends LightningElement {
     }
     heading.focus({ preventScroll: true });
     return true;
-  }
-
-  handleOpenFigure(event) {
-    this.openKey = event.currentTarget.dataset.key;
-    this.focusAfterRender = '[data-id="figure-close"]';
-    this.lockScroll();
-  }
-
-  handleClose() {
-    this.closeDialog(true);
-  }
-
-  /** The browser's own Escape on a modal dialog: close it our way so focus returns. */
-  handleCancel(event) {
-    event.preventDefault();
-    this.closeDialog(true);
-  }
-
-  /** A click on the dialog element itself, outside its body, is a click on the backdrop. */
-  handleDialogClick(event) {
-    if (event.target === event.currentTarget) {
-      this.closeDialog(true);
-    }
-  }
-
-  /** Escape closes. The Close button is the only stop, so Tab stays on it. */
-  handleDialogKeydown(event) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      this.closeDialog(true);
-    } else if (event.key === "Tab") {
-      event.preventDefault();
-      const close = this.template.querySelector('[data-id="figure-close"]');
-      if (close) close.focus();
-    }
-  }
-
-  /**
-   * Closes the dialog, unlocks the page scroll and, when asked, returns focus to the
-   * thumbnail that opened it.
-   * @param {boolean} returnFocus true to focus the thumbnail again
-   */
-  closeDialog(returnFocus) {
-    const key = this.openKey;
-    const dialog = this.template.querySelector("dialog");
-    this.openKey = null;
-    this.unlockScroll();
-    if (dialog && dialog.open && typeof dialog.close === "function") {
-      dialog.close();
-    }
-    if (returnFocus && key) {
-      this.focusAfterRender = `[data-id="figure"][data-key="${key}"]`;
-    }
-  }
-
-  // Shows the dialog in the browser's top layer, then moves focus where the last action asked.
-  syncDialog() {
-    const dialog = this.template.querySelector("dialog");
-    if (dialog && !dialog.open) {
-      if (typeof dialog.showModal === "function") {
-        dialog.showModal();
-      } else {
-        dialog.setAttribute("open", "");
-      }
-    }
-    if (this.focusAfterRender) {
-      const target = this.template.querySelector(this.focusAfterRender);
-      if (target) {
-        this.focusAfterRender = undefined;
-        target.focus();
-      }
-    }
-  }
-
-  lockScroll() {
-    if (this.savedOverflow === null) {
-      this.savedOverflow = document.body.style.overflow;
-      document.body.style.overflow = "hidden";
-    }
-  }
-
-  unlockScroll() {
-    if (this.savedOverflow !== null) {
-      document.body.style.overflow = this.savedOverflow;
-      this.savedOverflow = null;
-    }
   }
 
   handleLinkClick(event) {
