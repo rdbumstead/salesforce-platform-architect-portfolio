@@ -87,6 +87,14 @@ openssl req -new -key portfolio.key -x509 -days 400 -out portfolio.crt
 1. Navigate to Repo **Settings** > **Secrets and variables** > **Actions**.
 2. Update `SFDX_JWT_KEY` with the content of the _new_ portfolio.key.
 
+**4. Update the Certificate Check**
+
+The CI Certificate Expiry workflow (`.github/workflows/cert-expiry.yml`) runs every Monday and fails once the certificate's last day is within 60 days, so GitHub emails me before every CI login stops at once. It reads the date from `CI_CERT_EXPIRES` in that file, not from the certificate.
+
+1. Read the new certificate's last day with `openssl x509 -enddate -noout -in portfolio.crt`.
+2. On a branch, set `CI_CERT_EXPIRES` in `cert-expiry.yml` to that day as `YYYY-MM-DD`, and merge it.
+3. Run the workflow by hand once and check that it passes.
+
 **3. Gemini API Key:** Rotate every 90 days. The key is not on the `Gemini_API` Named Credential. It is the `API_Key` authentication parameter of the `Gemini_Principal` principal on the `Gemini_Auth` External Credential, which the Named Credential sends as the `x-goog-api-key` header. Setup → **Named Credentials** → **External Credentials** → **Gemini_Auth** → principal **Gemini_Principal** → **Edit** → set `API_Key` to the new key → **Save**. Then generate one cover letter on the site and check the badge names Gemini, not the Local Template.
 
 ### 1.2 External Client App Secret Rotation
