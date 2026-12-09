@@ -146,6 +146,34 @@ export const PILLARS = Object.freeze(
 );
 
 /**
+ * The sub pills of the pillar rail: a second half joined to the pill of its parent pillar, each
+ * half its own link. API Reference joins the API Lab and GlassOps joins Governance. The label is
+ * the full name and the short is what a phone shows. keepsEyebrow marks a page that keeps its own
+ * eyebrow in the case header instead of the parent pillar line. GlassOps is also listed in the
+ * header menu on its own, so it is not one of the pillars' subLinks.
+ */
+export const RAIL_SUB_PILLS = Object.freeze(
+  [
+    {
+      key: "api-reference",
+      parent: "api-lab",
+      label: "API Reference",
+      short: "Reference",
+      url: "api-lab/reference",
+      keepsEyebrow: false
+    },
+    {
+      key: "glassops",
+      parent: "governance",
+      label: "GlassOps",
+      short: "GlassOps",
+      url: "glassops",
+      keepsEyebrow: true
+    }
+  ].map((link) => Object.freeze({ ...link, href: toHref(link.url) }))
+);
+
+/**
  * The year I started on Salesforce, used until ResumeController.getTimeline returns the
  * Salesforce_Start_Year setting, so the hero's proof strip paints at once. Keep it equal to
  * that record.
