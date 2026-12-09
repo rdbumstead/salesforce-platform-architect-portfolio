@@ -205,6 +205,7 @@ To ensure efficiency and avoid hitting Salesforce Metadata API limits, the pipel
 
 - **Heartbeat (keep-alive.yml):** Runs daily at 08:00 UTC. Since December 2026 it is the `heartbeat` operation in `.github/glassops/heartbeat.yaml`. GlassOps logs in to production as the integration user under an operations PERMIT signed as `keep-alive.yml` on `main`, checks the org Id, and publishes the heartbeat's `Governance_Event__e`. That login and write keep the org active. It no longer checks or unfreezes the admin account, because the integration user could never read the admin's freeze state. A frozen admin shows up as a failed governed deploy or cache refresh, and I unfreeze it in Setup.
 - _Purpose:_ Prevents the Developer Edition from being marked inactive and deleted by Salesforce.
+- **CI Certificate Expiry (cert-expiry.yml):** runs every Monday at 08:15 UTC and by hand. It reads no secret and logs in nowhere. It fails once `CI_CERT_EXPIRES` is 60 days away or less, so GitHub emails me before every CI login fails at once. After a new certificate, update the date (section 1.1, step 4).
 
 ### 3.5 Changing an Operational Setting
 
