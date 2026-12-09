@@ -347,6 +347,19 @@
   padding: 0 6px;
 }
 
+/* The arrow is hidden from assistive technology, so a hidden word joins two titles for it. */
+.assistive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .path .lead {
   color: var(--pf-text);
   font-weight: 500;
