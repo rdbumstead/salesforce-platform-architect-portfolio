@@ -117,6 +117,30 @@
           </div>
         </template>
 
+        <template lwc:if={showSectionControls}>
+          <div class="filter-row">
+            <p class="filter-label" aria-hidden="true">Sections</p>
+            <div class="section-controls" role="group" aria-label="Sections">
+              <button
+                type="button"
+                class="nc-button nc-button_secondary section-control"
+                data-action="expand-all"
+                onclick={handleExpandAll}
+              >
+                Expand all
+              </button>
+              <button
+                type="button"
+                class="nc-button nc-button_secondary section-control"
+                data-action="collapse-all"
+                onclick={handleCollapseAll}
+              >
+                Collapse all
+              </button>
+            </div>
+          </div>
+        </template>
+
         <template lwc:if={showFilterSummary}>
           <p class="persona-summary" aria-live="polite">{personaSummary}</p>
         </template>
@@ -127,126 +151,153 @@
           </template>
           <div class="matrix">
             <template for:each={matrixRows} for:item="row">
-              <section
+              <details
                 key={row.key}
                 class={row.rowClass}
-                aria-labelledby={row.headingId}
+                data-category={row.name}
+                open={row.isOpen}
+                ontoggle={handleSectionToggle}
               >
-                <h3 class="row-name" id={row.headingId}>{row.name}</h3>
-                <ul class="chips">
-                  <template for:each={row.chips} for:item="chip">
-                    <li key={chip.id} class={chip.itemClass}>
-                      <template lwc:if={chip.isLeaving}>
-                        <span
-                          class="nc-toggle chip chip-ghost"
-                          aria-hidden="true"
-                          >{chip.name}</span
-                        >
-                      </template>
-                      <template lwc:else>
-                        <button
-                          type="button"
-                          class={chip.className}
-                          data-id={chip.id}
-                          aria-pressed={chip.pressed}
-                          onclick={handleChipClick}
-                        >
-                          <span class="chip-name">{chip.name}</span>
-                          <span class="chip-dots" aria-hidden="true">
-                            <template for:each={chip.dots} for:item="dot">
-                              <span key={dot.key} class={dot.className}></span>
-                            </template>
-                          </span>
-                          <span class="chip-meta" aria-hidden="true">
-                            <template lwc:if={chip.hasYears}>
-                              <span class="chip-years" style={chip.trackStyle}
-                                >{chip.years}</span
-                              >
-                            </template>
-                            <template for:each={chip.evidence} for:item="part">
-                              <span
-                                key={part.key}
-                                class="chip-evidence"
-                                data-evidence={part.key}
-                                >{part.text}</span
-                              >
-                            </template>
-                          </span>
-                          <span class="slds-assistive-text chip-spoken"
-                            >{chip.spoken}</span
+                <summary class="row-summary">
+                  <h3 class="row-name" id={row.headingId}>
+                    <span class="row-title">{row.name}</span>
+                    <span class="row-count">({row.count})</span>
+                  </h3>
+                  <span class="row-chevron" aria-hidden="true"></span>
+                </summary>
+                <div class="row-body">
+                  <ul class="chips">
+                    <template for:each={row.chips} for:item="chip">
+                      <li key={chip.id} class={chip.itemClass}>
+                        <template lwc:if={chip.isLeaving}>
+                          <span
+                            class="nc-toggle chip chip-ghost"
+                            aria-hidden="true"
+                            >{chip.name}</span
                           >
-                        </button>
-                      </template>
-                    </li>
-                  </template>
-                </ul>
-                <template lwc:if={row.showSelection}>
-                  <div class="selection">
-                    <div
-                      class="selection-panel"
-                      role="region"
-                      aria-labelledby={row.selectionTitleId}
-                    >
-                      <div class="selection-head">
-                        <h3
-                          class="selection-title"
-                          id={row.selectionTitleId}
-                          tabindex="-1"
-                        >
-                          {selection.name}
-                        </h3>
-                        <button
-                          type="button"
-                          class="nc-button nc-button_secondary selection-close"
-                          onclick={handleClearSelection}
-                        >
-                          Close
-                        </button>
+                        </template>
+                        <template lwc:else>
+                          <button
+                            type="button"
+                            class={chip.className}
+                            data-id={chip.id}
+                            aria-pressed={chip.pressed}
+                            onclick={handleChipClick}
+                          >
+                            <span class="chip-name">{chip.name}</span>
+                            <span class="chip-dots" aria-hidden="true">
+                              <template for:each={chip.dots} for:item="dot">
+                                <span
+                                  key={dot.key}
+                                  class={dot.className}
+                                ></span>
+                              </template>
+                            </span>
+                            <span class="chip-track" aria-hidden="true">
+                              <template lwc:if={chip.hasYears}>
+                                <span
+                                  class="chip-fill"
+                                  style={chip.trackStyle}
+                                ></span>
+                              </template>
+                            </span>
+                            <span class="chip-meta" aria-hidden="true">
+                              <template lwc:if={chip.hasYears}>
+                                <span class="chip-years">{chip.years}</span>
+                              </template>
+                              <template
+                                for:each={chip.evidence}
+                                for:item="part"
+                              >
+                                <span
+                                  key={part.key}
+                                  class="chip-evidence"
+                                  data-evidence={part.key}
+                                  >{part.text}</span
+                                >
+                              </template>
+                            </span>
+                            <span class="slds-assistive-text chip-spoken"
+                              >{chip.spoken}</span
+                            >
+                          </button>
+                        </template>
+                      </li>
+                    </template>
+                  </ul>
+                  <template lwc:if={row.showSelection}>
+                    <div class="selection">
+                      <div
+                        class="selection-panel"
+                        role="region"
+                        aria-labelledby={row.selectionTitleId}
+                      >
+                        <div class="selection-head">
+                          <h3
+                            class="selection-title"
+                            id={row.selectionTitleId}
+                            tabindex="-1"
+                          >
+                            {selection.name}
+                          </h3>
+                          <button
+                            type="button"
+                            class="nc-button nc-button_secondary selection-close"
+                            onclick={handleClearSelection}
+                          >
+                            Close
+                          </button>
+                        </div>
+                        <p class="selection-summary">{selection.summary}</p>
+                        <template lwc:if={selection.evidence}>
+                          <p class="selection-evidence">{selection.evidence}</p>
+                        </template>
+                        <template lwc:if={selection.hasRoles}>
+                          <h4 class="selection-label">Roles</h4>
+                          <ul class="selection-list selection-roles">
+                            <template
+                              for:each={selection.roles}
+                              for:item="role"
+                            >
+                              <li key={role.id}>{role.name}</li>
+                            </template>
+                          </ul>
+                        </template>
+                        <template lwc:if={selection.hasProjects}>
+                          <h4 class="selection-label">Projects</h4>
+                          <ul class="selection-list selection-projects">
+                            <template
+                              for:each={selection.projects}
+                              for:item="project"
+                            >
+                              <li key={project.id}>{project.name}</li>
+                            </template>
+                          </ul>
+                        </template>
+                        <template lwc:if={selection.hasCertifications}>
+                          <h4 class="selection-label">Certifications</h4>
+                          <ul class="selection-list selection-certifications">
+                            <template
+                              for:each={selection.certifications}
+                              for:item="certification"
+                            >
+                              <li key={certification.id}>
+                                {certification.name}
+                              </li>
+                            </template>
+                          </ul>
+                        </template>
+                        <template lwc:if={selection.isUnused}>
+                          <p class="selection-none">
+                            No role, project or certification is linked to this
+                            skill yet.
+                          </p>
+                        </template>
                       </div>
-                      <p class="selection-summary">{selection.summary}</p>
-                      <template lwc:if={selection.evidence}>
-                        <p class="selection-evidence">{selection.evidence}</p>
-                      </template>
-                      <template lwc:if={selection.hasRoles}>
-                        <h4 class="selection-label">Roles</h4>
-                        <ul class="selection-list selection-roles">
-                          <template for:each={selection.roles} for:item="role">
-                            <li key={role.id}>{role.name}</li>
-                          </template>
-                        </ul>
-                      </template>
-                      <template lwc:if={selection.hasProjects}>
-                        <h4 class="selection-label">Projects</h4>
-                        <ul class="selection-list selection-projects">
-                          <template
-                            for:each={selection.projects}
-                            for:item="project"
-                          >
-                            <li key={project.id}>{project.name}</li>
-                          </template>
-                        </ul>
-                      </template>
-                      <template lwc:if={selection.hasCertifications}>
-                        <h4 class="selection-label">Certifications</h4>
-                        <ul class="selection-list selection-certifications">
-                          <template
-                            for:each={selection.certifications}
-                            for:item="certification"
-                          >
-                            <li key={certification.id}>{certification.name}</li>
-                          </template>
-                        </ul>
-                      </template>
-                      <template lwc:if={selection.isUnused}>
-                        <p class="selection-none">
-                          No role, project or certification is linked to this
-                          skill yet.
-                        </p>
-                      </template>
                     </div>
-                  </div>
-                </template>
-              </section>
+                  </template>
+                </div>
+              </details>
             </template>
           </div>
         </template>
