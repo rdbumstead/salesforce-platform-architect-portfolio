@@ -13,6 +13,7 @@ import { createElement } from "@lwc/engine-dom";
 import PillarRail, {
   toRouteUrl,
   pillarForRoute,
+  subPillForRoute,
   pillarEyebrow,
   currentRouteUrl
 } from "c/pillarRail";
@@ -73,15 +74,82 @@ describe("c-pillar-rail", () => {
     }
   );
 
-  it("marks the API Lab on the API reference, a page under it", () => {
+  it("joins API Reference to the API Lab and GlassOps to Governance, each its own link", () => {
+    at("/portfolio/delivery");
+    const element = mount();
+    const subs = qa(element, '[data-id="sub-pill"]');
+    expect(subs.map((a) => a.dataset.key)).toEqual([
+      "api-reference",
+      "glassops"
+    ]);
+    expect(subs.map((a) => a.getAttribute("href"))).toEqual([
+      "/portfolio/api-lab/reference",
+      "/portfolio/glassops"
+    ]);
+    expect(
+      subs.map(
+        (a) => a.closest("li").querySelector('[data-id="pill"]').dataset.key
+      )
+    ).toEqual(["api-lab", "governance"]);
+    expect(subs.map((a) => text(a.querySelector(".sub-full")))).toEqual([
+      "API Reference",
+      "GlassOps"
+    ]);
+    expect(subs.map((a) => text(a.querySelector(".sub-short")))).toEqual([
+      "Reference",
+      "GlassOps"
+    ]);
+    // The short label is for sight only, so the link's name is the full label once.
+    expect(
+      subs.every(
+        (a) =>
+          a.querySelector(".sub-short").getAttribute("aria-hidden") === "true"
+      )
+    ).toBe(true);
+    expect(qa(element, '[aria-current="page"]')).toHaveLength(1);
+  });
+
+  it("marks the API Reference half, and the API Lab group, on the API reference", () => {
     at("/portfolio/api-lab/reference");
     const element = mount();
     const current = qa(element, '[aria-current="page"]');
+    expect(current.map((a) => a.dataset.key)).toEqual(["api-reference"]);
+    expect(current[0].className).toContain("pill-current");
+    const group = current[0].closest("li");
+    expect(group.className).toContain("item-current");
+    expect(group.querySelector('[data-id="pill"]').dataset.key).toBe("api-lab");
+    expect(group.querySelector('[data-id="pill"]').className).toContain(
+      "pill-current"
+    );
+    expect(qa(element, "li.item-current")).toHaveLength(1);
+  });
+
+  it("marks the GlassOps half, and the Governance group, on the GlassOps page", () => {
+    at("/portfolio/glassops");
+    const element = mount({ showEyebrow: true });
+    const current = qa(element, '[aria-current="page"]');
+    expect(current.map((a) => a.dataset.key)).toEqual(["glassops"]);
+    const group = current[0].closest("li");
+    expect(group.querySelector('[data-id="pill"]').dataset.key).toBe(
+      "governance"
+    );
+    expect(qa(element, '[data-id="pill"]')).toHaveLength(PILLARS.length);
+    expect(text(element.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
+      "Pillar F · Governance"
+    );
+  });
+
+  it("marks the parent half, not the sub half, on the parent's own page", () => {
+    at("/portfolio/api-lab");
+    const element = mount();
+    const current = qa(element, '[aria-current="page"]');
     expect(current.map((a) => a.dataset.key)).toEqual(["api-lab"]);
+    const sub = qa(element, '[data-id="sub-pill"]')[0];
+    expect(sub.getAttribute("aria-current")).toBeNull();
   });
 
   it("marks no pill on a page in no pillar", () => {
-    at("/portfolio/glassops");
+    at("/portfolio/contact");
     const element = mount({ showEyebrow: true });
     expect(qa(element, '[aria-current="page"]')).toHaveLength(0);
     expect(qa(element, '[data-id="pill"]')).toHaveLength(PILLARS.length);
@@ -130,9 +198,19 @@ describe("pillarRail helpers", () => {
     expect(pillarForRoute("business-architecture").letter).toBe("A");
     expect(pillarForRoute("Governance").letter).toBe("F");
     expect(pillarForRoute("api-lab/reference").letter).toBe("C");
-    expect(pillarForRoute("glassops")).toBeUndefined();
+    expect(pillarForRoute("glassops").letter).toBe("F");
+    expect(pillarForRoute("contact")).toBeUndefined();
     expect(pillarForRoute("")).toBeUndefined();
     expect(pillarForRoute("api-labs")).toBeUndefined();
+  });
+
+  it("finds a sub pill by its route", () => {
+    expect(subPillForRoute("glassops").key).toBe("glassops");
+    expect(subPillForRoute("/portfolio/api-lab/reference").key).toBe(
+      "api-reference"
+    );
+    expect(subPillForRoute("api-lab")).toBeUndefined();
+    expect(subPillForRoute("")).toBeUndefined();
   });
 
   it("words the eyebrow from the pillar list", () => {
@@ -212,8 +290,18 @@ describe("pillarRail CSS", () => {
     expect(rules).not.toMatch(/rgba?\(/i);
   });
 
-  it("shows letters only for the other pills under 700 px", () => {
+  it("shows the sub half as a short label under 700 px", () => {
+    expect(css).toMatch(/\.pill-sub \.sub-full/);
+    expect(css).toMatch(/\.pill-sub \.sub-short \{\s*display: inline;/);
+  });
+
+  it("shows letters only for the other pills under 700 px, and never narrows a sub half", () => {
     expect(css).toMatch(/@media \(max-width: 699\.98px\)/);
-    expect(css).toMatch(/\.pill:not\(\.pill-current\) \.pill-name/);
+    expect(css).toMatch(
+      /\.pill:not\(\.pill-current\):not\(\.pill-sub\) \.pill-name/
+    );
+    expect(css).toMatch(
+      /\.item-joined:not\(\.item-current\) \.pill-sub \{\s*display: none;/
+    );
   });
 });

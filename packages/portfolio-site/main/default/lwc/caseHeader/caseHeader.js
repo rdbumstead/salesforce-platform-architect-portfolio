@@ -15,6 +15,13 @@
  *                      its section after that render, so the section lands under the header.
  *                      Pairs are written Label=value and separated by a vertical bar. Links are
  *                      shown only when they are an https address or a site path.
+ *                      The page's title and its Client pair come from the home card that links to
+ *                      the page (ProjectCardController.getHomeCaseStudies), so the question reads
+ *                      the same on the card and on the page. The heading the view gives is the
+ *                      fallback until the read lands and when no card links here. The figures
+ *                      count up once through c/countUp the first time they scroll into view after
+ *                      a scroll, with the real figure in the markup from the start and nothing
+ *                      moving under reduced motion.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -26,9 +33,18 @@ import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
+import getHomeCaseStudies from "@salesforce/apex/ProjectCardController.getHomeCaseStudies";
 import { jumpTo } from "c/sectionJump";
 import { toDesignHref, toPoints } from "c/pageIntro";
-import { currentRouteUrl, pillarEyebrow, pillarForRoute } from "c/pillarRail";
+import { watchCountUp, figureAt, canCount } from "c/countUp";
+import { isPrivateFigure } from "c/caseStudyFigure";
+import {
+  currentRouteUrl,
+  pillarEyebrow,
+  pillarForRoute,
+  subPillForRoute,
+  toRouteUrl
+} from "c/pillarRail";
 
 /** The stat slots each live source fills. Every other slot comes from the view. */
 export const LIVE_SLOTS = Object.freeze({
@@ -73,6 +89,53 @@ export function countText(value) {
   return Number.isInteger(value) && value >= 0
     ? value.toLocaleString("en-US")
     : null;
+}
+
+/**
+ * The home card that points at a page: the one whose link is that page's route. The case page is
+ * titled with its card's title, so the question reads the same on the card and on the page.
+ * @param {Array} cards the getHomeCaseStudies payload
+ * @param {string} route the route URL of the page
+ * @returns {object|undefined} the card, or undefined when no card links to the page
+ */
+export function cardForRoute(cards, route) {
+  const wanted = toRouteUrl(route).toLowerCase();
+  if (!wanted || !Array.isArray(cards)) {
+    return undefined;
+  }
+  return cards.find(
+    (card) =>
+      card &&
+      typeof card.liveUrl === "string" &&
+      toRouteUrl(card.liveUrl).toLowerCase() === wanted
+  );
+}
+
+/**
+ * Text with each " · " kept with the word after it by a no break space, so a wrapped line never
+ * ends on a dot.
+ * @param {string} text the text
+ * @returns {string} the text with its dots glued
+ */
+function glueDots(text) {
+  return text.replace(/ \u00B7 /g, " \u00B7\u00A0");
+}
+
+/**
+ * The client the card records, worded as the home card words it. Work for a private client ends
+ * in "private", and private work with no line of its own reads "Private client work".
+ * @param {object} card a getHomeCaseStudies row
+ * @returns {string} the text, or an empty string when the card records no client
+ */
+export function clientOf(card) {
+  if (!card) {
+    return "";
+  }
+  const line = clean(card.clientLine);
+  if (isPrivateFigure(clean(card.figureKey))) {
+    return line ? glueDots(`${line} \u00B7 private`) : "Private client work";
+  }
+  return glueDots(line);
 }
 
 /**
@@ -252,6 +315,11 @@ export default class CaseHeader extends LightningElement {
   @api contents;
 
   live = {};
+  card;
+  // The count up of the figures: progress from 0 to 1 and whether it is running.
+  countProgress = 1;
+  counting = false;
+  stopCount;
   settled = false;
   contentsOpen = false;
   pointsOpen = false;
@@ -263,11 +331,39 @@ export default class CaseHeader extends LightningElement {
   connectedCallback() {
     this.connected = true;
     this.route = currentRouteUrl();
+    this.readCard();
     this.readLive();
   }
 
   disconnectedCallback() {
     this.connected = false;
+    if (this.stopCount) {
+      this.stopCount();
+      this.stopCount = undefined;
+    }
+  }
+
+  /**
+   * Reads the home cards once, to find the one for this page. Its title and its client come from
+   * the same records as the card, so the page and the card cannot disagree. With no card the
+   * page keeps its own heading and shows no client.
+   */
+  readCard() {
+    let pending;
+    try {
+      pending = Promise.resolve(getHomeCaseStudies());
+    } catch (error) {
+      pending = Promise.reject(error);
+    }
+    pending
+      .then((cards) => {
+        if (this.connected) {
+          this.card = cardForRoute(cards, this.route);
+        }
+      })
+      .catch(() => {
+        // A failed read leaves the heading the view gave and no client line.
+      });
   }
 
   readLive() {
@@ -314,10 +410,15 @@ export default class CaseHeader extends LightningElement {
         ? this.live[slot]
         : { value: clean(value), label: clean(label) };
       if (figure && figure.value) {
+        const isCounting = Boolean(this.counting && canCount(figure.value));
         items.push({
           key: `stat-${slot}`,
           value: figure.value,
-          label: figure.label
+          label: figure.label,
+          isCounting,
+          cellClass: isCounting ? "count-cell" : "count-plain",
+          finalClass: isCounting ? "count-final count-hidden" : "count-final",
+          live: isCounting ? figureAt(figure.value, this.countProgress) : null
         });
       }
     });
@@ -345,11 +446,17 @@ export default class CaseHeader extends LightningElement {
    * the same helpers the pillar rail uses. A page in no pillar shows the view's own eyebrow.
    */
   get eyebrowText() {
+    const sub = subPillForRoute(this.route);
+    if (sub && sub.keepsEyebrow) {
+      return clean(this.eyebrow);
+    }
     return pillarEyebrow(pillarForRoute(this.route)) || clean(this.eyebrow);
   }
 
+  /** The card's title when a card links to this page, else the heading the view gave. */
   get headingText() {
-    return clean(this.heading);
+    const title = this.card ? clean(this.card.title) : "";
+    return title || clean(this.heading);
   }
 
   get leadText() {
@@ -375,8 +482,17 @@ export default class CaseHeader extends LightningElement {
     return clean(this.designLabel) || "Read the design";
   }
 
+  /**
+   * The meta line: the client from the card, then the pairs the view gives. A role and a status
+   * are shown only where the view records them, never from a guess.
+   */
   get metaItems() {
-    return toPairs(this.meta).map((pair, index) => ({
+    const client = this.card ? clientOf(this.card) : "";
+    const pairs = toPairs(this.meta);
+    if (client) {
+      pairs.unshift({ label: "Client", value: client });
+    }
+    return pairs.map((pair, index) => ({
       ...pair,
       key: `meta-${index}`,
       hasLabel: Boolean(pair.label)
@@ -493,7 +609,23 @@ export default class CaseHeader extends LightningElement {
     jumpTo(slug);
   }
 
+  /** Counts the figures up once, the first time they scroll into view after a scroll. */
+  watchCount() {
+    if (this.stopCount) {
+      return;
+    }
+    const list = this.template.querySelector('[data-id="stats"]');
+    if (!list) {
+      return;
+    }
+    this.stopCount = watchCountUp(list, (progress, counting) => {
+      this.countProgress = progress;
+      this.counting = counting;
+    });
+  }
+
   renderedCallback() {
+    this.watchCount();
     if (this.pendingSlug) {
       const slug = this.pendingSlug;
       this.pendingSlug = undefined;
