@@ -69,7 +69,9 @@
   color-scheme: light;
 
   --pf-bg: #ffffff;
-  --pf-surface: #ffffff;
+  /* Panels sit a step off the page, and a panel inside a panel a step further (surface-2). */
+  --pf-surface: #f8fafc;
+  --pf-surface-2: #f1f5f9;
   --pf-subtle: #f9fafb;
   --pf-border: #e5e7eb;
   --pf-text: #101828;
@@ -98,6 +100,8 @@
   --pf-color-scheme: light;
   --pf-glass: rgba(255, 255, 255, 0.9);
   --pf-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
+  /* The soft accent light in the corner of a header band or a call to action. */
+  --pf-glow: rgba(37, 99, 235, 0.12);
   --pf-paper-edge: #cbd5e1;
   --pf-paper-shadow:
     0 1px 2px rgba(16, 24, 40, 0.08), 0 6px 16px rgba(16, 24, 40, 0.1);
@@ -201,7 +205,8 @@
     color-scheme: dark;
 
     --pf-bg: #0b0f17;
-    --pf-surface: #111827;
+    --pf-surface: #0f1520;
+    --pf-surface-2: #141c2b;
     --pf-subtle: #0f1520;
     --pf-border: #1f2937;
     --pf-text: #f3f4f6;
@@ -229,6 +234,7 @@
     --pf-color-scheme: dark;
     --pf-glass: rgba(11, 15, 23, 0.9);
     --pf-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --pf-glow: rgba(96, 165, 250, 0.16);
     --pf-paper-edge: #475569;
     --pf-paper-shadow:
       0 0 0 1px rgba(148, 163, 184, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -240,7 +246,8 @@
   color-scheme: dark;
 
   --pf-bg: #0b0f17;
-  --pf-surface: #111827;
+  --pf-surface: #0f1520;
+  --pf-surface-2: #141c2b;
   --pf-subtle: #0f1520;
   --pf-border: #1f2937;
   --pf-text: #f3f4f6;
@@ -268,6 +275,7 @@
   --pf-color-scheme: dark;
   --pf-glass: rgba(11, 15, 23, 0.9);
   --pf-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --pf-glow: rgba(96, 165, 250, 0.16);
   --pf-paper-edge: #475569;
   --pf-paper-shadow:
     0 0 0 1px rgba(148, 163, 184, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5);
