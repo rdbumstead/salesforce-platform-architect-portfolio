@@ -1,5 +1,5 @@
 /**
- * The art strip across the top of a featured home case card, one drawing per figure key, each
+ * The art strip across the foot of a featured home case card, one drawing per figure key, each
  * drawn from the real case: the literacy nonprofit's first five matrix rows with their scores,
  * the Employer Hub's inquiry path on standard objects, how this site's build, pages and functions
  * meet the org, and the six release steps each governed deploy runs through. The
@@ -51,7 +51,8 @@ function drawing(boxes, paths, extra = {}) {
 }
 
 // The first five rows of the literacy nonprofit's decision matrix, as scored in the org:
-// NPSP with PMM, Nonprofit Cloud and Education Cloud, each 1 to 5. A darker cell scores higher.
+// NPSP with PMM, Nonprofit Cloud and Education Cloud, each 1 to 5. A darker cell scores higher,
+// and a 5 stops at half strength so the digit on it stays legible.
 const MATRIX_ROWS = [
   ["Licence cost", [5, 5, 2]],
   ["Classes", [5, 5, 2]],
@@ -93,7 +94,7 @@ function matrixArt() {
         height: 16,
         rx: 4,
         cls: "art-cell",
-        opacity: (score * 0.17).toFixed(2)
+        opacity: (score * 0.1).toFixed(2)
       });
       texts.push({
         key: `score-${row}-${column}`,

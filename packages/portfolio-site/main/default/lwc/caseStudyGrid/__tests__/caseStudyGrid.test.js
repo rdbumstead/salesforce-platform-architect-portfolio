@@ -1209,9 +1209,10 @@ describe("c-case-study-grid art strip", () => {
       expect.arrayContaining(["NPSP", "Licence cost", "Upkeep"])
     );
     expect(matrix.querySelectorAll("rect.art-cell")).toHaveLength(15);
+    // A 5 tints its cell at half strength, so the digit on it keeps 4.5:1 in light and dark.
     expect(
       matrix.querySelector("rect.art-cell").getAttribute("fill-opacity")
-    ).toBe("0.85");
+    ).toBe("0.50");
     expect(words(flow)).toEqual(
       expect.arrayContaining(["Web form", "Case", "Opportunity", "Contract"])
     );
