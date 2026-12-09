@@ -25,10 +25,14 @@ export function buildSections(sections, doc = document) {
   (sections || []).forEach((section, index) => {
     const outer = box("comm-section-container", doc);
     const row = box("columns-content", doc);
+    if (section.tablet === "row") row.dataset.tablet = "row";
     outer.appendChild(row);
     section.columns.forEach((column) => {
       const holder = box("comm-column", doc);
-      holder.style.flex = `0 0 ${(column.size / 12) * 100}%`;
+      holder.style.setProperty(
+        "--column-basis",
+        `${(column.size / 12) * 100}%`
+      );
       const body = box("column-content", doc);
       holder.appendChild(body);
       row.appendChild(holder);

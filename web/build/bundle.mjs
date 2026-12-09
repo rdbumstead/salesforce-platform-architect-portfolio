@@ -59,7 +59,7 @@ export function entrySource(route) {
     return `{ tag: ${tag}, load: () => import(${componentSpecifier(component.name)}), props: ${props}, ${placement} }`;
   });
   const footer = route.layout === 'portfolio' ? `() => import('c/footer')` : 'null';
-  const sections = codeString((route.sections || []).map(({ columns }) => ({ columns })));
+  const sections = codeString((route.sections || []).map(({ columns, tablet }) => ({ columns, tablet })));
   lines.push(
     `mount({ Layout, loadFooter: ${footer}, sections: ${sections}, trailingSpacer: ${Boolean(route.trailingSpacer)}, components: [${entries.join(', ')}] });`
   );
