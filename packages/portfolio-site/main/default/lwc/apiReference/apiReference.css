@@ -3,8 +3,8 @@
 /*
  * Colours come only from the --pf- site tokens, which hold the light and dark values.
  * Every element that sets a background also sets its text colour from the matching token
- * pair. Controls are at least 24 px and buttons 44 px high. The version and specification
- * switches are shared toggles (c/nativeControls), keyed on aria-pressed. The Redoc panel
+ * pair. Controls are at least 24 px and buttons 44 px high. The specification switch is a
+ * shared toggle (c/nativeControls), keyed on aria-pressed. The Redoc panel
  * follows the site's scheme: it sits on the surface token, and Redoc is drawn from the same
  * tokens (buildRedocTheme in the script), drawn again when the scheme changes. Only Redoc's
  * code panel on the right stays dark in both schemes, as the site's own code blocks are.
@@ -234,10 +234,6 @@
   min-width: 0;
 }
 
-.version-bar {
-  margin-bottom: var(--pf-space-2);
-}
-
 .toggle-label {
   color: var(--pf-muted);
   font-size: var(--pf-font-meta, 12px);
@@ -262,8 +258,8 @@
 
 /* Redoc's own menu button floats over the text on a phone, so it is hidden there and this
    bar's button presses it. From 50rem Redoc shows its menu beside the text and needs no
-   button. On a phone the two switches scroll away and only this bar stays pinned, because the
-   switches together are too tall to keep on a small screen. */
+   button. On a phone the switch scrolls away and only this bar stays pinned, to keep the
+   pinned area short on a small screen. */
 .reference-body_full .menu-bar {
   display: none;
 }
@@ -278,7 +274,7 @@
   }
 }
 
-/* The deprecation note for v1: a warning with its date, under both switches. */
+/* The note that v1 reached its sunset: a warning with its date, under the switch. */
 .version-notice {
   margin: 0 0 var(--pf-space-2);
   padding: var(--pf-space-2) var(--pf-space-3);

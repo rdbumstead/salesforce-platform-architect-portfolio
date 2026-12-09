@@ -11,6 +11,8 @@
  *                      ask whichever component holds a section to show it, through c/sectionJump.
  *                      On a phone the pills sit behind one "On this page" control and the bullet
  *                      points behind one "What this page shows" control. Both stay in the page.
+ *                      A pill pressed in the open phone list closes the list first and asks for
+ *                      its section after that render, so the section lands under the header.
  *                      Pairs are written Label=value and separated by a vertical bar. Links are
  *                      shown only when they are an https address or a site path.
  * @author            : Ryan Bumstead
@@ -253,6 +255,7 @@ export default class CaseHeader extends LightningElement {
   contentsOpen = false;
   pointsOpen = false;
   connected = false;
+  pendingSlug;
 
   connectedCallback() {
     this.connected = true;
@@ -451,9 +454,42 @@ export default class CaseHeader extends LightningElement {
     this.contentsOpen = !this.contentsOpen;
   }
 
+  /**
+   * Escape closes the open phone list and puts focus back on its control. With the list closed
+   * the key is left alone, so a dialog or the tour can still use it.
+   */
+  handleContentsKeydown(event) {
+    if (event.key !== "Escape" || !this.contentsOpen) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    this.contentsOpen = false;
+    const toggle = this.template.querySelector('[data-id="contents-toggle"]');
+    if (toggle) {
+      toggle.focus();
+    }
+  }
+
+  /**
+   * On a phone the open list closes first and the jump waits for that render, because the list
+   * closing after the scroll starts would move the section up by the list's height.
+   */
   handlePill(event) {
     const slug = event.currentTarget.dataset.slug;
+    if (this.contentsOpen) {
+      this.pendingSlug = slug;
+      this.contentsOpen = false;
+      return;
+    }
     jumpTo(slug);
-    this.contentsOpen = false;
+  }
+
+  renderedCallback() {
+    if (this.pendingSlug) {
+      const slug = this.pendingSlug;
+      this.pendingSlug = undefined;
+      jumpTo(slug);
+    }
   }
 }

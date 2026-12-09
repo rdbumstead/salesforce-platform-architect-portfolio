@@ -233,13 +233,27 @@ const STEPS = [
   {
     // About 12 minutes on every route, so only --all runs it. CI runs it on every pull request.
     // It reads the dist folder the Static site step builds, so it runs after that step.
+    // The fixture cards carry short sample numbers, so showcase and alignment run a second time
+    // with the home cards production served, saved in web/build/check-production-figures.json.
+    // CI builds from Salesforce on main and on a preview that needs production data, and the
+    // site.yml checks then see the real cards, so these two runs are local only. The schema
+    // height check is local only too, because site.yml does not run it.
     name: "Static site layout",
     paths: SITE_PATHS,
     allOnly: true,
     commands: [
       { site: "npm run check:overflow", cwd: "web" },
       { site: "npm run check:showcase", cwd: "web" },
-      { site: "npm run check:alignment", cwd: "web" }
+      { site: "npm run check:alignment", cwd: "web" },
+      {
+        local: "node build/check-showcase.mjs --figures production",
+        cwd: "web"
+      },
+      {
+        local: "node build/check-alignment.mjs --figures production",
+        cwd: "web"
+      },
+      { local: "node build/check-schema-height.mjs", cwd: "web" }
     ]
   }
 ];

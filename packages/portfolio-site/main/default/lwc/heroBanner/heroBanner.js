@@ -29,6 +29,9 @@
  *                      The case studies follow the hero directly, and the value sentence points
  *                      at them, so the hero has no button of its own to scroll there.
  *                      The pillars and their case studies live in c-site-build-section.
+ *                      Under the hero sits the page's contents pills (c/contentsPills), one
+ *                      button per home section, folded behind one "On this page" control on a
+ *                      phone.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -44,6 +47,13 @@ import { TOUR_MINUTES } from "c/pillarData";
 import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
 import { IS_STATIC } from "c/siteHost";
+
+/**
+ * The home page's contents pills under the hero, as Label=section pairs. Each section name is
+ * the data-section mark on that section's heading in its own component.
+ */
+export const HOME_CONTENTS =
+  "Case studies=case-studies|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
 
 /** The proof panel's opening line on the Salesforce site, where every section reads live. */
 export const PROOF_LIVE =
@@ -94,6 +104,7 @@ export default class HeroBanner extends LightningElement {
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
   proofIntro = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
+  contents = HOME_CONTENTS;
   header;
   // Undefined until the build counts read returns. An error keeps the stats line off.
   counts;

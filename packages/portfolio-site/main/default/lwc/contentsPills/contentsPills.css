@@ -1,0 +1,86 @@
+/*
+ * The case header's contents pills, on the --pf- site tokens only, so the row follows the light
+ * and dark themes. One row that wraps on a wide screen, one control on a phone. The row keeps the
+ * page's content width and takes no side padding, because the layout sets the outer gutter.
+ * Placed in a view under a page intro, the row keeps space-5 of padding under it. With the
+ * layout's own space between components, the space below the row then matches the intro's
+ * margin and the layout space above it. A parent that draws the row inside itself sets its own.
+ */
+:host {
+  display: block;
+  padding-bottom: var(--pf-space-5);
+}
+
+.toc {
+  max-width: var(--portfolio-content-width, 1024px);
+  margin: 0 auto;
+  font-family: var(--pf-font-sans);
+}
+
+.toc-toggle {
+  display: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--pf-space-4);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-pill, 999px);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.contents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents li {
+  margin: 0;
+}
+
+.toc-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--pf-space-4);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-pill, 999px);
+  background-color: transparent;
+  color: var(--pf-body);
+  font: inherit;
+  font-size: var(--pf-font-caption, 14px);
+  cursor: pointer;
+}
+
+.toc-pill:hover,
+.toc-toggle:hover {
+  border-color: var(--pf-accent);
+  color: var(--pf-accent);
+}
+
+.toc-pill:focus-visible,
+.toc-toggle:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767.98px) {
+  .toc-toggle {
+    display: inline-flex;
+  }
+
+  .contents {
+    display: none;
+    margin-top: var(--pf-space-2);
+  }
+
+  .contents.contents-open {
+    display: flex;
+  }
+}

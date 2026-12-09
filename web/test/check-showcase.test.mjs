@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   judge,
+  countsFor,
+  figureOf,
   withProjectCount,
   formatReport,
   scanShowcase,
@@ -104,6 +106,63 @@ test("a number with its label on a later line is flagged", () => {
   assert.equal(found[0].kind, "bare");
   assert.match(found[0].detail, /"8" has its label on a later line/);
   assert.deepEqual(kinds({ ...clean(), bareNumbers: [] }, { width: 390 }), []);
+});
+
+test("a headline number drawn on more than one line is flagged", () => {
+  const measure = {
+    ...clean(),
+    brokenNumbers: [{ text: "35,353,535,353,535,355", lines: 4 }]
+  };
+  const found = judge(measure, { width: 360 });
+  assert.deepEqual(
+    found.map((f) => f.kind),
+    ["split"]
+  );
+  assert.match(found[0].detail, /"35,353,535,353,535,355" is drawn on 4 lines/);
+  // Flagged at every width the check scans, not only on phones.
+  assert.deepEqual(kinds(measure, { width: 1280, fold: true }), ["split"]);
+  assert.deepEqual(
+    kinds({ ...clean(), brokenNumbers: [] }, { width: 360 }),
+    []
+  );
+});
+
+test("figureOf takes the leading number and leaves the words after it", () => {
+  const nbsp = String.fromCharCode(160);
+  const read = (text) => figureOf(text) && figureOf(text).text;
+  // The saved production headlines.
+  assert.equal(read("$0"), "$0");
+  assert.equal(read("8"), "8");
+  assert.equal(read("1,771 Apex tests"), "1,771");
+  assert.equal(read("35 production deploys"), "35");
+  assert.equal(read("2 AI models"), "2");
+  assert.equal(read("23 API paths"), "23");
+  // Digit groups apart by ordinary or no-break spaces are one figure.
+  assert.equal(
+    read("35353535 35353535 35353535 35353535 deploys"),
+    "35353535 35353535 35353535 35353535"
+  );
+  assert.equal(
+    read(`353535353535${nbsp}353535353535${nbsp}353535353535 deploys`),
+    `353535353535${nbsp}353535353535${nbsp}353535353535`
+  );
+  assert.equal(read("99 % coverage"), "99 %");
+  assert.equal(read("10+ years"), "10+");
+  // No leading digit: the first run, with no-break spaces joining it.
+  assert.equal(read(`Ten${nbsp}staff users`), `Ten${nbsp}staff`);
+  assert.equal(read("Five stages"), "Five");
+  // Where it starts, past any leading space.
+  assert.deepEqual(figureOf("  35 deploys"), { index: 2, text: "35" });
+  assert.equal(figureOf("   "), null);
+});
+
+test("with production figures the real card count is drawn as well", () => {
+  const six = {
+    cards: Array.from({ length: 6 }, (_, i) => ({ key: `k${i}` }))
+  };
+  assert.deepEqual(countsFor([3, 4, 5, 8], six), [3, 4, 5, 8, 6]);
+  assert.deepEqual(countsFor([3, 4, 6], six), [3, 4, 6]);
+  assert.deepEqual(countsFor([3, 4, 5, 8], null), [3, 4, 5, 8]);
 });
 
 test("withProjectCount cuts and pads the saved home read", () => {

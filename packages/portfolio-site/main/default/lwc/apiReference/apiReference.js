@@ -1,10 +1,10 @@
 /**
  * @description       : Interactive API reference for the API Lab page. Shows the
- *                      SAPI or PAPI OpenAPI spec in Redoc, version 2 by default (the
- *                      SAPI_Spec_V2 and PAPI_Spec_V2 static resources) or version 1, labelled
- *                      deprecated with its sunset policy in one line (SAPI_Spec and PAPI_Spec).
- *                      A link opens on ?version=v2 or ?version=v1, beside ?spec=sapi or
- *                      ?spec=papi, and an unknown version opens v2. Redoc_Script loads only when the visitor opens the
+ *                      SAPI or PAPI OpenAPI spec in Redoc, version 2 only (the SAPI_Spec_V2
+ *                      and PAPI_Spec_V2 static resources), with one line that says v1 reached
+ *                      its sunset and what it answers now. A link opens on ?spec=sapi or
+ *                      ?spec=papi. An old ?version= value is ignored and the page opens on v2.
+ *                      Redoc_Script loads only when the visitor opens the
  *                      reference. Any load or render failure shows a message and the hosted
  *                      reference link instead, and so does a render that has not finished 15 s
  *                      after the visitor opened it (Redoc never finishes under the site runtime
@@ -37,8 +37,6 @@
 import { LightningElement, api, wire } from "lwc";
 import { loadScript } from "lightning/platformResourceLoader";
 import REDOC_SCRIPT from "@salesforce/resourceUrl/Redoc_Script";
-import SAPI_SPEC from "@salesforce/resourceUrl/SAPI_Spec";
-import PAPI_SPEC from "@salesforce/resourceUrl/PAPI_Spec";
 import SAPI_SPEC_V2 from "@salesforce/resourceUrl/SAPI_Spec_V2";
 import PAPI_SPEC_V2 from "@salesforce/resourceUrl/PAPI_Spec_V2";
 import { trackEvent, EVENTS } from "c/analyticsService";
@@ -70,7 +68,7 @@ export function isPostmanRunUrl(value) {
 }
 
 export const HOSTED_REFERENCE_URL =
-  "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi";
+  "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2";
 
 /** How long the visitor waits for Redoc before the page gives up. */
 export const RENDER_TIMEOUT_MS = 15000;
@@ -97,25 +95,11 @@ function announceReference(mounted) {
 }
 
 export const SPECS = {
-  sapi: { label: "System API (SAPI)", url: SAPI_SPEC },
-  papi: { label: "Process API (PAPI)", url: PAPI_SPEC }
+  sapi: { label: "System API (SAPI)", url: SAPI_SPEC_V2 },
+  papi: { label: "Process API (PAPI)", url: PAPI_SPEC_V2 }
 };
 
-/** Each API version, its picker label and the spec resource of each API. v2 is the default. */
-export const VERSIONS = {
-  v2: {
-    label: "v2",
-    urls: { sapi: SAPI_SPEC_V2, papi: PAPI_SPEC_V2 }
-  },
-  v1: {
-    label: "v1 (deprecated)",
-    urls: { sapi: SAPI_SPEC, papi: PAPI_SPEC }
-  }
-};
-export const DEFAULT_VERSION = "v2";
-export const DEPRECATED_VERSION = "v1";
-
-/** The one line shown under the picker while v1 is open. */
+/** The one line under the specification switch that says what happened to v1. */
 export const V1_NOTICE =
   "v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. Its responses carry the Deprecation, Sunset and Link headers.";
 
@@ -951,7 +935,7 @@ export default class ApiReference extends LightningElement {
   @api openOnLoad = false;
 
   selectedSpec = "sapi";
-  selectedVersion = DEFAULT_VERSION;
+  versionNotice = V1_NOTICE;
   /** True while Redoc's phone menu is open, read from the page after each change. */
   menuOpen = false;
   autoOpened = false;
@@ -1001,26 +985,6 @@ export default class ApiReference extends LightningElement {
         cssClass: "nc-toggle spec-button"
       };
     });
-  }
-
-  get versionButtons() {
-    return Object.keys(VERSIONS).map((key) => {
-      const selected = key === this.selectedVersion;
-      return {
-        value: key,
-        label: VERSIONS[key].label,
-        pressed: selected ? "true" : "false",
-        cssClass: "nc-toggle spec-button"
-      };
-    });
-  }
-
-  get isDeprecatedVersion() {
-    return this.selectedVersion === DEPRECATED_VERSION;
-  }
-
-  get versionNotice() {
-    return V1_NOTICE;
   }
 
   get hasError() {
@@ -1088,17 +1052,6 @@ export default class ApiReference extends LightningElement {
     }
   }
 
-  handleVersionClick(event) {
-    const value = event.currentTarget.dataset.version;
-    if (!VERSIONS[value] || value === this.selectedVersion) {
-      return;
-    }
-    this.selectedVersion = value;
-    if (this.isOpen) {
-      this.renderReference();
-    }
-  }
-
   handleOpen() {
     if (this.openDisabled) {
       return;
@@ -1114,11 +1067,6 @@ export default class ApiReference extends LightningElement {
     const spec = (params.get("spec") || "").toLowerCase();
     if (SPECS[spec]) {
       this.selectedSpec = spec;
-    }
-    // ?version=v1 or ?version=v2 picks the version. Anything else is the default, v2.
-    const version = (params.get("version") || "").toLowerCase();
-    if (VERSIONS[version]) {
-      this.selectedVersion = version;
     }
     this.pendingHash = this.sectionHash();
     this.boundHashChange = () => {
@@ -1569,7 +1517,7 @@ export default class ApiReference extends LightningElement {
     await new Promise((resolve, reject) => {
       try {
         redoc.init(
-          VERSIONS[this.selectedVersion].urls[this.selectedSpec],
+          SPECS[this.selectedSpec].url,
           buildRedocOptions(
             readTokens(this.template.host),
             // A number, measured now, so Redoc scrolls a section below the header.

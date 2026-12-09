@@ -45,27 +45,6 @@
       </p>
     </header>
     <div class={bodyClass}>
-      <div class="spec-bar-group version-bar">
-        <span class="toggle-label" aria-hidden="true">Version</span>
-        <div
-          class="nc-toggle-group version-toggle slds-m-bottom_small"
-          role="group"
-          aria-label="API version"
-        >
-          <template for:each={versionButtons} for:item="version">
-            <button
-              key={version.value}
-              type="button"
-              class={version.cssClass}
-              aria-pressed={version.pressed}
-              data-version={version.value}
-              onclick={handleVersionClick}
-            >
-              {version.label}
-            </button>
-          </template>
-        </div>
-      </div>
       <div class="spec-bar">
         <div class="spec-bar-group">
           <span class="toggle-label" aria-hidden="true">Specification</span>
@@ -101,9 +80,7 @@
         </button>
       </div>
 
-      <p lwc:if={isDeprecatedVersion} class="version-notice" role="note">
-        {versionNotice}
-      </p>
+      <p class="version-notice" role="note">{versionNotice}</p>
 
       <template lwc:if={showOpenButton}>
         <button

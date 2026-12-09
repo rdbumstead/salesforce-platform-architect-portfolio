@@ -27,6 +27,11 @@
   margin-bottom: var(--pf-space-5);
 }
 
+/* A contents pill scrolls a section to here, under the sticky header. */
+[data-section] {
+  scroll-margin-top: 88px;
+}
+
 .story-heading {
   text-wrap: balance;
   margin: 0 0 var(--pf-space-4);

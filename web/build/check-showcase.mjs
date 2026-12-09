@@ -5,6 +5,12 @@
  *
  *   node build/check-showcase.mjs [--dist dist] [--counts 3,4,5,8] [--widths 360,390,768,1280]
  *                                 [--schemes light,dark] [--json file]
+ *                                 [--figures production | --figures <file>]
+ *
+ * With --figures the home read is first replaced by the production cards that
+ * check-production-figures.mjs saves, so the cards carry the real titles and the real numbers,
+ * the computed ones included. "production" names the saved file beside this one. The count of
+ * cards the file holds is also run, when it is not already in --counts.
  *
  * What it flags:
  *   scroll    the page scrolls sideways
@@ -14,7 +20,17 @@
  *             "My part" may sit just below it (owner, 2026-11-21)
  *   lone      a card or row title ends with one word alone on its last line
  *   bare      a card or row number has its label on a later line, so the number stands alone
+ *   split     a card or row headline figure (the number itself, not the words after it) is
+ *             drawn on more than one line. FIGURE_PATTERNS says which part is the figure
  *   heading   the section heading takes more than one line, or is squeezed to no width
+ *
+ * What no check here catches, so nobody assumes otherwise:
+ *   - a short figure followed by one long word that the card breaks in the middle of the word.
+ *     The figure stays on its line, and alignment does not flag a word broken inside its box.
+ *   - check:overflow takes no production figures. It scans only the fixture cards.
+ *   - the in browser part of the split rule (line boxes of the figure's text range in
+ *     scanShowcase) has no unit test. figureOf and judge do, and only a browser run against a
+ *     long figure shows the rest works.
  *
  * Every request that is not to the local server is refused, so the page's analytics tag never
  * loads and no event can reach a real property. CHROME_PATH points at an installed Chrome, as
@@ -25,6 +41,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serveDist } from "./check-overflow.mjs";
+import {
+  ageNote,
+  figuresPath,
+  readFigures,
+  withProductionFigures
+} from "./check-production-figures.mjs";
 
 const WEB_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -117,6 +139,9 @@ export function judge(measure, context) {
   for (const number of measure.bareNumbers || []) {
     add("bare", `"${number}" has its label on a later line`);
   }
+  for (const number of measure.brokenNumbers || []) {
+    add("split", `"${number.text}" is drawn on ${number.lines} lines`);
+  }
   for (const title of measure.loneWordTitles) {
     add("lone", `"${title}" ends with one word alone on its last line`);
   }
@@ -124,10 +149,37 @@ export function judge(measure, context) {
 }
 
 /**
- * Runs in the page. It has no imports because Playwright serialises the function. It walks the
- * open shadow roots under the showcase host and returns the raw measurements.
+ * How the headline figure is told apart from its words. The card component draws the stored
+ * headline as one text in .metric-number ("35 production deploys"), with only a leading run of
+ * four or more digits grouped by commas, so the markup does not mark the figure. The data does:
+ * the figure comes first. The first pattern takes a leading number, an optional currency sign
+ * and digit groups that ordinary or no-break spaces may separate, with an optional percent or
+ * plus. The second, for a headline that does not start with a digit, takes the first run of
+ * text, where a no-break space joins words into one run, because that is what it asks for.
  */
-export function scanShowcase() {
+export const FIGURE_PATTERNS = [
+  "^\\s*(?:[$£€]\\s?)?\\d[\\d.,]*(?:\\s+\\d[\\d.,]*)*(?:\\s?[%+])?",
+  "^[ \\t\\n\\r\\f\\v]*[^ \\t\\n\\r\\f\\v]+"
+];
+
+/** The figure in a headline text: where it starts and what it reads, or null. */
+export function figureOf(text, patterns = FIGURE_PATTERNS) {
+  for (const source of patterns) {
+    const match = new RegExp(source).exec(text);
+    if (match && match[0].trim()) {
+      const lead = match[0].length - match[0].trimStart().length;
+      return { index: match.index + lead, text: match[0].trim() };
+    }
+  }
+  return null;
+}
+
+/**
+ * Runs in the page. It has no imports because Playwright serialises the function. It walks the
+ * open shadow roots under the showcase host and returns the raw measurements. `patterns` is
+ * FIGURE_PATTERNS, passed in by the caller.
+ */
+export function scanShowcase(patterns) {
   const host = document.querySelector("c-case-study-grid");
   const empty = {
     scrollWidth: document.documentElement.scrollWidth,
@@ -138,6 +190,7 @@ export function scanShowcase() {
     foldCards: [],
     loneWordTitles: [],
     bareNumbers: [],
+    brokenNumbers: [],
     cardCount: 0
   };
   if (!host || !host.shadowRoot) return empty;
@@ -233,6 +286,42 @@ export function scanShowcase() {
       bareNumbers.push(number.textContent.trim());
     }
   });
+  // A headline figure is read as one number, so it must sit on one line. The words after it may
+  // wrap as text does. The figure is found with the same patterns as figureOf, passed in as
+  // `patterns` because this function cannot import. Its line boxes are set out in lines by
+  // their tops, and boxes within 2 px of each other share a line.
+  const brokenNumbers = [];
+  const findFigure = (text) => {
+    for (const source of patterns || []) {
+      const match = new RegExp(source).exec(text);
+      if (match && match[0].trim()) {
+        const lead = match[0].length - match[0].trimStart().length;
+        return { index: match.index + lead, text: match[0].trim() };
+      }
+    }
+    return null;
+  };
+  root.querySelectorAll(".metric-number").forEach((number) => {
+    if (!visible(number)) return;
+    const textNode = Array.from(number.childNodes).find(
+      (node) => node.nodeType === 3 && node.textContent.trim()
+    );
+    if (!textNode) return;
+    const figure = findFigure(textNode.textContent);
+    if (!figure) return;
+    const range = document.createRange();
+    range.setStart(textNode, figure.index);
+    range.setEnd(textNode, figure.index + figure.text.length);
+    const tops = [];
+    Array.from(range.getClientRects())
+      .filter((rect) => rect.width > 0 && rect.height > 0)
+      .forEach((rect) => {
+        if (!tops.some((seen) => Math.abs(seen - rect.top) <= 2))
+          tops.push(rect.top);
+      });
+    if (tops.length > 1)
+      brokenNumbers.push({ text: figure.text, lines: tops.length });
+  });
   return {
     scrollWidth: document.documentElement.scrollWidth,
     clientWidth: document.documentElement.clientWidth,
@@ -242,6 +331,7 @@ export function scanShowcase() {
     foldCards,
     loneWordTitles,
     bareNumbers,
+    brokenNumbers,
     cardCount: cards.length
   };
 }
@@ -257,7 +347,7 @@ export function formatReport(results) {
     .join("\n");
 }
 
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = {
     dist: path.join(WEB_DIR, "dist"),
     counts: DEFAULT_COUNTS,
@@ -273,6 +363,7 @@ function parseArgs(argv) {
       options.widths = argv[++i].split(",").map(Number);
     else if (arg === "--schemes") options.schemes = argv[++i].split(",");
     else if (arg === "--json") options.json = argv[++i];
+    else if (arg === "--figures") options.figures = figuresPath(argv[++i]);
     else throw new Error(`Unknown argument ${arg}`);
   }
   return options;
@@ -292,17 +383,30 @@ async function loadPlaywright() {
   }
 }
 
+/**
+ * The card counts to draw. With production figures the count the figures really hold is added
+ * when it is not in the list already, so the real layout is always among the ones checked.
+ */
+export function countsFor(counts, figures) {
+  const real =
+    figures && Array.isArray(figures.cards) ? figures.cards.length : 0;
+  return real && !counts.includes(real) ? [...counts, real] : counts;
+}
+
 /** Loads the home page at each size, count and scheme, and judges it. */
 export async function runCheck(options) {
   const { chromium } = await loadPlaywright();
   const { server, base } = await serveDist(options.dist);
-  const html = fs.readFileSync(path.join(options.dist, "index.html"), "utf8");
+  const saved = fs.readFileSync(path.join(options.dist, "index.html"), "utf8");
+  const figures = options.figures ? readFigures(options.figures) : null;
+  const html = figures ? withProductionFigures(saved, figures) : saved;
+  const counts = countsFor(options.counts, figures);
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined
   });
   const results = [];
   try {
-    for (const count of options.counts) {
+    for (const count of counts) {
       const variant = withProjectCount(html, count);
       for (const width of options.widths) {
         for (const scheme of options.schemes) {
@@ -327,7 +431,7 @@ export async function runCheck(options) {
           await page.goto(`${base}/`, { waitUntil: "networkidle" });
           await page.waitForSelector("c-case-study-grid", { timeout: 5000 });
           await page.waitForTimeout(400);
-          const measure = await page.evaluate(scanShowcase);
+          const measure = await page.evaluate(scanShowcase, FIGURE_PATTERNS);
           const found = judge(measure, { width, fold: true });
           if (measure.cardCount !== count)
             found.push({
@@ -350,12 +454,17 @@ export async function runCheck(options) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
+  if (options.figures) {
+    const figures = readFigures(options.figures);
+    console.log(ageNote(figures));
+    options.counts = countsFor(options.counts, figures);
+  }
   const results = await runCheck(options);
   if (options.json)
     fs.writeFileSync(options.json, `${JSON.stringify(results, null, 2)}\n`);
   console.log(formatReport(results));
   console.log(
-    `Counts ${options.counts.join(", ")}, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
+    `${options.figures ? "Production figures. " : ""}Counts ${options.counts.join(", ")}, widths ${options.widths.join(", ")}, schemes ${options.schemes.join(", ")}: ${results.length} flagged.`
   );
   process.exitCode = results.length ? 1 : 0;
 }

@@ -162,20 +162,20 @@ describe("c-api-reference", () => {
     expect(css).not.toMatch(/\.spec-button(_selected)? \{/);
   });
 
-  it("draws the version and specification switches as shared toggles keyed on aria-pressed", async () => {
+  it("draws the specification switch as a shared toggle keyed on aria-pressed", async () => {
     const element = createComponent();
     await flushPromises();
     const buttons = [
       ...element.shadowRoot.querySelectorAll(".nc-toggle-group button")
     ];
-    expect(buttons.length).toBeGreaterThan(2);
+    expect(buttons).toHaveLength(2);
     buttons.forEach((button) => {
       expect(button.className).toBe("nc-toggle spec-button");
       expect(["true", "false"]).toContain(button.getAttribute("aria-pressed"));
     });
     expect(
       buttons.filter((b) => b.getAttribute("aria-pressed") === "true")
-    ).toHaveLength(2);
+    ).toHaveLength(1);
   });
 
   it("loads nothing before the visitor opens the reference", async () => {
@@ -580,79 +580,50 @@ describe("c-api-reference", () => {
   });
 
   describe("version", () => {
-    function versionButton(element, value) {
-      return query(element, `button[data-version="${value}"]`);
-    }
-
     afterEach(() => {
       window.history.replaceState(null, "", "/");
     });
 
-    it("opens version 2 by default, with v2 pressed and v1 labelled deprecated", async () => {
+    it("has no version picker and opens version 2", async () => {
       const element = createComponent();
       await flushPromises();
 
-      expect(versionButton(element, "v2").getAttribute("aria-pressed")).toBe(
-        "true"
-      );
-      expect(versionButton(element, "v1").textContent.trim()).toBe(
-        "v1 (deprecated)"
-      );
-      expect(query(element, "p.version-notice")).toBeNull();
+      expect(query(element, "button[data-version]")).toBeNull();
+      expect(query(element, ".version-bar")).toBeNull();
       openButton(element).click();
       await flushPromises();
       expect(window.Redoc.init.mock.calls[0][0]).toBe("SAPI_Spec_V2");
     });
 
-    it("honours ?version=v1 with the spec switch, and says in one line that v1 is deprecated", async () => {
-      window.history.replaceState(null, "", "/?version=v1&spec=papi");
+    it("always says in one line that v1 reached its sunset and answers 410", async () => {
       const element = createComponent();
       await flushPromises();
 
-      expect(versionButton(element, "v1").getAttribute("aria-pressed")).toBe(
-        "true"
-      );
-      const notice = query(element, "p.version-notice").textContent;
-      expect(notice).toContain("v1 reached its sunset");
-      expect(notice).toContain("410 Gone");
-      openButton(element).click();
-      await flushPromises();
-      expect(window.Redoc.init.mock.calls[0][0]).toBe("PAPI_Spec");
+      const notice = query(element, "p.version-notice");
+      expect(notice.getAttribute("role")).toBe("note");
+      expect(notice.textContent).toContain("v1 reached its sunset");
+      expect(notice.textContent).toContain("November 29, 2026");
+      expect(notice.textContent).toContain("410 Gone");
     });
 
-    it("honours ?version=v2 and falls back to v2 for an unknown version", async () => {
-      window.history.replaceState(null, "", "/?version=v2&spec=papi");
-      let element = createComponent();
+    it("opens version 2 for an old ?version=v1 link and keeps its spec", async () => {
+      window.history.replaceState(null, "", "/?version=v1&spec=papi");
+      const element = createComponent();
       await flushPromises();
       openButton(element).click();
       await flushPromises();
       expect(window.Redoc.init.mock.calls[0][0]).toBe("PAPI_Spec_V2");
-
-      document.body.removeChild(element);
-      window.Redoc.init.mockClear();
-      window.history.replaceState(null, "", "/?version=v9");
-      element = createComponent();
-      await flushPromises();
-      expect(versionButton(element, "v2").getAttribute("aria-pressed")).toBe(
-        "true"
-      );
-      openButton(element).click();
-      await flushPromises();
-      expect(window.Redoc.init.mock.calls[0][0]).toBe("SAPI_Spec_V2");
     });
 
-    it("renders again from the other version when the picker changes after opening", async () => {
+    it("never renders a version 1 spec, whichever spec is picked", async () => {
       const element = createComponent();
       await flushPromises();
       openButton(element).click();
       await flushPromises();
-      expect(window.Redoc.init.mock.calls[0][0]).toBe("SAPI_Spec_V2");
-
-      versionButton(element, "v1").click();
+      query(element, 'button[data-spec="papi"]').click();
       await flushPromises();
-      expect(window.Redoc.init).toHaveBeenCalledTimes(2);
-      expect(window.Redoc.init.mock.calls[1][0]).toBe("SAPI_Spec");
-      expect(query(element, "p.version-notice")).not.toBeNull();
+      const urls = window.Redoc.init.mock.calls.map((call) => call[0]);
+      expect(urls).toEqual(["SAPI_Spec_V2", "PAPI_Spec_V2"]);
     });
   });
 });

@@ -17,6 +17,11 @@
   display: block;
 }
 
+/* A contents pill scrolls the section to here, under the sticky header. */
+[data-section] {
+  scroll-margin-top: 88px;
+}
+
 .evidence {
   color: var(--pf-body);
   font-family: var(--pf-font-sans);

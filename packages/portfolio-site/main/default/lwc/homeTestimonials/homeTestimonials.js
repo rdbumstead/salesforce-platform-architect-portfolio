@@ -21,6 +21,7 @@
 import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 // The server sends at most three. This keeps the section to three if that ever changes.
 const MAX_SHOWN = 3;
@@ -38,6 +39,16 @@ export default class HomeTestimonials extends LightningElement {
 
   connectedCallback() {
     this.markEmpty();
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
+  }
+
+  disconnectedCallback() {
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
   }
 
   @wire(getHomeTestimonials)

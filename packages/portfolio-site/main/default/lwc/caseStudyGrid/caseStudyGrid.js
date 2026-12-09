@@ -52,6 +52,7 @@ import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
 import { watchMedia } from "c/mediaWatch";
+import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const ANCHOR_ID = "case-studies";
 const ANCHOR_HASH = `#${ANCHOR_ID}`;
@@ -146,6 +147,9 @@ export default class CaseStudyGrid extends LightningElement {
 
   connectedCallback() {
     window.addEventListener("hashchange", this.hashListener);
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
     this.pendingHashReveal = this.hashMatches();
     this.stopMedia = watchMedia(THUMB_QUERY, (wide) => {
       this.isWide = wide;
@@ -157,6 +161,10 @@ export default class CaseStudyGrid extends LightningElement {
 
   disconnectedCallback() {
     window.removeEventListener("hashchange", this.hashListener);
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
     this.stopWatching();
     if (this.stopMedia) {
       this.stopMedia();

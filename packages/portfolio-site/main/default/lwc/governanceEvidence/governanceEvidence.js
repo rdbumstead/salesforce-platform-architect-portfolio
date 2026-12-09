@@ -24,7 +24,9 @@
  *                      newest N of the total and links the evidence release. An address ending
  *                      in #governed-deploys scrolls to the record heading and focuses it. The
  *                      passage on checking a permit yourself now lives in c/governanceStory,
- *                      which imports its text constants from here.
+ *                      which imports its text constants from here. The section is marked
+ *                      data-section="record" and answers the contents pills through
+ *                      c/sectionJump.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -36,6 +38,7 @@ import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGove
 import { REPO_URL } from "c/footer";
 import { IS_STATIC } from "c/siteHost";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
+import { onSectionJump, revealSection } from "c/sectionJump";
 import { timeView, shortSha } from "c/smartChecklist";
 
 /** The tour stop whose control is the first run link. */
@@ -555,6 +558,9 @@ export default class GovernanceEvidence extends LightningElement {
     });
     window.addEventListener("hashchange", this.boundHashChange);
     this.pendingReveal = true;
+    this._offSectionJump = onSectionJump((section) =>
+      revealSection(this.template, section)
+    );
   }
 
   disconnectedCallback() {
@@ -563,6 +569,10 @@ export default class GovernanceEvidence extends LightningElement {
       this.stopShowMe = undefined;
     }
     window.removeEventListener("hashchange", this.boundHashChange);
+    if (this._offSectionJump) {
+      this._offSectionJump();
+      this._offSectionJump = undefined;
+    }
   }
 
   // I wait until the record is drawn, because the tiles above it move it down.

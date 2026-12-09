@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Contents Pills</masterLabel>
+    <description
+  >The page's contents pills on their own, for a page whose opening block is not the case header.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property
+        name="contents"
+        type="String"
+        label="Contents pills"
+        description="Label=section name pairs separated by a vertical bar, in the order shown."
+      />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>
