@@ -1,7 +1,8 @@
 /*
- * The pane under the contact form, as wide as the form, on the --pf- site tokens. Each link is a
- * row 44 px tall or more, with its name, one line on what it is for and an arrow that says it
- * leaves the site. Every element that sets a background also sets its text colour.
+ * The pane beside the contact form, in the second column from 768 px and under it below, on the
+ * --pf- site tokens. Each link is a row 44 px tall or more, with its name, one line on what it is
+ * for and an arrow that says it leaves the site. Every element that sets a background also sets
+ * its text colour.
  */
 :host {
   display: block;
@@ -10,7 +11,7 @@
 .contact-links {
   box-sizing: border-box;
   max-width: 40rem;
-  margin: var(--pf-space-6, 32px) 0 0;
+  margin: 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
 }

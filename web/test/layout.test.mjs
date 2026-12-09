@@ -18,18 +18,50 @@ import {
 import { buildSections, lastInColumn } from '../src/shims/sections.js';
 import { installShadowStyles, isComponentHost } from '../src/shims/shadow-styles.js';
 
-test('every public view is one section with one full width column, and every component sits in it', () => {
+test('every public view is one section with one full width column, except Contact, and every component sits in a column', () => {
   const { routes } = readRoutes();
-  routes.forEach((route) => {
-    assert.equal(route.sections.length, 1, `${route.routeName} has one section`);
-    assert.deepEqual(route.sections[0].columns, [{ key: 'col1', size: 12 }], `${route.routeName} column`);
-    assert.ok(route.components.length > 0, `${route.routeName} places components`);
-    route.components.forEach((component) => {
-      assert.equal(component.section, 0);
-      assert.equal(component.column, 'col1');
+  routes
+    .filter((route) => route.routeName !== 'Contact__c')
+    .forEach((route) => {
+      assert.equal(route.sections.length, 1, `${route.routeName} has one section`);
+      assert.deepEqual(route.sections[0].columns, [{ key: 'col1', size: 12 }], `${route.routeName} column`);
+      route.components.forEach((component) => {
+        assert.equal(component.section, 0);
+        assert.equal(component.column, 'col1');
+      });
     });
+  routes.forEach((route) => {
+    assert.ok(route.components.length > 0, `${route.routeName} places components`);
     if (route.path) assert.equal(route.trailingSpacer, true, `${route.routeName} keeps the hidden region wrapper`);
   });
+});
+
+test('Contact is the intro in a full width section, then the form and the links in two equal columns that stay a row on a tablet', () => {
+  const { routes } = readRoutes();
+  const contact = routes.find((route) => route.routeName === 'Contact__c');
+  assert.equal(contact.sections.length, 2);
+  assert.deepEqual(contact.sections[0].columns, [{ key: 'col1', size: 12 }]);
+  assert.deepEqual(contact.sections[1].columns, [
+    { key: 'col1', size: 6 },
+    { key: 'col2', size: 6 }
+  ]);
+  assert.equal(contact.sections[1].tablet, 'row');
+  const where = Object.fromEntries(contact.components.map((entry) => [entry.name, `${entry.section}:${entry.column}`]));
+  assert.deepEqual(where, { pageIntro: '0:col1', contactForm: '1:col1', contactLinks: '1:col2' });
+});
+
+test('a section that stays a row on a tablet is marked, and the css stacks it only on a phone', () => {
+  assert.equal(sectionOf({ layoutDirectionTablet: 'row' }).tablet, 'row');
+  assert.equal(sectionOf({}).tablet, '');
+  const doc = {
+    createElement: () => ({ children: [], style: { props: {}, setProperty(k, v) { this.props[k] = v; } }, dataset: {}, appendChild(child) { this.children.push(child); } })
+  };
+  const { nodes } = buildSections([{ columns: [{ key: 'a', size: 6 }], tablet: 'row' }, { columns: [{ key: 'a', size: 12 }] }], doc);
+  assert.equal(nodes[0].children[0].dataset.tablet, 'row');
+  assert.equal(nodes[1].children[0].dataset.tablet, undefined);
+  const css = sectionCss();
+  assert.match(css, /\.columns-content:not\(\[data-tablet="row"\]\) \{\s*flex-direction: column;/);
+  assert.match(css, /@media \(max-width: 47\.99em\) \{\s*\.columns-content \{\s*flex-direction: column;/);
 });
 
 test('a section reads its columns from its config and survives a config it cannot read', () => {
@@ -75,7 +107,7 @@ test('the section boxes nest as section, row, column, column body and keep the b
       const element = {
         tag,
         children: [],
-        style: {},
+        style: { props: {}, setProperty(k, v) { this.props[k] = v; } },
         appendChild(child) {
           this.children.push(child);
         }
@@ -93,8 +125,8 @@ test('the section boxes nest as section, row, column, column body and keep the b
   const row = nodes[0].children[0];
   assert.equal(row.className, 'columns-content');
   assert.deepEqual(row.children.map((column) => column.className), ['comm-column', 'comm-column']);
-  assert.equal(row.children[0].style.flex, '0 0 25%');
-  assert.equal(row.children[1].style.flex, '0 0 75%');
+  assert.equal(row.children[0].style.props['--column-basis'], '25%');
+  assert.equal(row.children[1].style.props['--column-basis'], '75%');
   assert.equal(bodies.get('0:b'), row.children[1].children[0]);
   assert.equal(bodies.get('0:b').className, 'column-content');
   assert.ok(bodies.has('1:col1'));
@@ -246,4 +278,11 @@ test('the side gutter below 64em is 16 px on both hosts and the footer sits stra
     [['component', 'c:footer']],
     'no section wraps the footer, so its rule is full bleed'
   );
+});
+
+test('a column takes its share of the row from a custom property and can shrink, and stacked columns take their own height', () => {
+  const css = sectionCss();
+  assert.match(css, /\.comm-column \{[^}]*flex: 0 1 var\(--column-basis, 100%\);/);
+  assert.match(css, /\.columns-content:not\(\[data-tablet="row"\]\) > \.comm-column \{\s*flex: 0 0 auto;/);
+  assert.match(css, /\.columns-content > \.comm-column \{\s*flex: 0 0 auto;/);
 });

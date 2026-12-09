@@ -40,7 +40,8 @@
  *                      before first paint. A statically rendered child, even behind lwc:if, still
  *                      put it in the layout's preloads. Hovering over the AI requests line
  *                      sends finops_quota_visibility once.
- *                      Back to top sends back_to_top_used, as the header's arrow does.
+ *                      Back to top asks the page layout to scroll, which lands on the page content and sends
+ *                      back_to_top_used, as the header's arrow does.
  *                      Storage is a group of its own, after Daily quotas, once the snapshot holds
  *                      stored figures. It is one line, "Data 1 of 5 MB, Files 5 of 20 MB",
  *                      and a button that opens a small panel grouped by area, not by object:
@@ -726,8 +727,14 @@ export default class Footer extends LightningElement {
     }
   }
 
+  /**
+   * Asks the page layout to take the visitor to the top. The layout owns the scroll, the
+   * landing on the page content and the back_to_top_used event, so this link and the header
+   * arrow share one path.
+   */
   handleBackToTop() {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    trackEvent(EVENTS.BACK_TO_TOP_USED);
+    this.dispatchEvent(
+      new CustomEvent("backtotop", { bubbles: true, composed: true })
+    );
   }
 }
