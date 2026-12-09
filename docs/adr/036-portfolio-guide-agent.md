@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted
-- **Build:** Designed. The agent is in source and ships inactive, with no page or channel using it.
+- **Build:** Built and not live. The agent is in source and stays inactive in production until I activate it. It is reached only through the Agent API, from the site's `/ask` edge function behind the Ask bubble's switch, `FEATURE_ASK`, which is off.
 
 Accepted (2026-10-27). Checked against the merged metadata: the bot, the planner bundle, the topics and functions, `PortfolioAgentCareer`, `PortfolioAgentProjects`, `PortfolioAgentCredentials`, `PortfolioAgentText` and the `Portfolio_Guide_Agent_Actions` permission set.
 
@@ -21,7 +21,9 @@ A January prototype of `Portfolio_Guide_Agent` lived only in the production org.
 - **The January topics are replaced.** The six prototype topics, including the one that told the agent to give `Owner_Email__c`, are replaced by the planner's four. The two January prompt templates (`Portfolio_Architect_Response`, `Contact_Record_Summary`) stay out of source and are not used. I deactivate them in Setup.
 - **API 65.0.** The agent metadata types need API version 65.0 (at 64.0 the topics fail with "sortOrder not valid in version 64.0"), so `sourceApiVersion` in `sfdx-project.json` is now 65.0. The whole project deployed at 65.0 to a scratch org.
 - **A permission set for the actions.** `Portfolio_Guide_Agent_Actions` grants class access to the three actions and nothing else, because the actions read in system mode and need no object access. I assign it to the agent's user.
-- **Shipped inactive, and not on the site.** The agent deploys to production with the rest of the metadata and stays inactive. No page embeds it and no Messaging channel or deployment is built. Activating it is my decision.
+- **Shipped inactive.** The agent deploys to production with the rest of the metadata and stays inactive. No page embeds a Salesforce chat and no Messaging channel or deployment is built. Activating it is my decision.
+- **Channel.** The Agent API, called from a Cloudflare edge function with the client credentials flow of an External Client App that runs as the site's edge user, as its own app. The session starts with `bypassUser` true, so the agent runs as its own agent user, not the caller (`web/functions/_lib/ask/agent-api.js`).
+- **The Ask bubble.** An Ask button at the end of every page, just above the footer, that floats in the right margin on a wide screen. `lwc/portfolioThemeLayout` places `c-ask-bubble` once. It renders nothing until `GET /ask` says on, and nothing on the Salesforce site. It opens a modal chat whose intro says answers come from an AI agent that reads my portfolio data. `/ask` checks Turnstile before a chat starts, takes each question from a per visitor and a site wide daily cap in a Cloudflare database, holds a turn limit per chat and one message at a time per chat, removes anything shaped like an email or phone number from replies, and falls back to one sentence pointing to the contact page when a cap is reached, Turnstile fails or the agent is down. The visitor is a daily SHA-256 of a salt, the UTC day and the IP, never the raw IP. The agent session Id never leaves the edge. The switch is `FEATURE_ASK` in `web/wrangler.toml`, off unless it reads `live` on a production host.
 
 ## Alternatives considered
 
@@ -33,8 +35,11 @@ A January prototype of `Portfolio_Guide_Agent` lived only in the production org.
 
 ## Implications
 
-- **A deploy over an active agent fails.** Salesforce refuses to edit an active bot version ("Can't edit an active bot version"), and the deploy rolls back. The production agent is inactive, so deploys pass today. Once I activate it, every deploy that holds the agent fails until it is deactivated, so the deploy flow needs a deactivation step before any activation.
-- **Tested in a scratch org.** `sf agent test run` of four cases (12 of 12 topic, action and output checks) passed on 2026-10-27. Each topic routed to its action, and the contact question gave no email or phone. A run right after activation had two "technical issue" answers, so a freshly activated agent may need a short settle. This was not run in production.
+- **A release turns the agent off and on.** A topic or action reaches the agent only through its planner bundle. A release that changes the agent deploys the bot, the planner bundle, its topics and its actions together, and that deploy, and even its check only validation, fails while the agent is active ("Can't edit an active bot version"). So a release turns the agent off, deploys, restores the agent user and turns it back on, with the agent off for about 17 to 25 seconds in my scratch org. A topic deployed on its own lands as a separate topic that the agent never uses. `scripts/release-agent.js` runs those steps. The production deploy does not run it yet, and the production agent is inactive, so deploys pass today.
+- **Deploying the bot from source clears its agent user.** Source names no user, so after such a deploy the agent cannot be activated until the user is set again. Production's agent user was cleared this way.
+- **Replies copy the records.** The topics tell the agent to copy highlights and business value word for word. Before release I compared the agent's replies with the records in a scratch org, and its highlights and business value matched them word for word.
+- **The External Client App is not in source.** Its metadata needs a contact email, the run as username and org specific OAuth keys, so it stays out of source, as the Portfolio API app does ([ADR-027](027-platform-native-api-authentication.md)).
+- **Tested in a scratch org only.** `sf agent test run` of four cases (12 of 12 topic, action and output checks) passed on 2026-10-27. Each topic routed to its action, and the contact question gave no email or phone. On 2026-12-07 the suite passed 15 of 15 Testing Center checks and five questions through the Agent API were answered from the records with no email or phone. None of this was run in production.
 - **Not measured or claimed in production.** The agent's user, its licences and the Agent Builder preview are my checks after the deploy (assign the permission set, keep the agent user permission set group, test the four questions).
 - **The records are the source of truth.** An answer can only repeat what the records hold. The topics forbid adding benefits the records do not state.
 - **Related decisions.** [ADR-033](033-queries-in-custom-metadata.md) governs the reads. [ADR-015](015-strategy-pattern-for-generative-ai.md) covers the separate Prompt Builder template the cover letters use.
