@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** Built and switched off. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the hand over in [mount.js](../../web/src/shims/mount.js), and it runs only when the build is given `--prerender`. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
+- **Build:** In progress (SPAP-98). The step is in [prerender.mjs](../../web/build/prerender.mjs) and the hand over in [mount.js](../../web/src/shims/mount.js), and it runs only when the build is given `--prerender`. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
 
 Accepted on 2026-11-12. The step is in the code and switched off. It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on when Lighthouse mobile LCP rises by 200 ms or less on each of the six audited routes against the current build. In the measurements below it rose by 541 to 876 ms locally and by 68 to 716 ms on a CI runner, so the flag stays off until a change or a better measurement says otherwise.
 

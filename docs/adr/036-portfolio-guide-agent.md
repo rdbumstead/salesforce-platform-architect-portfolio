@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted
-- **Build:** Built and not live. The agent is in source and stays inactive in production until I activate it. It is reached only through the Agent API, from the site's `/ask` edge function behind the Ask bubble's switch, `FEATURE_ASK`, which is off.
+- **Build:** In progress (SPAP-143). The agent is in source and stays inactive in production until I activate it. It is reached only through the Agent API, from the site's `/ask` edge function behind the Ask bubble's switch, `FEATURE_ASK`, which is off.
 
 Accepted (2026-10-27). Checked against the merged metadata: the bot, the planner bundle, the topics and functions, `PortfolioAgentCareer`, `PortfolioAgentProjects`, `PortfolioAgentCredentials`, `PortfolioAgentText` and the `Portfolio_Guide_Agent_Actions` permission set.
 
