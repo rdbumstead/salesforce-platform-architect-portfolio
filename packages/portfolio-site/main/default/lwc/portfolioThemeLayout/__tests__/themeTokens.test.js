@@ -88,3 +88,42 @@ describe("type, radius and control height tokens", () => {
     }
   });
 });
+
+describe("panel and glow tokens", () => {
+  const PANEL = /^--pf-(surface|surface-2|glow)$/;
+  const LIGHT = {
+    "--pf-surface": "#f8fafc",
+    "--pf-surface-2": "#f1f5f9",
+    "--pf-glow": "rgba(37, 99, 235, 0.12)"
+  };
+  const DARK = {
+    "--pf-surface": "#0f1520",
+    "--pf-surface-2": "#141c2b",
+    "--pf-glow": "rgba(96, 165, 250, 0.16)"
+  };
+
+  // The block that opens at a selector and runs to the brace that closes it at its own indent.
+  function blockAt(css, selector) {
+    const start = css.indexOf(selector);
+    const indent = css.lastIndexOf("\n", start);
+    const pad = css.slice(indent + 1, start);
+    return css.slice(start, css.indexOf(`\n${pad}}`, start));
+  }
+
+  it("tints panels off the page in light, in both files", () => {
+    expect(tokens(lightBlock(SITE, ":root"), PANEL)).toEqual(LIGHT);
+    expect(tokens(lightBlock(LAYOUT, ":host"), PANEL)).toEqual(LIGHT);
+  });
+
+  it("sets the same dark values for the system setting and the toggle, in both files", () => {
+    const blocks = [
+      blockAt(SITE, ':root:not([data-theme="light"]) {'),
+      blockAt(SITE, ':root[data-theme="dark"] {'),
+      blockAt(LAYOUT, ':host(:not([data-theme="light"])) {'),
+      blockAt(LAYOUT, ':host([data-theme="dark"]) {')
+    ];
+    for (const block of blocks) {
+      expect(tokens(block, PANEL)).toEqual(DARK);
+    }
+  });
+});

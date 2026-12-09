@@ -13,7 +13,8 @@
   --portfolio-content-width: 80rem;
 
   --pf-bg: #ffffff;
-  --pf-surface: #ffffff;
+  --pf-surface: #f8fafc;
+  --pf-surface-2: #f1f5f9;
   --pf-subtle: #f9fafb;
   --pf-border: #e5e7eb;
   --pf-text: #101828;
@@ -42,6 +43,7 @@
   --pf-color-scheme: light;
   --pf-glass: rgba(255, 255, 255, 0.9);
   --pf-shadow: 0 12px 32px rgba(16, 24, 40, 0.14);
+  --pf-glow: rgba(37, 99, 235, 0.12);
   /* The layout's own: the soft shadow under the header once content scrolls under it. */
   --shell-raise-shadow: 0 6px 16px -8px rgba(16, 24, 40, 0.28);
 
@@ -117,7 +119,8 @@
 @media (prefers-color-scheme: dark) {
   :host(:not([data-theme="light"])) {
     --pf-bg: #0b0f17;
-    --pf-surface: #111827;
+    --pf-surface: #0f1520;
+    --pf-surface-2: #141c2b;
     --pf-subtle: #0f1520;
     --pf-border: #1f2937;
     --pf-text: #f3f4f6;
@@ -149,13 +152,15 @@
     --pf-seg-early-line: var(--pf-muted);
     --pf-glass: rgba(11, 15, 23, 0.9);
     --pf-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --pf-glow: rgba(96, 165, 250, 0.16);
     --shell-raise-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
   }
 }
 
 :host([data-theme="dark"]) {
   --pf-bg: #0b0f17;
-  --pf-surface: #111827;
+  --pf-surface: #0f1520;
+  --pf-surface-2: #141c2b;
   --pf-subtle: #0f1520;
   --pf-border: #1f2937;
   --pf-text: #f3f4f6;
@@ -187,6 +192,7 @@
   --pf-seg-early-line: var(--pf-muted);
   --pf-glass: rgba(11, 15, 23, 0.9);
   --pf-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --pf-glow: rgba(96, 165, 250, 0.16);
   --shell-raise-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
 }
 
@@ -404,7 +410,7 @@
   cursor: pointer;
 }
 
-/* Six header items and the menu fit on one line from 768 px only with the links a little closer. */
+/* Seven header items and the menu fit on one line from 768 px only with the links a little closer. */
 @media screen and (min-width: 768px) and (max-width: 899.98px) {
   .nav-link {
     padding: 0 var(--pf-space-2);
@@ -529,7 +535,7 @@
   border-bottom: 1px solid var(--pf-border);
 }
 
-/* Docs and the API reference close the menu, set apart from the pillars by a rule. */
+/* GlassOps and the API reference close the menu, set apart from the pillars by a rule. */
 .pillar-menu > li:not(.built-item) + .built-item {
   margin-top: 2px;
   padding-top: 4px;
@@ -705,6 +711,28 @@
   :host([data-motion="full"]) .pillar-menu:not([hidden]),
   :host([data-motion="full"]) .site-nav_open {
     animation: shell-menu-in 150ms ease-out;
+  }
+}
+
+/* The page view fade: the content rises 8 px into place as a page opens. It reads the system
+   setting itself, the one c/motionPreference follows, and not data-motion, because the build
+   prerenders every page with motion reduced and that attribute is part of the first paint.
+   It ends at full opacity, so content shows even where animations never run. */
+@media (prefers-reduced-motion: no-preference) {
+  .region-content {
+    animation: shell-view-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@keyframes shell-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

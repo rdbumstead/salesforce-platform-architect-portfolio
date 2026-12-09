@@ -154,6 +154,7 @@
         "externalUrl/*",
         "messagePage/*",
         "motionPreference/*",
+        "revealOnScroll/*",
         "mediaWatch/*",
         "sectionHeading/*",
         "nativeControls/*",

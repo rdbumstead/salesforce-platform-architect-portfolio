@@ -2,7 +2,7 @@
  * @description       : Site theme layout. Renders the slim sticky header for every portfolio page,
  *                      the page content in the unnamed slot, and the footer region.
  *                      The header holds the name (a home link everywhere) at the left, and at the
- *                      right Home, Resume, Skills, a "How it's built" menu, Testimonials
+ *                      right Home, Resume, Skills, a "How it's built" menu, Docs, Testimonials
  *                      (only once three are approved) and Contact, a thin divider
  *                      drawn in CSS (aria-hidden), then the Back to top arrow, the theme toggle
  *                      and the phone menu button. While the arrow is hidden the links and the
@@ -11,9 +11,9 @@
  *                      every page and, already on the home page, scrolls to the top and moves focus
  *                      to the page content, as the Back to top arrow does. The menu lists
  *                      "Take the 12 minute tour" first, which starts the tour and goes to its
- *                      first stop, then the six pillars from c/pillarData, then Docs, the
- *                      GlassOps story and each pillar's own pages (the API reference) as items of
- *                      their own. The tour
+ *                      first stop, then the six pillars from c/pillarData, then the GlassOps
+ *                      story and each pillar's own pages (the API reference) as items of their
+ *                      own. The tour
  *                      bar (c-tour-bar) sits right under the header and shows only while a
  *                      tour runs. When the bar moves the visitor to a stop, focus goes to the
  *                      new page's main heading (its h1, found through the open shadow trees,
@@ -30,6 +30,11 @@
  *                      motion button, and a choice an earlier version stored is removed on load.
  *                      The menus fade and slide in, a soft shadow shows under the header once the
  *                      page scrolls under it, and the theme crossfades, all only under full motion.
+ *                      Under full motion the page content also rises into place as a page opens
+ *                      (CSS only), and each component the page placed below the first screen
+ *                      fades up as it scrolls into view (c/revealOnScroll, given each component
+ *                      as it arrives once the page is on screen, with the hidden start state set
+ *                      from script only).
  *                      The Back to top arrow sits in the header in the same place on every page
  *                      and width. It appears once the page has scrolled past the home hero, or
  *                      one screen height on a page with no hero, stays while it has focus,
@@ -58,14 +63,19 @@ import {
   MOTION_REDUCE
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
+import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
 
-// The header links in order, with the "How it's built" menu between Skills and Contact. All
+// The route of the architecture docs page, a header link of its own right after the menu.
+export const DOCS_URL = "docs";
+
+// The header links in order, with the "How it's built" menu between Skills and Docs. All
 // are plain route links. URLs match the urlPrefix of each route in the Portfolio1 site bundle.
 // Home is the route with an empty URL, so it carries aria-current="page" on the home page only.
 const PAGES = [
   { key: "home", label: "Home", url: "" },
   { key: "resume", label: "Resume", url: "resume" },
   { key: "skills", label: "Skills", url: "skills" },
+  { key: "docs", label: "Docs", url: DOCS_URL, afterMenu: true },
   {
     key: "testimonials",
     label: "Testimonials",
@@ -80,14 +90,12 @@ const PAGES = [
 // the footer link keep it reachable at any count.
 export const TESTIMONIALS_MENU_MIN = 3;
 
-// The label of the menu that holds the pillars, Docs and the API reference.
+// The label of the menu that holds the tour, the pillars, GlassOps and the API reference.
 export const BUILT_MENU_LABEL = "How it's built";
 
 const THEME_STORAGE_KEY = "portfolio-theme";
 const THEMES = ["light", "dark"];
 const DARK_QUERY = "(prefers-color-scheme: dark)";
-// The route of the architecture docs page, an item of its own in the menu.
-export const DOCS_URL = "docs";
 // The route of the GlassOps story, the release tool this site deploys with, an item of its own.
 export const GLASSOPS_URL = "glassops";
 // The home hero. Back to top appears once the page has scrolled past it.
@@ -107,6 +115,11 @@ export const TOUR_HEADING_POLL_MS = 100;
 export const TOUR_MENU_NOTE = "Six stops, with one task on each";
 // Below this window width the navigation folds behind the menu button, as in the CSS.
 export const PHONE_MENU_WIDTH = 768;
+// The static site can build a page out of sight and show it once every component is in place.
+// The layout looks this often, and this many times, for the page and its first component to
+// show before it sets up the scroll reveal, so nothing on the first screen is ever hidden.
+export const REVEAL_WAIT_MS = 100;
+export const REVEAL_WAIT_TRIES = 100;
 
 /**
  * True when the window is narrow enough for the phone menu.
@@ -736,6 +749,106 @@ export default class PortfolioThemeLayout extends LightningElement {
     if (this.menuOpen) {
       this.measureMenu();
     }
+    this.startReveal();
+  }
+
+  /**
+   * Sets up the scroll reveal for the page's components, once per connection. Components can
+   * arrive after the layout renders (the static site adds them in chunks), so the layout
+   * watches its own content and hands each component to c/revealOnScroll as it arrives, judged
+   * by where it sits at that moment. Under reduced motion, or with no IntersectionObserver, it
+   * does nothing at all.
+   */
+  startReveal() {
+    if (this._revealSeen || !canAnimate()) {
+      return;
+    }
+    this._revealSeen = new Set();
+    this._revealStops = [];
+    this._revealTries = 0;
+    if (typeof window.MutationObserver === "function") {
+      this._revealWatch = new window.MutationObserver(() =>
+        this.queueRevealScan(0)
+      );
+      this._revealWatch.observe(this.template.host, {
+        childList: true,
+        subtree: true
+      });
+    }
+    this.queueRevealScan(0);
+  }
+
+  /**
+   * Runs revealScan after a delay, once however many times it is asked for in that time.
+   * @param {number} delay the wait in ms
+   */
+  queueRevealScan(delay) {
+    if (this._revealTimer) {
+      return;
+    }
+    this._revealTimer = setTimeout(() => {
+      this._revealTimer = null;
+      this.revealScan();
+    }, delay);
+  }
+
+  /**
+   * Hands the components that are new since the last look to c/revealOnScroll. While the
+   * static site still builds the page out of sight (the stage is inert and hidden), or before
+   * any component has arrived, it looks again every REVEAL_WAIT_MS, up to REVEAL_WAIT_TRIES
+   * times, so nothing on the first screen is ever hidden.
+   */
+  revealScan() {
+    if (!this._revealSeen || !this.template.host.isConnected) {
+      return;
+    }
+    const fresh = this.pageOnScreen()
+      ? componentBlocks(this.contentRoots()).filter(
+          (block) => !this._revealSeen.has(block)
+        )
+      : null;
+    if (fresh === null || (fresh.length === 0 && this._revealSeen.size === 0)) {
+      if (this._revealTries < REVEAL_WAIT_TRIES) {
+        this._revealTries += 1;
+        this.queueRevealScan(REVEAL_WAIT_MS);
+      }
+      return;
+    }
+    if (fresh.length > 0) {
+      fresh.forEach((block) => this._revealSeen.add(block));
+      this._revealStops.push(revealOnScroll(fresh));
+    }
+  }
+
+  /** Shows every component still hidden and stops watching. */
+  stopReveal() {
+    if (this._revealTimer) {
+      clearTimeout(this._revealTimer);
+      this._revealTimer = null;
+    }
+    if (this._revealWatch) {
+      this._revealWatch.disconnect();
+      this._revealWatch = null;
+    }
+    (this._revealStops || []).forEach((stop) => stop());
+    this._revealStops = [];
+    this._revealSeen = null;
+  }
+
+  /**
+   * True when the layout can be seen: not inside an inert stage and not hidden.
+   * @returns {boolean} whether the page is on screen
+   */
+  pageOnScreen() {
+    const host = this.template.host;
+    if (typeof host.closest === "function" && host.closest("[inert]")) {
+      return false;
+    }
+    try {
+      return window.getComputedStyle(host).visibility !== "hidden";
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -856,6 +969,7 @@ export default class PortfolioThemeLayout extends LightningElement {
     window.removeEventListener("popstate", this._onPopState);
     this.releaseMenuGuard();
     this.stopHeadingWait();
+    this.stopReveal();
   }
 
   /**
@@ -1062,27 +1176,17 @@ export default class PortfolioThemeLayout extends LightningElement {
     }));
   }
 
-  // Docs, the GlassOps story, then every pillar's own pages, each an item of its own after the
-  // pillars.
+  // The GlassOps story, then every pillar's own pages, each an item of its own after the
+  // pillars. Docs is a header link of its own.
   get builtLinks() {
-    const docsHref = toHref(DOCS_URL);
     const glassopsHref = toHref(GLASSOPS_URL);
     const links = [
-      {
-        key: "docs",
-        label: "Docs",
-        description: "Architecture specification and decision records",
-        href: docsHref,
-        current: this.currentFor(docsHref),
-        isDocs: true
-      },
       {
         key: "glassops",
         label: "GlassOps",
         description: "Delivery, the release tool this site deploys with",
         href: glassopsHref,
-        current: this.currentFor(glassopsHref),
-        isDocs: false
+        current: this.currentFor(glassopsHref)
       }
     ];
     PILLARS.forEach((pillar) => {
@@ -1092,8 +1196,7 @@ export default class PortfolioThemeLayout extends LightningElement {
           label: link.label,
           description: `${pillar.pageLabel}, every endpoint and response`,
           href: link.href,
-          current: this.currentFor(link.href),
-          isDocs: false
+          current: this.currentFor(link.href)
         });
       });
     });
