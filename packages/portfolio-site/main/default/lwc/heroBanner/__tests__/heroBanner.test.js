@@ -117,6 +117,19 @@ describe("c-hero-banner", () => {
       expect(photo.getAttribute("height")).toBe("132");
     });
 
+    it("keeps the location on one line and the photo at the top of the text from 900px", () => {
+      const element = render();
+      const location = byId(element, "hero-meta").querySelector(".nowrap");
+      expect(text(location)).toBe("Greater Toledo, Ohio");
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "heroBanner.css"),
+        "utf8"
+      );
+      expect(css).toMatch(/\.nowrap \{\s*white-space: nowrap;/);
+      const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
+      expect(wide).toMatch(/\.hero-photo \{\s*align-self: start;/);
+    });
+
     it("never says Multi-Cloud Strategist or Technical Architect", async () => {
       const element = render();
       getHeader.emit(HEADER);

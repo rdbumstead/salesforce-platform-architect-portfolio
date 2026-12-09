@@ -29,7 +29,7 @@
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 24px 0 32px;
+  padding: 8px 0 32px;
 }
 
 /* On a phone the sections sit 56px apart: 16px of padding on each side of the 24px layout
