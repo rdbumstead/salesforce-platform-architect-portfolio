@@ -1,0 +1,144 @@
+/*
+ * Built on the --pf- site tokens only, so the rail follows the light and dark themes. One row of
+ * pills that wraps rather than scrolls, so no pill is ever out of sight. The current pill takes
+ * the accent border and a filled letter. Under 700 px the other pills show their letter only, and
+ * the name stays in the link for a screen reader, so every link keeps a name that starts with
+ * what it shows. On a phone the row stays on one line and the current pill's name wraps inside
+ * the pill instead, so a narrow screen never leaves one pill alone on a second row. Between 700
+ * and 1000 px the six full pills cannot share one line, so they sit in two even rows of three. The link rule outside this component sets no underline and outranks a plain
+ * class rule, so link rules repeat on :link and :visited.
+ */
+:host {
+  display: block;
+}
+
+.wrap {
+  max-width: var(--portfolio-content-width, 1024px);
+  margin: 0 auto;
+  padding-top: var(--pf-space-4);
+  font-family: var(--pf-font-sans);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pills li {
+  margin: 0;
+}
+
+.pill:link,
+.pill:visited {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  min-height: 44px;
+  padding: 0 var(--pf-space-4) 0 var(--pf-space-2);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-pill, 999px);
+  color: var(--pf-muted);
+  font-size: var(--pf-font-meta, 13px);
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  border-color: var(--pf-accent);
+  color: var(--pf-text);
+}
+
+.pill:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.pill-current:link,
+.pill-current:visited {
+  border-color: var(--pf-accent);
+  color: var(--pf-text);
+  font-weight: 600;
+}
+
+.pill-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  background-color: var(--pf-chip);
+  color: var(--pf-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pill-current .pill-letter {
+  background-color: var(--pf-btn);
+  color: var(--pf-btn-text);
+}
+
+.eyebrow {
+  margin: var(--pf-space-4) 0 0;
+  color: var(--pf-accent);
+  font-size: var(--pf-font-meta, 13px);
+  font-weight: 600;
+}
+
+@media (min-width: 700px) and (max-width: 999.98px) {
+  .pills {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+  }
+}
+
+@media (max-width: 699.98px) {
+  .pills {
+    flex-wrap: nowrap;
+    gap: var(--pf-space-1, 4px);
+  }
+
+  .pills li {
+    flex: none;
+  }
+
+  .pills li.item-current {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .pill-current:link,
+  .pill-current:visited {
+    padding-right: var(--pf-space-3);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .pill:not(.pill-current):link,
+  .pill:not(.pill-current):visited {
+    justify-content: center;
+    width: 36px;
+    min-width: 36px;
+    padding: 0;
+  }
+
+  .pill:not(.pill-current) .pill-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+}

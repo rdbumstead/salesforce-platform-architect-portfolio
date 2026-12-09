@@ -24,6 +24,11 @@
                 {
                   "children": [
                     {
+                      "definition": "c:pillarRail",
+                      "id": "bb4ee5dd-ae84-4899-a92c-456ea8b5e388",
+                      "type": "component"
+                    },
+                    {
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-5-pillar-e-agile-delivery-devops-roadmap",

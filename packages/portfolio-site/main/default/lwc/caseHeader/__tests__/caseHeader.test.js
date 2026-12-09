@@ -119,6 +119,34 @@ describe("c-case-header", () => {
     expect(link.getAttribute("href")).toBe("/portfolio/docs?doc=sas");
   });
 
+  it.each([
+    ["/portfolio/business-architecture", "Pillar A · Business Architecture"],
+    ["/portfolio/nonprofit-solutions", "Pillar B · Solution Architecture"],
+    ["/portfolio/delivery", "Pillar E · Delivery"]
+  ])("names the pillar in place of the view's eyebrow on %s", (path, line) => {
+    window.history.pushState({}, "", path);
+    try {
+      const element = mount({ eyebrow: "Case study", heading: "Case" });
+      expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
+        line
+      );
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
+  it("keeps the view's eyebrow on a page in no pillar", () => {
+    window.history.pushState({}, "", "/portfolio/glassops");
+    try {
+      const element = mount({ eyebrow: "Case study", heading: "GlassOps" });
+      expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
+        "Case study"
+      );
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
   it("draws nothing for a row with no content", () => {
     const element = mount({ heading: "GlassOps" });
     const root = element.shadowRoot;

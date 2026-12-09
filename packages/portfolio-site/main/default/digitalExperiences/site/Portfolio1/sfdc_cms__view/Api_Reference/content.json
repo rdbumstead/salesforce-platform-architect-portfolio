@@ -25,6 +25,14 @@
                   "children": [
                     {
                       "attributes": {
+                        "showEyebrow": true
+                      },
+                      "definition": "c:pillarRail",
+                      "id": "c9e11092-0f5f-435e-8d54-ad897d76284a",
+                      "type": "component"
+                    },
+                    {
+                      "attributes": {
                         "fullWidth": true,
                         "openOnLoad": true
                       },
