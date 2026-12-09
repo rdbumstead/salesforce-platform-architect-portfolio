@@ -714,6 +714,28 @@
   }
 }
 
+/* The page view fade: the content rises 8 px into place as a page opens. It reads the system
+   setting itself, the one c/motionPreference follows, and not data-motion, because the build
+   prerenders every page with motion reduced and that attribute is part of the first paint.
+   It ends at full opacity, so content shows even where animations never run. */
+@media (prefers-reduced-motion: no-preference) {
+  .region-content {
+    animation: shell-view-in 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
+@keyframes shell-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes shell-menu-in {
   from {
     opacity: 0;

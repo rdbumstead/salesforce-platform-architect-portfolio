@@ -7,7 +7,9 @@
  *                      stop's control calls onShowMe(stop, callback) when it connects, keeps the
  *                      returned function, calls it when it disconnects, and in the callback
  *                      calls revealAnchor(this.template) to scroll its own element marked
- *                      data-tour-anchor into view and move focus to it. Every function answers
+ *                      data-tour-anchor into view, move focus to it and, under full motion,
+ *                      flash a ring around it once (flashAnchor, 1.6 s, drawn with the Web
+ *                      Animations API so no component needs CSS for it). Every function answers
  *                      without throwing when the document or the element is missing.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
@@ -15,13 +17,50 @@
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
  * @Created           : 10/27/2026
  **/
-import { scrollBehavior } from "c/motionPreference";
+import { isReduced, scrollBehavior } from "c/motionPreference";
 
 /** The document event the tour bar sends and each stop's owning component hears. */
 export const SHOW_ME_EVENT = "portfolio-tour-show-me";
 
 /** The attribute that marks the one control a stop's task line is about. */
 export const ANCHOR_ATTRIBUTE = "data-tour-anchor";
+
+/** How long the ring around a shown control lasts, in ms. */
+export const FLASH_MS = 1600;
+
+/** The accent the ring takes where the element cannot read the site's --pf-accent. */
+const FALLBACK_ACCENT = "#2563eb";
+
+/**
+ * Flashes a ring around an element once: it grows to 4 px of the accent at 45 percent by 30
+ * percent of the time and fades out. Nothing happens under reduced motion or where the
+ * browser has no element.animate.
+ * @param {Element} element the element to ring
+ * @returns {boolean} true when the ring was started
+ */
+export function flashAnchor(element) {
+  try {
+    if (!element || typeof element.animate !== "function" || isReduced()) {
+      return false;
+    }
+    const accent =
+      window.getComputedStyle(element).getPropertyValue("--pf-accent").trim() ||
+      FALLBACK_ACCENT;
+    const none = "0 0 0 0 transparent";
+    const ring = `0 0 0 4px color-mix(in srgb, ${accent} 45%, transparent)`;
+    element.animate(
+      [
+        { boxShadow: none, offset: 0 },
+        { boxShadow: ring, offset: 0.3 },
+        { boxShadow: none, offset: 1 }
+      ],
+      { duration: FLASH_MS, easing: "ease" }
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Asks the component that owns a stop to show its control.
@@ -93,6 +132,7 @@ export function revealAnchor(template) {
     if (typeof anchor.focus === "function") {
       anchor.focus({ preventScroll: true });
     }
+    flashAnchor(anchor);
     return true;
   } catch {
     return false;

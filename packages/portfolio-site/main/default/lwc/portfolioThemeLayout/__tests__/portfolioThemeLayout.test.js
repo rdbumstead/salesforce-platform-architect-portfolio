@@ -21,6 +21,8 @@ import PortfolioThemeLayout, {
   HERO_LOOKUP_MS,
   HERO_SELECTOR,
   PHONE_MENU_WIDTH,
+  REVEAL_WAIT_MS,
+  REVEAL_WAIT_TRIES,
   TESTIMONIALS_MENU_MIN,
   THEME_FADE_MS,
   TOUR_HEADING_POLL_MS,
@@ -1397,6 +1399,146 @@ describe("c-portfolio-theme-layout", () => {
       expect(navLabels(none)).toContain("Docs");
       const three = await renderApproved(3);
       expect(navLabels(three)).toContain("Docs");
+    });
+  });
+
+  describe("scroll reveal", () => {
+    const realObserver = window.IntersectionObserver;
+    let observed;
+
+    class FakeObserver {
+      observe(target) {
+        observed.push(target);
+      }
+
+      unobserve() {}
+
+      disconnect() {}
+    }
+
+    function setMotion(reduced) {
+      window.matchMedia = jest.fn().mockImplementation((query) => ({
+        matches: reduced && query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn()
+      }));
+    }
+
+    /** A page section with a component on the first screen and one below it. */
+    function page() {
+      const section = document.createElement("div");
+      const hero = document.createElement("c-hero-banner");
+      const grid = document.createElement("c-case-study-grid");
+      hero.getBoundingClientRect = () => ({ top: 80, height: 500 });
+      grid.getBoundingClientRect = () => ({ top: 2000, height: 600 });
+      section.append(hero, grid);
+      return { section, hero, grid };
+    }
+
+    beforeEach(() => {
+      observed = [];
+      window.IntersectionObserver = FakeObserver;
+      Object.defineProperty(window, "innerHeight", {
+        value: 900,
+        configurable: true
+      });
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      window.IntersectionObserver = realObserver;
+      jest.useRealTimers();
+    });
+
+    it("hides only the components below the first screen, once they are in place", async () => {
+      setMotion(false);
+      const { section, hero, grid } = page();
+      render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(hero.style.opacity).toBe("");
+      expect(grid.style.opacity).toBe("0");
+      expect(observed).toEqual([grid]);
+    });
+
+    it("reveals a component that arrives after the first ones, judged where it lands", async () => {
+      setMotion(false);
+      const { section, hero } = page();
+      section.querySelector("c-case-study-grid").remove();
+      const element = createElement("c-portfolio-theme-layout", {
+        is: PortfolioThemeLayout
+      });
+      element.appendChild(section);
+      document.body.appendChild(element);
+      element.shadowRoot.querySelector(
+        ".region-content slot"
+      ).assignedElements = () => [section];
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(hero.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      const late = document.createElement("c-credentials-band");
+      late.getBoundingClientRect = () => ({ top: 1500, height: 400 });
+      section.appendChild(late);
+      await flush();
+      jest.advanceTimersByTime(0);
+      expect(late.style.opacity).toBe("0");
+      expect(observed).toEqual([late]);
+    });
+
+    it("gives up quietly when no component ever arrives", async () => {
+      setMotion(false);
+      render([]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * (REVEAL_WAIT_TRIES + 5));
+      expect(observed).toEqual([]);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("waits while the static site still builds the page out of sight", async () => {
+      setMotion(false);
+      const stage = document.createElement("div");
+      stage.setAttribute("inert", "");
+      document.body.appendChild(stage);
+      const { section, grid } = page();
+      const element = createElement("c-portfolio-theme-layout", {
+        is: PortfolioThemeLayout
+      });
+      stage.appendChild(element);
+      element.shadowRoot.querySelector(
+        ".region-content slot"
+      ).assignedElements = () => [section];
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * 3);
+      expect(grid.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      stage.removeAttribute("inert");
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(grid.style.opacity).toBe("0");
+      expect(REVEAL_WAIT_TRIES).toBeGreaterThan(3);
+    });
+
+    it("hides nothing when motion is reduced", async () => {
+      setMotion(true);
+      const { section, grid } = page();
+      render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * 2);
+      expect(grid.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("shows every hidden component when the layout goes away", async () => {
+      setMotion(false);
+      const { section, grid } = page();
+      const element = render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(grid.style.opacity).toBe("0");
+      document.body.removeChild(element);
+      expect(grid.style.opacity).toBe("");
     });
   });
 

@@ -30,6 +30,11 @@
  *                      motion button, and a choice an earlier version stored is removed on load.
  *                      The menus fade and slide in, a soft shadow shows under the header once the
  *                      page scrolls under it, and the theme crossfades, all only under full motion.
+ *                      Under full motion the page content also rises into place as a page opens
+ *                      (CSS only), and each component the page placed below the first screen
+ *                      fades up as it scrolls into view (c/revealOnScroll, given each component
+ *                      as it arrives once the page is on screen, with the hidden start state set
+ *                      from script only).
  *                      The Back to top arrow sits in the header in the same place on every page
  *                      and width. It appears once the page has scrolled past the home hero, or
  *                      one screen height on a page with no hero, stays while it has focus,
@@ -58,6 +63,7 @@ import {
   MOTION_REDUCE
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
+import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
 
 // The route of the architecture docs page, a header link of its own right after the menu.
 export const DOCS_URL = "docs";
@@ -109,6 +115,11 @@ export const TOUR_HEADING_POLL_MS = 100;
 export const TOUR_MENU_NOTE = "Six stops, with one task on each";
 // Below this window width the navigation folds behind the menu button, as in the CSS.
 export const PHONE_MENU_WIDTH = 768;
+// The static site can build a page out of sight and show it once every component is in place.
+// The layout looks this often, and this many times, for the page and its first component to
+// show before it sets up the scroll reveal, so nothing on the first screen is ever hidden.
+export const REVEAL_WAIT_MS = 100;
+export const REVEAL_WAIT_TRIES = 100;
 
 /**
  * True when the window is narrow enough for the phone menu.
@@ -738,6 +749,106 @@ export default class PortfolioThemeLayout extends LightningElement {
     if (this.menuOpen) {
       this.measureMenu();
     }
+    this.startReveal();
+  }
+
+  /**
+   * Sets up the scroll reveal for the page's components, once per connection. Components can
+   * arrive after the layout renders (the static site adds them in chunks), so the layout
+   * watches its own content and hands each component to c/revealOnScroll as it arrives, judged
+   * by where it sits at that moment. Under reduced motion, or with no IntersectionObserver, it
+   * does nothing at all.
+   */
+  startReveal() {
+    if (this._revealSeen || !canAnimate()) {
+      return;
+    }
+    this._revealSeen = new Set();
+    this._revealStops = [];
+    this._revealTries = 0;
+    if (typeof window.MutationObserver === "function") {
+      this._revealWatch = new window.MutationObserver(() =>
+        this.queueRevealScan(0)
+      );
+      this._revealWatch.observe(this.template.host, {
+        childList: true,
+        subtree: true
+      });
+    }
+    this.queueRevealScan(0);
+  }
+
+  /**
+   * Runs revealScan after a delay, once however many times it is asked for in that time.
+   * @param {number} delay the wait in ms
+   */
+  queueRevealScan(delay) {
+    if (this._revealTimer) {
+      return;
+    }
+    this._revealTimer = setTimeout(() => {
+      this._revealTimer = null;
+      this.revealScan();
+    }, delay);
+  }
+
+  /**
+   * Hands the components that are new since the last look to c/revealOnScroll. While the
+   * static site still builds the page out of sight (the stage is inert and hidden), or before
+   * any component has arrived, it looks again every REVEAL_WAIT_MS, up to REVEAL_WAIT_TRIES
+   * times, so nothing on the first screen is ever hidden.
+   */
+  revealScan() {
+    if (!this._revealSeen || !this.template.host.isConnected) {
+      return;
+    }
+    const fresh = this.pageOnScreen()
+      ? componentBlocks(this.contentRoots()).filter(
+          (block) => !this._revealSeen.has(block)
+        )
+      : null;
+    if (fresh === null || (fresh.length === 0 && this._revealSeen.size === 0)) {
+      if (this._revealTries < REVEAL_WAIT_TRIES) {
+        this._revealTries += 1;
+        this.queueRevealScan(REVEAL_WAIT_MS);
+      }
+      return;
+    }
+    if (fresh.length > 0) {
+      fresh.forEach((block) => this._revealSeen.add(block));
+      this._revealStops.push(revealOnScroll(fresh));
+    }
+  }
+
+  /** Shows every component still hidden and stops watching. */
+  stopReveal() {
+    if (this._revealTimer) {
+      clearTimeout(this._revealTimer);
+      this._revealTimer = null;
+    }
+    if (this._revealWatch) {
+      this._revealWatch.disconnect();
+      this._revealWatch = null;
+    }
+    (this._revealStops || []).forEach((stop) => stop());
+    this._revealStops = [];
+    this._revealSeen = null;
+  }
+
+  /**
+   * True when the layout can be seen: not inside an inert stage and not hidden.
+   * @returns {boolean} whether the page is on screen
+   */
+  pageOnScreen() {
+    const host = this.template.host;
+    if (typeof host.closest === "function" && host.closest("[inert]")) {
+      return false;
+    }
+    try {
+      return window.getComputedStyle(host).visibility !== "hidden";
+    } catch {
+      return true;
+    }
   }
 
   /**
@@ -858,6 +969,7 @@ export default class PortfolioThemeLayout extends LightningElement {
     window.removeEventListener("popstate", this._onPopState);
     this.releaseMenuGuard();
     this.stopHeadingWait();
+    this.stopReveal();
   }
 
   /**
