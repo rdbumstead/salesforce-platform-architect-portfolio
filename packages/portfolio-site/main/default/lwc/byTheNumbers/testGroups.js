@@ -51,11 +51,11 @@ export const APEX_GROUPS = [
 export const JEST_GROUPS = [
   {
     name: "Page shell, home and navigation",
-    tests: 818
+    tests: 830
   },
   {
     name: "Delivery, docs and pillar pages",
-    tests: 715
+    tests: 720
   },
   {
     name: "Skills, graphs and resume",

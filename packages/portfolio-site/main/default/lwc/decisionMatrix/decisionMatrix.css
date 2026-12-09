@@ -159,6 +159,36 @@
   color: var(--pf-text);
 }
 
+/* A score cell is shaded by its score, deeper blue for a higher one. The shade is the accent
+   mixed into the surface, and every figure and word on it uses the text colour, so the pair holds
+   4.5:1 in both themes at every step. The number is the signal, so the shade is only a cue. */
+.score-cell.heat-1 {
+  background-color: color-mix(in srgb, var(--pf-accent) 12%, var(--pf-surface));
+}
+
+.score-cell.heat-2 {
+  background-color: color-mix(in srgb, var(--pf-accent) 24%, var(--pf-surface));
+}
+
+.score-cell.heat-3 {
+  background-color: color-mix(in srgb, var(--pf-accent) 36%, var(--pf-surface));
+}
+
+.score-cell.heat-4 {
+  background-color: color-mix(in srgb, var(--pf-accent) 48%, var(--pf-surface));
+}
+
+.score-cell.heat-5 {
+  background-color: color-mix(in srgb, var(--pf-accent) 60%, var(--pf-surface));
+}
+
+.score-cell[class*="heat-"] .score-summary,
+.score-cell[class*="heat-"] .rationale,
+.score-cell[class*="heat-"] .evidence,
+.score-cell[class*="heat-"] .score-summary::before {
+  color: var(--pf-text);
+}
+
 .leading-tag {
   display: inline-block;
   margin-top: var(--pf-space-1);
