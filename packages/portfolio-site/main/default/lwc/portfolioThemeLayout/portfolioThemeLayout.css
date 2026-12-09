@@ -410,7 +410,7 @@
   cursor: pointer;
 }
 
-/* Six header items and the menu fit on one line from 768 px only with the links a little closer. */
+/* Seven header items and the menu fit on one line from 768 px only with the links a little closer. */
 @media screen and (min-width: 768px) and (max-width: 899.98px) {
   .nav-link {
     padding: 0 var(--pf-space-2);
@@ -535,7 +535,7 @@
   border-bottom: 1px solid var(--pf-border);
 }
 
-/* Docs and the API reference close the menu, set apart from the pillars by a rule. */
+/* GlassOps and the API reference close the menu, set apart from the pillars by a rule. */
 .pillar-menu > li:not(.built-item) + .built-item {
   margin-top: 2px;
   padding-top: 4px;

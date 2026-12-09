@@ -2,7 +2,7 @@
  * @description       : Site theme layout. Renders the slim sticky header for every portfolio page,
  *                      the page content in the unnamed slot, and the footer region.
  *                      The header holds the name (a home link everywhere) at the left, and at the
- *                      right Home, Resume, Skills, a "How it's built" menu, Testimonials
+ *                      right Home, Resume, Skills, a "How it's built" menu, Docs, Testimonials
  *                      (only once three are approved) and Contact, a thin divider
  *                      drawn in CSS (aria-hidden), then the Back to top arrow, the theme toggle
  *                      and the phone menu button. While the arrow is hidden the links and the
@@ -11,9 +11,9 @@
  *                      every page and, already on the home page, scrolls to the top and moves focus
  *                      to the page content, as the Back to top arrow does. The menu lists
  *                      "Take the 12 minute tour" first, which starts the tour and goes to its
- *                      first stop, then the six pillars from c/pillarData, then Docs, the
- *                      GlassOps story and each pillar's own pages (the API reference) as items of
- *                      their own. The tour
+ *                      first stop, then the six pillars from c/pillarData, then the GlassOps
+ *                      story and each pillar's own pages (the API reference) as items of their
+ *                      own. The tour
  *                      bar (c-tour-bar) sits right under the header and shows only while a
  *                      tour runs. When the bar moves the visitor to a stop, focus goes to the
  *                      new page's main heading (its h1, found through the open shadow trees,
@@ -59,13 +59,17 @@ import {
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
 
-// The header links in order, with the "How it's built" menu between Skills and Contact. All
+// The route of the architecture docs page, a header link of its own right after the menu.
+export const DOCS_URL = "docs";
+
+// The header links in order, with the "How it's built" menu between Skills and Docs. All
 // are plain route links. URLs match the urlPrefix of each route in the Portfolio1 site bundle.
 // Home is the route with an empty URL, so it carries aria-current="page" on the home page only.
 const PAGES = [
   { key: "home", label: "Home", url: "" },
   { key: "resume", label: "Resume", url: "resume" },
   { key: "skills", label: "Skills", url: "skills" },
+  { key: "docs", label: "Docs", url: DOCS_URL, afterMenu: true },
   {
     key: "testimonials",
     label: "Testimonials",
@@ -80,14 +84,12 @@ const PAGES = [
 // the footer link keep it reachable at any count.
 export const TESTIMONIALS_MENU_MIN = 3;
 
-// The label of the menu that holds the pillars, Docs and the API reference.
+// The label of the menu that holds the tour, the pillars, GlassOps and the API reference.
 export const BUILT_MENU_LABEL = "How it's built";
 
 const THEME_STORAGE_KEY = "portfolio-theme";
 const THEMES = ["light", "dark"];
 const DARK_QUERY = "(prefers-color-scheme: dark)";
-// The route of the architecture docs page, an item of its own in the menu.
-export const DOCS_URL = "docs";
 // The route of the GlassOps story, the release tool this site deploys with, an item of its own.
 export const GLASSOPS_URL = "glassops";
 // The home hero. Back to top appears once the page has scrolled past it.
@@ -1062,27 +1064,17 @@ export default class PortfolioThemeLayout extends LightningElement {
     }));
   }
 
-  // Docs, the GlassOps story, then every pillar's own pages, each an item of its own after the
-  // pillars.
+  // The GlassOps story, then every pillar's own pages, each an item of its own after the
+  // pillars. Docs is a header link of its own.
   get builtLinks() {
-    const docsHref = toHref(DOCS_URL);
     const glassopsHref = toHref(GLASSOPS_URL);
     const links = [
-      {
-        key: "docs",
-        label: "Docs",
-        description: "Architecture specification and decision records",
-        href: docsHref,
-        current: this.currentFor(docsHref),
-        isDocs: true
-      },
       {
         key: "glassops",
         label: "GlassOps",
         description: "Delivery, the release tool this site deploys with",
         href: glassopsHref,
-        current: this.currentFor(glassopsHref),
-        isDocs: false
+        current: this.currentFor(glassopsHref)
       }
     ];
     PILLARS.forEach((pillar) => {
@@ -1092,8 +1084,7 @@ export default class PortfolioThemeLayout extends LightningElement {
           label: link.label,
           description: `${pillar.pageLabel}, every endpoint and response`,
           href: link.href,
-          current: this.currentFor(link.href),
-          isDocs: false
+          current: this.currentFor(link.href)
         });
       });
     });
