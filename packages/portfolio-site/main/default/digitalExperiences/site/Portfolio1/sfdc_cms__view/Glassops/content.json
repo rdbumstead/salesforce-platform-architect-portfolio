@@ -24,6 +24,11 @@
                 {
                   "children": [
                     {
+                      "definition": "c:pillarRail",
+                      "id": "e1440497-61e6-4ea4-af0b-25516bbbdc6f",
+                      "type": "component"
+                    },
+                    {
                       "attributes": {
                         "designLabel": "",
                         "designUrl": "",

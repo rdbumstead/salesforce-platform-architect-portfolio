@@ -1,0 +1,24 @@
+<template>
+  <div class="wrap">
+    <nav class="rail" aria-label="The six pillars" data-id="rail">
+      <ul class="pills">
+        <template for:each={pills} for:item="pill">
+          <li key={pill.key} class={pill.itemClass}>
+            <a
+              class={pill.className}
+              href={pill.href}
+              aria-current={pill.ariaCurrent}
+              data-id="pill"
+              data-key={pill.key}
+              ><span class="pill-letter">{pill.letter}</span
+              ><span class="pill-name">&#32;{pill.label}</span></a
+            >
+          </li>
+        </template>
+      </ul>
+    </nav>
+    <template lwc:if={eyebrowText}>
+      <p class="eyebrow" data-id="eyebrow">{eyebrowText}</p>
+    </template>
+  </div>
+</template>
