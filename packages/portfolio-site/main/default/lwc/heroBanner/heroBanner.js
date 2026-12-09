@@ -1,8 +1,9 @@
 /**
  * @description       : Home page hero, written for a recruiter's first look: the photo, the
  *                      name as the page's h1, the meta line (employer title and location), the
- *                      title line, one outcome sentence, a proof panel that holds two buttons,
- *                      and the profile links, where Resume sits. There are no chips. The project
+ *                      title line, one outcome sentence, the proof facts (the test counts, two
+ *                      buttons and a sentence about the numbers) and the profile links, where
+ *                      Resume sits. There are no chips. The project
  *                      showcase (c-case-study-grid) sits directly under the hero.
  *                      Name, meta line, location and photo are static so they paint without
  *                      waiting on Apex. The title line (heroLine) and the outcome sentence
@@ -17,10 +18,12 @@
  *                      and the outcome sentence is the hero's larger display line.
  *                      One outcome line sits under the headline: the value sentence from the
  *                      header read, so I tune it in the record, or the WHY_FALLBACK
- *                      constant when it is blank or missing. Beside it a proof panel says the site runs on Salesforce, shows one monospace line of
- *                      live test counts from ProjectCardController.getBuildCounts (each part
- *                      left out when its count is missing, the whole line left out with no Apex
- *                      count), then holds the hero's buttons. "Take the 12 minute tour" (the
+ *                      constant when it is blank or missing. Under it sit the proof facts with no
+ *                      box around them: one monospace line of live test counts from
+ *                      ProjectCardController.getBuildCounts (each part left out when its count
+ *                      is missing, the whole line left out with no Apex count), then the hero's
+ *                      buttons, then one sentence saying the site runs on Salesforce (hidden on
+ *                      a phone). "Take the 12 minute tour" (the
  *                      minutes from c/pillarData) is the one primary button, on its own row. It
  *                      starts the tour (c/tourBar startTour) and goes straight to its first stop
  *                      as a plain link. If the tour cannot start (storage is blocked) the link
@@ -31,11 +34,14 @@
  *                      The pillars and their case studies live in c-site-build-section.
  *                      Under the hero sits the page's contents pills (c/contentsPills), one
  *                      button per home section, folded behind one "On this page" control on a
- *                      phone.
- *                      From 900px a grid with a path of nodes (heroArt.js) sits behind the
- *                      proof panel, faded out before every edge and hidden from assistive
- *                      technology. Its nodes glow in turn only while the system allows motion
- *                      (c/motionPreference), and they stay still until the page has checked.
+ *                      phone. The "What people say" pill shows only while the testimonials
+ *                      section does, read from the same TestimonialController.getHomeTestimonials
+ *                      the section reads.
+ *                      From 900px a grid with a path of nodes (heroArt.js) is the hero's right
+ *                      column, beside the text and never under it, softened at its edges and
+ *                      hidden from assistive technology. Its nodes glow in turn only while the
+ *                      system allows motion (c/motionPreference), and they stay still until the
+ *                      page has checked.
  * @author           : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -46,6 +52,7 @@ import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
 import { toExternalUrl } from "c/externalUrl";
@@ -61,7 +68,24 @@ import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
 export const HOME_CONTENTS =
   "Case studies=case-studies|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
 
-/** The proof panel's opening line on the Salesforce site, where every section reads live. */
+/** The section name of the "What people say" pill, which shows only while that section does. */
+export const TESTIMONIALS_SECTION = "testimonials";
+
+/**
+ * The contents pills for the home page. The "What people say" pill is left out unless the
+ * section is on the page, which is when enough testimonials are approved.
+ * @param {boolean} hasTestimonials whether the testimonials section shows
+ * @returns {string} the Label=section pairs
+ */
+export function homeContents(hasTestimonials) {
+  return HOME_CONTENTS.split("|")
+    .filter(
+      (part) => hasTestimonials || part.split("=")[1] !== TESTIMONIALS_SECTION
+    )
+    .join("|");
+}
+
+/** The proof facts' opening line on the Salesforce site, where every section reads live. */
 export const PROOF_LIVE =
   "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API.";
 
@@ -110,7 +134,7 @@ export default class HeroBanner extends LightningElement {
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
   proofIntro = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
-  contents = HOME_CONTENTS;
+  hasTestimonials = false;
   art = heroArt();
   artViewBox = HERO_ART_VIEWBOX;
   // The nodes glow only once the page knows motion is allowed. They start still.
@@ -132,6 +156,11 @@ export default class HeroBanner extends LightningElement {
     }
   }
 
+  // The pills follow the page: "What people say" is there only while its section is.
+  get contents() {
+    return homeContents(this.hasTestimonials);
+  }
+
   get artClass() {
     return this.motionOn ? "hero-art hero-art-live" : "hero-art";
   }
@@ -148,6 +177,18 @@ export default class HeroBanner extends LightningElement {
   @wire(getBuildCounts)
   wiredBuildCounts({ data }) {
     this.counts = data || undefined;
+  }
+
+  // The same cacheable read c-home-testimonials makes. It returns nothing until enough
+  // testimonials are approved, and then the section and its pill appear together.
+  @wire(getHomeTestimonials)
+  wiredHomeTestimonials({ data }) {
+    this.hasTestimonials = Array.isArray(data)
+      ? data.some(
+          (item) =>
+            item && typeof item.sentence === "string" && item.sentence.trim()
+        )
+      : false;
   }
 
   get heroLine() {

@@ -5,7 +5,7 @@
         class={artClass}
         data-id="hero-art"
         viewBox={artViewBox}
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
         focusable="false"
       >
@@ -47,8 +47,7 @@
         <div class="hero-value-slot">
           <p class="hero-value" data-id="hero-value">{valueSentence}</p>
         </div>
-        <div class="proof-panel" data-id="proof-panel">
-          <p class="proof-intro" data-id="proof-intro">{proofIntro}</p>
+        <div class="hero-proof" data-id="proof-panel">
           <template lwc:if={statsText}>
             <p class="proof-stats" data-id="proof-stats">
               <span class="proof-line"
@@ -62,14 +61,14 @@
               >
             </p>
           </template>
-          <a
-            class="nc-button hero-button tour-link"
-            href={tourHref}
-            data-id="tour-link"
-            onclick={handleTourClick}
-            >{tourLabel} <span aria-hidden="true">→</span></a
-          >
           <div class="proof-actions">
+            <a
+              class="nc-button hero-button tour-link"
+              href={tourHref}
+              data-id="tour-link"
+              onclick={handleTourClick}
+              >{tourLabel} <span aria-hidden="true">→</span></a
+            >
             <a
               class="nc-button nc-button_secondary hero-button"
               href={docsHref}
@@ -77,6 +76,7 @@
               >Architecture and decisions <span aria-hidden="true">→</span></a
             >
           </div>
+          <p class="proof-intro" data-id="proof-intro">{proofIntro}</p>
         </div>
         <div class="hero-links" data-id="hero-links">
           <nav class="profile-links" aria-label="Profiles">
