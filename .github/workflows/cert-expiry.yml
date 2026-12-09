@@ -1,0 +1,42 @@
+name: CI Certificate Expiry
+
+# Warns before the certificate my pipelines sign in with expires. Every Salesforce login in CI
+# (deploys, the heartbeat, the smoke report, the site build) is a JWT signed by one key, and its
+# certificate has an end date. Past that date they all fail at once, and nothing says so ahead
+# of time. This run fails once the date is inside the warning window, and GitHub emails me when
+# a scheduled run fails.
+#
+# It reads no secret, logs in nowhere and writes nothing. It is its own workflow, not a step of
+# the daily heartbeat, so a warning never shows as a failed heartbeat on the site.
+#
+# After replacing the certificate, change CI_CERT_EXPIRES below to the new one's last day.
+
+on:
+  schedule:
+    - cron: "15 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  certificate:
+    name: Certificate still has time left
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CI_CERT_EXPIRES: "2028-01-05"
+      CI_CERT_WARN_DAYS: "60"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      # The script's own tests first, so a broken check cannot pass by accident.
+      - name: Check the Certificate's Last Day
+        run: |
+          node --test scripts/cert-expiry.test.js
+          node scripts/cert-expiry.js

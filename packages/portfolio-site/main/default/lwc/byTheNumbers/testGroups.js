@@ -16,7 +16,7 @@ export const COUNTED_ON = "2026-12-08";
 export const APEX_GROUPS = [
   {
     name: "Other site classes",
-    tests: 408
+    tests: 430
   },
   {
     name: "REST API endpoints",

@@ -11,6 +11,9 @@
  *                      once as each user. The build then drops every row that reaches an
  *                      unverified skill or project (web/build/verified.mjs), so the build
  *                      user's rows go through the same drop here, and the two must match.
+ *                      Each check runs twice: once as the build user and once as the pull
+ *                      request preview reader, which holds Portfolio_Preview_Read in place of
+ *                      Portfolio_Guest.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -161,7 +164,39 @@ private class SiteExportTestimonialParityTest {
 
   @isTest
   static void graphqlRowsMatchTheGuest() {
-    User build = SiteExportTestSupport.createBuildUser();
+    assertGraphqlRowsMatchTheGuest(SiteExportTestSupport.createBuildUser());
+  }
+
+  @isTest
+  static void graphqlRowsMatchTheGuestForThePreviewReader() {
+    assertGraphqlRowsMatchTheGuest(SiteExportTestSupport.createPreviewUser());
+  }
+
+  @isTest
+  static void testimonialReadsMatchTheGuest() {
+    assertTestimonialReadsMatchTheGuest(
+      SiteExportTestSupport.createBuildUser()
+    );
+  }
+
+  @isTest
+  static void testimonialReadsMatchTheGuestForThePreviewReader() {
+    assertTestimonialReadsMatchTheGuest(
+      SiteExportTestSupport.createPreviewUser()
+    );
+  }
+
+  @isTest
+  static void countsThatIncludeTestimonialsMatchTheGuest() {
+    assertCountsMatchTheGuest(SiteExportTestSupport.createBuildUser());
+  }
+
+  @isTest
+  static void countsThatIncludeTestimonialsMatchTheGuestForThePreviewReader() {
+    assertCountsMatchTheGuest(SiteExportTestSupport.createPreviewUser());
+  }
+
+  private static void assertGraphqlRowsMatchTheGuest(User build) {
     User guest = SiteGuestTestSupport.preparedGuest();
     Test.startTest();
     String guestView = graphqlView(guest);
@@ -170,7 +205,7 @@ private class SiteExportTestimonialParityTest {
     Assert.areEqual(
       guestView,
       buildView,
-      'After the verified filter the build user has the same GraphQL rows and fields as the site guest'
+      'After the verified filter the reader has the same GraphQL rows and fields as the site guest'
     );
     // Two empty reads would match too, so where the org has skills the guest must see some.
     Integer skillsInOrg = [SELECT COUNT() FROM Skill__c WITH SYSTEM_MODE];
@@ -183,9 +218,7 @@ private class SiteExportTestimonialParityTest {
     }
   }
 
-  @isTest
-  static void testimonialReadsMatchTheGuest() {
-    User build = SiteExportTestSupport.createBuildUser();
+  private static void assertTestimonialReadsMatchTheGuest(User build) {
     Test.startTest();
     SiteExportTestSupport.assertSameAsGuest(
       build,
@@ -200,9 +233,7 @@ private class SiteExportTestimonialParityTest {
     Test.stopTest();
   }
 
-  @isTest
-  static void countsThatIncludeTestimonialsMatchTheGuest() {
-    User build = SiteExportTestSupport.createBuildUser();
+  private static void assertCountsMatchTheGuest(User build) {
     Test.startTest();
     SiteExportTestSupport.assertSameAsGuest(
       build,

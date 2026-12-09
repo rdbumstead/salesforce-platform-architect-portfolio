@@ -2,7 +2,9 @@
  * @description       : Shared setup for the site export tests. Creates a build user the way
  *                      production's is set up (the Portfolio API Integration profile with
  *                      Portfolio_Guest and Portfolio_Site_Build), calls the export as that user,
- *                      and compares each result with what the real site guest reads.
+ *                      and compares each result with what the real site guest reads. It also
+ *                      creates the pull request preview reader, which holds Portfolio_Site_Build
+ *                      and Portfolio_Preview_Read and never Portfolio_Guest.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -14,6 +16,9 @@
 public with sharing class SiteExportTestSupport {
   public static final String BUILD_PROFILE = 'Portfolio API Integration';
   public static final String BUILD_USERNAME_PREFIX = 'site-build-test.';
+  public static final String BUILD_PERMISSION_SET = 'Portfolio_Site_Build';
+  public static final String PREVIEW_PERMISSION_SET = 'Portfolio_Preview_Read';
+  public static final String PREVIEW_ALIAS = 'pvread';
 
   /**
    * Keys that measure the call itself, not any record: when it ran and how long the describe
@@ -42,6 +47,55 @@ public with sharing class SiteExportTestSupport {
    */
   public static User createUserWithoutBuildPermission() {
     return createUser(new List<String>{ 'Portfolio_Guest' }, 'nobuild');
+  }
+
+  /**
+   * @description Creates the pull request preview reader the way production's will be set up:
+   *              the same profile as the build user, with Portfolio_Site_Build to open the
+   *              export and Portfolio_Preview_Read for the guest's reads, and nothing else.
+   * @return the new user
+   */
+  public static User createPreviewUser() {
+    return createUser(
+      new List<String>{ BUILD_PERMISSION_SET, PREVIEW_PERMISSION_SET },
+      PREVIEW_ALIAS
+    );
+  }
+
+  /**
+   * @description The preview reader that a test setup method created.
+   * @return the user
+   */
+  public static User previewUser() {
+    return [
+      SELECT Id
+      FROM User
+      WHERE
+        Username LIKE :BUILD_USERNAME_PREFIX + '%'
+        AND Alias = :PREVIEW_ALIAS
+      LIMIT 1
+    ];
+  }
+
+  /**
+   * @description One fetched docs row, so the docs list has a document to name.
+   * @return the row, not yet inserted
+   */
+  public static Source_Cache__c docsCacheRow() {
+    for (Source_File__mdt file : Source_File__mdt.getAll().values()) {
+      if (file.Source_Key__c == 'docs') {
+        return new Source_Cache__c(
+          Path__c = file.Path__c,
+          Content__c = '# A document\n\nBody text.',
+          Html_Url__c = 'https://github.com/o/r/blob/main/' + file.Path__c,
+          Fetched_At__c = Datetime.now(),
+          Checked_At__c = Datetime.now(),
+          Last_Status__c = '200'
+        );
+      }
+    }
+    Assert.fail('A docs source file record is deployed');
+    return null;
   }
 
   private static User createUser(List<String> permissionSets, String alias) {
@@ -80,6 +134,11 @@ public with sharing class SiteExportTestSupport {
           )
         );
       }
+      Assert.areEqual(
+        permissionSets.size(),
+        assignments.size(),
+        'Every permission set the user needs is deployed: ' + permissionSets
+      );
       insert assignments;
     }
     return build;
@@ -163,10 +222,15 @@ public with sharing class SiteExportTestSupport {
     System.runAs(build) {
       exported = resultText(call, get(call, JSON.serialize(params)));
     }
-    Assert.areEqual(
-      masked(guestJson),
-      masked(exported),
-      call + ' ' + JSON.serialize(params) + ' differs from what the guest reads'
+    String guestMasked = masked(guestJson);
+    String exportedMasked = masked(exported);
+    Assert.isTrue(
+      guestMasked == exportedMasked,
+      call +
+        ' ' +
+        JSON.serialize(params) +
+        ' differs from what the guest reads. ' +
+        firstDifference(guestMasked, exportedMasked)
     );
     Assert.isFalse(
       exported.contains(SiteGuestTestSupport.OWNER_EMAIL),
@@ -176,5 +240,31 @@ public with sharing class SiteExportTestSupport {
       exported.contains(SiteGuestTestSupport.OWNER_PHONE),
       call + ' must not carry my phone'
     );
+  }
+
+  /**
+   * @description Says where two texts first differ, with the text around that place from each.
+   *              A whole result is too long for a failure message, which the platform cuts short.
+   * @param expected what the guest read
+   * @param actual what the export returned
+   * @return one line naming the position and showing both sides of it
+   */
+  public static String firstDifference(String expected, String actual) {
+    Integer shorter = Math.min(expected.length(), actual.length());
+    Integer at = 0;
+    while (at < shorter && expected.charAt(at) == actual.charAt(at)) {
+      at++;
+    }
+    Integer fromIndex = Math.max(0, at - 160);
+    return 'First difference at character ' +
+      at +
+      ' of ' +
+      expected.length() +
+      ' and ' +
+      actual.length() +
+      '. Guest: ' +
+      expected.substring(fromIndex, Math.min(expected.length(), at + 120)) +
+      ' Export: ' +
+      actual.substring(fromIndex, Math.min(actual.length(), at + 120));
   }
 }

@@ -20,10 +20,11 @@
 // The footer check, once per engine and size: on the home page the four CI badges are there,
 // Details starts closed, pressing it shows every group in the panel and pressing it again
 // hides them.
-// It runs only when SMOKE_FOOTER_CHECK is "1". It is off by default because the deploy workflow runs this
-// script against the live site right after the Salesforce deploy, while that site still serves
-// the old footer, and the site build waits on that run. Turn it on once the new footer is live
-// on the apex. With the variable unset no footer rows exist and the row count is unchanged.
+// It runs only when SMOKE_FOOTER_CHECK is "1", which the live smoke workflow sets. The deploy
+// workflow runs this script against the live site right after the Salesforce deploy, before the
+// site build, so at that moment it checks the footer that is already live. A change to what
+// this check looks for has to reach the live site before the check asks for it. With the
+// variable unset no footer rows exist and the row count is unchanged.
 //
 // The accessibility check, per engine, for nine routes (AXE_ROUTES below, the eight the
 // Lighthouse audit covers and /docs, whose Decisions group it opens first), at both sizes and in both colour schemes. After the route's
