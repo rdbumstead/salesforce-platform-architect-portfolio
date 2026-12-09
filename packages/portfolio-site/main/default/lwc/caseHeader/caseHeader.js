@@ -28,6 +28,7 @@ import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGove
 import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
 import { jumpTo } from "c/sectionJump";
 import { toDesignHref, toPoints } from "c/pageIntro";
+import { currentRouteUrl, pillarEyebrow, pillarForRoute } from "c/pillarRail";
 
 /** The stat slots each live source fills. Every other slot comes from the view. */
 export const LIVE_SLOTS = Object.freeze({
@@ -257,8 +258,11 @@ export default class CaseHeader extends LightningElement {
   connected = false;
   pendingSlug;
 
+  route = currentRouteUrl();
+
   connectedCallback() {
     this.connected = true;
+    this.route = currentRouteUrl();
     this.readLive();
   }
 
@@ -336,8 +340,12 @@ export default class CaseHeader extends LightningElement {
     return this.statsPending ? "stats stats-pending" : "stats";
   }
 
+  /**
+   * On a pillar's page the eyebrow names the pillar, "Pillar A · Business Architecture", from
+   * the same helpers the pillar rail uses. A page in no pillar shows the view's own eyebrow.
+   */
   get eyebrowText() {
-    return clean(this.eyebrow);
+    return pillarEyebrow(pillarForRoute(this.route)) || clean(this.eyebrow);
   }
 
   get headingText() {

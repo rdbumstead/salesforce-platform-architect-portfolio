@@ -32,14 +32,15 @@
 }
 
 /* The call to action: a rounded surface with a soft accent glow from the top right corner, and
-   room around the copy. The panel's own subtle fill gives way to it. */
+   room around the copy. The panel's own subtle fill gives way to it. The glow runs at half the
+   shared strength here, so the muted line under it keeps 4.5:1 on every pixel. */
 .contact-call__panel.pf-panel {
   padding: clamp(22px, 4vw, 40px);
   border-radius: var(--pf-radius-lg, 16px);
   background:
     radial-gradient(
       90% 140% at 100% 0%,
-      color-mix(in srgb, var(--pf-accent) 14%, transparent),
+      color-mix(in srgb, var(--pf-glow) 50%, transparent),
       transparent 60%
     ),
     var(--pf-surface);

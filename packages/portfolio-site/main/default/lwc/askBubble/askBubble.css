@@ -1,0 +1,308 @@
+/* With the switch off the host holds nothing and takes no height. */
+:host {
+  display: block;
+}
+
+/* The dock: a strip of its own between the content and the footer, so the docked button takes
+   its own space and covers nothing. */
+.ask-dock {
+  position: relative;
+  height: 80px;
+}
+
+/* Docked, the button sits in the dock's bottom right corner, under the sticky header and the
+   phone tour bar when they pass over it. */
+.ask-button {
+  position: absolute;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 0 18px 0 14px;
+  border: 1px solid var(--pf-btn, #2563eb);
+  border-radius: 999px;
+  background-color: var(--pf-btn, #2563eb);
+  color: var(--pf-btn-text, #ffffff);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  box-shadow: var(--pf-shadow, 0 4px 16px rgba(16, 24, 40, 0.18));
+  cursor: pointer;
+}
+
+/* Floating, only in an empty margin beside the content column: a round button fixed to the
+   bottom right corner, above the page and below the sticky header. Its bottom offset comes
+   from the component, which keeps it above the phone tour bar. The word stays for screen
+   readers through the button's name. */
+.ask-button_float {
+  position: fixed;
+  z-index: 8;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ask-button_float .ask-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.ask-button:hover {
+  filter: brightness(1.08);
+}
+
+.ask-button:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: 3px;
+}
+
+.ask-icon {
+  flex: 0 0 auto;
+}
+
+/* The dialog. On a wide screen a panel in the bottom right corner, on a phone the whole
+   screen. The page behind it is inert while it is open. */
+.dialog {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  width: min(420px, calc(100vw - 32px));
+  height: min(600px, calc(100dvh - 32px));
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--pf-border, #e5e7eb);
+  border-radius: 16px;
+  background-color: var(--pf-surface, #ffffff);
+  color: var(--pf-text, #101828);
+  color-scheme: var(--pf-color-scheme, light);
+  box-shadow: var(--pf-shadow, 0 12px 40px rgba(16, 24, 40, 0.24));
+  overflow: hidden;
+}
+
+.dialog:not([open]) {
+  display: none;
+}
+
+.dialog::backdrop {
+  background-color: rgba(16, 24, 40, 0.35);
+}
+
+@media screen and (max-width: 599.98px) {
+  .dialog {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+.dialog-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 16px;
+  gap: 12px;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialog-heading {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.intro {
+  margin: 0;
+  color: var(--pf-muted, #667085);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.log:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.msg {
+  margin: 0;
+  max-width: 88%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg_you {
+  align-self: flex-end;
+  background-color: var(--pf-btn, #2563eb);
+  color: var(--pf-btn-text, #ffffff);
+}
+
+.msg_agent {
+  align-self: flex-start;
+  background-color: var(--pf-bg, #f9fafb);
+  border: 1px solid var(--pf-border, #e5e7eb);
+}
+
+.who {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: 2px;
+}
+
+.msg a {
+  color: var(--pf-accent, #2563eb);
+  text-decoration: underline;
+}
+
+.status {
+  margin: 0;
+  min-height: 1.25rem;
+  color: var(--pf-muted, #667085);
+  font-size: 0.875rem;
+}
+
+.ask-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.question-label {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.question {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--pf-muted, #667085);
+  border-radius: 10px;
+  background-color: var(--pf-surface, #ffffff);
+  color: var(--pf-text, #101828);
+  font: inherit;
+  font-size: 1rem;
+  line-height: 1.4;
+  resize: none;
+}
+
+.question:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.note {
+  margin: 0;
+  min-height: 1.25rem;
+  color: var(--pf-muted, #667085);
+  font-size: 0.8125rem;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.close-button,
+.new-chat-button,
+.send-button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.close-button,
+.new-chat-button {
+  border: 1px solid var(--pf-muted, #667085);
+  background-color: transparent;
+  color: var(--pf-text, #101828);
+}
+
+.send-button {
+  border: 1px solid var(--pf-btn, #2563eb);
+  background-color: var(--pf-btn, #2563eb);
+  color: var(--pf-btn-text, #ffffff);
+}
+
+.send-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.close-button:focus-visible,
+.new-chat-button:focus-visible,
+.send-button:focus-visible,
+.msg a:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: 2px;
+}
+
+.check-holder:empty {
+  display: none;
+}
+
+/* Motion only for a visitor who has not asked for less of it. */
+@media (prefers-reduced-motion: no-preference) {
+  .ask-button {
+    transition: filter 0.15s ease-out;
+  }
+
+  .dialog[open] {
+    animation: ask-rise 0.18s ease-out;
+  }
+}
+
+@keyframes ask-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

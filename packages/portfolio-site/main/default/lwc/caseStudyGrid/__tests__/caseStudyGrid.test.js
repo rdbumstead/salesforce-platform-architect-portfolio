@@ -926,7 +926,8 @@ describe("c-case-study-grid case_studies_seen", () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
-    expect(observers).toHaveLength(1);
+    // The first watches the section for case_studies_seen, the second the cards for the count up.
+    expect(observers).toHaveLength(2);
     expect(observers[0].observe).toHaveBeenCalledWith(
       element.shadowRoot.querySelector("section")
     );
@@ -957,6 +958,87 @@ describe("c-case-study-grid case_studies_seen", () => {
     await flush();
     expect(trackEvent).not.toHaveBeenCalled();
     expect(element.shadowRoot.querySelector("section")).not.toBeNull();
+  });
+
+  describe("count up", () => {
+    const originalFrame = window.requestAnimationFrame;
+    let frames;
+
+    beforeEach(() => {
+      frames = [];
+      window.requestAnimationFrame = jest.fn((fn) => {
+        frames.push(fn);
+        return frames.length;
+      });
+      window.cancelAnimationFrame = jest.fn();
+      window.scrollY = 300;
+    });
+
+    afterEach(() => {
+      window.requestAnimationFrame = originalFrame;
+      window.scrollY = 0;
+    });
+
+    function metrics(element) {
+      return Array.from(
+        element.shadowRoot.querySelectorAll('[data-id="metric"]')
+      );
+    }
+
+    it("keeps the real number in the markup and counts a copy hidden from assistive technology", async () => {
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      const counter = observers[1];
+      expect(counter.observe).toHaveBeenCalledWith(
+        element.shadowRoot.querySelector('[data-id="cards"]')
+      );
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      counter.callback([{ isIntersecting: true }]);
+      frames.shift()(1000);
+      frames.shift()(1450);
+      await flush();
+      // The second card has no label, so it shows no number.
+      const [zero, tests] = metrics(element);
+      // "$0" has nothing to count, so it never hides.
+      expect(zero.querySelector(".count-live")).toBeNull();
+      expect(zero.querySelector(".count-final").className).not.toContain(
+        "count-hidden"
+      );
+      const live = tests.querySelector(".count-live");
+      expect(live.getAttribute("aria-hidden")).toBe("true");
+      expect(live.textContent).toMatch(/^\d[\d,]* Apex tests$/);
+      expect(tests.querySelector(".count-final").textContent).toBe(
+        "1,000 Apex tests"
+      );
+      expect(tests.querySelector(".count-final").className).toContain(
+        "count-hidden"
+      );
+      frames.shift()(5000);
+      await flush();
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      expect(tests.querySelector(".count-final").className).toBe("count-final");
+    });
+
+    it("leaves the numbers as they are when the cards are on screen before any scroll", async () => {
+      window.scrollY = 0;
+      const element = render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      observers[1].callback([{ isIntersecting: true }]);
+      await flush();
+      expect(frames).toHaveLength(0);
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+    });
+
+    it("does not count when the system asks for reduced motion", async () => {
+      setWidth(true);
+      render();
+      getHomeCaseStudies.emit(CARDS);
+      await flush();
+      // The fake matchMedia answers true to every query, reduced motion included.
+      expect(observers).toHaveLength(1);
+    });
   });
 
   it("does not watch an empty read", async () => {
@@ -1059,5 +1141,103 @@ describe("c-case-study-grid contents pills", () => {
     document.body.removeChild(element);
     jumpTo("case-studies");
     expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe("c-case-study-grid art strip", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+  });
+
+  it("draws a strip hidden from assistive technology on each featured card with a drawing", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      CARDS[0],
+      { ...CARDS[1], figureKey: "employer-hub" },
+      { ...CARDS[2], figureKey: "site-org" },
+      {
+        key: "g",
+        title: "Pipeline",
+        liveUrl: "/glassops",
+        figureKey: "glassops"
+      },
+      {
+        key: "n",
+        title: "No drawing",
+        liveUrl: "/delivery",
+        figureKey: "other"
+      }
+    ]);
+    await flush();
+    const strips = cards(element).map((card) =>
+      card.querySelector('[data-id="card-art"]')
+    );
+    expect(strips.slice(0, 4).every(Boolean)).toBe(true);
+    // The fifth row is in More work, which has no strip.
+    expect(strips[4]).toBeNull();
+    strips.slice(0, 4).forEach((strip) => {
+      expect(strip.getAttribute("aria-hidden")).toBe("true");
+      expect(strip.querySelector("svg").getAttribute("viewBox")).toBe(
+        "0 0 340 120"
+      );
+    });
+  });
+
+  it("draws the literacy matrix from its real scores and each drawing's own labels", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      CARDS[0],
+      { ...CARDS[1], figureKey: "employer-hub" },
+      { ...CARDS[2], figureKey: "site-org" },
+      {
+        key: "g",
+        title: "Pipeline",
+        liveUrl: "/glassops",
+        figureKey: "glassops"
+      }
+    ]);
+    await flush();
+    const [matrix, flow, org, pipe] = cards(element).map((card) =>
+      card.querySelector('[data-id="card-art"]')
+    );
+    const words = (strip) =>
+      Array.from(strip.querySelectorAll("text")).map((node) => text(node));
+    expect(words(matrix)).toEqual(
+      expect.arrayContaining(["NPSP", "Licence cost", "Upkeep"])
+    );
+    expect(matrix.querySelectorAll("rect.art-cell")).toHaveLength(15);
+    // A 5 tints its cell at half strength, so the digit on it keeps 4.5:1 in light and dark.
+    expect(
+      matrix.querySelector("rect.art-cell").getAttribute("fill-opacity")
+    ).toBe("0.50");
+    expect(words(flow)).toEqual(
+      expect.arrayContaining(["Web form", "Case", "Opportunity", "Contract"])
+    );
+    expect(words(org)).toEqual(
+      expect.arrayContaining(["Salesforce org", "GitHub build", "Cloudflare"])
+    );
+    expect(words(pipe)).toEqual([
+      "Plan",
+      "Validate",
+      "Gate",
+      "Deploy",
+      "Verify",
+      "Report"
+    ]);
+  });
+
+  it("draws no strip for a featured card with no figure key or an unknown one", async () => {
+    const element = render();
+    getHomeCaseStudies.emit([
+      { key: "x", title: "No key", liveUrl: "/delivery" },
+      { key: "y", title: "Unknown", liveUrl: "/delivery", figureKey: "nope" }
+    ]);
+    await flush();
+    expect(
+      element.shadowRoot.querySelectorAll('[data-id="card-art"]')
+    ).toHaveLength(0);
   });
 });

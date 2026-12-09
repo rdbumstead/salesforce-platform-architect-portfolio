@@ -1192,3 +1192,73 @@ describe("c-governance-evidence contents pills", () => {
     expect(target.scrollIntoView).not.toHaveBeenCalled();
   });
 });
+
+describe("c-governance-evidence count up", () => {
+  const originalObserver = window.IntersectionObserver;
+  const originalFrame = window.requestAnimationFrame;
+  let observers;
+  let frames;
+
+  beforeEach(() => {
+    observers = [];
+    frames = [];
+    window.IntersectionObserver = jest.fn((callback) => {
+      const observer = { callback, observe: jest.fn(), disconnect: jest.fn() };
+      observers.push(observer);
+      return observer;
+    });
+    window.requestAnimationFrame = jest.fn((fn) => {
+      frames.push(fn);
+      return frames.length;
+    });
+    window.cancelAnimationFrame = jest.fn();
+    window.scrollY = 400;
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    window.IntersectionObserver = originalObserver;
+    window.requestAnimationFrame = originalFrame;
+    window.scrollY = 0;
+    jest.clearAllMocks();
+  });
+
+  it("counts both tiles up over the real numbers, which stay in the markup", async () => {
+    const element = await render({
+      governedTotal: 1234,
+      runs: [deploy(), drill()]
+    });
+    const tiles = q(element, '[data-id="stat-tiles"]');
+    expect(observers[0].observe).toHaveBeenCalledWith(tiles);
+    expect(q(element, ".count-live")).toBeNull();
+    observers[0].callback([{ isIntersecting: true }]);
+    frames.shift()(0);
+    frames.shift()(300);
+    await flushPromises();
+    const total = q(element, '[data-id="total-value"]');
+    expect(total.querySelector(".count-final").textContent).toBe("1,234");
+    expect(total.querySelector(".count-final").className).toContain(
+      "count-hidden"
+    );
+    const live = total.querySelector(".count-live");
+    expect(live.getAttribute("aria-hidden")).toBe("true");
+    expect(Number(live.textContent.replace(/,/g, ""))).toBeLessThan(1234);
+    expect(
+      q(element, '[data-id="drill-tile-value"] .count-live')
+    ).not.toBeNull();
+    frames.shift()(2000);
+    await flushPromises();
+    expect(q(element, ".count-live")).toBeNull();
+    expect(text(total)).toBe("1,234");
+  });
+
+  it("does not count under reduced motion", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn(() => ({ matches: true }));
+    await render({ governedTotal: 3, runs: [deploy()] });
+    expect(observers).toHaveLength(0);
+    window.matchMedia = originalMatchMedia;
+  });
+});

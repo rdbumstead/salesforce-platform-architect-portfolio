@@ -18,6 +18,12 @@
  *                      Close on open and back to the thumbnail on close, the page behind does not
  *                      scroll, and the dialog fades in only when the system "reduce motion"
  *                      setting is off. The large picture loads only when the dialog opens.
+ *                      A featured card whose figureKey has a drawing in caseArt.js also carries
+ *                      an art strip across its foot: an inline SVG drawn from the real case on
+ *                      the site tokens, hidden from assistive technology, shorter on a phone.
+ *                      Each card number counts up once through c/countUp, the first time the
+ *                      cards scroll into view after a scroll, unless the system asks for reduced
+ *                      motion. The real number is in the markup from the start.
  *                      Row five on is "More work": compact rows with
  *                      the number, the title, my part and the link, and no picture. A line with
  *                      no text is left out, never a placeholder. No status pill is shown. A row
@@ -53,6 +59,8 @@ import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
 import { watchMedia } from "c/mediaWatch";
 import { onSectionJump, revealSection } from "c/sectionJump";
+import { artFor, ART_VIEWBOX } from "./caseArt";
+import { watchCountUp, figureAt, canCount } from "c/countUp";
 
 export const ANCHOR_ID = "case-studies";
 const ANCHOR_HASH = `#${ANCHOR_ID}`;
@@ -144,6 +152,10 @@ export default class CaseStudyGrid extends LightningElement {
   stopMedia;
   focusAfterRender;
   savedOverflow = null;
+  // The count up of the card numbers: progress from 0 to 1 and whether it is running.
+  countProgress = 1;
+  counting = false;
+  stopCount;
 
   connectedCallback() {
     window.addEventListener("hashchange", this.hashListener);
@@ -166,6 +178,10 @@ export default class CaseStudyGrid extends LightningElement {
       this._offSectionJump = undefined;
     }
     this.stopWatching();
+    if (this.stopCount) {
+      this.stopCount();
+      this.stopCount = undefined;
+    }
     if (this.stopMedia) {
       this.stopMedia();
       this.stopMedia = undefined;
@@ -177,6 +193,7 @@ export default class CaseStudyGrid extends LightningElement {
     this.syncDialog();
     if (this.hasCards) {
       this.watchSeen();
+      this.watchCount();
     } else {
       this.stopWatching();
     }
@@ -184,6 +201,21 @@ export default class CaseStudyGrid extends LightningElement {
       this.pendingHashReveal = false;
       this.revealHeading(isReduced());
     }
+  }
+
+  // Counts every card number up once, the first time the cards scroll into view.
+  watchCount() {
+    if (this.stopCount) {
+      return;
+    }
+    const list = this.template.querySelector('[data-id="cards"]');
+    if (!list) {
+      return;
+    }
+    this.stopCount = watchCountUp(list, (progress, counting) => {
+      this.countProgress = progress;
+      this.counting = counting;
+    });
   }
 
   @wire(getHomeCaseStudies)
@@ -199,6 +231,10 @@ export default class CaseStudyGrid extends LightningElement {
 
   get hasCards() {
     return this.rows.length > 0;
+  }
+
+  get artViewBox() {
+    return ART_VIEWBOX;
   }
 
   get shownRows() {
@@ -249,6 +285,7 @@ export default class CaseStudyGrid extends LightningElement {
       ),
       hasHeadline: Boolean(metric && label),
       headlineMetric: metric ? groupLeadingNumber(metric) : null,
+      ...this.countParts(metric ? groupLeadingNumber(metric) : null),
       // The leading space keeps "$0 software licence cost" apart when read as one line. It is
       // a no-break space, so the label's first word always shares a line with the number's
       // last word, and a long number such as "35 production deploys" never stands alone.
@@ -262,11 +299,29 @@ export default class CaseStudyGrid extends LightningElement {
       detailsFor: ` for ${title}`,
       // The picture exists on a featured card with a key only. More work has no picture.
       figureKey: isFeatured ? figureKey : null,
+      // The art strip across the card's foot, drawn from the case, on featured cards only.
+      art: isFeatured ? artFor(figureKey) : null,
       // The thumbnail is drawn from 720 px only, so a phone renders and fetches nothing.
       showFigure: Boolean(isFeatured && figureKey && this.isWide),
       figureLabel: `Enlarge the picture: ${title}`,
       href: toCaseHref(row.liveUrl),
       buttonLabel: `Read the case study: ${title}`
+    };
+  }
+
+  /**
+   * The count up parts of a card number: the class of the real number, hidden while its copy
+   * counts, and the copy for this frame. A number that cannot count, such as "$0", never hides.
+   * @param {string|null} metric the number as shown
+   * @returns {object} metricClass, finalClass, isCounting and liveMetric
+   */
+  countParts(metric) {
+    const isCounting = Boolean(this.counting && canCount(metric));
+    return {
+      metricClass: isCounting ? "metric-number count-cell" : "metric-number",
+      finalClass: isCounting ? "count-final count-hidden" : "count-final",
+      isCounting,
+      liveMetric: isCounting ? figureAt(metric, this.countProgress) : null
     };
   }
 

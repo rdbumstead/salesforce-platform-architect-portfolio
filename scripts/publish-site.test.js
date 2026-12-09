@@ -215,10 +215,14 @@ test("the scratch rehearsal runs the same text as production for every step and 
     "drawings",
     "event",
     "docs-cache",
-    "code-cache"
+    "code-cache",
+    "agent"
   ]);
   for (const name of ["publish", "reserve", "drawings"])
     assert.strictEqual(scratch[name], prod[name], name);
+  // The agent step runs a scratch text of its own on purpose (no agent user, source tracking).
+  // scripts/release-agent-wiring.test.js pins both texts.
+  assert.notStrictEqual(scratch.agent, prod.agent);
   // Each scratch step that stands in for an operation runs that operation's run text.
   const prodText = read(".github/glassops/prod.yaml").replace(/\r\n/g, "\n");
   const operations = {
@@ -255,7 +259,7 @@ test("every exec step in prod.yaml has its run text in deploy.yml and is bound a
   ];
   assert.deepStrictEqual(
     steps.map((m) => m[1]),
-    ["publish", "reserve", "drawings"]
+    ["publish", "reserve", "drawings", "agent"]
   );
   const gate = deploy.match(
     /gate --target prod --config "\$GLASSOPS_CONFIG"((?: --exec-command "\$[A-Z_]+")+)/

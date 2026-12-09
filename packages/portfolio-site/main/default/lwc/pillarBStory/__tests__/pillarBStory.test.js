@@ -363,6 +363,27 @@ describe("c-pillar-b-story", () => {
     }
   });
 
+  it("names each jump target after its heading, so focus lands on a named section", () => {
+    const element = createComponent();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      ["client", "discovery", "cost", "design", "outcome", "revisit"].forEach(
+        (slug) => {
+          const section = q(element, `[data-section="${slug}"]`);
+          const id = section.getAttribute("aria-labelledby");
+          expect(id).toBeTruthy();
+          const heading = q(element, `[id="${id}"]`);
+          expect(heading).toBe(section.querySelector("h2"));
+          jumpTo(slug);
+          expect(element.shadowRoot.activeElement).toBe(section);
+        }
+      );
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
   it("labels each section with the part of the story it tells", () => {
     const element = createComponent();
     const labelOf = (section) =>

@@ -409,6 +409,24 @@ describe("c-skill-network (Large form factor)", () => {
     expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
+  it("draws a years bar on each years figure, the longest full and the rest in proportion", async () => {
+    const element = await mountWithData();
+    const shares = Array.from(
+      element.shadowRoot.querySelectorAll(".chip-years")
+    ).map((node) => {
+      const match = /--s: ([0-9.]+)/.exec(node.getAttribute("style") || "");
+      return match ? Number(match[1]) : null;
+    });
+    expect(shares.length).toBeGreaterThan(1);
+    expect(shares).toEqual(shares.map(() => expect.any(Number)));
+    expect(shares.every((share) => share >= 0 && share <= 1)).toBe(true);
+    expect(Math.max(...shares)).toBe(1);
+    // The figure stays one element with only its text, so a value is never split.
+    const apex = chipByName(element, "Apex").querySelector(".chip-years");
+    expect(apex.children).toHaveLength(0);
+    expect(apex.textContent).toBe("8.0 yrs");
+  });
+
   it("shows Project for a skill a project links, and counts several projects", async () => {
     const element = await mountWithData();
     const chip = chipByName(element, "Agentforce");

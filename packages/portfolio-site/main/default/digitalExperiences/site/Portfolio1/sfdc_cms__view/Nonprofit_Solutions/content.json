@@ -24,6 +24,11 @@
                 {
                   "children": [
                     {
+                      "definition": "c:pillarRail",
+                      "id": "95ec1310-eeb1-49a6-8d1f-a6a475344ad0",
+                      "type": "component"
+                    },
+                    {
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-2-pillar-b-solution-architecture-nonprofit-literacy-platform",

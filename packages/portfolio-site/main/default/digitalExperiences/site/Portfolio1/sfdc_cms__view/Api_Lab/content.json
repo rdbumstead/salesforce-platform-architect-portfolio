@@ -24,10 +24,15 @@
                 {
                   "children": [
                     {
+                      "definition": "c:pillarRail",
+                      "id": "d83b0ad4-66e3-40fd-8d48-fa08a4e8ca16",
+                      "type": "component"
+                    },
+                    {
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-3-pillar-c-work-experience-verification-api-twin-api-pattern",
-                        "eyebrow": "",
+                        "eyebrow": "Pillar C · API Lab",
                         "heading": "API Lab",
                         "lead": "Work Experience Verification API. Send a request to the portfolio REST API and read what comes back."
                       },

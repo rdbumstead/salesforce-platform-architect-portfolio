@@ -14,7 +14,27 @@
         Every review is read before it appears on the site.
       </p>
 
-      <form class="testimonial-form" onsubmit={handleSubmit} novalidate>
+      <form
+        class="testimonial-form"
+        onsubmit={handleSubmit}
+        novalidate
+        aria-describedby={formDescription}
+      >
+        <template lwc:if={paused}>
+          <div id="paused-note" class="paused-note" data-id="paused-note">
+            <p class="paused-text">
+              This form opens at launch. Until then, you can reach me here.
+            </p>
+            <ul class="paused-links">
+              <template for:each={pausedLinkItems} for:item="link">
+                <li key={link.url}>
+                  <a href={link.url} rel="noopener noreferrer">{link.label}</a>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+
         <div class="field">
           <label class="nc-label" for="authorName">Your name</label>
           <input
@@ -370,26 +390,12 @@
           />
         </div>
 
-        <template lwc:if={paused}>
-          <div class="paused-note" data-id="paused-note">
-            <p class="paused-text">
-              This form opens at launch. Until then, you can reach me here.
-            </p>
-            <ul class="paused-links">
-              <template for:each={pausedLinkItems} for:item="link">
-                <li key={link.url}>
-                  <a href={link.url} rel="noopener noreferrer">{link.label}</a>
-                </li>
-              </template>
-            </ul>
-          </div>
-        </template>
-
         <div class="actions">
           <button
             type="submit"
             class="submit-button nc-button"
-            disabled={isSubmitDisabled}
+            disabled={paused}
+            aria-disabled={submitAriaDisabled}
             data-id="submit"
           >
             {submitLabel}

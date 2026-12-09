@@ -35,6 +35,17 @@
           <span class="result-label">Sensitivity:</span> {sensitivityText}
         </p>
       </div>
+      <ul class={barsClass} data-id="total-bars" aria-hidden="true">
+        <template for:each={bars} for:item="bar">
+          <li key={bar.key} class={bar.className} data-option={bar.key}>
+            <span class="bar-label">{bar.label}</span>
+            <span class="bar-track"
+              ><span class="bar-fill" style={bar.style}></span
+            ></span>
+            <span class="bar-total">{bar.total}</span>
+          </li>
+        </template>
+      </ul>
       <div class="table-scroll">
         <table class="matrix-table" role="table">
           <caption>
@@ -52,7 +63,6 @@
                   class={col.className}
                 >
                   <span class="option-label">{col.label}</span>
-                  <span class="option-summary">{col.summary}</span>
                   <span class={col.tagClassName}>Leading</span>
                 </th>
               </template>
@@ -130,6 +140,14 @@
           </tfoot>
         </table>
       </div>
+      <dl class="option-notes" data-id="option-notes">
+        <template for:each={columns} for:item="col">
+          <div key={col.key} class="option-note" data-option={col.key}>
+            <dt class="option-note-label">{col.label}</dt>
+            <dd class="option-note-text">{col.summary}</dd>
+          </div>
+        </template>
+      </dl>
       <button
         type="button"
         class="nc-button reset-button"

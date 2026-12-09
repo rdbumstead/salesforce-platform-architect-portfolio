@@ -1,6 +1,31 @@
 <template>
   <div class="home">
     <section class="hero" aria-labelledby="hero-name">
+      <svg
+        class={artClass}
+        data-id="hero-art"
+        viewBox={artViewBox}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <template for:each={art.lines} for:item="shape">
+          <path key={shape.key} class="art-grid" d={shape.d}></path>
+        </template>
+        <template for:each={art.links} for:item="shape">
+          <path key={shape.key} class="art-link" d={shape.d}></path>
+        </template>
+        <template for:each={art.nodes} for:item="shape">
+          <circle
+            key={shape.key}
+            class={shape.cls}
+            cx={shape.cx}
+            cy={shape.cy}
+            r={shape.r}
+            style={shape.style}
+          ></circle>
+        </template>
+      </svg>
       <img
         class="hero-photo"
         src={headshotUrl}

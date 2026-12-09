@@ -87,6 +87,14 @@ openssl req -new -key portfolio.key -x509 -days 400 -out portfolio.crt
 1. Navigate to Repo **Settings** > **Secrets and variables** > **Actions**.
 2. Update `SFDX_JWT_KEY` with the content of the _new_ portfolio.key.
 
+**4. Update the Certificate Check**
+
+The CI Certificate Expiry workflow (`.github/workflows/cert-expiry.yml`) runs every Monday and fails once the certificate's last day is within 60 days, so GitHub emails me before every CI login stops at once. It reads the date from `CI_CERT_EXPIRES` in that file, not from the certificate.
+
+1. Read the new certificate's last day with `openssl x509 -enddate -noout -in portfolio.crt`.
+2. On a branch, set `CI_CERT_EXPIRES` in `cert-expiry.yml` to that day as `YYYY-MM-DD`, and merge it.
+3. Run the workflow by hand once and check that it passes.
+
 **3. Gemini API Key:** Rotate every 90 days. The key is not on the `Gemini_API` Named Credential. It is the `API_Key` authentication parameter of the `Gemini_Principal` principal on the `Gemini_Auth` External Credential, which the Named Credential sends as the `x-goog-api-key` header. Setup → **Named Credentials** → **External Credentials** → **Gemini_Auth** → principal **Gemini_Principal** → **Edit** → set `API_Key` to the new key → **Save**. Then generate one cover letter on the site and check the badge names Gemini, not the Local Template.
 
 ### 1.2 External Client App Secret Rotation
@@ -197,6 +205,7 @@ To ensure efficiency and avoid hitting Salesforce Metadata API limits, the pipel
 
 - **Heartbeat (keep-alive.yml):** Runs daily at 08:00 UTC. Since December 2026 it is the `heartbeat` operation in `.github/glassops/heartbeat.yaml`. GlassOps logs in to production as the integration user under an operations PERMIT signed as `keep-alive.yml` on `main`, checks the org Id, and publishes the heartbeat's `Governance_Event__e`. That login and write keep the org active. It no longer checks or unfreezes the admin account, because the integration user could never read the admin's freeze state. A frozen admin shows up as a failed governed deploy or cache refresh, and I unfreeze it in Setup.
 - _Purpose:_ Prevents the Developer Edition from being marked inactive and deleted by Salesforce.
+- **CI Certificate Expiry (cert-expiry.yml):** runs every Monday at 08:15 UTC and by hand. It reads no secret and logs in nowhere. It fails once `CI_CERT_EXPIRES` is 60 days away or less, so GitHub emails me before every CI login fails at once. After a new certificate, update the date (section 1.1, step 4).
 
 ### 3.5 Changing an Operational Setting
 
@@ -209,8 +218,7 @@ Page sizes, rate tiers, the token rate and cap default, circuit breaker limits, 
 
 ### 3.6 Changing a Query Definition
 
-> [!NOTE]
-> **Per host, as of 2026-11-02.** A change reaches the Salesforce site on its next request. It reaches the static site at its next build (section 3.12).
+A change reaches the site at its next build (section 3.12), and the APIs and request time features on their next request.
 
 The portfolio's content reads (the SAPI lists, the Process API, the API Lab options and nine site classes) are `Query_Definition__mdt` records, one per read, each checked against the query its class holds in code ([Technical Guide §1.7](./04-Technical-Guide.md#17-query-definitions-query_definition__mdt), [ADR-033](../adr/033-queries-in-custom-metadata.md)).
 
@@ -221,8 +229,7 @@ The portfolio's content reads (the SAPI lists, the Process API, the API Lab opti
 
 ### 3.7 Site Content I Edit
 
-> [!NOTE]
-> **Per host, as of 2026-11-02.** Everything below shows on the Salesforce site as soon as the page loads. On the static site it shows after the next build, which the site workflow runs after every production deploy and every six hours, and by hand (section 3.12). After a content edit I run the workflow and read the built time the section shows.
+Everything below shows after the next build, which the site workflow runs after every production deploy and every six hours, and by hand (section 3.12). After a content edit I run the workflow and read the built time the section shows.
 
 - **The title line and the value sentence.** Edit **Hero Line** (the title line under the name) and **Value Sentence** (one sentence on the value delivered) on my Contact. The title line shows on the home page only while it is set. The value sentence is the one outcome sentence under it, and when it is blank the hero shows the built in line `WHY_FALLBACK` in `heroBanner.js`.
 - **The proof strip is gone.** The hero shows no "On Salesforce since 2017" or certification count chips. The list `PROOF_POINTS` in `c/pillarData` still exists, and no component reads it, so there is nothing to check each quarter on the home page.
@@ -250,12 +257,12 @@ The API Lab and the API reference offer the Process API (PAPI) collection as a d
 
 ### 3.10 Setting the API v1 Dates and Retiring v1
 
-API v1 is deprecated and has two dates, both `Portfolio_Setting__mdt` records ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md)). Both ship empty, so until I set them v1 carries no `Deprecation` or `Sunset` header and nothing answers 410.
+API v1 is deprecated and has two dates, both `Portfolio_Setting__mdt` records ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md)). Both are set in their files: the deprecation date is 2026-10-30 and the sunset date is 2026-11-29, so from that day v1 answers 410 Gone except on the token and health paths.
 
 1. **The records.** `Api_V1_Deprecation_Date` and `Api_V1_Sunset_Date`, in `packages/portfolio-site/main/default/customMetadata/`. Each holds a date in **Text Value** written `yyyy-MM-dd` and read as 00:00 UTC. Leave **Number Value** empty.
 2. **What they do.** With the deprecation date set, every v1 response carries a `Deprecation` header. With the sunset date set, every v1 response carries a `Sunset` header, and from 00:00 UTC on that day every v1 call, with or without an `X-API-Version` header, gets 410 with `errorCode` `GONE`, except `POST /papi/auth/token`, `/sapi/health` and `/papi/health`. They keep their deprecation headers and are answered normally, so a client can still get a token and check that the API is up. A value that is not a `yyyy-MM-dd` date reads as empty, and so does an empty one. v2 is never affected. The `Link` header to the v2 reference is sent on v1 either way.
-3. **How I set them.** I edit the Text Value in the record's file and deploy the changed record. It is a deploy of one metadata record and needs no code change. After the deploy I call a v1 path and read `Deprecation` and `Sunset` in the response headers, and I call a v2 path and read none. I plan to set the sunset to the deploy date plus 30 days.
-4. **After the sunset.** Once v1 has answered 410 for as long as I want, I clean up in one change: delete `salesforce-sapi.yaml` and `portfolio-papi.yaml`, remove the `V1_SPECS` list and its uses in `scripts/sync-specs.js`, run `npm run specs:sync` and delete the v1 static resources it no longer writes (`SAPI_Spec`, `PAPI_Spec`, `SAPI_OpenAPI` and `PAPI_OpenAPI`, each with its meta file), remove the "v1 (deprecated)" option from the API Lab and API reference pickers, remove the v1 branch of `OpenApiDocument` and the v1 sunset code in `ApiRequestContext`, and regenerate `docs/api`. Then I delete the two date records, or leave them empty.
+3. **How I set them.** I edit the Text Value in the record's file and deploy the changed record. It is a deploy of one metadata record and needs no code change. After the deploy I call a v1 path and read `Deprecation` and `Sunset` in the response headers, and I call a v2 path and read none. I set the sunset 30 days after the deprecation date.
+4. **After the sunset.** Once v1 has answered 410 for as long as I want, I clean up in one change: delete `salesforce-sapi.yaml` and `portfolio-papi.yaml`, remove the `V1_SPECS` list and its uses in `scripts/sync-specs.js`, run `npm run specs:sync` and delete the v1 static resources it no longer writes (`SAPI_Spec`, `PAPI_Spec`, `SAPI_OpenAPI` and `PAPI_OpenAPI`, each with its meta file), point `ProjectCardController.SPEC_RESOURCES` at the v2 pair first, because it counts the card's API paths from `SAPI_Spec` and `PAPI_Spec`, remove the v1 branch of `OpenApiDocument` and the v1 sunset code in `ApiRequestContext`, and regenerate `docs/api`. Then I delete the two date records, or leave them empty.
 
 ### 3.11 Retiring the Old /v1/ URLs
 
@@ -302,6 +309,21 @@ The static front end ([ADR-041](../adr/041-headless-static-front-end-on-cloudfla
 3. **Check it.** Open `/api/features` on the site and read the five values. Then load the page: a `recorded` form shows a short paused note with my profile links, the cover letter shows a labelled sample, the API Lab shows build time responses or says none are in this build, and the live readings show the build snapshot only.
 4. **When to flip.** `FEATURE_CONTACT` and `FEATURE_TESTIMONIAL` when the forms are abused or Salesforce is down. `FEATURE_COVER_LETTER` when Agentforce and Gemini are both out and I do not want the template to stand in. `FEATURE_API_LAB` and `FEATURE_LIVE_READS` when the org's daily API request quota (shown in the footer) runs low. A switch changes nothing in Salesforce.
 5. **If the Salesforce answer is no.** The open licensing question in ADR-041 may end with every feature on `recorded`. Set all five to `recorded` in the file and merge. The pages stay up from the last build.
+
+**The Ask bubble and `/ask`.** The bubble ([Technical Guide §2.28](./04-Technical-Guide.md#228-the-ask-bubble-c-ask-bubble-and-ask)) ships dark. Its switch works the other way from the five above: it is off unless it reads `live`, and it is always off on a host that is not a production host. `GET /ask` says on only when the switch is `live` on a production host and every secret and the binding below are present. Missing any one, it says off, and a question gets the contact page fallback without any call to Salesforce. These are every name `/ask` reads.
+
+| Name                                                                             | Kind                                         | Default                                                                                                                             | Production needs it                  |
+| :------------------------------------------------------------------------------- | :------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------- |
+| `SF_AGENT_DOMAIN`, `SF_AGENT_CLIENT_ID`, `SF_AGENT_CLIENT_SECRET`, `SF_AGENT_ID` | Secret, in the Pages project                 | None. The My Domain URL, the agent's External Client App key and secret, and the agent's BotDefinition Id                           | Yes, before the switch goes live     |
+| `IP_HASH_SALT`, `TURNSTILE_SECRET`                                               | Secret, in the Pages project                 | None. The same two the contact form uses                                                                                            | Yes                                  |
+| `ASK_DB`                                                                         | Database binding                             | None. The function makes its tables on first use                                                                                    | Yes                                  |
+| `FEATURE_ASK`                                                                    | `[vars]` in `web/wrangler.toml`, no line yet | Off while the line is missing. Only `live`, in any case and with spaces trimmed, turns it on, and only on a production host         | `live` only on the day I turn Ask on |
+| `ASK_VISITOR_DAILY`, `ASK_SITE_DAILY`, `ASK_TURNS_PER_SESSION`                   | `[vars]` in `web/wrangler.toml`              | 15 questions per visitor a day, 200 for the site a day, 8 per chat. A value that is not a whole number above 0 reads as the default | No                                   |
+| `PRODUCTION_HOSTS`                                                               | `[vars]` in `web/wrangler.toml`              | Shared with the other switches (above)                                                                                              | No                                   |
+| `ASK_API_HOST`                                                                   | `[vars]`                                     | `https://api.salesforce.com`, used only when the token answer names no API host                                                     | No                                   |
+| `TURNSTILE_VERIFY_URL`                                                           | `[vars]`                                     | The Turnstile verify address. A seam for tests                                                                                      | Never set it                         |
+
+`TURNSTILE_SITE_KEY`, the public widget key, is read by the build and not by the function. To turn Ask on: activate the agent and check its agent user (ADR-036), create the Cloudflare database and add it to `web/wrangler.toml` as the `ASK_DB` binding, set the four `SF_AGENT_*` secrets, then add `FEATURE_ASK = "live"` under `[vars]` in `web/wrangler.toml`, which has no such line yet, on a branch and merge it. Read `GET /ask` on the site afterwards: it answers `{"state":"on"}` only when everything is in place. To turn it off, set the switch back and merge.
 
 **Cleaning up old deployments.** See the cutover runbook, step 6. Pages keeps every deployment reachable by its own address, so old builds need deleting on a schedule.
 

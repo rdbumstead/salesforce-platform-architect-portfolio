@@ -173,9 +173,39 @@ describe("c-view-source", () => {
     expect(button.querySelector(".visually-hidden").textContent).toBe(
       "View source"
     );
-    expect(button.getAttribute("title")).toBe("View source");
+    expect(button.getAttribute("title")).toBe("View source: API Lab");
     expect(button.getAttribute("aria-haspopup")).toBe("dialog");
     expect($(element, ".dialog-body")).toBeNull();
+  });
+
+  it("names each button after what it shows the source of, visible text first", async () => {
+    const name = async (key, props = {}) => {
+      const element = create(key);
+      Object.assign(element, props);
+      getSourceFiles.emit(FILES);
+      await flush();
+      await flush();
+      return $(element, ".view-source-button").getAttribute("aria-label");
+    };
+    expect(await name("caseStudyGrid")).toBe("View source: Case studies");
+    expect(await name("heroBanner")).toBe("View source: Home hero");
+    expect(await name("careerLine")).toBe("View source: Work timeline");
+    expect(await name("schemaVisualizer")).toBe(
+      "View source: Schema visualizer"
+    );
+    // A name passed in wins over the component's own.
+    expect(await name("heroBanner", { sourceName: "  The intro  " })).toBe(
+      "View source: The intro"
+    );
+    // The visible text comes first, so WCAG 2.5.3 Label in Name holds.
+    expect(await name("siteAnalytics", { label: "Analytics source" })).toBe(
+      "Analytics source: Site analytics"
+    );
+    // Nothing is repeated when the visible text already says it.
+    expect(await name("footer", { label: "Footer source" })).toBe(
+      "Footer source"
+    );
+    expect(await name("notInTheList")).toBe("View source");
   });
 
   it("labels the button View source by default and by a custom label", async () => {

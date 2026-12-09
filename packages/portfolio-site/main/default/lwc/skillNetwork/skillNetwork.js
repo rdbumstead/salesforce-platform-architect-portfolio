@@ -1476,6 +1476,24 @@ export default class SkillNetwork extends LightningElement {
       }));
   }
 
+  /**
+   * A skill's years as a share of the most years any skill has, from 0 to 1, as text.
+   * @param {number|null} years the skill's years
+   * @returns {string} the share with three decimals
+   */
+  yearsShare(years) {
+    const most = this.model
+      ? Math.max(
+          0,
+          ...[...this.model.skills.values()].map((skill) => skill.years || 0)
+        )
+      : 0;
+    if (!(most > 0) || !(years > 0)) {
+      return "0.000";
+    }
+    return Math.min(1, years / most).toFixed(3);
+  }
+
   chipFor(skill) {
     const selected = skill.id === this.selectedSkillId;
     const years = yearsLabel(skill.years);
@@ -1488,6 +1506,8 @@ export default class SkillNetwork extends LightningElement {
       })),
       years,
       hasYears: Boolean(years),
+      // The years drawn as a short bar against the longest any skill has, beside the figure.
+      trackStyle: years ? `--s: ${this.yearsShare(skill.years)}` : null,
       evidence: evidenceParts(skill),
       pressed: String(selected),
       // No aria-label, so the name is computed from the content: the shown skill name, then this

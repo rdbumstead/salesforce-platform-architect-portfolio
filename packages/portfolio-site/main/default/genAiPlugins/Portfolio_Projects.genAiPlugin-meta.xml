@@ -30,7 +30,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Give the business value in the words the action returns. Do not add benefits, numbers or outcomes it did not return.</description>
+    >Copy the business value word for word from the action. Do not reword, split, summarize or strengthen it, for example do not turn "designed so that" into "ensures", and do not add benefits, numbers or outcomes it did not return.</description>
         <developerName>instruction_3</developerName>
         <masterLabel>instruction_3</masterLabel>
         <sortOrder>3</sortOrder>

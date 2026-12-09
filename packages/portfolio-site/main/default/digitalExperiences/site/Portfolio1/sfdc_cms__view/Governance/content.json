@@ -24,10 +24,15 @@
                 {
                   "children": [
                     {
+                      "definition": "c:pillarRail",
+                      "id": "1e7b0349-eb48-4f2c-a72a-20f6d231c95c",
+                      "type": "component"
+                    },
+                    {
                       "attributes": {
                         "designLabel": "",
                         "designUrl": "",
-                        "eyebrow": "",
+                        "eyebrow": "Pillar F · Governance",
                         "heading": "Governance",
                         "lead": "How production change is controlled on this site, and the record that proves it. Each control links its source, and each deploy links the run behind it. This is not a certification, and nothing here says an auditor has signed off."
                       },

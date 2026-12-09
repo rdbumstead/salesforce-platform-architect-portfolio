@@ -120,6 +120,9 @@
                         <span key={step.key}>
                           <template lwc:if={step.hasArrow}>
                             <span class="arrow" aria-hidden="true">→</span>
+                            <span class="assistive" data-id="step-then"
+                              >{thenWord}</span
+                            >
                           </template>
                           <span class={step.stepClass}>{step.text}</span>
                         </span>

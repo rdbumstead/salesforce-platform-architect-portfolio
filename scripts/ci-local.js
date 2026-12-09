@@ -29,9 +29,11 @@ const MERMAID_INSTALL =
 const SITE_PATHS = [
   "web/**",
   "packages/portfolio-site/main/default/lwc/**",
+  "packages/portfolio-site/main/default/labels/**",
   "packages/portfolio-site/main/default/staticresources/**",
   "packages/portfolio-site/main/default/digitalExperiences/**",
   "docs/**",
+  "scripts/custom-labels.js",
   ".github/workflows/site.yml"
 ];
 
@@ -110,6 +112,27 @@ const STEPS = [
       { ci: "node --test scripts/publish-site.test.js" },
       { ci: "node --test scripts/publish-event.test.js" },
       { ci: "node --test scripts/refresh-cache.test.js" }
+    ]
+  },
+  {
+    // The release script's tests, then the check of its wiring in the configs, the workflows
+    // and .forceignore.
+    name: "Agent release script",
+    paths: [
+      "scripts/release-agent*",
+      ".forceignore",
+      "packages/**/bots/**",
+      "packages/**/genAiPlannerBundles/**",
+      "packages/**/genAiPlugins/**",
+      "packages/**/genAiFunctions/**",
+      ".github/glassops/prod.yaml",
+      ".github/glassops/ci-scratch.yaml",
+      ".github/workflows/deploy.yml",
+      ".github/workflows/pr.yml"
+    ],
+    commands: [
+      { ci: "node --test scripts/release-agent.test.js" },
+      { ci: "node --test scripts/release-agent-wiring.test.js" }
     ]
   },
   {

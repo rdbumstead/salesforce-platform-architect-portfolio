@@ -238,6 +238,12 @@
   margin: 0;
 }
 
+/* A list button moves focus to the table heading, so the heading shows where focus is. */
+.panel-title:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
 .table-wrap {
   overflow-x: auto;
   margin-top: var(--pf-space-3);

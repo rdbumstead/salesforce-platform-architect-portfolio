@@ -292,6 +292,48 @@ describe("c-schema-visualizer", () => {
     );
   });
 
+  it("moves focus from a list button to the field table heading, and Close brings it back", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+
+    const account = q(element, '.object-button[data-api="Account"]');
+    account.focus();
+    account.click();
+    await flushPromises();
+    const title = q(element, '[data-id="panel-title"]');
+    expect(title.textContent.trim()).toBe("Account");
+    expect(title.getAttribute("tabindex")).toBe("-1");
+    expect(element.shadowRoot.activeElement).toBe(title);
+
+    // Pressing the same button again changes nothing on the page and still moves focus.
+    account.focus();
+    account.click();
+    await flushPromises();
+    expect(element.shadowRoot.activeElement).toBe(title);
+
+    q(element, ".panel-close").click();
+    await flushPromises();
+    expect(q(element, ".panel")).toBeNull();
+    expect(element.shadowRoot.activeElement).toBe(account);
+  });
+
+  it("keeps focus on a diagram box, and Close brings it back there", async () => {
+    const element = mount();
+    getSchemaGraph.emit(PAYLOAD);
+    await flushPromises();
+
+    const node = q(element, 'g.node[data-api="Account"]');
+    node.focus();
+    node.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await flushPromises();
+    expect(element.shadowRoot.activeElement).toBe(node);
+    q(element, ".panel-close").focus();
+    q(element, ".panel-close").click();
+    await flushPromises();
+    expect(element.shadowRoot.activeElement).toBe(node);
+  });
+
   it("selects a node from the list", async () => {
     const element = mount();
     getSchemaGraph.emit(PAYLOAD);

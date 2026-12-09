@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for portfolioThemeLayout LWC: header navigation (Home, Resume,
- *                      the "How it's built" menu with Docs and the API reference, Contact), the
+ *                      the "How it's built" menu with the API reference, Docs, Contact), the
  *                      phone menu and how it holds the page still, the theme toggle and its crossfade, motion following the
  *                      system setting with no motion button, the header shadow, and Back to top
  *                      in the header, and the tour: the menu row that starts it, the bar under the
@@ -21,6 +21,8 @@ import PortfolioThemeLayout, {
   HERO_LOOKUP_MS,
   HERO_SELECTOR,
   PHONE_MENU_WIDTH,
+  REVEAL_WAIT_MS,
+  REVEAL_WAIT_TRIES,
   TESTIMONIALS_MENU_MIN,
   THEME_FADE_MS,
   TOUR_HEADING_POLL_MS,
@@ -186,8 +188,8 @@ jest.mock(
 );
 
 // Every href the header links off the home page, in order: the brand, Home (the home
-// page here), Resume, the tour row (to the first stop), the five pillars, Docs, the API
-// reference, then Contact.
+// page here), Resume, Skills, the tour row (to the first stop), the five pillars, GlassOps,
+// the API reference, then Docs, Testimonials and Contact.
 const EXPECTED_HREFS = [
   "/portfolio/",
   "/portfolio/",
@@ -199,9 +201,9 @@ const EXPECTED_HREFS = [
   "/portfolio/api-lab",
   "/portfolio/ai-lab",
   "/portfolio/delivery",
-  "/portfolio/docs",
   "/portfolio/glassops",
   "/portfolio/api-lab/reference",
+  "/portfolio/docs",
   "/portfolio/testimonials",
   "/portfolio/contact"
 ];
@@ -211,6 +213,7 @@ const NAV_LABELS = [
   "Resume",
   "Skills",
   "How it's built",
+  "Docs",
   "Testimonials",
   "Contact"
 ];
@@ -501,7 +504,10 @@ describe("c-portfolio-theme-layout", () => {
       expect(items[items.length - 2].querySelector("a").textContent).toBe(
         "Testimonials"
       );
-      expect(items[items.length - 3].classList.contains("pillars")).toBe(true);
+      expect(items[items.length - 3].querySelector("a").textContent).toBe(
+        "Docs"
+      );
+      expect(items[items.length - 4].classList.contains("pillars")).toBe(true);
     });
 
     it("keeps Testimonials out of the main menu with none approved and with two", async () => {
@@ -1309,7 +1315,7 @@ describe("c-portfolio-theme-layout", () => {
     });
   });
   describe("GlassOps in the Pillars menu", () => {
-    it("puts the GlassOps story right after Docs, linking /glassops", () => {
+    it("puts the GlassOps story right after the five pillars, linking /glassops", () => {
       const element = render();
       expect(GLASSOPS_URL).toBe("glassops");
       const link = element.shadowRoot.querySelector(
@@ -1322,7 +1328,9 @@ describe("c-portfolio-theme-layout", () => {
       );
       expect(link.getAttribute("href")).toBe("/portfolio/glassops");
       const items = element.shadowRoot.querySelectorAll(".pillar-menu > li");
-      expect(items[7].contains(link)).toBe(true);
+      expect(items).toHaveLength(8);
+      expect(items[6].contains(link)).toBe(true);
+      expect(items[6].classList.contains("built-item")).toBe(true);
       expect(link.getAttribute("aria-current")).toBeNull();
     });
 
@@ -1337,25 +1345,30 @@ describe("c-portfolio-theme-layout", () => {
     });
   });
 
-  describe("Docs in the Pillars menu", () => {
+  describe("Docs in the top bar", () => {
     function docsLink(element) {
       return element.shadowRoot.querySelector(
-        '.pillar-menu a[data-key="docs"]'
+        '.nav-list > .nav-item > a.nav-link[data-key="docs"]'
       );
     }
 
-    it("puts Docs right after the five pillars, linking /docs", () => {
+    it("puts Docs right after the How it's built menu, linking /docs", () => {
       const element = render();
       expect(DOCS_URL).toBe("docs");
       const link = docsLink(element);
       expect(link).not.toBeNull();
-      expect(link.querySelector(".pillar-label").textContent).toBe("Docs");
+      expect(link.textContent).toBe("Docs");
       expect(link.getAttribute("href")).toBe("/portfolio/docs");
-      const items = element.shadowRoot.querySelectorAll(".pillar-menu > li");
-      expect(items).toHaveLength(9);
-      expect(items[6].contains(link)).toBe(true);
-      expect(items[6].classList.contains("built-item")).toBe(true);
+      const menu = element.shadowRoot.querySelector(".nav-item.pillars");
+      expect(menu.nextElementSibling.contains(link)).toBe(true);
       expect(link.getAttribute("aria-current")).toBeNull();
+    });
+
+    it("is no longer an item in the How it's built menu", () => {
+      const element = render();
+      expect(
+        element.shadowRoot.querySelector('.pillar-menu [data-key="docs"]')
+      ).toBeNull();
     });
 
     it("marks Docs as the current page on /docs, with a document chosen", () => {
@@ -1368,17 +1381,12 @@ describe("c-portfolio-theme-layout", () => {
       expect(current[0].dataset.key).toBe("docs");
     });
 
-    it("closes the menus when Docs is followed", async () => {
+    it("closes the phone menu when Docs is followed", async () => {
       const element = render();
       element.shadowRoot.querySelector(".menu-toggle").click();
       await flush();
-      element.shadowRoot.querySelector(".pillars-toggle").click();
-      await flush();
       docsLink(element).click();
       await flush();
-      expect(element.shadowRoot.querySelector(".pillar-menu").hidden).toBe(
-        true
-      );
       expect(
         element.shadowRoot
           .querySelector(".menu-toggle")
@@ -1386,9 +1394,151 @@ describe("c-portfolio-theme-layout", () => {
       ).toBe("false");
     });
 
-    it("adds no header link of its own", () => {
-      const element = render();
-      expect(navLabels(element)).not.toContain("Docs");
+    it("stays in the top bar whatever the testimonial count", async () => {
+      const none = await renderApproved(0);
+      expect(navLabels(none)).toContain("Docs");
+      const three = await renderApproved(3);
+      expect(navLabels(three)).toContain("Docs");
+    });
+  });
+
+  describe("scroll reveal", () => {
+    const realObserver = window.IntersectionObserver;
+    let observed;
+
+    class FakeObserver {
+      observe(target) {
+        observed.push(target);
+      }
+
+      unobserve() {}
+
+      disconnect() {}
+    }
+
+    function setMotion(reduced) {
+      window.matchMedia = jest.fn().mockImplementation((query) => ({
+        matches: reduced && query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn()
+      }));
+    }
+
+    /** A page section with a component on the first screen and one below it. */
+    function page() {
+      const section = document.createElement("div");
+      const hero = document.createElement("c-hero-banner");
+      const grid = document.createElement("c-case-study-grid");
+      hero.getBoundingClientRect = () => ({ top: 80, height: 500 });
+      grid.getBoundingClientRect = () => ({ top: 2000, height: 600 });
+      section.append(hero, grid);
+      return { section, hero, grid };
+    }
+
+    beforeEach(() => {
+      observed = [];
+      window.IntersectionObserver = FakeObserver;
+      Object.defineProperty(window, "innerHeight", {
+        value: 900,
+        configurable: true
+      });
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      window.IntersectionObserver = realObserver;
+      jest.useRealTimers();
+    });
+
+    it("hides only the components below the first screen, once they are in place", async () => {
+      setMotion(false);
+      const { section, hero, grid } = page();
+      render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(hero.style.opacity).toBe("");
+      expect(grid.style.opacity).toBe("0");
+      expect(observed).toEqual([grid]);
+    });
+
+    it("reveals a component that arrives after the first ones, judged where it lands", async () => {
+      setMotion(false);
+      const { section, hero } = page();
+      section.querySelector("c-case-study-grid").remove();
+      const element = createElement("c-portfolio-theme-layout", {
+        is: PortfolioThemeLayout
+      });
+      element.appendChild(section);
+      document.body.appendChild(element);
+      element.shadowRoot.querySelector(
+        ".region-content slot"
+      ).assignedElements = () => [section];
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(hero.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      const late = document.createElement("c-credentials-band");
+      late.getBoundingClientRect = () => ({ top: 1500, height: 400 });
+      section.appendChild(late);
+      await flush();
+      jest.advanceTimersByTime(0);
+      expect(late.style.opacity).toBe("0");
+      expect(observed).toEqual([late]);
+    });
+
+    it("gives up quietly when no component ever arrives", async () => {
+      setMotion(false);
+      render([]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * (REVEAL_WAIT_TRIES + 5));
+      expect(observed).toEqual([]);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("waits while the static site still builds the page out of sight", async () => {
+      setMotion(false);
+      const stage = document.createElement("div");
+      stage.setAttribute("inert", "");
+      document.body.appendChild(stage);
+      const { section, grid } = page();
+      const element = createElement("c-portfolio-theme-layout", {
+        is: PortfolioThemeLayout
+      });
+      stage.appendChild(element);
+      element.shadowRoot.querySelector(
+        ".region-content slot"
+      ).assignedElements = () => [section];
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * 3);
+      expect(grid.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      stage.removeAttribute("inert");
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(grid.style.opacity).toBe("0");
+      expect(REVEAL_WAIT_TRIES).toBeGreaterThan(3);
+    });
+
+    it("hides nothing when motion is reduced", async () => {
+      setMotion(true);
+      const { section, grid } = page();
+      render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS * 2);
+      expect(grid.style.opacity).toBe("");
+      expect(observed).toEqual([]);
+      expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("shows every hidden component when the layout goes away", async () => {
+      setMotion(false);
+      const { section, grid } = page();
+      const element = render([section]);
+      await flush();
+      jest.advanceTimersByTime(REVEAL_WAIT_MS);
+      expect(grid.style.opacity).toBe("0");
+      document.body.removeChild(element);
+      expect(grid.style.opacity).toBe("");
     });
   });
 

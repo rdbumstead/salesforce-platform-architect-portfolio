@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>64.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Pillar Rail</masterLabel>
+    <description
+  >A row of links to the six pillars, with the current page's pillar marked. Place it first on a pillar page.</description>
+    <targets>
+        <target>lightningCommunity__Page</target>
+        <target>lightningCommunity__Default</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property
+        name="showEyebrow"
+        type="Boolean"
+        label="Show the pillar line"
+        description="Draw the Pillar letter and name under the rail. Leave off where the page header draws it."
+        default="false"
+      />
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

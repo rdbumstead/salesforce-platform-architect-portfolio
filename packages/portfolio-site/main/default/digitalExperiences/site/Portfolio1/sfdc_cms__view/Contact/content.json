@@ -40,6 +40,12 @@
                       "definition": "c:contactForm",
                       "id": "2d22e199-1dbc-4076-8f6f-5255c5958a3e",
                       "type": "component"
+                    },
+                    {
+                      "attributes": {},
+                      "definition": "c:contactLinks",
+                      "id": "608dff90-7b48-4a22-967f-daa80bd02969",
+                      "type": "component"
                     }
                   ],
                   "id": "751c5dfa-d573-4ed1-962a-c51ea1aa7ad0",

@@ -2054,3 +2054,49 @@ describe("grouping by employer and issuer", () => {
     );
   });
 });
+
+describe("c-resume-builder paper fade", () => {
+  const originalMatchMedia = window.matchMedia;
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    window.matchMedia = originalMatchMedia;
+    jest.clearAllMocks();
+  });
+
+  async function changeFocus(element, persona) {
+    const picker = query(element, "select.persona-picker");
+    picker.value = persona;
+    picker.dispatchEvent(new CustomEvent("change"));
+    await flushPromises();
+    getResume.emit({ ...RESUME, persona });
+    await flushPromises();
+  }
+
+  it("fades the paper back in on each focus change, never on the first load", async () => {
+    window.matchMedia = jest.fn(() => ({ matches: false }));
+    const element = createComponent();
+    getResume.emit(RESUME);
+    await flushPromises();
+    expect(query(element, ".preview-paper").className).toBe("preview-paper");
+    await changeFocus(element, "Engineer");
+    expect(query(element, ".preview-paper").className).toBe(
+      "preview-paper paper-fade-a"
+    );
+    await changeFocus(element, "Consultant");
+    expect(query(element, ".preview-paper").className).toBe(
+      "preview-paper paper-fade-b"
+    );
+  });
+
+  it("does not fade when the system asks for reduced motion", async () => {
+    window.matchMedia = jest.fn(() => ({ matches: true }));
+    const element = createComponent();
+    getResume.emit(RESUME);
+    await flushPromises();
+    await changeFocus(element, "Engineer");
+    expect(query(element, ".preview-paper").className).toBe("preview-paper");
+  });
+});

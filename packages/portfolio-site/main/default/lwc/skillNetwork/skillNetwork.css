@@ -194,6 +194,25 @@
   white-space: nowrap;
 }
 
+/* The years bar: a short track drawn as the background before the years figure, filled to the skill's share of the
+   longest years any skill has. It draws in the row's text colour, so it follows the pressed
+   fill, and it is hidden with the rest of the details from a screen reader, which hears the
+   years in words. It is drawn still, so it has nothing to turn off under reduced motion. */
+.chip-years {
+  padding-left: 48px;
+  background-image:
+    linear-gradient(currentColor, currentColor),
+    linear-gradient(
+      color-mix(in srgb, currentColor 22%, transparent),
+      color-mix(in srgb, currentColor 22%, transparent)
+    );
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size:
+    calc(40px * var(--s, 0)) 4px,
+    40px 4px;
+}
+
 .chip-meta > span:not(:last-child)::after {
   content: "\00B7";
   margin-left: var(--pf-space-2);
