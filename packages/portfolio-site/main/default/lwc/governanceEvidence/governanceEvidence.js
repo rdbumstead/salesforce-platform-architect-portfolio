@@ -30,7 +30,7 @@
  *                      The two tile numbers count up once through c/countUp, the first time the
  *                      tiles scroll into view after a scroll, unless the system asks for reduced
  *                      motion. The real numbers are in the markup from the start.
- * @author           : Ryan Bumstead
+ * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
