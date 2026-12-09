@@ -132,6 +132,25 @@
   flex-direction: column;
 }
 
+/* A featured card lifts a little when the pointer is on it or focus is inside it, with a soft
+   shadow and a stronger border. Only while the system allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 0.28s,
+      border-color 0.28s;
+  }
+
+  .card:hover,
+  .card:has(:focus-visible) {
+    transform: translateY(-4px);
+    border-color: color-mix(in srgb, var(--pf-btn) 45%, var(--pf-border));
+    box-shadow: 0 18px 40px -24px
+      color-mix(in srgb, var(--pf-btn) 80%, transparent);
+  }
+}
+
 /* The art strip: a drawing of the case across the card's top, on the second panel colour, with
    the card's rounded corners. It is decoration, hidden from assistive technology, and it is
    shorter on a phone so the card's title stays close under it. */
