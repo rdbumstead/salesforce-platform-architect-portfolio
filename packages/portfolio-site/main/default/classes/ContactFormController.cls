@@ -27,8 +27,10 @@ public with sharing class ContactFormController {
   private static final Integer MAX_COMPANY = 255;
   @TestVisible
   private static final Integer MAX_MESSAGE = 2000;
+  // The daily cap text lives in the Contact_Form_Daily_Cap custom label, which the form and
+  // the static build read too. SiteActionsResource compares a refusal with this constant.
   @TestVisible
-  public static final String RATE_LIMITED_MESSAGE = 'The form has had a lot of messages today. Try again tomorrow, or reach Ryan on LinkedIn.';
+  public static final String RATE_LIMITED_MESSAGE = System.Label.Contact_Form_Daily_Cap;
   @TestVisible
   public static final String SAVE_FAILED_MESSAGE = 'Your message could not be sent. Try again later.';
   @TestVisible

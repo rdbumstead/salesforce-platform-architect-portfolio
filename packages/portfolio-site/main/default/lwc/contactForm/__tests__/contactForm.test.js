@@ -17,15 +17,40 @@ import ContactForm, {
   MAX_COMPANY,
   MAX_MESSAGE,
   FIELD_ERRORS,
-  RATE_LIMITED_TEXT,
   errorMessage,
   refusedOutcome
 } from "c/contactForm";
 import submitContact from "@salesforce/apex/ContactFormController.submitContact";
+import DAILY_CAP_LABEL from "@salesforce/label/c.Contact_Form_Daily_Cap";
 
 jest.mock(
   "@salesforce/apex/ContactFormController.submitContact",
   () => ({ default: jest.fn() }),
+  { virtual: true }
+);
+
+// Left alone, Jest hands a label import its own name, c.Contact_Form_Daily_Cap. The mock
+// gives it the value from the package's labels file instead, read by the same reader the
+// static build uses, so these tests read the text Salesforce and the static build serve.
+jest.mock(
+  "@salesforce/label/c.Contact_Form_Daily_Cap",
+  () => {
+    const { join: joinPath } = require("path");
+    const root = joinPath(__dirname, "..", "..", "..", "..", "..", "..", "..");
+    const { readCustomLabels } = require(
+      joinPath(root, "scripts", "custom-labels.js")
+    );
+    const labels = readCustomLabels(
+      joinPath(
+        root,
+        "packages/portfolio-site/main/default/labels/CustomLabels.labels-meta.xml"
+      )
+    );
+    if (!labels.has("Contact_Form_Daily_Cap")) {
+      throw new Error("The labels file has no Contact_Form_Daily_Cap label.");
+    }
+    return { default: labels.get("Contact_Form_Daily_Cap") };
+  },
   { virtual: true }
 );
 
@@ -363,12 +388,26 @@ describe("c-contact-form", () => {
     expect(source).toMatch(new RegExp(`MAX_MESSAGE = ${MAX_MESSAGE};`));
   });
 
-  it("mirrors the daily cap message in ContactFormController", () => {
+  it("reads the daily cap message from its custom label, as the controller does", () => {
+    expect(DAILY_CAP_LABEL).toBe(
+      "The form has had a lot of messages today. Try again tomorrow, or reach me on LinkedIn."
+    );
     const source = readFileSync(
       join(__dirname, "..", "..", "..", "classes", "ContactFormController.cls"),
       "utf8"
     );
-    expect(source).toContain(`RATE_LIMITED_MESSAGE = '${RATE_LIMITED_TEXT}';`);
+    expect(source).toContain(
+      "RATE_LIMITED_MESSAGE = System.Label.Contact_Form_Daily_Cap;"
+    );
+  });
+
+  it("tells rate_limited from invalid by the label text alone", () => {
+    expect(refusedOutcome(DAILY_CAP_LABEL)).toBe("rate_limited");
+    expect(refusedOutcome(`${DAILY_CAP_LABEL} `)).toBe("invalid");
+    expect(
+      refusedOutcome("Too many tries. Wait a minute and send again.")
+    ).toBe("invalid");
+    expect(refusedOutcome("c.Contact_Form_Daily_Cap")).toBe("invalid");
   });
 
   describe("analytics", () => {
@@ -409,13 +448,14 @@ describe("c-contact-form", () => {
     });
 
     it("sends rate_limited when the daily cap is reached", async () => {
-      submitContact.mockRejectedValue({ body: { message: RATE_LIMITED_TEXT } });
+      submitContact.mockRejectedValue({ body: { message: DAILY_CAP_LABEL } });
       const element = createComponent();
       await flushPromises();
       await fillValid(element);
       await submit(element);
       await flushPromises();
       expect(sentParams()).toEqual([{ outcome: "rate_limited" }]);
+      expect(element.shadowRoot.textContent).toContain(DAILY_CAP_LABEL);
     });
 
     it("sends invalid for any other refusal, without the message", async () => {
