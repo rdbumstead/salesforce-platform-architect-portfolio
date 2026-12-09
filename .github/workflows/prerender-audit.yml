@@ -35,21 +35,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Salesforce CLI as the site build user
-        if: env.HAS_BUILD_USER == 'true'
-        uses: rdbumstead/setup-salesforce-action@v2
-        with:
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_SITE_BUILD_USERNAME }}
-          alias: "site-build"
-          node_version: "26"
-
       - name: Setup Node
-        if: env.HAS_BUILD_USER != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "26"
+
+      # Plain sf with its own login as the site build user, which can only read what the site
+      # shows. The key file lives only for the login and is never in the workspace.
+      - name: Install sf and Log In as the Site Build User
+        if: env.HAS_BUILD_USER == 'true'
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_SITE_BUILD_USERNAME: ${{ secrets.SFDX_SITE_BUILD_USERNAME }}
+        run: |
+          npm install --global --no-audit --no-fund @salesforce/cli
+          sf --version
+          KEY="$RUNNER_TEMP/jwt.key"
+          trap 'rm -f "$KEY"' EXIT
+          (umask 077 && printf '%s\n' "$SFDX_JWT_KEY" > "$KEY")
+          sf org login jwt --client-id "$SFDX_CLIENT_ID" --jwt-key-file "$KEY" --username "$SFDX_SITE_BUILD_USERNAME" --instance-url https://login.salesforce.com --alias site-build
 
       - name: Install web build dependencies
         run: npm ci --prefix web --no-audit --no-fund
