@@ -10,12 +10,14 @@
  *                      Above the table each option's total is drawn as a bar against the most
  *                      the current weights allow, in the options' own order, with the ranking
  *                      kept in words above it. The bars repeat the totals row, so they are
- *                      hidden from assistive technology. They fill once through c/countUp when
- *                      they scroll into view after a scroll, and ease to a new total when a
+ *                      hidden from assistive technology. They grow once through fillOnView of
+ *                      c/revealOnScroll when they scroll into view, and ease to a new total when a
  *                      weight moves, both only while the system allows motion.
  *                      A column header holds only the option's name and its Leading tag, so a
  *                      screen reader moving across a row hears a short header before each
  *                      score. Each option's description sits in a list under the table.
+ *                      Each score cell is shaded by its score, deeper blue for a higher one.
+ *                      The section has no box of its own, only the open panel look.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -26,7 +28,7 @@ import { LightningElement, wire } from "lwc";
 import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
-import { watchCountUp } from "c/countUp";
+import { fillOnView } from "c/revealOnScroll";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { onSectionJump, revealSection } from "c/sectionJump";
 
@@ -125,6 +127,17 @@ export function leaderKey(matrix, totals) {
   return ranked[0].total > ranked[1].total ? ranked[0].developerName : null;
 }
 
+/**
+ * The class that shades a score cell by its score, from heat-1 (palest) to heat-5 (deepest).
+ * A cell with no score, or one outside 1 to 5, is not shaded.
+ * @param {number|string|null} score the score
+ * @returns {string} the cell's class list
+ */
+export function heatClass(score) {
+  const n = Math.round(Number(score));
+  return n >= 1 && n <= 5 ? `score-cell heat-${n}` : "score-cell";
+}
+
 export default class DecisionMatrix extends LightningElement {
   matrix;
   error;
@@ -134,10 +147,10 @@ export default class DecisionMatrix extends LightningElement {
   flashes = {};
   stopShowMe;
   _offSectionJump;
-  // The bars' fill on view, from 0 to 1, and whether they ease when a total changes.
-  barProgress = 1;
+  // Whether the bars ease when a total changes, and the stop function of their fill on view.
   motionOn = false;
   stopFill;
+  fillSet = false;
 
   // The tour's stop B names the first weight control.
   connectedCallback() {
@@ -151,22 +164,18 @@ export default class DecisionMatrix extends LightningElement {
   }
 
   renderedCallback() {
-    if (this.stopFill) {
+    if (this.fillSet) {
       return;
     }
-    const bars = this.template.querySelector('[data-id="total-bars"]');
-    if (bars) {
-      this.stopFill = watchCountUp(bars, (progress) => {
-        this.barProgress = progress;
-      });
+    const fills = this.template.querySelectorAll(".bar-fill");
+    if (fills.length > 0) {
+      this.fillSet = true;
+      this.stopFill = fillOnView(fills);
     }
   }
 
   disconnectedCallback() {
-    if (this.stopFill) {
-      this.stopFill();
-      this.stopFill = undefined;
-    }
+    this.finishFill();
     if (this._offSectionJump) {
       this._offSectionJump();
       this._offSectionJump = undefined;
@@ -174,6 +183,14 @@ export default class DecisionMatrix extends LightningElement {
     if (this.stopShowMe) {
       this.stopShowMe();
       this.stopShowMe = undefined;
+    }
+  }
+
+  /** Shows every bar at its share and lets go of the scroll watch. */
+  finishFill() {
+    if (this.stopFill) {
+      this.stopFill();
+      this.stopFill = undefined;
     }
   }
 
@@ -251,6 +268,7 @@ export default class DecisionMatrix extends LightningElement {
           const s = byKey.get(scoreKey(o.developerName, c.developerName));
           return {
             key: `${c.developerName}-${o.developerName}`,
+            className: heatClass(s ? s.score : null),
             optionLabel: o.label,
             score: s ? s.score : "",
             scoreLabel: s
@@ -309,7 +327,7 @@ export default class DecisionMatrix extends LightningElement {
         label: col.label,
         total,
         className: col.isLeading ? "bar leading" : "bar",
-        style: `--s: ${(share * this.barProgress).toFixed(3)}`
+        style: `--s: ${share.toFixed(3)}`
       };
     });
   }
@@ -353,6 +371,8 @@ export default class DecisionMatrix extends LightningElement {
   /** Sets the weights and marks each option whose total moved, for the brief highlight. */
   setWeights(next) {
     const before = this.totals;
+    // A bar still waiting to scroll into view takes its share now, so the new total is drawn.
+    this.finishFill();
     this.weights = next;
     if (isReduced()) {
       return;

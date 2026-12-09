@@ -88,15 +88,11 @@
   outline-offset: 2px;
 }
 
-/* The chain from plan to report. */
+/* The chain from plan to report. It has no box of its own, only the step cards inside it. */
 .chain {
   display: flex;
   flex-direction: column;
   gap: var(--pf-space-4);
-  padding: var(--pf-space-5);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius-lg);
-  background-color: var(--pf-subtle);
 }
 
 .chain-head {
@@ -560,10 +556,6 @@
 }
 
 @media (max-width: 767.98px) {
-  .chain {
-    padding: var(--pf-space-4);
-  }
-
   .steps {
     grid-template-columns: minmax(0, 1fr);
   }
