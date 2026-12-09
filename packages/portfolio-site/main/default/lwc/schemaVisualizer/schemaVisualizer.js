@@ -9,7 +9,9 @@
  *                      view box is fitted to the drawn boxes and then grown to the fixed ratio
  *                      the CSS reserves, so the picture fills its box and never runs out of it.
  *                      A failed read keeps that box with its alert inside, and a click on the
- *                      pressed scope reads it again.
+ *                      pressed scope reads it again. A button in the object list moves focus to
+ *                      the field table's heading, and Close returns focus to the list button or
+ *                      diagram box that opened the table.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
