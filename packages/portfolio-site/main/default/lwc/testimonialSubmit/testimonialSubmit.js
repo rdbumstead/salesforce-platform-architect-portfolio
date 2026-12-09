@@ -8,10 +8,11 @@
  *                      reports on or off, and a separate polite line says which phrases are
  *                      showing. A Recruiter or a Fan or visitor sees only the outcomes anyone
  *                      could say. Fragments come from Testimonial_Fragment__mdt through
- *                      TestimonialController.getFragments. The submit button stays enabled
- *                      except while a send is in flight. A send with something missing or too
- *                      long shows a message under each field that needs one and moves focus to
- *                      the first of them. The server checks every choice again and stores each
+ *                      TestimonialController.getFragments. The submit button stays focusable,
+ *                      and while a send is in flight it reports itself unavailable with
+ *                      aria-disabled. A send with something missing or too long shows a message
+ *                      under each field that needs one, then moves focus to the first of them
+ *                      once the messages have rendered. The server checks every choice again and stores each
  *                      review unapproved. A saved review replaces the form with a short thank
  *                      you panel that fades in and takes focus. Each submit the server answers
  *                      sends testimonial_submitted with the vibe and the outcome (accepted,
@@ -187,6 +188,11 @@ export default class TestimonialSubmit extends LightningElement {
       if (success) {
         success.focus();
       }
+    }
+    if (this.focusInvalid) {
+      const name = this.focusInvalid;
+      this.focusInvalid = null;
+      this.focusField(name);
     }
   }
 
@@ -419,6 +425,18 @@ export default class TestimonialSubmit extends LightningElement {
     return this.isSubmitting || this.paused;
   }
 
+  // While a send is in flight the button says it is unavailable but stays focusable, so a
+  // keyboard user keeps their place when the server refuses the review. handleSubmit ignores
+  // a second press. The disabled attribute is kept for the paused form only.
+  get submitAriaDisabled() {
+    return this.isSubmitting ? "true" : undefined;
+  }
+
+  // A paused form is described by the note at its top, which says why every control is off.
+  get formDescription() {
+    return this.paused ? "paused-note" : undefined;
+  }
+
   get submitLabel() {
     return this.isSubmitting ? "Sending" : "Submit Review";
   }
@@ -508,12 +526,29 @@ export default class TestimonialSubmit extends LightningElement {
       : "Professional phrases are showing.";
   }
 
-  focusFirstInvalid(errors) {
-    const name = FIELD_ORDER.find((field) => errors[field]);
+  focusField(name) {
     const field = name && this.template.querySelector(`[name="${name}"]`);
     if (field) {
       field.focus();
     }
+  }
+
+  /**
+   * Focus waits for the render that shows the messages, so the first invalid field already
+   * carries aria-invalid and its message when a screen reader announces it. When that field's
+   * message is already on the page, nothing new renders, so focus moves at once.
+   * @param {object} errors field name to message, as validate returns it
+   */
+  focusFirstInvalid(errors) {
+    const name = FIELD_ORDER.find((field) => errors[field]);
+    if (!name) {
+      return;
+    }
+    if (this.errors[name] === errors[name]) {
+      this.focusField(name);
+      return;
+    }
+    this.focusInvalid = name;
   }
 
   async handleSubmit(event) {
@@ -527,11 +562,12 @@ export default class TestimonialSubmit extends LightningElement {
       return;
     }
     const errors = this.validate();
-    this.errors = errors;
     if (Object.keys(errors).length) {
       this.focusFirstInvalid(errors);
+      this.errors = errors;
       return;
     }
+    this.errors = errors;
     this.isSubmitting = true;
     const vibe = this.form.vibeMode;
     const title = this.form.authorTitle.trim();
