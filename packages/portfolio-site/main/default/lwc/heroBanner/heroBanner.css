@@ -303,16 +303,16 @@
     position: absolute;
     top: -24px;
     right: 0;
-    width: 58%;
+    width: 38%;
     height: calc(100% + 24px);
     pointer-events: none;
     -webkit-mask-image: radial-gradient(
-      ellipse 60% 70% at 62% 50%,
+      ellipse 70% 72% at 50% 50%,
       #000 45%,
       transparent 100%
     );
     mask-image: radial-gradient(
-      ellipse 60% 70% at 62% 50%,
+      ellipse 70% 72% at 50% 50%,
       #000 45%,
       transparent 100%
     );
