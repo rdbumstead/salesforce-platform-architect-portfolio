@@ -161,8 +161,8 @@
     overflow-wrap: anywhere;
   }
 
-  .pill:not(.pill-current):link,
-  .pill:not(.pill-current):visited {
+  .pill:not(.pill-current):not(.pill-sub):link,
+  .pill:not(.pill-current):not(.pill-sub):visited {
     justify-content: center;
     width: 36px;
     min-width: 36px;
@@ -222,7 +222,7 @@
     border-radius: var(--pf-radius-pill, 999px);
   }
 
-  .pill:not(.pill-current) .pill-name {
+  .pill:not(.pill-current):not(.pill-sub) .pill-name {
     position: absolute;
     width: 1px;
     height: 1px;

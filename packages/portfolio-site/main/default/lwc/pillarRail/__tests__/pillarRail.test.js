@@ -295,8 +295,13 @@ describe("pillarRail CSS", () => {
     expect(css).toMatch(/\.pill-sub \.sub-short \{\s*display: inline;/);
   });
 
-  it("shows letters only for the other pills under 700 px", () => {
+  it("shows letters only for the other pills under 700 px, and never narrows a sub half", () => {
     expect(css).toMatch(/@media \(max-width: 699\.98px\)/);
-    expect(css).toMatch(/\.pill:not\(\.pill-current\) \.pill-name/);
+    expect(css).toMatch(
+      /\.pill:not\(\.pill-current\):not\(\.pill-sub\) \.pill-name/
+    );
+    expect(css).toMatch(
+      /\.item-joined:not\(\.item-current\) \.pill-sub \{\s*display: none;/
+    );
   });
 });
