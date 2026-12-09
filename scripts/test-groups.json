@@ -139,6 +139,7 @@
         "footer/*",
         "careerLine/*",
         "caseStudyGrid/*",
+        "countUp/*",
         "pillarList/*",
         "caseStudyFigure/*",
         "homeTestimonials/*",
@@ -211,6 +212,7 @@
       "suites": [
         "contactForm/*",
         "contactCall/*",
+        "contactLinks/*",
         "testimonialSubmit/*",
         "testimonialWall/*"
       ]

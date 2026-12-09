@@ -1,0 +1,26 @@
+<template>
+  <section class="contact-links" aria-labelledby="contact-links-heading">
+    <h2 id="contact-links-heading" class="links-heading">{heading}</h2>
+    <ul class="rows">
+      <template for:each={links} for:item="link">
+        <li key={link.key} class="row-item">
+          <a
+            class="row"
+            href={link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-id={link.key}
+          >
+            <span class="row-text">
+              <span class="row-label">{link.label}</span
+              ><span class="assistive">: </span>
+              <span class="row-note">{link.note}</span>
+              <span class="assistive">, opens in a new tab</span>
+            </span>
+            <span class="row-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
+      </template>
+    </ul>
+  </section>
+</template>

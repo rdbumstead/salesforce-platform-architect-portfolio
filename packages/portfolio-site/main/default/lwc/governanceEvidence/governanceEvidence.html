@@ -27,20 +27,36 @@
     </template>
     <template lwc:else>
       <template lwc:if={hasTotal}>
-        <dl class="stats">
+        <dl class="stats" data-id="stat-tiles">
           <div class="stat pf-panel" data-id="total">
             <dt class="stat-label total-label" data-id="total-label">
               governed production deploys in total
             </dt>
             <dd class="stat-value total-value" data-id="total-value">
-              {totalText}
+              <span class={totalCount.cellClass}
+                ><span class={totalCount.finalClass}>{totalText}</span
+                ><template lwc:if={totalCount.isCounting}
+                  ><span class="count-live" aria-hidden="true"
+                    >{totalCount.live}</span
+                  ></template
+                ></span
+              >
             </dd>
           </div>
           <div lwc:if={drillCount} class="stat pf-panel" data-id="drill-tile">
             <dt class="stat-label" data-id="drill-tile-label">
               drills the gate denied, never counted in the total
             </dt>
-            <dd class="stat-value" data-id="drill-tile-value">{drillCount}</dd>
+            <dd class="stat-value" data-id="drill-tile-value">
+              <span class={drillCountUp.cellClass}
+                ><span class={drillCountUp.finalClass}>{drillCount}</span
+                ><template lwc:if={drillCountUp.isCounting}
+                  ><span class="count-live" aria-hidden="true"
+                    >{drillCountUp.live}</span
+                  ></template
+                ></span
+              >
+            </dd>
           </div>
         </dl>
       </template>

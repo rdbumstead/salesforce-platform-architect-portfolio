@@ -159,7 +159,9 @@
                           </span>
                           <span class="chip-meta" aria-hidden="true">
                             <template lwc:if={chip.hasYears}>
-                              <span class="chip-years">{chip.years}</span>
+                              <span class="chip-years" style={chip.trackStyle}
+                                >{chip.years}</span
+                              >
                             </template>
                             <template for:each={chip.evidence} for:item="part">
                               <span

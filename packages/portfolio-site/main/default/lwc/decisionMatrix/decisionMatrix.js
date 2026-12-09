@@ -7,6 +7,15 @@
  *                      The option that leads is tinted and tagged in words, and a total that
  *                      changes shows a brief highlight, which is skipped when the visitor
  *                      prefers reduced motion. Below 600 px each criterion becomes a card.
+ *                      Above the table each option's total is drawn as a bar against the most
+ *                      the current weights allow, in the options' own order, with the ranking
+ *                      kept in words above it. The bars repeat the totals row, so they are
+ *                      hidden from assistive technology. They fill once through c/countUp when
+ *                      they scroll into view after a scroll, and ease to a new total when a
+ *                      weight moves, both only while the system allows motion.
+ *                      A column header holds only the option's name and its Leading tag, so a
+ *                      screen reader moving across a row hears a short header before each
+ *                      score. Each option's description sits in a list under the table.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -17,6 +26,7 @@ import { LightningElement, wire } from "lwc";
 import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
+import { watchCountUp } from "c/countUp";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { onSectionJump, revealSection } from "c/sectionJump";
 
@@ -124,6 +134,10 @@ export default class DecisionMatrix extends LightningElement {
   flashes = {};
   stopShowMe;
   _offSectionJump;
+  // The bars' fill on view, from 0 to 1, and whether they ease when a total changes.
+  barProgress = 1;
+  motionOn = false;
+  stopFill;
 
   // The tour's stop B names the first weight control.
   connectedCallback() {
@@ -131,9 +145,28 @@ export default class DecisionMatrix extends LightningElement {
     this._offSectionJump = onSectionJump((section) =>
       revealSection(this.template, section)
     );
+    // Read once here. The stylesheet also turns the easing off when the system setting changes
+    // later, so the matrix needs no listener of its own.
+    this.motionOn = !isReduced();
+  }
+
+  renderedCallback() {
+    if (this.stopFill) {
+      return;
+    }
+    const bars = this.template.querySelector('[data-id="total-bars"]');
+    if (bars) {
+      this.stopFill = watchCountUp(bars, (progress) => {
+        this.barProgress = progress;
+      });
+    }
   }
 
   disconnectedCallback() {
+    if (this.stopFill) {
+      this.stopFill();
+      this.stopFill = undefined;
+    }
     if (this._offSectionJump) {
       this._offSectionJump();
       this._offSectionJump = undefined;
@@ -248,6 +281,35 @@ export default class DecisionMatrix extends LightningElement {
         optionLabel: col.label,
         total: totals[col.key] || 0,
         className: classes.join(" ")
+      };
+    });
+  }
+
+  /** The most any option could score under the current weights: every score a 5. */
+  get maxTotal() {
+    return (this.matrix?.criteria || []).reduce(
+      (sum, c) => sum + (Number(this.weights[c.developerName]) || 0) * 5,
+      0
+    );
+  }
+
+  get barsClass() {
+    return this.motionOn ? "total-bars bars-live" : "total-bars";
+  }
+
+  /** One bar per option, in the options' order, as long as its share of the most possible. */
+  get bars() {
+    const totals = this.totals;
+    const max = this.maxTotal;
+    return this.columns.map((col) => {
+      const total = totals[col.key] || 0;
+      const share = max > 0 ? Math.min(1, total / max) : 0;
+      return {
+        key: col.key,
+        label: col.label,
+        total,
+        className: col.isLeading ? "bar leading" : "bar",
+        style: `--s: ${(share * this.barProgress).toFixed(3)}`
       };
     });
   }

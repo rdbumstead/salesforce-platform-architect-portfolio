@@ -26,6 +26,7 @@ jest.mock(
   "c/motionPreference",
   () => ({
     isReduced: jest.fn(() => false),
+    onMotionChange: jest.fn(() => () => {}),
     scrollBehavior: jest.fn(() => "auto")
   }),
   { virtual: true }
@@ -480,5 +481,100 @@ describe("c-decision-matrix", () => {
     } finally {
       Element.prototype.scrollIntoView = original;
     }
+  });
+});
+
+describe("c-decision-matrix headers and total bars", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+    isReduced.mockImplementation(() => false);
+  });
+
+  it("keeps only the option name and the Leading tag in each column header", async () => {
+    const element = await createComponent();
+    const heads = qa(element, "th.option-head");
+    // Each header holds two spans, the name and the tag. The tag is hidden unless leading.
+    expect(
+      heads.map((th) =>
+        Array.from(th.children).map((span) => span.textContent.trim())
+      )
+    ).toEqual([
+      ["NPSP and PMM", "Leading"],
+      ["Education Cloud", "Leading"],
+      ["Nonprofit Cloud", "Leading"]
+    ]);
+    heads.forEach((th) => {
+      expect(th.textContent).not.toContain("summary");
+    });
+  });
+
+  it("lists each option's description under the table", async () => {
+    const element = await createComponent();
+    const notes = q(element, '[data-id="option-notes"]');
+    const table = q(element, ".table-scroll");
+    expect(
+      table.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      qa(element, ".option-note").map((note) => [
+        note.querySelector("dt").textContent.trim(),
+        note.querySelector("dd").textContent.trim()
+      ])
+    ).toEqual([
+      ["NPSP and PMM", "NPSP and PMM summary"],
+      ["Education Cloud", "Education Cloud summary"],
+      ["Nonprofit Cloud", "Nonprofit Cloud summary"]
+    ]);
+  });
+
+  it("draws one bar per option above the table, hidden from assistive technology, as a share of the most possible", async () => {
+    const element = await createComponent();
+    const bars = q(element, '[data-id="total-bars"]');
+    expect(bars.getAttribute("aria-hidden")).toBe("true");
+    expect(
+      bars.compareDocumentPosition(q(element, ".table-scroll")) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    const rows = qa(element, "li.bar");
+    expect(rows.map((row) => row.dataset.option)).toEqual([
+      "NPSP_PMM",
+      "Education_Cloud",
+      "Nonprofit_Cloud"
+    ]);
+    expect(
+      rows.map((row) => row.querySelector(".bar-total").textContent.trim())
+    ).toEqual(["190", "145", "185"]);
+    expect(
+      rows.map((row) => row.querySelector(".bar-fill").getAttribute("style"))
+    ).toEqual(["--s: 0.760", "--s: 0.580", "--s: 0.740"]);
+    expect(rows[0].className).toBe("bar leading");
+    expect(rows[1].className).toBe("bar");
+    // The ranking in words stays above the bars.
+    expect(rankingText(element)).toBe(`Ranking: ${DEFAULT_RANKING}`);
+  });
+
+  it("moves the bars with the weights", async () => {
+    const element = await createComponent();
+    await moveSlider(element, "Licence_Cost", 0);
+    const npsp = q(element, 'li.bar[data-option="NPSP_PMM"]');
+    expect(npsp.querySelector(".bar-total").textContent.trim()).toBe("165");
+    // The most possible is now 225, nine weights of 5 times a score of 5.
+    expect(npsp.querySelector(".bar-fill").getAttribute("style")).toBe(
+      "--s: 0.733"
+    );
+  });
+
+  it("eases the bars only while motion is allowed", async () => {
+    let element = await createComponent();
+    expect(q(element, '[data-id="total-bars"]').className).toBe(
+      "total-bars bars-live"
+    );
+    document.body.removeChild(element);
+    isReduced.mockImplementation(() => true);
+    element = await createComponent();
+    expect(q(element, '[data-id="total-bars"]').className).toBe("total-bars");
   });
 });
