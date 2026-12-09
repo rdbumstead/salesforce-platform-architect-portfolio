@@ -112,6 +112,16 @@ export function cardForRoute(cards, route) {
 }
 
 /**
+ * Text with each " · " kept with the word after it by a no break space, so a wrapped line never
+ * ends on a dot.
+ * @param {string} text the text
+ * @returns {string} the text with its dots glued
+ */
+function glueDots(text) {
+  return text.replace(/ \u00B7 /g, " \u00B7\u00A0");
+}
+
+/**
  * The client the card records, worded as the home card words it. Work for a private client ends
  * in "private", and private work with no line of its own reads "Private client work".
  * @param {object} card a getHomeCaseStudies row
@@ -123,9 +133,9 @@ export function clientOf(card) {
   }
   const line = clean(card.clientLine);
   if (isPrivateFigure(clean(card.figureKey))) {
-    return line ? `${line} \u00B7 private` : "Private client work";
+    return line ? glueDots(`${line} \u00B7 private`) : "Private client work";
   }
-  return line;
+  return glueDots(line);
 }
 
 /**

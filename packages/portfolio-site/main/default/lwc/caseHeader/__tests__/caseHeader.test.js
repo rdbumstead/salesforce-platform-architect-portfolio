@@ -221,7 +221,7 @@ describe("c-case-header", () => {
       expect(cardForRoute(CARDS, "/portfolio/delivery")).toBeDefined();
       expect(cardForRoute(CARDS, "glassops")).toBeUndefined();
       expect(cardForRoute(undefined, "delivery")).toBeUndefined();
-      expect(clientOf(CARDS[1])).toBe("Personal project · open source");
+      expect(clientOf(CARDS[1])).toBe("Personal project ·\u00A0open source");
       expect(clientOf({ figureKey: "employer-hub" })).toBe(
         "Private client work"
       );
