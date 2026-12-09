@@ -70,3 +70,17 @@ Thumbs.db
 
 # Legacy/deprecated permission sets with missing dependencies
 **/permissionsets/Mass_Delete_Admin.permissionset-meta.xml
+
+# ---------------------------------------------------------------------
+# The Agentforce agent, released on its own by scripts/release-agent.js
+# ---------------------------------------------------------------------
+# A deploy or a check only validation of the bot or its planner bundle fails while the agent is
+# active, and a topic deployed on its own lands as a separate topic the agent never uses. So the
+# plan, every validate and the ordinary deploy leave these four folders out, and the release
+# script deploys them together with the agent turned off. The script copies the folders into a
+# project of its own in a temporary folder, and this file does not apply there.
+# scripts/release-agent-wiring.test.js checks this list against the script's folders.
+**/bots/**
+**/genAiPlannerBundles/**
+**/genAiPlugins/**
+**/genAiFunctions/**

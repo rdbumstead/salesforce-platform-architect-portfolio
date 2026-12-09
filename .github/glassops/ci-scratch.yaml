@@ -29,6 +29,10 @@ test:
 # committed placeholder, since nothing is drawn here. A scratch org has no GitHub token, so
 # pr.yml runs the two cache steps as a rehearsal: the job runs to the end and the fresh count
 # is not read. scripts/publish-site.test.js checks that every run text matches prod.yaml.
+# The agent step alone runs a different text from production, on purpose. A new scratch org
+# has no agent user, so it runs with --without-agent-user and leaves the agent inactive, and the
+# org tracks source, so it runs with --ignore-conflicts. It has no --from, so it releases on
+# every pull request. scripts/release-agent-wiring.test.js checks this text.
 pipelines:
   publish:
     - step: exec
@@ -53,4 +57,8 @@ pipelines:
   code-cache:
     - step: exec
       run: node scripts/refresh-cache.js --kind code
+      target: ci-scratch
+  agent:
+    - step: exec
+      run: node scripts/release-agent.js --without-agent-user --ignore-conflicts
       target: ci-scratch

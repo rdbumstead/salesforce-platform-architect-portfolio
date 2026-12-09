@@ -9,8 +9,9 @@ name: Static Site (Cloudflare Pages)
 # exists (CLOUDFLARE_PAGES_TOKEN, else CLOUDFLARE_API_TOKEN) the deploy is skipped and says so.
 #
 # Deploy to Production calls this after its deploy and smoke jobs, so the export runs against
-# the Apex it just deployed. A push to main that changes only web/ or this file runs it
-# directly. Component, resource and docs changes reach it through Deploy to Production, so a
+# the Apex it just deployed. A push to main that changes only web/, the label reader
+# scripts/custom-labels.js or this file runs it directly. Component, label, resource and docs
+# changes reach it through Deploy to Production, so a
 # change is never built twice or before its Apex is live. A push that changes web/ and
 # packages/ together matches both filters, so the order job checks the push: when it touches
 # packages/ the direct build stands aside and Deploy to Production builds after its deploy.
@@ -37,15 +38,18 @@ on:
     branches: [main]
     paths:
       - "web/**"
+      - "scripts/custom-labels.js"
       - ".github/workflows/site.yml"
   pull_request:
     branches: [main]
     paths:
       - "web/**"
       - "packages/portfolio-site/main/default/lwc/**"
+      - "packages/portfolio-site/main/default/labels/**"
       - "packages/portfolio-site/main/default/staticresources/**"
       - "packages/portfolio-site/main/default/digitalExperiences/**"
       - "docs/**"
+      - "scripts/custom-labels.js"
       - ".github/workflows/site.yml"
   schedule:
     - cron: "17 */6 * * *"

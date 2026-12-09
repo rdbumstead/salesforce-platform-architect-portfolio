@@ -76,6 +76,15 @@ jobs:
           node --test scripts/publish-event.test.js
           node --test scripts/refresh-cache.test.js
 
+      # The agent reaches production only through scripts/release-agent.js, as an exec step under
+      # the deploy's PERMIT. The first file tests the script with a fake sf. The second checks the
+      # wiring: the run text in prod.yaml and the deploy gate, the scratch step, the agent's tag,
+      # the one step that gets SF_AGENT_USERNAME, and the four folders in .forceignore.
+      - name: Agent Release Script
+        run: |
+          node --test scripts/release-agent.test.js
+          node --test scripts/release-agent-wiring.test.js
+
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
       # reference. The script skips the generated API pages in docs/api/oas. The gate's own
@@ -293,6 +302,26 @@ jobs:
               exit 1
             fi
           done
+
+          # The deploy above leaves the agent's four folders out (.forceignore), so the release
+          # script deploys them here, through a GlassOps exec step like the production one. The
+          # scratch org has no agent user, so the agent pipeline in ci-scratch.yaml runs with
+          # --without-agent-user and leaves the agent inactive, and with --ignore-conflicts,
+          # because the org tracks source. The git settings trust the mounted checkout for the
+          # script's own git calls, as the production step does.
+          set +e
+          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            run agent --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/agent --ci local
+          AGENT_EXIT=$?
+          set -e
+          jq -r '"Scratch agent release: status \(.status), exit \(.facts["exec.exit_code"] // "none"), token revoked \(.facts["exec.token_revoked"] // "unknown")"' .glassops/results/agent/exec.1.json 2>/dev/null \
+            || echo "The agent step wrote no result."
+          if [ $AGENT_EXIT -ne 0 ]; then
+            echo "::error::The scratch agent release did not pass (glassops run agent exit $AGENT_EXIT: 1 the script failed, its exit code is in the line above, 2 GlassOps refused the step or could not log in)."
+            exit 1
+          fi
 
       # Validates the PR's delta against production, check only, through GlassOps, the tool that
       # makes the production deploy after the merge (ADR-044). It plans the delta against

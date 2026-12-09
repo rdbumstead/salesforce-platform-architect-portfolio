@@ -17,7 +17,9 @@ on:
         required: true
         default: "delta"
         type: choice
-        options: [delta, full, destructive]
+        # agent releases the agent by hand with scripts/release-agent.js, whether or not its
+        # files changed, and deploys nothing else.
+        options: [delta, full, destructive, agent]
       destructive_manifest_dir:
         description: "Destructive mode only: folder under manifest/destructive holding package.xml and destructiveChanges.xml"
         required: false
@@ -27,7 +29,8 @@ on:
       # deploys, and destructive mode always deletes after its empty deploy.
 
 # The GitHub token only reads the repository. Deploys use the Salesforce and smoke secrets.
-# The glassops job alone may write, to push the deployed tag.
+# The glassops job may write, to push the deployed tag and the agent's tag. The manual job may
+# write too, to move the agent's tag after a release by hand.
 permissions:
   contents: read
 
@@ -57,6 +60,12 @@ env:
   GLASSOPS_PUBLISH_RUN: node scripts/publish-site.js
   GLASSOPS_RESERVE_RUN: node scripts/api-reserve.js --label GlassOps
   GLASSOPS_DRAWINGS_RUN: sf project deploy start --target-org "$SF_TARGET_ORG" --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams.resource-meta.xml --source-dir packages/portfolio-site/main/default/staticresources/Mermaid_Diagrams --wait 30
+  GLASSOPS_AGENT_RUN: node scripts/release-agent.js --from "$AGENT_RELEASE_FROM"
+  # The agent's four folders, which .forceignore leaves out of every plan and deploy. The agent
+  # step releases them only when they changed since AGENT_TAG, a tag of its own that moves only
+  # after the agent step succeeds, so a failed release is tried again by the next run.
+  AGENT_TAG: agent/deployed/prod
+  AGENT_PATHS: packages/portfolio-site/main/default/bots packages/portfolio-site/main/default/genAiPlannerBundles packages/portfolio-site/main/default/genAiPlugins packages/portfolio-site/main/default/genAiFunctions
 
 jobs:
   # Pushes and manual delta runs go through GlassOps. The plan needs no login and no
@@ -70,6 +79,8 @@ jobs:
     outputs:
       changes: ${{ steps.plan.outputs.changes }}
       from: ${{ steps.plan.outputs.from }}
+      agent: ${{ steps.agent.outputs.changed }}
+      agent_from: ${{ steps.agent.outputs.from }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,6 +121,37 @@ jobs:
              echo "**GlassOps**: no metadata changes, nothing to deploy" >> $GITHUB_STEP_SUMMARY
           fi
 
+      # Whether the agent's four folders changed since its own deployed tag. With no tag yet, as
+      # before the first agent release, the start is git's empty tree, so the agent is released.
+      # The agent step runs only under a governed deploy's PERMIT, so a push that changes only
+      # the agent's files deploys nothing and warns, and the agent mode of a run by hand
+      # releases it.
+      - name: Agent Changes
+        id: agent
+        env:
+          CHANGES: ${{ steps.plan.outputs.changes }}
+        run: |
+          git fetch --force --no-tags origin "refs/tags/agent/deployed/*:refs/tags/agent/deployed/*"
+          if FROM=$(git rev-parse -q --verify "refs/tags/$AGENT_TAG^{commit}"); then
+             echo "The agent was last released from $AGENT_TAG at $(git rev-parse --short "$FROM")"
+          else
+             FROM=$(git hash-object -t tree /dev/null)
+             echo "No $AGENT_TAG tag yet, so the agent files count as changed"
+          fi
+          echo "from=$FROM" >> "$GITHUB_OUTPUT"
+          # AGENT_PATHS is a list of four folders, split on spaces on purpose.
+          if git diff --quiet "$FROM" HEAD -- $AGENT_PATHS; then
+             echo "changed=false" >> "$GITHUB_OUTPUT"
+             echo "No agent change to release."
+          else
+             echo "changed=true" >> "$GITHUB_OUTPUT"
+             git diff --name-only "$FROM" HEAD -- $AGENT_PATHS
+             if [ "$CHANGES" != "true" ]; then
+                echo "::warning::The agent files changed, but nothing else did, so no governed deploy runs and the agent is not released. Run this workflow by hand in agent mode."
+                echo "**Agent**: changed with no other metadata, so not released. Run the workflow by hand in agent mode." >> $GITHUB_STEP_SUMMARY
+             fi
+          fi
+
   # Validates, gates and deploys the plan. The PERMIT key lives only in the glassops-deploy
   # environment, so this job waits for an approval there, and that approval is the separation
   # of duties evidence the gate reads. The gate signs a PERMIT, and deploy refuses to run
@@ -119,8 +161,11 @@ jobs:
     if: needs.plan.outputs.changes == 'true'
     runs-on: ubuntu-latest
     # The validate waits up to 60 minutes, and a deploy that cannot quick deploy falls back to a
-    # full deploy that runs every local test again and also waits up to 60.
-    timeout-minutes: 140
+    # full deploy that runs every local test again and also waits up to 60. The agent release
+    # after them can take about 35 more, its 30 minute deploy wait, a margin and the watch of
+    # the agent. A job stopped in the middle of the agent step can leave the agent off, so the
+    # cap leaves room for all of it.
+    timeout-minutes: 180
     environment: glassops-deploy
     # contents pushes the deployed tag. actions reads this run's environment approval.
     # pull-requests and issues find the pull request the commit was merged from and its labels.
@@ -137,6 +182,9 @@ jobs:
       permit_id: ${{ steps.glassops.outputs.permit_id }}
       approver: ${{ steps.glassops.outputs.approver }}
       gate_checks: ${{ steps.glassops.outputs.gate_checks }}
+      # Empty when the agent step did not run, released after a release, and failed with the
+      # exit codes otherwise. The deploy-status job ends the run red on a failure.
+      agent: ${{ steps.agent.outputs.result }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -204,10 +252,11 @@ jobs:
           # Exit 1 is a validate that ran and failed, which the gate still records as a deny.
           # Exit 2 is a tool, login, guard or check only error, and leaves nothing to gate.
           # Each --exec-command binds one exec step's run text to the PERMIT, so the reserve
-          # check, the drawings deploy and the site publish can log in to prod under it and
-          # nothing else can.
+          # check, the drawings deploy, the site publish and the agent release can log in to
+          # prod under it and nothing else can. The agent's text is bound on every run, and its
+          # step runs only when the agent files changed.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN"
+             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN"
              GATE_EXIT=$?
           fi
           # The deploy may run every local test in production again when it cannot quick deploy,
@@ -360,6 +409,79 @@ jobs:
              exit 1
           fi
 
+      # Releases the agent after a verified deploy, when its four folders changed since the agent's
+      # own tag. It is the agent exec step in prod.yaml, logged in to prod by GlassOps under this
+      # run's PERMIT, which binds its run text, after the same PERMIT and tree checks as the
+      # publish. The script turns the agent off, deploys its four folders together, sets the
+      # agent user from SF_AGENT_USERNAME and turns the agent back on. Verify has already ended,
+      # so this deploy never reaches it. It runs after the publish, so a failed release never
+      # holds up the site. continue-on-error keeps the rest of the run going, and the
+      # deploy-status job ends the run red when the release failed. Only this step's container
+      # gets SF_AGENT_USERNAME. The script masks it in every line, and GitHub masks the secret
+      # in the log. The git settings trust the mounted checkout for the script's own git calls,
+      # because the container runs as root and the session sets a home of its own. The agent's
+      # tag moves to this commit only when the script exits 0, so a failed release is tried again
+      # by the next run.
+      - name: Release the Agent
+        id: agent
+        if: ${{ !cancelled() && steps.glassops.outcome == 'success' && steps.glassops.outputs.deployed == 'true' && needs.plan.outputs.agent == 'true' }}
+        continue-on-error: true
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+          SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          GLASSOPS_PERMIT_KEY: ${{ secrets.GLASSOPS_PERMIT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          SF_AGENT_USERNAME: ${{ secrets.SF_AGENT_USERNAME }}
+          AGENT_RELEASE_FROM: ${{ needs.plan.outputs.agent_from }}
+        run: |
+          echo "result=failed" >> "$GITHUB_OUTPUT"
+          set +e
+          docker run --rm \
+            -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY \
+            -e SF_AGENT_USERNAME -e AGENT_RELEASE_FROM \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
+            -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
+            -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            run agent --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/agent
+          RUN_EXIT=$?
+          set -e
+          RESULT=.glassops/results/agent/exec.1.json
+          SCRIPT_EXIT=$(jq -r '.facts["exec.exit_code"] // empty' "$RESULT" 2>/dev/null || true)
+          if [ -f "$RESULT" ]; then
+             node -e 'const r = require(process.argv[1]); const f = r.facts || {}; console.log(`exec step: status ${r.status}, exit ${f["exec.exit_code"]}, PERMIT ${f["exec.permit_id"] || "none"}, token revoked ${f["exec.token_revoked"]}`); for (const c of r.checks || []) console.log(`exec ${c.name || c.rule}: ${c.outcome || c.status}`);' "$GITHUB_WORKSPACE/$RESULT"
+          fi
+
+          if [ $RUN_EXIT -eq 0 ]; then
+             git config --global --add safe.directory "$GITHUB_WORKSPACE"
+             git tag -f "$AGENT_TAG" HEAD
+             if git push --force origin "refs/tags/$AGENT_TAG"; then
+                echo "result=released" >> "$GITHUB_OUTPUT"
+                echo "**Agent**: released, and $AGENT_TAG moved to $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
+                exit 0
+             fi
+             echo "result=failed, released but the tag push failed" >> "$GITHUB_OUTPUT"
+             echo "::error::The agent was released, but $AGENT_TAG could not be pushed. The next run releases the same files again, which is safe."
+             exit 1
+          fi
+
+          echo "result=failed, glassops run exit $RUN_EXIT, script exit ${SCRIPT_EXIT:-none}" >> "$GITHUB_OUTPUT"
+          echo "**Agent**: not released (glassops run exit $RUN_EXIT, script exit ${SCRIPT_EXIT:-none}). $AGENT_TAG did not move." >> $GITHUB_STEP_SUMMARY
+          if [ $RUN_EXIT -eq 2 ]; then
+             echo "::error::GlassOps refused the agent step, could not log in, or the script was stopped by a signal (glassops run exit 2). If the log shows the script started, read the agent's state in production before anything else."
+             exit 1
+          fi
+          case "$SCRIPT_EXIT" in
+            1) echo "::error::The agent release failed at the deactivate, the deploy or the agent user check, and the agent is back in its starting state. The next run tries again." ;;
+            2) echo "::error::The agent release could not read or build something, or the org was not the expected one. Nothing changed, or the agent is back in its starting state. The next run tries again." ;;
+            3) echo "::error::The agent is OFF in production and the script could not turn it back on. Turn it on by hand now. See the deploy runbook." ;;
+            4) echo "::error::The agent release refused its arguments, most likely because the SF_AGENT_USERNAME secret is not set in the glassops-deploy environment. Nothing changed." ;;
+            *) echo "::error::The agent release ended with an exit code it does not document (${SCRIPT_EXIT:-none}). Read the agent's state in production before anything else." ;;
+          esac
+          exit 1
+
       # GlassOps v1.5.0 packs the PERMIT and every step result of this run into
       # .glassops/evidence/<run>/, where <run> is the run id, or the run id and the attempt from
       # the second attempt on. A Sigstore PERMIT also gets its signed payload and its bundle as
@@ -424,12 +546,17 @@ jobs:
   # The break glass modes, by hand only. They skip the GlassOps plan, gate and PERMIT and run raw
   # sf, so they wait in the same glassops-deploy environment as a governed deploy. Nothing here
   # reaches production until I approve the run, and the environment takes runs from main only.
+  # Full mode leaves the agent's four folders out too (.forceignore), and agent mode releases
+  # them with the release script.
   manual:
-    if: github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'full' || inputs.deployment_mode == 'destructive')
+    if: github.event_name == 'workflow_dispatch' && (inputs.deployment_mode == 'full' || inputs.deployment_mode == 'destructive' || inputs.deployment_mode == 'agent')
     runs-on: ubuntu-latest
     # A full mode deploy waits up to 60 minutes inside sf, so the cap sits above that.
     timeout-minutes: 90
     environment: glassops-deploy
+    # contents pushes the agent's tag after a release by hand.
+    permissions:
+      contents: write
     outputs:
       deployed: ${{ steps.execute.outputs.deployed }}
     steps:
@@ -467,9 +594,44 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0
           MERMAID_CLI_DIR="$RUNNER_TEMP/mmd" PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)" node scripts/render-mermaid.js
 
+      # Agent mode: releases the agent with the same script the governed deploy runs, on this
+      # job's login, whether or not its files changed. There is no GlassOps guard here, so the
+      # script checks the org Id itself before any change. It writes no deployed output, so the
+      # run records no deploy, runs no tests and publishes nothing. The agent's tag moves to this
+      # commit only when the script exits 0, so the next governed deploy does not release the
+      # same files again.
+      - name: Release the Agent
+        if: inputs.deployment_mode == 'agent'
+        env:
+          SF_AGENT_USERNAME: ${{ secrets.SF_AGENT_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+        run: |
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID is not set, so the release cannot check the org."
+             exit 1
+          fi
+          set +e
+          node scripts/release-agent.js --target-org portfolio --expect-org-id "$SF_PORTFOLIO_ORG_ID"
+          SCRIPT_EXIT=$?
+          set -e
+          case "$SCRIPT_EXIT" in
+            0)
+              git tag -f "$AGENT_TAG" HEAD
+              git push --force origin "refs/tags/$AGENT_TAG"
+              echo "**Agent**: released by hand, and $AGENT_TAG moved to $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
+              exit 0 ;;
+            1) echo "::error::The agent release failed at the deactivate, the deploy or the agent user check, and the agent is back in its starting state." ;;
+            2) echo "::error::The agent release could not read or build something, or the org was not the expected one. Nothing changed, or the agent is back in its starting state." ;;
+            3) echo "::error::The agent is OFF in production and the script could not turn it back on. Turn it on by hand now. See the deploy runbook." ;;
+            4) echo "::error::The agent release refused its arguments, most likely because the SF_AGENT_USERNAME secret is not set in the glassops-deploy environment. Nothing changed." ;;
+            *) echo "::error::The agent release ended with an exit code it does not document ($SCRIPT_EXIT). Read the agent's state in production before anything else." ;;
+          esac
+          exit 1
+
       # Writes deployed=true only when metadata was actually deployed, for the deploy job.
       - name: Execute Deployment
         id: execute
+        if: inputs.deployment_mode != 'agent'
         env:
           MODE: ${{ inputs.deployment_mode }}
           DESTRUCTIVE_DIR: ${{ inputs.destructive_manifest_dir }}
@@ -556,11 +718,15 @@ jobs:
         run: |
           echo "deployed=false" >> "$GITHUB_OUTPUT"
 
-          if [ "$MODE" = "full" ] || [ "$MODE" = "destructive" ]; then
+          if [ "$MODE" = "full" ] || [ "$MODE" = "destructive" ] || [ "$MODE" = "agent" ]; then
             [ "$MANUAL_DEPLOYED" = "true" ] && echo "deployed=true" >> "$GITHUB_OUTPUT"
             if [ "$MANUAL_RESULT" != "success" ]; then
               echo "::error::The manual job ended $MANUAL_RESULT. Deployed: ${MANUAL_DEPLOYED:-false}. See its log."
               exit 1
+            fi
+            if [ "$MODE" = "agent" ]; then
+              echo "The agent was released by hand after its approval. Nothing else was deployed."
+              exit 0
             fi
             echo "The $MODE run deployed after its approval."
             exit 0
@@ -975,16 +1141,28 @@ jobs:
   # The Postman collection sync is its own workflow, postman-sync.yml. It starts when this one
   # completes, so the site footer can show its badge.
 
+  # The last job, so a failed agent release ends the run red here, after the tests, the event,
+  # the cache refreshes, the static site and the smoke have all run.
   deploy-status:
     if: always()
-    needs: [deploy, smoke]
+    needs: [glassops, deploy, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Generate Deployment Summary
+        env:
+          AGENT: ${{ needs.glassops.outputs.agent }}
         run: |
           echo "## Deployment Status" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
+
+          AGENT_FAILED=false
+          case "$AGENT" in
+            "") echo "**Agent release**: Not run" >> $GITHUB_STEP_SUMMARY ;;
+            released) echo "**Agent release**: Released" >> $GITHUB_STEP_SUMMARY ;;
+            *) echo "**Agent release**: Failed ($AGENT), see the Release the Agent step" >> $GITHUB_STEP_SUMMARY
+               AGENT_FAILED=true ;;
+          esac
 
           case "${{ needs.smoke.result }}" in
             success) echo "**Live smoke test**: Passed" >> $GITHUB_STEP_SUMMARY ;;
@@ -998,5 +1176,9 @@ jobs:
              echo "**Result**: Skipped, no metadata changes" >> $GITHUB_STEP_SUMMARY
           else
              echo "**Result**: Deployment Failed" >> $GITHUB_STEP_SUMMARY
+             exit 1
+          fi
+          if [ "$AGENT_FAILED" = true ]; then
+             echo "::error::The agent release failed. The rest of the deploy went ahead. See the Release the Agent step in the glassops job."
              exit 1
           fi
