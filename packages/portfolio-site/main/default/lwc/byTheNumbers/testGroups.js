@@ -11,12 +11,12 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/26/2026
  **/
-export const COUNTED_ON = "2026-12-07";
+export const COUNTED_ON = "2026-12-08";
 
 export const APEX_GROUPS = [
   {
     name: "Other site classes",
-    tests: 408
+    tests: 430
   },
   {
     name: "REST API endpoints",

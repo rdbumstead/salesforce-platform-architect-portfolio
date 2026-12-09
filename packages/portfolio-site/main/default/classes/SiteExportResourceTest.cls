@@ -20,26 +20,8 @@ private class SiteExportResourceTest {
     SiteGuestTestSupport.createResumeGraph();
     TestFactory.createGithubCache(1);
     TestFactory.createJiraCache(1);
-    insert docsCacheRow();
+    insert SiteExportTestSupport.docsCacheRow();
     SiteExportTestSupport.createBuildUser();
-  }
-
-  /** One fetched docs row, so the docs list has a document to name. */
-  private static Source_Cache__c docsCacheRow() {
-    for (Source_File__mdt file : Source_File__mdt.getAll().values()) {
-      if (file.Source_Key__c == 'docs') {
-        return new Source_Cache__c(
-          Path__c = file.Path__c,
-          Content__c = '# A document\n\nBody text.',
-          Html_Url__c = 'https://github.com/o/r/blob/main/' + file.Path__c,
-          Fetched_At__c = Datetime.now(),
-          Checked_At__c = Datetime.now(),
-          Last_Status__c = '200'
-        );
-      }
-    }
-    Assert.fail('A docs source file record is deployed');
-    return null;
   }
 
   private static User buildUser() {
