@@ -209,8 +209,7 @@ Page sizes, rate tiers, the token rate and cap default, circuit breaker limits, 
 
 ### 3.6 Changing a Query Definition
 
-> [!NOTE]
-> **Per host, as of 2026-11-02.** A change reaches the Salesforce site on its next request. It reaches the static site at its next build (section 3.12).
+A change reaches the site at its next build (section 3.12), and the APIs and request time features on their next request.
 
 The portfolio's content reads (the SAPI lists, the Process API, the API Lab options and nine site classes) are `Query_Definition__mdt` records, one per read, each checked against the query its class holds in code ([Technical Guide §1.7](./04-Technical-Guide.md#17-query-definitions-query_definition__mdt), [ADR-033](../adr/033-queries-in-custom-metadata.md)).
 
@@ -221,8 +220,7 @@ The portfolio's content reads (the SAPI lists, the Process API, the API Lab opti
 
 ### 3.7 Site Content I Edit
 
-> [!NOTE]
-> **Per host, as of 2026-11-02.** Everything below shows on the Salesforce site as soon as the page loads. On the static site it shows after the next build, which the site workflow runs after every production deploy and every six hours, and by hand (section 3.12). After a content edit I run the workflow and read the built time the section shows.
+Everything below shows after the next build, which the site workflow runs after every production deploy and every six hours, and by hand (section 3.12). After a content edit I run the workflow and read the built time the section shows.
 
 - **The title line and the value sentence.** Edit **Hero Line** (the title line under the name) and **Value Sentence** (one sentence on the value delivered) on my Contact. The title line shows on the home page only while it is set. The value sentence is the one outcome sentence under it, and when it is blank the hero shows the built in line `WHY_FALLBACK` in `heroBanner.js`.
 - **The proof strip is gone.** The hero shows no "On Salesforce since 2017" or certification count chips. The list `PROOF_POINTS` in `c/pillarData` still exists, and no component reads it, so there is nothing to check each quarter on the home page.
@@ -250,12 +248,12 @@ The API Lab and the API reference offer the Process API (PAPI) collection as a d
 
 ### 3.10 Setting the API v1 Dates and Retiring v1
 
-API v1 is deprecated and has two dates, both `Portfolio_Setting__mdt` records ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md)). Both ship empty, so until I set them v1 carries no `Deprecation` or `Sunset` header and nothing answers 410.
+API v1 is deprecated and has two dates, both `Portfolio_Setting__mdt` records ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md)). Both are set in their files: the deprecation date is 2026-10-30 and the sunset date is 2026-11-29, so from that day v1 answers 410 Gone except on the token and health paths.
 
 1. **The records.** `Api_V1_Deprecation_Date` and `Api_V1_Sunset_Date`, in `packages/portfolio-site/main/default/customMetadata/`. Each holds a date in **Text Value** written `yyyy-MM-dd` and read as 00:00 UTC. Leave **Number Value** empty.
 2. **What they do.** With the deprecation date set, every v1 response carries a `Deprecation` header. With the sunset date set, every v1 response carries a `Sunset` header, and from 00:00 UTC on that day every v1 call, with or without an `X-API-Version` header, gets 410 with `errorCode` `GONE`, except `POST /papi/auth/token`, `/sapi/health` and `/papi/health`. They keep their deprecation headers and are answered normally, so a client can still get a token and check that the API is up. A value that is not a `yyyy-MM-dd` date reads as empty, and so does an empty one. v2 is never affected. The `Link` header to the v2 reference is sent on v1 either way.
-3. **How I set them.** I edit the Text Value in the record's file and deploy the changed record. It is a deploy of one metadata record and needs no code change. After the deploy I call a v1 path and read `Deprecation` and `Sunset` in the response headers, and I call a v2 path and read none. I plan to set the sunset to the deploy date plus 30 days.
-4. **After the sunset.** Once v1 has answered 410 for as long as I want, I clean up in one change: delete `salesforce-sapi.yaml` and `portfolio-papi.yaml`, remove the `V1_SPECS` list and its uses in `scripts/sync-specs.js`, run `npm run specs:sync` and delete the v1 static resources it no longer writes (`SAPI_Spec`, `PAPI_Spec`, `SAPI_OpenAPI` and `PAPI_OpenAPI`, each with its meta file), remove the "v1 (deprecated)" option from the API Lab and API reference pickers, remove the v1 branch of `OpenApiDocument` and the v1 sunset code in `ApiRequestContext`, and regenerate `docs/api`. Then I delete the two date records, or leave them empty.
+3. **How I set them.** I edit the Text Value in the record's file and deploy the changed record. It is a deploy of one metadata record and needs no code change. After the deploy I call a v1 path and read `Deprecation` and `Sunset` in the response headers, and I call a v2 path and read none. I set the sunset 30 days after the deprecation date.
+4. **After the sunset.** Once v1 has answered 410 for as long as I want, I clean up in one change: delete `salesforce-sapi.yaml` and `portfolio-papi.yaml`, remove the `V1_SPECS` list and its uses in `scripts/sync-specs.js`, run `npm run specs:sync` and delete the v1 static resources it no longer writes (`SAPI_Spec`, `PAPI_Spec`, `SAPI_OpenAPI` and `PAPI_OpenAPI`, each with its meta file), point `ProjectCardController.SPEC_RESOURCES` at the v2 pair first, because it counts the card's API paths from `SAPI_Spec` and `PAPI_Spec`, remove the v1 branch of `OpenApiDocument` and the v1 sunset code in `ApiRequestContext`, and regenerate `docs/api`. Then I delete the two date records, or leave them empty.
 
 ### 3.11 Retiring the Old /v1/ URLs
 

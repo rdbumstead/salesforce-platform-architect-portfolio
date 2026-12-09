@@ -55,3 +55,9 @@ I decided that v2 is a breaking contract, selected by header, with keys only. v1
 ## Amendment (2026-10-31): the v1 dates are set
 
 The dates no longer ship blank. On 2026-10-29 I set `Api_V1_Deprecation_Date` to 2026-10-30 and `Api_V1_Sunset_Date` to 2026-11-29, so v1 responses carry `Deprecation` and `Sunset`, and from 2026-11-29 v1 answers 410 except on the three paths listed above. The "Both dates ship blank" line under Implications describes the state when this ADR was accepted.
+
+## Amendment (2026-12-08): the version pickers are gone
+
+The sunset has passed, so the API Lab and the API reference no longer offer v1. The Lab sends every call as v2 through `invokeVersioned` with `v2`, and its curl examples send `X-API-Version: v2`. The reference shows v2 only, and an old `?version=` link opens v2. Both pages show one note that v1 reached its sunset on November 29, 2026, and now answers 410 Gone, except on the token and health paths. The lines about the picker under Decision describe the state before the sunset.
+
+The v1 spec files, the v1 static resources and the v1 branch of `OpenApiDocument` stay for now. `ProjectCardController` still counts the API paths on a home card from `SAPI_Spec` and `PAPI_Spec`, so it moves to the v2 pair before the v1 files go. The Maintenance Guide lists the order.
