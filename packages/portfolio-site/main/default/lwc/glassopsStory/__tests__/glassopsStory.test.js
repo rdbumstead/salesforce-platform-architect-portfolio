@@ -109,12 +109,12 @@ describe("c-glassops-story", () => {
     }
   });
 
-  it("draws the chain, then Context, Decision and Outcome, in order", () => {
+  it("draws the chain, then Context, Approach and Outcome, in order", () => {
     const element = create();
     expect(qa(element, "h2.section-heading").map(text)).toEqual([
       "How a change reaches production",
       "Context",
-      "Decision",
+      "Approach",
       "Outcome"
     ]);
     qa(element, "section").forEach((section) => {

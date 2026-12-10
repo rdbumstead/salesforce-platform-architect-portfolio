@@ -4,7 +4,7 @@
     <isExposed>true</isExposed>
     <masterLabel>GlassOps Story</masterLabel>
     <description
-  >The GlassOps story in three sections: Context, Decision and Outcome</description>
+  >The GlassOps story in three sections: Context, Approach and Outcome</description>
     <targets>
         <target>lightningCommunity__Page</target>
         <target>lightningCommunity__Default</target>
