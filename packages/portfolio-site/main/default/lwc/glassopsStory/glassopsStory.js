@@ -318,7 +318,7 @@ export function liveNoteText(evidence, isStatic) {
     Array.isArray(evidence.runs) ? evidence.runs : []
   );
   if (last) {
-    let line = `The validation behind the last governed deploy ran ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
+    let line = `The one validation I ran before the last governed deploy counted ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
     const coverage = last.validateCoverage;
     if (
       typeof coverage === "number" &&
@@ -328,7 +328,9 @@ export function liveNoteText(evidence, isStatic) {
     ) {
       line += `, at ${Math.round(coverage * 10) / 10}% org coverage`;
     }
-    parts.push(`${line}.`);
+    parts.push(
+      `${line}. The Apex total on the home page counts the latest deploy, so the two numbers differ.`
+    );
   }
   if (isStatic) {
     parts.push("Read from my governance record when this site was last built.");
