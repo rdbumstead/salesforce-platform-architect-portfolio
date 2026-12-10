@@ -92,6 +92,19 @@ export function countText(value) {
 }
 
 /**
+ * The path a card links to. Production stores a full address, such as
+ * https://ryanbumstead.com/delivery, so the origin, the query and the hash come off before the
+ * path is compared with the page's route.
+ * @param {string} link the card's liveUrl
+ * @returns {string} the route URL it points at
+ */
+function linkPath(link) {
+  return toRouteUrl(
+    link.replace(/^https?:\/\/[^/]+/i, "").replace(/[?#].*$/, "")
+  );
+}
+
+/**
  * The home card that points at a page: the one whose link is that page's route. The case page is
  * titled with its card's title, so the question reads the same on the card and on the page.
  * @param {Array} cards the getHomeCaseStudies payload
@@ -107,7 +120,7 @@ export function cardForRoute(cards, route) {
     (card) =>
       card &&
       typeof card.liveUrl === "string" &&
-      toRouteUrl(card.liveUrl).toLowerCase() === wanted
+      linkPath(card.liveUrl).toLowerCase() === wanted
   );
 }
 
