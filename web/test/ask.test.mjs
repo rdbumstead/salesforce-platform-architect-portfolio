@@ -35,29 +35,45 @@ try {
   sqlite = null;
 }
 
-/** A database stand in over an in memory SQLite, with the calls the store makes. */
+/**
+ * A database stand in over an in memory SQLite, with the calls the store makes. Every
+ * statement it runs is kept in ran, in order, so a test can say what a request wrote.
+ */
 function fakeD1() {
   const db = new sqlite.DatabaseSync(":memory:");
+  const ran = [];
   const statement = (sql, args = []) => ({
     sql,
     args,
     bind: (...values) => statement(sql, values),
     first: async () => {
+      ran.push(sql);
       const row = db.prepare(sql).get(...args);
       return row ? { ...row } : null;
     },
     run: async () => {
+      ran.push(sql);
       db.prepare(sql).run(...args);
       return { success: true };
     },
-    all: async () => ({ results: db.prepare(sql).all(...args) })
+    all: async () => {
+      ran.push(sql);
+      return { results: db.prepare(sql).all(...args) };
+    }
   });
   return {
     raw: db,
+    ran,
     prepare: (sql) => statement(sql),
     batch: async (list) => Promise.all(list.map((item) => item.run()))
   };
 }
+
+/** The inserts, updates and deletes a database stand in ran from a point in its list on. */
+const writesSince = (environment, from) =>
+  environment.ASK_DB.ran
+    .slice(from)
+    .filter((sql) => /^\s*(INSERT|UPDATE|DELETE)\b/i.test(sql));
 
 const BASE_ENV = {
   FEATURE_ASK: "live",
@@ -463,7 +479,7 @@ test(
 );
 
 test(
-  "the site wide daily cap stops every visitor once reached and gives the visitor count back",
+  "the site wide daily cap stops every visitor once reached and never counts the refused one",
   { skip },
   async () => {
     fresh();
@@ -503,14 +519,14 @@ test(
       );
       assert.equal(response.status, 429);
       assert.equal(body.reason, "limit");
-      const rows = environment.ASK_DB.raw
-        .prepare("SELECT key, n FROM ask_counts")
-        .all();
-      const third = rows.filter((row) => row.key !== "site" && row.n === 0);
-      assert.equal(
-        third.length,
-        1,
-        "the refused visitor is given their question back"
+      const visitors = environment.ASK_DB.raw
+        .prepare("SELECT n FROM ask_counts WHERE key <> 'site'")
+        .all()
+        .map((row) => row.n);
+      assert.deepEqual(
+        visitors,
+        [1, 1],
+        "the refused visitor never gets a count, because the caps are read first"
       );
     } finally {
       net.restore();
@@ -530,6 +546,15 @@ test(
       takeQuestion(db, "b", limits)
     ]);
     assert.deepEqual(results.sort(), ["ok", "site"]);
+    const visitors = db.raw
+      .prepare("SELECT n FROM ask_counts WHERE key <> 'site' ORDER BY n")
+      .all()
+      .map((row) => row.n);
+    assert.deepEqual(
+      visitors,
+      [0, 1],
+      "the visitor the site cap refused is given their question back"
+    );
     assert.equal(utcDay(Date.UTC(2026, 11, 7, 23, 59)), "2026-12-07");
   }
 );
@@ -654,7 +679,7 @@ const sequenceIds = (net) =>
     .map((entry) => JSON.parse(entry.init.body).message.sequenceId);
 
 test(
-  "a send refused by a cap gives its turn back, and the next send reuses the sequence number",
+  "a send from a visitor at their daily cap is refused and writes nothing",
   { skip },
   async () => {
     fresh();
@@ -665,10 +690,86 @@ test(
         post({ action: "start", turnstileToken: "t", text: "one" }),
         environment
       );
+      const from = environment.ASK_DB.ran.length;
+      for (let i = 0; i < 3; i += 1) {
+        const refused = await call(
+          post({ action: "send", handle: body.handle, text: "two" }),
+          environment
+        );
+        assert.equal(refused.response.status, 429);
+        assert.equal(refused.body.reason, "limit");
+      }
+      assert.deepEqual(writesSince(environment, from), []);
+      assert.deepEqual(chatRows(environment), [{ turns: 1, busy_until: 0 }]);
+      assert.deepEqual(sequenceIds(net), [1]);
+    } finally {
+      net.restore();
+    }
+  }
+);
+
+test(
+  "with the site cap reached, a send and a new chat are refused and write nothing",
+  { skip },
+  async () => {
+    fresh();
+    const net = fakeNetwork();
+    const environment = env({ ASK_VISITOR_DAILY: "5", ASK_SITE_DAILY: "1" });
+    try {
+      const { body } = await call(
+        post({ action: "start", turnstileToken: "t", text: "one" }),
+        environment
+      );
+      const from = environment.ASK_DB.ran.length;
+      const send = await call(
+        post({ action: "send", handle: body.handle, text: "two" }),
+        environment
+      );
+      assert.equal(send.response.status, 429);
+      assert.equal(send.body.reason, "limit");
+      const start = await call(
+        post(
+          { action: "start", turnstileToken: "t", text: "hi" },
+          { ip: "198.51.100.7" }
+        ),
+        environment
+      );
+      assert.equal(start.response.status, 429);
+      assert.equal(start.body.reason, "limit");
+      assert.deepEqual(writesSince(environment, from), []);
+      assert.deepEqual(chatRows(environment), [{ turns: 1, busy_until: 0 }]);
+    } finally {
+      net.restore();
+    }
+  }
+);
+
+test(
+  "a cap reached between the read and the write gives the turn back, and the next send reuses the sequence number",
+  { skip },
+  async () => {
+    fresh();
+    const net = fakeNetwork();
+    const environment = env({ ASK_VISITOR_DAILY: "1" });
+    // While blind is true the first read of the counts finds nothing, as it would for a
+    // question that reached its cap just after the read.
+    let blind = false;
+    const prepare = environment.ASK_DB.prepare;
+    environment.ASK_DB.prepare = (sql) =>
+      blind && sql.startsWith("SELECT key, n FROM ask_counts")
+        ? { bind: () => ({ all: async () => ({ results: [] }) }) }
+        : prepare(sql);
+    try {
+      const { body } = await call(
+        post({ action: "start", turnstileToken: "t", text: "one" }),
+        environment
+      );
+      blind = true;
       const refused = await call(
         post({ action: "send", handle: body.handle, text: "two" }),
         environment
       );
+      blind = false;
       assert.equal(refused.response.status, 429);
       assert.equal(refused.body.reason, "limit");
       assert.deepEqual(chatRows(environment), [{ turns: 1, busy_until: 0 }]);
