@@ -130,7 +130,7 @@ function num(element, name) {
 
 // The box a text element covers, from its x, y, anchor and the character count of its longest
 // line. A node label draws each line as a tspan.
-function textBox(element, charWidth, fontSize) {
+function textBox(element, charWidth, fontSize, lineHeight = LINE_HEIGHT) {
   const spans = [...element.querySelectorAll("tspan")];
   const lines = spans.length
     ? spans.map((span) => span.textContent.trim())
@@ -149,7 +149,7 @@ function textBox(element, charWidth, fontSize) {
     left,
     right: left + width,
     top: y - 0.75 * fontSize,
-    bottom: y + (lines.length - 1) * LINE_HEIGHT + 0.25 * fontSize
+    bottom: y + (lines.length - 1) * lineHeight + 0.25 * fontSize
   };
 }
 
@@ -419,7 +419,7 @@ describe("c-skill-network graph spacing on production shaped data", () => {
       ringGap: 80,
       skills: 59,
       onClamp: 0,
-      restLabels: 92,
+      restLabels: 87,
       restLabelOverlaps: 0,
       restLabelsOnNodes: 0,
       labelsOutsideView: 0,
@@ -462,5 +462,97 @@ describe("c-skill-network graph spacing on production shaped data", () => {
     expect(result.labelsOutsideView).toBe(0);
     expect(result.hoverOverlapsTotal).toBe(0);
     expect(result.hoverLabelsOnNodesTotal).toBe(0);
+  });
+
+  // The graph box is 740 px wide at an 820 px page and 1180 px at 1440. The labels grow to stay
+  // at least 11 px tall, and each must stay beside its own dot with no category label or other
+  // label running into it.
+  describe.each([740, 1180])("with a %i px graph box", (boxWidth) => {
+    let rect;
+
+    beforeEach(() => {
+      rect = jest
+        .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+        .mockImplementation(function () {
+          return this.classList && this.classList.contains("graph-view")
+            ? { width: boxWidth, height: 600, left: 0, top: 0 }
+            : { width: 0, height: 0, left: 0, top: 0 };
+        });
+    });
+
+    afterEach(() => {
+      rect.mockRestore();
+    });
+
+    it("keeps category labels apart and every label beside its own dot", async () => {
+      const element = createElement("c-skill-network", { is: SkillNetwork });
+      document.body.appendChild(element);
+      graphql.emit({
+        data: JSON.parse(JSON.stringify(LIVE_PAYLOAD)),
+        errors: undefined
+      });
+      getCertificationLinks.emit(
+        JSON.parse(JSON.stringify(LIVE_CERTIFICATIONS))
+      );
+      await flushPromises();
+      element.shadowRoot
+        .querySelector('.view-button[data-view="graph"]')
+        .click();
+      await flushPromises();
+
+      const svg = element.shadowRoot.querySelector("svg.graph-svg");
+      const scale = Number(
+        /--label-scale: ([0-9.]+)/.exec(svg.getAttribute("style"))[1]
+      );
+      expect(scale).toBeGreaterThan(1);
+      const nodeChar = NODE_CHAR * scale;
+      const nodeFont = NODE_FONT * scale;
+      const nodeLine = LINE_HEIGHT * scale;
+
+      const dots = new Map(circles(element).map((dot) => [dot.id, dot]));
+      const labelled = [...element.shadowRoot.querySelectorAll("g.graph-node")]
+        .map((group) => ({
+          id: group.dataset.id,
+          text: group.querySelector("text.node-label")
+        }))
+        .filter((entry) => entry.text)
+        .map((entry) => ({
+          id: entry.id,
+          box: textBox(entry.text, nodeChar, nodeFont, nodeLine)
+        }));
+      // Not vacuous: the 25 roles, projects and certifications are all named at rest.
+      expect(labelled.length).toBeGreaterThan(40);
+
+      const distance = (box, dot) => {
+        const nearX = Math.min(Math.max(dot.x, box.left), box.right);
+        const nearY = Math.min(Math.max(dot.y, box.top), box.bottom);
+        return Math.hypot(dot.x - nearX, dot.y - nearY);
+      };
+      const detached = labelled.filter(
+        ({ id, box }) => distance(box, dots.get(id)) > 1.5 * nodeFont + 0.5
+      );
+      expect(detached.map(({ id }) => id)).toEqual([]);
+
+      const categories = [
+        ...element.shadowRoot.querySelectorAll("text.category-label")
+      ].map((text) => ({
+        id: null,
+        box: textBox(text, CATEGORY_CHAR * scale, CATEGORY_FONT * scale)
+      }));
+      expect(categories.length).toBe(11);
+      expect(overlappingPairs(categories)).toBe(0);
+      // And not touching: each category label keeps a gap of at least 3 units round it.
+      const padded = categories.map(({ id, box }) => ({
+        id,
+        box: {
+          left: box.left - 3,
+          right: box.right + 3,
+          top: box.top - 3,
+          bottom: box.bottom + 3
+        }
+      }));
+      expect(overlappingPairs(padded)).toBe(0);
+      expect(overlappingPairs([...labelled, ...categories])).toBe(0);
+    });
   });
 });

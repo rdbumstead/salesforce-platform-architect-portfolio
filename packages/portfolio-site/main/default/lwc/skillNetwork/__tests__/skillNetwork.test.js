@@ -688,6 +688,53 @@ describe("c-skill-network (Large form factor)", () => {
     }
   });
 
+  it("settles the label scale again, after a pause, when the graph box changes width", async () => {
+    let width = 740;
+    const rect = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        return this.classList && this.classList.contains("graph-view")
+          ? { width, height: 500, left: 0, top: 0 }
+          : { width: 0, height: 0, left: 0, top: 0 };
+      });
+    try {
+      const element = await mountWithCertifications();
+      await openGraph(element);
+      const readScale = () =>
+        Number(
+          /--label-scale: ([0-9.]+)/.exec(
+            element.shadowRoot
+              .querySelector("svg.graph-svg")
+              .getAttribute("style")
+          )[1]
+        );
+      const narrow = readScale();
+      expect(narrow).toBeGreaterThan(1);
+
+      width = 3000;
+      window.dispatchEvent(new CustomEvent("resize"));
+      window.dispatchEvent(new CustomEvent("resize"));
+      jest.advanceTimersByTime(100);
+      await flushPromises();
+      // Still inside the pause, so nothing has changed.
+      expect(readScale()).toBe(narrow);
+
+      jest.advanceTimersByTime(100);
+      await flushPromises();
+      expect(readScale()).toBeLessThan(narrow);
+
+      // Once removed, a resize does nothing.
+      document.body.removeChild(element);
+      width = 740;
+      expect(() => {
+        window.dispatchEvent(new CustomEvent("resize"));
+        jest.advanceTimersByTime(300);
+      }).not.toThrow();
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it("puts the roles, projects and certifications on an outer ring, one arc for each kind", async () => {
     const element = await mountWithCertifications();
     await openGraph(element);

@@ -314,6 +314,11 @@ const REST_LABEL_PAD = 4;
 // LABEL_SCALE_MAX, and the placement and the fit use the grown size, so labels still keep clear.
 const LABEL_MIN_PX = 11.5;
 const LABEL_SCALE_MAX = 2.4;
+// A label stays attached to its dot: the gap from the dot's centre to the label box is at most
+// this many label font sizes. A spot further out is never used, so a label never floats.
+const LABEL_ATTACH = 1.5;
+// The resize handler waits this long after the last resize before it settles the labels again.
+const RESIZE_MS = 150;
 
 // sessionStorage key for the dragged positions of this visit.
 export const POSITIONS_KEY = "skillNetwork.positions";
@@ -697,6 +702,13 @@ function boxesOverlap(a, b) {
   );
 }
 
+// How far a point is from the nearest edge of a box, 0 inside it.
+export function boxDistance(box, x, y) {
+  const nearX = Math.min(Math.max(x, box.left), box.right);
+  const nearY = Math.min(Math.max(y, box.top), box.bottom);
+  return Math.hypot(x - nearX, y - nearY);
+}
+
 function boxHitsCircle(box, circle) {
   const nearX = Math.min(Math.max(circle.x, box.left), box.right);
   const nearY = Math.min(Math.max(circle.y, box.top), box.bottom);
@@ -787,6 +799,13 @@ export function placeLabels(entries, circles, fixed, centre, scale = 1) {
         NODE_FONT * scale,
         LINE_HEIGHT * scale
       );
+      // A name shown on hover may go further out, since it is gone when the pointer leaves.
+      if (
+        !entry.mayFloat &&
+        boxDistance(plain, entry.x, entry.y) > LABEL_ATTACH * NODE_FONT * scale
+      ) {
+        continue;
+      }
       const box = {
         left: plain.left - margin,
         right: plain.right + margin,
@@ -825,8 +844,10 @@ export function placeLabels(entries, circles, fixed, centre, scale = 1) {
 // little air between. A label keeps its place when nothing overlaps it, so the pure layout is
 // only touched where grown labels would run into each other. Changes the points in place.
 export function separateCategoryLabels(points, scale = 1) {
-  const boxOf = (point) =>
-    textBox(
+  const air = 10 * scale;
+  // Each box is held air wide on every side, so two labels end up at least air apart.
+  const boxOf = (point) => {
+    const box = textBox(
       point.x,
       point.y,
       "middle",
@@ -834,7 +855,13 @@ export function separateCategoryLabels(points, scale = 1) {
       CATEGORY_CHAR * scale,
       CATEGORY_FONT * scale
     );
-  const air = 4 * scale;
+    return {
+      left: box.left - air / 2,
+      right: box.right + air / 2,
+      top: box.top - air / 2,
+      bottom: box.bottom + air / 2
+    };
+  };
   for (let pass = 0; pass < 40; pass++) {
     let moved = false;
     for (let i = 0; i < points.length; i++) {
@@ -845,10 +872,8 @@ export function separateCategoryLabels(points, scale = 1) {
           continue;
         }
         moved = true;
-        const pushX =
-          Math.min(a.right, b.right) - Math.max(a.left, b.left) + air;
-        const pushY =
-          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) + air;
+        const pushX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const pushY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
         if (pushX <= pushY) {
           const sign = points[i].x <= points[j].x ? -1 : 1;
           points[i].x += (sign * pushX) / 2;
@@ -936,6 +961,8 @@ export default class SkillNetwork extends LightningElement {
   zoomTransform = "translate(0,0) scale(1)";
   // How much bigger than the base size the graph labels are drawn, set from the box width.
   labelScale = 1;
+  settledWidth = 0;
+  resizeTimer;
   zoomScale = 1;
   fitScale = 1;
   moved = {};
@@ -971,6 +998,7 @@ export default class SkillNetwork extends LightningElement {
 
   connectedCallback() {
     this.disconnected = false;
+    window.addEventListener("resize", this.handleWindowResize);
     this.watchActionsPlacement();
     this.isSmall = FORM_FACTOR === "Small" || this.isNarrowViewport();
     if (this.isSmall) {
@@ -980,6 +1008,8 @@ export default class SkillNetwork extends LightningElement {
 
   disconnectedCallback() {
     this.disconnected = true;
+    window.removeEventListener("resize", this.handleWindowResize);
+    clearTimeout(this.resizeTimer);
     this.stopActionsPlacement();
     this.stopFills.forEach((stop) => stop());
     this.stopFills = [];
@@ -2146,7 +2176,7 @@ export default class SkillNetwork extends LightningElement {
     const extra = extraIds
       .map((id) => byId.get(id))
       .filter((node) => node && node.kind === "skill")
-      .map(entryOf);
+      .map((node) => ({ ...entryOf(node), mayFloat: true }));
     // Skill names at rest go last and only where they cover nothing, the best evidenced and
     // highest rated first, so a crowded cluster drops its quietest names and not its best.
     const named = new Set(extraIds);
@@ -2174,6 +2204,7 @@ export default class SkillNetwork extends LightningElement {
   settleLabelScale() {
     const view = this.template.querySelector(".graph-view");
     const width = view ? view.getBoundingClientRect().width : 0;
+    this.settledWidth = Math.round(width);
     this.labelScale = 1;
     if (!(width > 0)) {
       return;
@@ -2181,6 +2212,7 @@ export default class SkillNetwork extends LightningElement {
     let scale = 1;
     for (let step = 0; step < 6; step++) {
       this.labelScale = scale;
+      this.spreadCategories();
       const onScreen =
         (NODE_FONT * scale * this.fitFor(true).k * width) / VIEW_WIDTH;
       const next = Math.min(
@@ -2193,6 +2225,33 @@ export default class SkillNetwork extends LightningElement {
       scale = next;
     }
     this.labelScale = Math.round(scale * 100) / 100;
+    this.spreadCategories();
+  }
+
+  // Keeps the category labels clear of each other at the size they are drawn now.
+  spreadCategories() {
+    if (this.layout) {
+      separateCategoryLabels(this.layout.categories, this.labelScale);
+    }
+  }
+
+  // After the window is resized, the graph box has another width, so the labels are sized and
+  // placed again for it. Waits for the resizing to stop.
+  handleWindowResize = () => {
+    clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => this.resettleLabels(), RESIZE_MS);
+  };
+
+  resettleLabels() {
+    const view = this.template.querySelector(".graph-view");
+    const width = view ? Math.round(view.getBoundingClientRect().width) : 0;
+    if (!this.layout || !width || width === this.settledWidth) {
+      return;
+    }
+    this.settleLabelScale();
+    // A new layout object makes the pan and zoom bind again to the new fit.
+    this.layout = { ...this.layout };
+    this.applyFit(this.fitFor(true));
   }
 
   // The view that shows every drawn node and every label at rest. allNodes ignores the
