@@ -193,6 +193,10 @@ export function revealOnScroll(elements) {
  * on transform, under prefers-reduced-motion: no-preference. The bar sits at 0 only once this
  * has run, and goes back to its share two frames after it comes into view, so the change is
  * drawn as a transition.
+ * A bar at 0 has no width, and at some screen widths the browser reads a box with no width as
+ * out of view for good, so the bar would never grow. Each bar is watched through its parent
+ * instead, its track or lane, which keeps its size, and every bar in a parent grows once that
+ * parent is in view. A parent a narrow layout hides comes into view when a wider one shows it.
  * @param {Iterable<Element>} bars the bars
  * @param {string} [property] the custom property that holds the share
  * @returns {function(): void} fills every bar still empty and stops watching
@@ -206,7 +210,13 @@ export function fillOnView(bars, property = "--s") {
   }
   const waiting = new Map();
   list.forEach((bar) => {
-    waiting.set(bar, bar.style.getPropertyValue(property));
+    const holder = bar.parentElement || bar;
+    if (!waiting.has(holder)) {
+      waiting.set(holder, []);
+    }
+    waiting
+      .get(holder)
+      .push({ bar, share: bar.style.getPropertyValue(property) });
     bar.style.setProperty(property, "0");
   });
   const frame =
@@ -220,11 +230,12 @@ export function fillOnView(bars, property = "--s") {
       bar.style.setProperty(property, share);
     }
   };
-  return watch(waiting, (bar, share, animate) => {
+  return watch(waiting, (holder, held, animate) => {
+    const fillHeld = () => held.forEach(({ bar, share }) => fill(bar, share));
     if (animate) {
-      frame(() => frame(() => fill(bar, share)));
+      frame(() => frame(fillHeld));
     } else {
-      fill(bar, share);
+      fillHeld();
     }
   });
 }
