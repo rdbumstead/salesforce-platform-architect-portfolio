@@ -39,7 +39,7 @@
                         "stat1Label": "licence cost, on the ten donated Power of Us licences",
                         "statSource": "matrix",
                         "meta": "Status=In user acceptance testing",
-                        "contents": "Client=client|Discovery=discovery|Matrix=matrix|Cost=cost|Design=design|Outcome=outcome|Revisit=revisit|Alternatives=alternatives|Decisions=decisions"
+                        "contents": "Context=client|Discovery=discovery|Matrix=matrix|Cost=cost|Approach=design|Outcome=outcome|Revisit=revisit|Alternatives=alternatives|Decisions=decisions"
                       },
                       "definition": "c:caseHeader",
                       "id": "df3a3f51-58a8-4371-b0a1-c057baa18195",

@@ -81,7 +81,9 @@
       <p lwc:if={hasValidateFigures} class="note" data-id="validate-note">
         The tests and coverage on a deploy are from the validation I ran in
         production before that deploy. Each is read from the run's Validation
-        result file.
+        result file. They count that one validation run, so they differ from the
+        Apex total on the home page and the docs page, which counts the latest
+        deploy.
       </p>
       <p lwc:if={isPartial} class="note" data-id="partial-note">
         Showing the newest {deployCountText} of {totalText} governed deploys.

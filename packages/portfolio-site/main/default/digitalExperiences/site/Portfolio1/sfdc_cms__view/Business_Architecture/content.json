@@ -40,7 +40,7 @@
                         "stat1Label": "steps in the walkthrough of one partner inquiry",
                         "statSource": "schema",
                         "meta": "I proposed this design to the client.",
-                        "contents": "Process maps=process-maps|Walkthrough=walkthrough|Data model=data-model|Where it stands=where-it-stands|Alternatives=alternatives|Decisions=decisions"
+                        "contents": "Process maps=process-maps|Walkthrough=walkthrough|Data model=data-model|Alternatives=alternatives|Decisions=decisions"
                       },
                       "definition": "c:caseHeader",
                       "id": "24ec04dc-2325-4404-ae46-af574ef69199",

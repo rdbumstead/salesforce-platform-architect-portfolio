@@ -40,7 +40,7 @@
                         "statSource": "glassops",
                         "meta": "Written in=Go|Listed on=GitHub Marketplace",
                         "actions": "View the code=https://github.com/glassops-platform/glassops|Read the docs=https://glassops-platform.github.io/glassops/|Get it on GitHub Marketplace=https://github.com/marketplace/actions/glassops-cli|See every governed deploy=/governance#governed-deploys",
-                        "contents": "Chain=chain|Context=context|Decision=decision|Outcome=outcome|Alternatives=alternatives|Decisions=decisions"
+                        "contents": "Chain=chain|Context=context|Approach=decision|Outcome=outcome|Alternatives=alternatives|Decisions=decisions"
                       },
                       "definition": "c:caseHeader",
                       "id": "fd322878-bde7-41ab-8cd3-11622a3a0ef8",

@@ -25,13 +25,13 @@ jest.mock(
 );
 
 const HEADINGS = [
-  "1. The client",
-  "2. Discovery",
-  "3. The decision matrix",
-  "4. Cost and effort",
-  "5. Solution design",
-  "6. Outcome",
-  "7. What I would revisit"
+  "Context",
+  "Discovery",
+  "The decision matrix",
+  "Cost and effort",
+  "Approach",
+  "Outcome",
+  "What I would revisit"
 ];
 
 function createComponent() {
@@ -122,7 +122,7 @@ describe("c-pillar-b-story", () => {
       outcome.compareDocumentPosition(revisit) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(text(revisit.querySelector("h2"))).toBe("7. What I would revisit");
+    expect(text(revisit.querySelector("h2"))).toBe("What I would revisit");
     expect(text(revisit)).toContain("no assigned technical resource");
   });
 
