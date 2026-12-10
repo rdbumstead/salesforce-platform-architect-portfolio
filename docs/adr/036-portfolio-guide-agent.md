@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted
-- **Build:** Built and live (SPAP-143, SPAP-159). The agent is in source and has been active in production since 2026-12-09, when I activated it. It is reached only through the Agent API, from the site's `/ask` edge function behind the Ask bubble's switch, `FEATURE_ASK`, which reads `live`.
+- **Build:** [Live](../../packages/portfolio-site/main/default/bots/Portfolio_Guide_Agent), also [the Ask function](../../web/functions/ask/index.js) and [its switch](../../web/wrangler.toml) (SPAP-143, SPAP-159). The agent is in source and has been active in production since 2026-12-09, when I activated it. It is reached only through the Agent API, from the site's `/ask` edge function behind the Ask bubble's switch, `FEATURE_ASK`, which reads `live`.
 
 Accepted (2026-10-27). Checked against the merged metadata: the bot, the planner bundle, the topics and functions, `PortfolioAgentCareer`, `PortfolioAgentProjects`, `PortfolioAgentCredentials`, `PortfolioAgentText` and the `Portfolio_Guide_Agent_Actions` permission set.
 
