@@ -529,7 +529,7 @@ describe("c-hero-banner", () => {
         byId(element, "proof-stats").querySelectorAll(".proof-part")
       );
       expect(parts.map((part) => part.textContent)).toEqual([
-        "1,234 Apex tests passing",
+        "1,234 Apex tests passing at the latest deploy",
         " · 91% coverage",
         " · 567 Jest tests passing"
       ]);
@@ -546,7 +546,7 @@ describe("c-hero-banner", () => {
       });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing · 91% coverage · 567 Jest tests passing"
+        "1,234 Apex tests passing at the latest deploy · 91% coverage · 567 Jest tests passing"
       );
     });
 
@@ -555,7 +555,7 @@ describe("c-hero-banner", () => {
       getBuildCounts.emit({ apexPassed: 40, coverage: 0, jestPassed: 12 });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "40 Apex tests passing · 12 Jest tests passing"
+        "40 Apex tests passing at the latest deploy · 12 Jest tests passing"
       );
       getBuildCounts.emit({ coverage: 90, jestPassed: 12 });
       await flush();
