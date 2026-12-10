@@ -1905,6 +1905,18 @@ describe("c-skill-network evidence words and label placement", () => {
     expect(none.has("c")).toBe(false);
   });
 
+  it("still draws a required label when every spot is beyond the attach distance", () => {
+    const centre = { x: 0, y: 0 };
+    const placed = placeLabels(
+      [{ id: "big", text: "Huge node", x: 100, y: 0, r: 200 }],
+      [],
+      [],
+      centre
+    );
+    expect(placed.has("big")).toBe(true);
+    expect(placed.get("big").box).toBeDefined();
+  });
+
   it("puts a label where it covers no other label or node, and the outward side first", () => {
     const circles = [
       { id: "a", x: 100, y: 100, r: 10 },

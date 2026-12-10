@@ -786,6 +786,8 @@ export function placeLabels(entries, circles, fixed, centre, scale = 1) {
   entries.forEach((entry) => {
     let best;
     let bestHits = Infinity;
+    // The first spot tried, kept for a label that must be drawn when every spot is too far.
+    let first;
     for (const spot of labelCandidates(entry, centre, scale)) {
       const { lines } = spot;
       const y = spot.y - spot.lift * (lines.length - 1) * LINE_HEIGHT * scale;
@@ -799,6 +801,9 @@ export function placeLabels(entries, circles, fixed, centre, scale = 1) {
         NODE_FONT * scale,
         LINE_HEIGHT * scale
       );
+      if (!first) {
+        first = { x: spot.x, y, anchor: spot.anchor, lines, box: plain };
+      }
       // A name shown on hover may go further out, since it is gone when the pointer leaves.
       if (
         !entry.mayFloat &&
@@ -832,6 +837,11 @@ export function placeLabels(entries, circles, fixed, centre, scale = 1) {
       }
     }
     if (entry.optional && bestHits > 0) {
+      return;
+    }
+    // A label that must be drawn and found no spot near enough goes at the first spot tried.
+    best = best || first;
+    if (!best) {
       return;
     }
     placed.set(entry.id, best);
