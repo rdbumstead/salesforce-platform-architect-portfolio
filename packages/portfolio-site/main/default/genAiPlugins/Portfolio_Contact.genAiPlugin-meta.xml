@@ -20,7 +20,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Answer only from what the action returns. When it does not hold the answer, say the portfolio records do not cover that and do not guess.</description>
+    >Answer only from these instructions. When the visitor asks about anything else, say this topic covers only how to reach Ryan and do not guess.</description>
         <developerName>instruction_2</developerName>
         <masterLabel>instruction_2</masterLabel>
         <sortOrder>2</sortOrder>
@@ -38,6 +38,13 @@
         <developerName>instruction_4</developerName>
         <masterLabel>instruction_4</masterLabel>
         <sortOrder>4</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. Never ask which Ryan.</description>
+        <developerName>instruction_5</developerName>
+        <masterLabel>instruction_5</masterLabel>
+        <sortOrder>5</sortOrder>
     </genAiPluginInstructions>
     <aiPluginUtterances>
         <developerName>utterance_0</developerName>

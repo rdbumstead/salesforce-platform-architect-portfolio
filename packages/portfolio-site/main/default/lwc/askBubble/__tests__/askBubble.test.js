@@ -4,8 +4,8 @@
  *                      site or when /ask cannot be read, the dialog's name, focus moving in and
  *                      back, Escape, Tab wrapping, a chat start and its next turn, the fallback
  *                      sentence with its contact link, a restart, the chat surviving a page
- *                      change, and the button docking, floating only in a wide margin and
- *                      scrolling clear of the header and the tour bar when reached by Tab.
+ *                      change, the button floating at every size with no space of its own in
+ *                      the page, and the question pills that send a common question.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -342,83 +342,91 @@ describe("c-ask-bubble", () => {
     expect(window.sessionStorage.getItem(CHAT_KEY)).toBeNull();
   });
 
-  /** A content column whose right edge leaves the given margin, and a dock at a given bottom. */
-  function placeParts(element, { margin, dockBottom }) {
-    const content = document.createElement("div");
-    content.className = "region-content";
-    content.getBoundingClientRect = () => ({
-      right: window.innerWidth - margin
-    });
-    document.body.appendChild(content);
-    $(element, ".ask-dock").getBoundingClientRect = () => ({
-      bottom: dockBottom()
-    });
-    return content;
-  }
+  it("floats the button at every size and takes no space in the page", async () => {
+    mockFetch("on");
+    const element = await create();
+    const button = $(element, ".ask-button");
+    expect(button.className).toBe("ask-button");
+    expect(button.getAttribute("style")).toContain("calc(16px");
+    // Nothing wraps the button, so only the fixed button and the dialog are rendered.
+    expect($(element, ".ask-dock")).toBeNull();
+    expect(
+      Array.from(element.shadowRoot.children).map((node) => node.tagName)
+    ).toEqual(["BUTTON", "DIALOG"]);
+  });
 
-  async function scrolled() {
-    window.dispatchEvent(new CustomEvent("scroll"));
-    jest.advanceTimersByTime(50);
+  it("lifts the floating button above the phone tour bar", async () => {
+    mockFetch("on");
+    const element = await create({ bottomSpace: 72 });
+    expect($(element, ".ask-button").getAttribute("style")).toContain(
+      "calc(88px"
+    );
+    element.bottomSpace = 0;
     await flush();
-  }
-
-  it("docks the button in its own strip when there is no margin beside the content", async () => {
-    mockFetch("on");
-    const element = await create({ bottomSpace: 72 });
-    placeParts(element, { margin: 0, dockBottom: () => 5000 });
-    await scrolled();
-    const button = $(element, ".ask-dock .ask-button");
-    expect(button).not.toBeNull();
-    expect(button.className).toBe("ask-button");
-    expect(button.getAttribute("style") || "").toBe("");
+    expect($(element, ".ask-button").getAttribute("style")).toContain(
+      "calc(16px"
+    );
   });
 
-  it("floats in a wide margin until the dock is on screen, above the tour bar", async () => {
+  it("offers the common questions as pills in an empty chat", async () => {
     mockFetch("on");
-    const element = await create({ bottomSpace: 72 });
-    let dockBottom = 5000;
-    const content = placeParts(element, {
-      margin: 100,
-      dockBottom: () => dockBottom
-    });
-    await scrolled();
-    const button = $(element, ".ask-button");
-    expect(button.className).toContain("ask-button_float");
-    expect(button.getAttribute("style")).toContain("calc(88px");
-    // The dock reaches the bottom of the screen above the tour bar, so the button settles there.
-    dockBottom = window.innerHeight - 72;
-    await scrolled();
-    expect(button.className).toBe("ask-button");
-    expect(button.getAttribute("style") || "").toBe("");
-    // A margin narrower than the round button never floats it.
-    content.getBoundingClientRect = () => ({
-      right: window.innerWidth - 60
-    });
-    dockBottom = 5000;
-    await scrolled();
-    expect(button.className).toBe("ask-button");
+    const element = await create();
+    await open(element);
+    const group = $(element, ".suggestions");
+    expect(group.getAttribute("role")).toBe("group");
+    expect(group.getAttribute("aria-label")).toBe(COPY.suggestionsLabel);
+    const pills = $$(element, ".suggestion");
+    expect(pills.map((pill) => pill.textContent.trim())).toEqual(
+      COPY.suggestions
+    );
+    pills.forEach((pill) => expect(pill.getAttribute("type")).toBe("button"));
   });
 
-  it("scrolls a docked button reached by Tab clear of the tour bar and the header", async () => {
+  it("sends a pill's question, hides the pills, and brings them back for a new chat", async () => {
+    mockFetch("on", [
+      {
+        body: {
+          handle: "11111111-2222-3333-4444-555555555555",
+          reply: "Seven of them.",
+          turnsLeft: 7
+        }
+      },
+      { body: { ended: true } }
+    ]);
+    const element = await create();
+    await open(element);
+    $$(element, ".suggestion")[1].click();
+    await flush(12);
+    expect(posts()).toEqual([
+      {
+        action: "start",
+        turnstileToken: "turnstile-token",
+        text: COPY.suggestions[1]
+      }
+    ]);
+    expect($$(element, ".msg .text").map((node) => node.textContent)).toEqual([
+      COPY.suggestions[1],
+      "Seven of them."
+    ]);
+    expect($(element, ".suggestions")).toBeNull();
+    expect(element.shadowRoot.activeElement).toBe($(element, ".question"));
+    $(element, ".new-chat-button").click();
+    await flush();
+    expect($$(element, ".suggestion").length).toBe(COPY.suggestions.length);
+  });
+
+  it("keeps the pills away from a chat restored with messages", async () => {
+    window.sessionStorage.setItem(
+      CHAT_KEY,
+      JSON.stringify({
+        handle: "11111111-2222-3333-4444-555555555555",
+        turnsLeft: 3,
+        messages: [{ who: "you", text: "Earlier" }]
+      })
+    );
     mockFetch("on");
-    const element = await create({ bottomSpace: 72 });
-    placeParts(element, { margin: 0, dockBottom: () => 5000 });
-    await scrolled();
-    window.scrollBy = jest.fn();
-    const button = $(element, ".ask-button");
-    button.getBoundingClientRect = () => ({
-      top: window.innerHeight - 60,
-      bottom: window.innerHeight - 12
-    });
-    button.dispatchEvent(new CustomEvent("focus"));
-    jest.advanceTimersByTime(50);
-    expect(window.scrollBy).toHaveBeenCalledWith(0, 72 + 16 - 12);
-    const header = document.createElement("header");
-    header.getBoundingClientRect = () => ({ bottom: 64 });
-    document.body.appendChild(header);
-    button.getBoundingClientRect = () => ({ top: 40, bottom: 88 });
-    button.dispatchEvent(new CustomEvent("focus"));
-    jest.advanceTimersByTime(50);
-    expect(window.scrollBy).toHaveBeenLastCalledWith(0, 40 - 80);
+    const element = await create();
+    await open(element);
+    expect($(element, ".suggestions")).toBeNull();
   });
 });

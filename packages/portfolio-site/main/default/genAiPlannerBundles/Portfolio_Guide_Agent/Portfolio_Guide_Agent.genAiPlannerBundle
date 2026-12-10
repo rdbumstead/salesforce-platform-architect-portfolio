@@ -2,6 +2,9 @@
 <GenAiPlannerBundle xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>Guides recruiters and hiring managers through Ryan Bumstead&apos;s work history, projects, skills and certifications, using only the portfolio&apos;s records.</description>
     <genAiPlugins>
+        <genAiPluginName>Portfolio_Overview</genAiPluginName>
+    </genAiPlugins>
+    <genAiPlugins>
         <genAiPluginName>Portfolio_Career</genAiPluginName>
     </genAiPlugins>
     <genAiPlugins>
