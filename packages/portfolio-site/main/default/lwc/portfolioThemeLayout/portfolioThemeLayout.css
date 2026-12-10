@@ -414,13 +414,6 @@
   cursor: pointer;
 }
 
-/* Seven header items and the menu fit on one line from 768 px only with the links a little closer. */
-@media screen and (min-width: 768px) and (max-width: 899.98px) {
-  .nav-link {
-    padding: 0 var(--pf-space-2);
-  }
-}
-
 .nav-link:hover {
   background: var(--pf-chip);
   color: var(--pf-text);
@@ -584,7 +577,7 @@
 /* While the arrow is hidden its place stays, so it appears in the same spot on every page.
    The links and the divider slide over that place with a transform, which moves no layout
    box, so the divider sits beside the theme toggle with no gap. */
-@media screen and (min-width: 768px) {
+@media screen and (min-width: 960px) {
   .site-header__bar:not(.site-header__bar_arrow-shown) .site-nav,
   .site-header__bar:not(.site-header__bar_arrow-shown) .nav-divider {
     transform: translateX(var(--shell-arrow-room));
@@ -624,8 +617,10 @@
   outline-offset: 2px;
 }
 
-/* Phones and narrow tablets: the navigation folds behind the menu button. */
-@media screen and (max-width: 767.98px) {
+/* Phones and tablets below 960 px: the navigation folds behind the menu button, because the
+   header's items no longer fit on one line. The tour bar and the Ask button's page padding
+   keep their own 768 px phone width. */
+@media screen and (max-width: 959.98px) {
   .portfolio-layout-wrapper {
     min-height: 100dvh;
   }

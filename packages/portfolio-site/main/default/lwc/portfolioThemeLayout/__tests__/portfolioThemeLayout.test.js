@@ -1121,13 +1121,19 @@ describe("c-portfolio-theme-layout", () => {
       expect(swipe(main, 200, 540, 520).defaultPrevented).toBe(false);
     });
 
-    it("stays open on a resize at phone width and closes on a resize to 768 px and up", async () => {
+    it("stays open on a resize at phone width and closes on a resize to 960 px and up", async () => {
       const element = render();
       await openMenu(element);
       const main = element.shadowRoot.querySelector(".region-content");
       const button = element.shadowRoot.querySelector(".menu-toggle");
 
       setWidth(375);
+      window.dispatchEvent(new CustomEvent("resize"));
+      await flush();
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(swipe(main, 200, 540, 520).defaultPrevented).toBe(true);
+
+      setWidth(820);
       window.dispatchEvent(new CustomEvent("resize"));
       await flush();
       expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -1175,7 +1181,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(wheel(main, 200, 540, 100).defaultPrevented).toBe(true);
     });
 
-    it("does not hold the page at 768 px and up, even with the menu state open", async () => {
+    it("does not hold the page at 960 px and up, even with the menu state open", async () => {
       const element = render();
       await openMenu(element);
       setWidth(1024);

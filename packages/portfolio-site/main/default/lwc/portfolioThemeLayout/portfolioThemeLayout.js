@@ -120,7 +120,7 @@ export const TOUR_HEADING_POLL_MS = 100;
 // The line under the tour row in the "How it's built" menu.
 export const TOUR_MENU_NOTE = "Six stops, with one task on each";
 // Below this window width the navigation folds behind the menu button, as in the CSS.
-export const PHONE_MENU_WIDTH = 768;
+export const PHONE_MENU_WIDTH = 960;
 // The static site can build a page out of sight and show it once every component is in place.
 // The layout looks this often, and this many times, for the page and its first component to
 // show before it sets up the scroll reveal, so nothing on the first screen is ever hidden.
