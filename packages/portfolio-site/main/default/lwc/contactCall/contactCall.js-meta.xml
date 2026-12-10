@@ -29,12 +29,7 @@
         label="Link label"
         default="Contact Ryan"
       />
-            <property
-        name="note"
-        type="String"
-        label="Note"
-        default="References available on request."
-      />
+            <property name="note" type="String" label="Note" />
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

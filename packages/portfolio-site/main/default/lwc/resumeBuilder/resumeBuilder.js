@@ -1,8 +1,8 @@
 /**
  * @description       : Resume builder for the portfolio site. Reads the resume for the chosen
  *                      persona from ResumeController.getResume, previews it on white paper in
- *                      both themes, and exports the same content as a text PDF or as plain ATS
- *                      text copied to the clipboard. The preview and the PDF read one layout spec
+ *                      both themes, and exports the same content as a text PDF or as plain text
+ *                      copied to the clipboard. The preview and the PDF read one layout spec
  *                      (resumeLayout.js). jsPDF and the two Inter TTF files load only on the first
  *                      download, through c/documentPdf, which the cover letter shares. When the
  *                      fonts cannot be fetched the PDF is still written, in the spec's fallback
@@ -294,7 +294,7 @@ export default class ResumeBuilder extends LightningElement {
         throw new Error("Clipboard access is not available in this browser.");
       }
       await navigator.clipboard.writeText(text);
-      this.exportMessage = "ATS text copied to the clipboard.";
+      this.exportMessage = "Plain text copied to the clipboard.";
       trackEvent(EVENTS.RESUME_DOWNLOADED, {
         persona: this.selectedPersona,
         format: "ats"
