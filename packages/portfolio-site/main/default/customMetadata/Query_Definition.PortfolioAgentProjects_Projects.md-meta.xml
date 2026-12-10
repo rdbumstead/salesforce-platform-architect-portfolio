@@ -14,7 +14,7 @@
         <field>Fields__c</field>
         <value
       xsi:type="xsd:string"
-    >Name, Pillar_Label__c, Challenge__c, Solution__c, Business_Value__c, Headline_Metric__c, Headline_Metric_Label__c, Status__c, Year_Completed__c</value>
+    >Name, Pillar_Label__c, Challenge__c, Solution__c, Business_Value__c, Headline_Metric__c, Headline_Metric_Label__c, Headline_Metric_Source__c, Status__c, Year_Completed__c</value>
     </values>
     <values>
         <field>Filter__c</field>
