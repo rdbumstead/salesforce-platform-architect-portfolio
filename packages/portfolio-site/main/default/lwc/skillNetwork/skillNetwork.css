@@ -132,8 +132,11 @@
   letter-spacing: 0.04em;
 }
 
+/* The heading spaces its letters out, which pushes the brackets away from the digit. The count
+   sits in its own span with no letter spacing, so it reads (3) and not ( 3 ). */
 .row-count {
   margin-left: var(--pf-space-1);
+  letter-spacing: 0;
   font-weight: 400;
   color: var(--pf-muted);
 }
@@ -246,13 +249,10 @@
    set inline, so it shows full length without JavaScript and under reduced motion. Only
    c/revealOnScroll starts it empty, and the transition below runs only when motion is allowed.
    The track edge and the fill both hold 3:1 against the panel. Both are hidden from a screen
-   reader, which hears the years in words. */
+   reader, which hears the years in words. A skill with no years keeps its track with no fill, so
+   the column keeps its size and the rows line up. */
 .chip-track {
   display: none;
-}
-
-.chip-track:empty {
-  visibility: hidden;
 }
 
 .chip-fill {
@@ -292,11 +292,6 @@
     border: 1px solid var(--pf-muted);
     border-radius: 6px;
     background-color: var(--pf-border);
-  }
-
-  .chip-track:empty {
-    border-color: transparent;
-    background-color: transparent;
   }
 
   .chip-meta {

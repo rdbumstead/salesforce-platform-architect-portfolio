@@ -28,6 +28,9 @@ const vm = require("vm");
 
 const PAYLOAD = require("./data/productionSkills.json");
 const CERTIFICATIONS = require("./data/productionCertifications.json");
+// The live read of 2026-12-09: 99 skills in 11 categories, with Ids replaced.
+const LIVE_PAYLOAD = require("./data/liveSkills.json");
+const LIVE_CERTIFICATIONS = require("./data/liveCertifications.json");
 
 // Text metrics from skillNetwork.css: node labels are 12px in the sans face, category labels
 // 13px in the mono face. Average character widths are 0.56em (sans) and 0.6em (mono). A box
@@ -286,15 +289,54 @@ function layoutFacts(call) {
 
 let lastCall;
 
-async function measure({ withCertifications = true } = {}) {
+// The centre of the circle through three points.
+function circumcentre(a, b, c) {
+  const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+  const sq = (p) => p.x * p.x + p.y * p.y;
+  return {
+    x: (sq(a) * (b.y - c.y) + sq(b) * (c.y - a.y) + sq(c) * (a.y - b.y)) / d,
+    y: (sq(a) * (c.x - b.x) + sq(b) * (a.x - c.x) + sq(c) * (b.x - a.x)) / d
+  };
+}
+
+// How far the skills sit inside the ring of roles, projects and certifications, read from the
+// circles the template draws. The ring is the circle through the outer nodes. The gap runs from
+// a skill's outer edge, evidence ring included (5 units at most), to the near edge of the
+// outer nodes.
+function ringFacts(call, drawn) {
+  const kindOf = new Map(call.result.nodes.map((node) => [node.id, node.kind]));
+  const outer = drawn.filter((c) => {
+    const kind = kindOf.get(c.id);
+    return kind && kind !== "skill";
+  });
+  const skills = drawn.filter((c) => kindOf.get(c.id) === "skill");
+  const centre = circumcentre(
+    outer[0],
+    outer[Math.floor(outer.length / 2)],
+    outer[outer.length - 1]
+  );
+  const distance = (c) => Math.hypot(c.x - centre.x, c.y - centre.y);
+  const ringRadius = Math.min(...outer.map(distance)) - outer[0].r;
+  const reach = Math.max(...skills.map((c) => distance(c) + c.r + 5));
+  return {
+    ringGap: Math.round((ringRadius - reach) * 10) / 10,
+    skills: skills.length
+  };
+}
+
+async function measure({
+  withCertifications = true,
+  payload = PAYLOAD,
+  certifications = CERTIFICATIONS
+} = {}) {
   const element = createElement("c-skill-network", { is: SkillNetwork });
   document.body.appendChild(element);
   graphql.emit({
-    data: JSON.parse(JSON.stringify(PAYLOAD)),
+    data: JSON.parse(JSON.stringify(payload)),
     errors: undefined
   });
   getCertificationLinks.emit(
-    withCertifications ? JSON.parse(JSON.stringify(CERTIFICATIONS)) : []
+    withCertifications ? JSON.parse(JSON.stringify(certifications)) : []
   );
   await flushPromises();
   element.shadowRoot.querySelector('.view-button[data-view="graph"]').click();
@@ -304,6 +346,7 @@ async function measure({ withCertifications = true } = {}) {
   const nodes = circles(element);
   const result = {
     ...layoutFacts(lastCall),
+    ...ringFacts(lastCall, nodes),
     restLabels: rest.length,
     restLabelOverlaps: overlappingPairs(rest),
     restLabelsOnNodes: labelsOnOtherNodes(rest, nodes),
@@ -370,9 +413,11 @@ describe("c-skill-network graph spacing on production shaped data", () => {
 
     expect(result).toEqual({
       nodes: 83,
-      box: "955x955",
+      box: "1248x1248",
       circleOverlaps: 0,
-      clusterGap: 60,
+      clusterGap: 43.7,
+      ringGap: 80,
+      skills: 59,
       onClamp: 0,
       restLabels: 92,
       restLabelOverlaps: 0,
@@ -388,6 +433,28 @@ describe("c-skill-network graph spacing on production shaped data", () => {
     const result = await measure({ withCertifications: false });
 
     expect(result.nodes).toBe(75);
+    expect(result.ringGap).toBeGreaterThanOrEqual(60);
+    expect(result.circleOverlaps).toBe(0);
+    expect(result.onClamp).toBe(0);
+    expect(result.restLabelOverlaps).toBe(0);
+    expect(result.restLabelsOnNodes).toBe(0);
+    expect(result.labelsOutsideView).toBe(0);
+    expect(result.hoverOverlapsTotal).toBe(0);
+    expect(result.hoverLabelsOnNodesTotal).toBe(0);
+  });
+
+  // The live read has 99 skills. Before the ring was sized from the skill cluster the skills
+  // spread to the ring of roles, projects and certifications, so the evidence did not read as
+  // being on the outside.
+  it("keeps 99 live skills a clear gap inside the ring and every label clear", async () => {
+    const result = await measure({
+      payload: LIVE_PAYLOAD,
+      certifications: LIVE_CERTIFICATIONS
+    });
+
+    expect(result.skills).toBe(99);
+    expect(result.ringGap).toBeGreaterThanOrEqual(60);
+    expect(result.clusterGap).toBeGreaterThanOrEqual(40);
     expect(result.circleOverlaps).toBe(0);
     expect(result.onClamp).toBe(0);
     expect(result.restLabelOverlaps).toBe(0);

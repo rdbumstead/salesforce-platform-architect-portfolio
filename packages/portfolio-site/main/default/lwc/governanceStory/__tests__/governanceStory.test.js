@@ -60,6 +60,21 @@ describe("c-governance-story", () => {
     }
   });
 
+  it("draws the sections open and keeps each control a boxed card", () => {
+    const element = create();
+    const section = q(element, '[data-section="controls"]');
+    expect(section.classList.contains("pf-panel_open")).toBe(true);
+    expect(q(element, '[data-id="permit-check"]').classList).toContain(
+      "pf-panel_open"
+    );
+    const controls = qa(element, '[data-id="control"]');
+    expect(controls.length).toBeGreaterThan(1);
+    controls.forEach((control) => {
+      expect(control.classList.contains("pf-panel")).toBe(true);
+      expect(control.classList.contains("pf-panel_open")).toBe(false);
+    });
+  });
+
   it("draws the Decision section with its label and says why a change needs proof", () => {
     const element = create();
     expect(qa(element, '[data-id="part-label"]').map(text)).toEqual([

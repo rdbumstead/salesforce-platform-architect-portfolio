@@ -265,6 +265,18 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, '[data-id="total"] dd'))).toBe("1,234");
   });
 
+  it("draws the section open and keeps each stat tile a boxed card", async () => {
+    const element = await render({ governedTotal: 1234, runs: [deploy()] });
+    const section = q(element, '[data-section="record"]');
+    expect(section.classList).toContain("pf-panel_open");
+    const tiles = qa(element, ".stat");
+    expect(tiles.length).toBeGreaterThan(0);
+    tiles.forEach((tile) => {
+      expect(tile.classList).toContain("pf-panel");
+      expect(tile.classList).not.toContain("pf-panel_open");
+    });
+  });
+
   it("never draws a zero when the total cannot be read", async () => {
     const element = await render({ governedTotal: null, runs: [deploy()] });
     expect(q(element, '[data-id="total-value"]')).toBeNull();

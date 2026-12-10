@@ -176,6 +176,15 @@ function switchButton(element, view) {
   return element.shadowRoot.querySelector(`.view-button[data-view="${view}"]`);
 }
 
+// The side of the layout box the graph was laid out in, which the svg carries for tests.
+function layoutSizeOf(element) {
+  return Number(
+    element.shadowRoot
+      .querySelector("svg.graph-svg")
+      .getAttribute("data-layout-size")
+  );
+}
+
 function count(element, selector) {
   return element.shadowRoot.querySelectorAll(selector).length;
 }
@@ -606,12 +615,39 @@ describe("c-skill-network (Large form factor)", () => {
     expect(layoutGraph).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the ring of roles, projects and certifications a clear gap outside the furthest skill", async () => {
+    const element = await mountWithCertifications();
+    await openGraph(element);
+
+    const centre = layoutSizeOf(element) / 2;
+    const distance = (dot) =>
+      Math.hypot(
+        Number(dot.getAttribute("cx")) - centre,
+        Number(dot.getAttribute("cy")) - centre
+      );
+    const dots = (kind) => [
+      ...element.shadowRoot.querySelectorAll(`.node-${kind} .node-dot`)
+    ];
+    const ring = Math.min(
+      ...["role", "project", "certification"].flatMap((kind) =>
+        dots(kind).map(distance)
+      )
+    );
+    const skills = dots("skill");
+    expect(skills.length).toBeGreaterThan(1);
+    const reach = Math.max(
+      ...skills.map((dot) => distance(dot) + Number(dot.getAttribute("r")) + 5)
+    );
+    // The first pass box is sized for the skills, but the ring follows where they settled.
+    expect(ring - 10 - reach).toBeGreaterThanOrEqual(80);
+    expect(layoutSizeOf(element)).not.toBe(layoutGraph.mock.calls[0][3].width);
+  });
+
   it("puts the roles, projects and certifications on an outer ring, one arc for each kind", async () => {
     const element = await mountWithCertifications();
     await openGraph(element);
 
-    const options = layoutGraph.mock.calls[0][3];
-    const centre = options.width / 2;
+    const centre = layoutSizeOf(element) / 2;
     const dots = (kind) =>
       [...element.shadowRoot.querySelectorAll(`.node-${kind} .node-dot`)].map(
         (dot) => ({
@@ -891,7 +927,7 @@ describe("c-skill-network (Large form factor)", () => {
     attachPanZoom.mockReturnValue(controls);
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
 
     expect(attachNodeDrag).toHaveBeenCalledTimes(1);
     const [, nodes, options] = attachNodeDrag.mock.calls[0];
@@ -931,7 +967,7 @@ describe("c-skill-network (Large form factor)", () => {
   it("keeps dragged nodes for the visit and drops saved ids the data no longer has", async () => {
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
     const options = attachNodeDrag.mock.calls[0][2];
     trackEvent.mockClear();
 
@@ -985,7 +1021,7 @@ describe("c-skill-network (Large form factor)", () => {
     attachPanZoom.mockReturnValue(fakeControls());
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
 
     const options = attachPanZoom.mock.calls[0][2];
     const [[left, top], [right, bottom]] = options.translateExtent;

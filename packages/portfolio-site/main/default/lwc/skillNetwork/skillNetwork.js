@@ -233,6 +233,13 @@ const CATEGORY_ARC = 140;
 const CATEGORY_RING_MIN = 120;
 const OUTER_ARC = 100;
 const CLUSTER_ROOM = 170;
+// The skills decide how big the ring is. Each skill claims this much area of the cluster in
+// the first pass, and once the skills have settled the ring is set RING_GAP outside the one
+// furthest from the centre, so the evidence reads as outside the skills at any skill count.
+const SKILL_AREA = 13000;
+const RING_GAP = 90;
+// What a skill's evidence ring adds to its radius at most: the gap of 2 and the width of 3.
+const SKILL_EVIDENCE_ROOM = 5;
 const BOX_MARGIN = 40;
 const WORK_RADIUS = 10;
 // A label longer than this wraps onto a second line at a space. Labels are never cut.
@@ -1797,20 +1804,30 @@ export default class SkillNetwork extends LightningElement {
   }
 
   // Ring sizes from the node counts: the categories on the inner ring, then roles, projects
-  // and certifications, each kind an arc of its own, on the outer ring.
+  // and certifications, each kind an arc of its own, on the outer ring. The first pass sizes
+  // the skill cluster from the skill count, so the box has room for it at any count.
   graphGeometry(categoryCount) {
     const outerCount =
       this.model.roles.size +
       this.model.projects.size +
       this.model.certifications.size;
+    const skillReach = Math.sqrt(
+      (this.model.skills.size * SKILL_AREA) / Math.PI
+    );
     const categoryRadius = Math.max(
       CATEGORY_RING_MIN,
-      (categoryCount * CATEGORY_ARC) / (2 * Math.PI)
+      (categoryCount * CATEGORY_ARC) / (2 * Math.PI),
+      skillReach * 0.6
     );
     const outerRadius = Math.max(
       categoryRadius + CLUSTER_ROOM,
-      (outerCount * OUTER_ARC) / (2 * Math.PI)
+      (outerCount * OUTER_ARC) / (2 * Math.PI),
+      skillReach + RING_GAP
     );
+    return this.geometryOf(categoryRadius, outerRadius);
+  }
+
+  geometryOf(categoryRadius, outerRadius) {
     const size = Math.round(2 * (outerRadius + BOX_MARGIN));
     return { categoryRadius, outerRadius, size };
   }
@@ -1881,13 +1898,42 @@ export default class SkillNetwork extends LightningElement {
         padding: 18
       }
     );
-    // The outer nodes sit exactly on their slot of the ring. The skills settle round the
-    // category labels inside it.
+    // The skills have settled. The ring now goes RING_GAP outside the skill furthest from the
+    // centre, never closer than the node count asks for, and the box is cut to fit it, so the
+    // ring of roles, projects and certifications holds the same gap round the skills whatever
+    // their count. Everything moves with the box centre.
+    const centre = geometry.size / 2;
+    const reach = result.nodes
+      .filter((node) => node.kind === "skill")
+      .reduce(
+        (furthest, node) =>
+          Math.max(
+            furthest,
+            Math.hypot(node.x - centre, node.y - centre) +
+              node.radius +
+              SKILL_EVIDENCE_ROOM
+          ),
+        0
+      );
+    const outerCount =
+      this.model.roles.size +
+      this.model.projects.size +
+      this.model.certifications.size;
+    const finalGeometry = this.geometryOf(
+      geometry.categoryRadius,
+      Math.max((outerCount * OUTER_ARC) / (2 * Math.PI), reach + RING_GAP)
+    );
+    const shift = (finalGeometry.size - geometry.size) / 2;
+    const finalAnchors = this.graphAnchors(categoryNames, finalGeometry);
+    // The outer nodes sit exactly on their slot of the ring.
     result.nodes.forEach((node) => {
-      const anchor = anchors[`work:${node.id}`];
+      const anchor = finalAnchors[`work:${node.id}`];
       if (anchor) {
         node.x = anchor.x;
         node.y = anchor.y;
+      } else {
+        node.x += shift;
+        node.y += shift;
       }
     });
     const placed = new Map(result.nodes.map((node) => [node.id, node]));
@@ -1907,7 +1953,12 @@ export default class SkillNetwork extends LightningElement {
         y: node.y
       }));
     const nodes = result.nodes.filter((node) => node.kind !== "category");
-    return { nodes, edges: result.edges, categories, size: geometry.size };
+    return {
+      nodes,
+      edges: result.edges,
+      categories,
+      size: finalGeometry.size
+    };
   }
 
   // The saved positions of this visit, for nodes the layout still has, inside its box. A
@@ -2189,6 +2240,7 @@ export default class SkillNetwork extends LightningElement {
     });
     return {
       viewBox: `0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`,
+      layoutSize: this.layout.size,
       transform: this.zoomTransform,
       edges,
       nodes,
