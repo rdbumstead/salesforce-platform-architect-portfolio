@@ -27,7 +27,8 @@
       <span class="ask-label">{copy.button}</span>
     </button>
     <dialog
-      class="dialog"
+      class={dialogClass}
+      style={viewportStyle}
       role="dialog"
       aria-modal="true"
       aria-labelledby="ask-heading"
@@ -38,57 +39,84 @@
       onclick={handleDialogClick}
     >
       <div class="dialog-panel">
-        <header class="dialog-header">
+        <div class="dialog-header">
           <h2 id="ask-heading" class="dialog-heading">{copy.heading}</h2>
           <button type="button" class="close-button" onclick={handleClose}>
             {copy.close}
           </button>
-        </header>
-        <p id="ask-intro" class="intro">{copy.intro}</p>
+        </div>
         <div
-          class="log"
-          role="log"
+          class="body"
+          role="group"
           tabindex="0"
           aria-label={copy.conversation}
-          aria-live="polite"
-          aria-relevant="additions"
         >
-          <template for:each={shownMessages} for:item="entry">
-            <p key={entry.key} class={entry.className}>
-              <span class="who">{entry.label}</span>
-              <template lwc:if={entry.fallback}>
-                <span class="text"
-                  >{copy.fallbackBefore}<a href={contactUrl}
-                    >{copy.fallbackLink}</a
-                  >{copy.fallbackAfter}</span
+          <p id="ask-intro" class="intro">{copy.intro}</p>
+          <template lwc:if={showSuggestions}>
+            <div
+              class="suggestions"
+              role="group"
+              aria-label={copy.suggestionsLabel}
+            >
+              <p class="suggestions-title">{copy.suggestionsLabel}</p>
+              <template for:each={suggestions} for:item="item">
+                <button
+                  key={item.key}
+                  type="button"
+                  class="suggestion"
+                  data-question={item.text}
+                  onclick={handleSuggestion}
                 >
+                  {item.text}
+                </button>
               </template>
-              <template lwc:else>
-                <span class="text">{entry.text}</span>
-              </template>
-            </p>
+            </div>
           </template>
-        </div>
-        <template lwc:if={showSuggestions}>
           <div
-            class="suggestions"
-            role="group"
-            aria-label={copy.suggestionsLabel}
+            class="log"
+            role="log"
+            aria-live="polite"
+            aria-relevant="additions"
           >
-            <p class="suggestions-title">{copy.suggestionsLabel}</p>
-            <template for:each={suggestions} for:item="item">
-              <button
-                key={item.key}
-                type="button"
-                class="suggestion"
-                data-question={item.text}
-                onclick={handleSuggestion}
-              >
-                {item.text}
-              </button>
+            <template for:each={shownMessages} for:item="entry">
+              <div key={entry.key} class={entry.className}>
+                <span class="who">{entry.label}</span>
+                <template lwc:if={entry.isCheck}>
+                  <span class="text"
+                    >{copy.checkBefore}<a href={contactUrl}
+                      >{copy.fallbackLink}</a
+                    >{copy.fallbackAfter}</span
+                  >
+                  <template lwc:if={entry.canRetry}>
+                    <button
+                      type="button"
+                      class="retry-button"
+                      onclick={handleRetry}
+                    >
+                      {copy.retry}
+                    </button>
+                  </template>
+                </template>
+                <template lwc:elseif={entry.isFallback}>
+                  <span class="text"
+                    >{copy.fallbackBefore}<a href={contactUrl}
+                      >{copy.fallbackLink}</a
+                    >{copy.fallbackAfter}</span
+                  >
+                </template>
+                <template lwc:else>
+                  <span class="text">{entry.text}</span>
+                </template>
+              </div>
+            </template>
+            <template lwc:if={busy}>
+              <div class="msg msg_agent msg_wait" aria-hidden="true">
+                <span class="who">{copy.agent}</span>
+                <span class="text">{copy.waiting}</span>
+              </div>
             </template>
           </div>
-        </template>
+        </div>
         <p class="status" role="status">
           <template lwc:if={busy}>{copy.waiting}</template>
         </p>
@@ -99,11 +127,12 @@
             class="question"
             rows="2"
             maxlength="500"
+            placeholder={questionHint}
             aria-describedby="ask-note"
             oninput={handleInput}
             onkeydown={handleQuestionKeydown}
           ></textarea>
-          <p id="ask-note" class="note">{noteText}</p>
+          <p id="ask-note" class={noteClass}>{noteText}</p>
           <div class="actions">
             <template lwc:if={hasMessages}>
               <button

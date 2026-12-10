@@ -5,7 +5,12 @@
  *                      back, Escape, Tab wrapping, a chat start and its next turn, the fallback
  *                      sentence with its contact link, a restart, the chat surviving a page
  *                      change, the button floating at every size with no space of its own in
- *                      the page, and the question pills that send a common question.
+ *                      the page, and the question pills that send a common question. They also
+ *                      cover the failed person check with its own message and Try again, the
+ *                      agent's voice in every message under its label, the conversation
+ *                      scrolling to the newest question when an answer arrives, focus resting
+ *                      on the conversation on a touch screen, and the panel fitting the space a
+ *                      phone keyboard leaves.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -16,6 +21,7 @@ import AskBubble, {
   askState,
   CHAT_KEY,
   COPY,
+  SCROLL_PAD,
   START_DELAY_MS,
   STATE_KEY
 } from "c/askBubble";
@@ -121,8 +127,35 @@ beforeEach(() => {
   turnstileToken.mockClear();
 });
 
+/** Makes the page a touch screen, or not, for the code that asks through matchMedia. */
+function touch(on) {
+  window.matchMedia = jest.fn((query) => ({
+    matches: on && query === "(pointer: coarse)",
+    media: query
+  }));
+}
+
+/** A stand-in for the browser's visual viewport that records who is listening. */
+function fakeViewport(values) {
+  const listeners = {};
+  window.visualViewport = {
+    scale: 1,
+    offsetTop: 0,
+    ...values,
+    addEventListener: jest.fn((type, fn) => {
+      listeners[type] = fn;
+    }),
+    removeEventListener: jest.fn((type) => {
+      delete listeners[type];
+    })
+  };
+  return listeners;
+}
+
 afterEach(() => {
   jest.useRealTimers();
+  delete window.matchMedia;
+  delete window.visualViewport;
   while (document.body.firstChild) {
     document.body.removeChild(document.body.firstChild);
   }
@@ -176,6 +209,17 @@ describe("c-ask-bubble", () => {
     expect($(element, ".intro").textContent).toMatch(/AI agent/);
     expect($(element, ".log").getAttribute("role")).toBe("log");
     expect($(element, ".log").getAttribute("aria-live")).toBe("polite");
+    // The conversation is the one part that scrolls, so it is named and can take focus.
+    const body = $(element, ".body");
+    expect(body.getAttribute("role")).toBe("group");
+    expect(body.getAttribute("aria-label")).toBe(COPY.conversation);
+    expect(body.getAttribute("tabindex")).toBe("0");
+    expect(body.contains($(element, ".intro"))).toBe(true);
+    expect(body.contains($(element, ".log"))).toBe(true);
+    expect(body.contains($(element, ".suggestions"))).toBe(true);
+    // The waiting line is still a status for screen readers, and an empty note takes no row.
+    expect($(element, ".status").getAttribute("role")).toBe("status");
+    expect($(element, ".note").className).toBe("note note_empty");
     expect(element.shadowRoot.activeElement).toBe($(element, ".question"));
   });
 
@@ -262,6 +306,7 @@ describe("c-ask-bubble", () => {
       COPY.agent
     ]);
     expect($(element, ".note").textContent).toBe(COPY.turnsLeft(2));
+    expect($(element, ".note").className).toBe("note");
   });
 
   it("shows the fallback sentence with a link to my contact page", async () => {
@@ -275,17 +320,201 @@ describe("c-ask-bubble", () => {
     expect(last.textContent).toBe(
       `${COPY.fallbackBefore}${COPY.fallbackLink}${COPY.fallbackAfter}`
     );
+    // The words are the agent's, so they name me in the third person.
+    expect(last.textContent).toBe(
+      "I can't answer right now. You can reach Ryan through his contact page."
+    );
     expect(last.querySelector("a").getAttribute("href")).toBe("/contact");
+    expect($(element, ".retry-button")).toBeNull();
   });
 
-  it("shows the fallback when the Turnstile check gives no token, and sends nothing", async () => {
-    mockFetch("on");
+  it("says the person check did not pass when there is no token, sends nothing, and tries again", async () => {
+    mockFetch("on", [
+      {
+        body: {
+          handle: "11111111-2222-3333-4444-555555555555",
+          reply: "Hello.",
+          turnsLeft: 7
+        }
+      }
+    ]);
     turnstileToken.mockImplementationOnce(() => Promise.resolve(null));
     const element = await create();
     await open(element);
     await askQuestion(element, "Hi");
     expect(posts()).toEqual([]);
-    expect($$(element, ".msg_agent a").length).toBe(1);
+    const failed = $$(element, ".msg_agent .text").pop();
+    expect(failed.textContent).toBe(
+      "I couldn't confirm you're a person, so your question didn't go through. Try again, or reach Ryan through his contact page."
+    );
+    expect(failed.querySelector("a").getAttribute("href")).toBe("/contact");
+    const retry = $(element, ".retry-button");
+    expect(retry.textContent.trim()).toBe(COPY.retry);
+    expect(retry.getAttribute("type")).toBe("button");
+    retry.click();
+    await flush(12);
+    // The same question goes out once the check passes, and it shows only once.
+    expect(posts()).toEqual([
+      { action: "start", turnstileToken: "turnstile-token", text: "Hi" }
+    ]);
+    expect($$(element, ".msg .text").map((node) => node.textContent)).toEqual([
+      "Hi",
+      "Hello."
+    ]);
+    expect($(element, ".retry-button")).toBeNull();
+    expect(element.shadowRoot.activeElement).toBe($(element, ".question"));
+  });
+
+  it("shows the check message when the edge refuses the token, and only the newest one can be tried again", async () => {
+    mockFetch("on", [
+      { status: 400, body: { fallback: true, reason: "check" } },
+      { status: 503, body: { fallback: true, reason: "check" } }
+    ]);
+    const element = await create();
+    await open(element);
+    await askQuestion(element, "Hi");
+    expect($$(element, ".retry-button").length).toBe(1);
+    await askQuestion(element, "Again");
+    expect(posts().map((body) => body.action)).toEqual(["start", "start"]);
+    expect($$(element, ".msg_agent .text").length).toBe(2);
+    expect($$(element, ".retry-button").length).toBe(1);
+    const saved = JSON.parse(window.sessionStorage.getItem(CHAT_KEY));
+    expect(saved.messages.map((entry) => entry.kind)).toEqual([
+      "",
+      "check",
+      "",
+      "check"
+    ]);
+  });
+
+  it("still shows the contact page message for a chat saved before message kinds", async () => {
+    window.sessionStorage.setItem(
+      CHAT_KEY,
+      JSON.stringify({
+        handle: null,
+        turnsLeft: null,
+        messages: [
+          { who: "you", text: "Earlier" },
+          { who: "agent", text: "", fallback: true }
+        ]
+      })
+    );
+    mockFetch("on");
+    const element = await create();
+    await open(element);
+    expect($$(element, ".msg_agent .text").pop().textContent).toBe(
+      `${COPY.fallbackBefore}${COPY.fallbackLink}${COPY.fallbackAfter}`
+    );
+  });
+
+  it("shows a waiting message while a question is out, hidden from the live region", async () => {
+    let answer;
+    global.fetch = jest.fn((url, init = {}) => {
+      if (!init.method || init.method === "GET") return reply({ state: "on" });
+      return new Promise((resolve) => {
+        answer = () =>
+          resolve({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({ reply: "Done.", turnsLeft: 5 })
+          });
+      });
+    });
+    const element = await create();
+    await open(element);
+    await askQuestion(element, "Hi");
+    const waiting = $(element, ".msg_wait");
+    expect(waiting.getAttribute("aria-hidden")).toBe("true");
+    expect(waiting.querySelector(".text").textContent).toBe(COPY.waiting);
+    expect($(element, ".status").textContent.trim()).toBe(COPY.waiting);
+    answer();
+    await flush(12);
+    expect($(element, ".msg_wait")).toBeNull();
+    expect($(element, ".status").textContent.trim()).toBe("");
+  });
+
+  it("scrolls the conversation to the newest question when an answer arrives", async () => {
+    mockFetch("on", [
+      {
+        body: {
+          handle: "11111111-2222-3333-4444-555555555555",
+          reply: "A long answer.",
+          turnsLeft: 7
+        }
+      }
+    ]);
+    const element = await create();
+    await open(element);
+    const body = $(element, ".body");
+    // An empty chat opens at its top.
+    expect(body.scrollTop).toBe(0);
+    body.getBoundingClientRect = () => ({ top: 100 });
+    const rect = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function top() {
+        return { top: this.classList.contains("msg_you") ? 340 : 0 };
+      });
+    await askQuestion(element, "Hi");
+    rect.mockRestore();
+    // The question sat 240 below the top of the conversation, so that is how far it moves,
+    // less the room kept above the label.
+    expect(body.scrollTop).toBe(240 - SCROLL_PAD);
+  });
+
+  it("rests focus on the conversation on a touch screen, so no keyboard covers the chat", async () => {
+    touch(true);
+    mockFetch("on", [
+      {
+        body: {
+          handle: "11111111-2222-3333-4444-555555555555",
+          reply: "Hello.",
+          turnsLeft: 7
+        }
+      }
+    ]);
+    const element = await create();
+    await open(element);
+    expect(element.shadowRoot.activeElement).toBe($(element, ".body"));
+    $$(element, ".suggestion")[0].click();
+    await flush(12);
+    expect(element.shadowRoot.activeElement).toBe($(element, ".body"));
+    $(element, ".question").focus();
+    await askQuestion(element, "And then?");
+    expect(element.shadowRoot.activeElement).toBe($(element, ".body"));
+  });
+
+  it("fits the panel to the space a phone keyboard leaves, and stops watching when closed", async () => {
+    const listeners = fakeViewport({ height: 700, offsetTop: 0 });
+    mockFetch("on");
+    const element = await create();
+    await open(element);
+    const dialog = $(element, "dialog");
+    expect(dialog.getAttribute("style")).toBe(
+      "--ask-top: 0px; --ask-height: 700px;"
+    );
+    expect(dialog.className).toBe("dialog");
+    expect($(element, ".question").getAttribute("placeholder")).toBeFalsy();
+    // The keyboard comes up: less height, and the browser has moved the view down the page.
+    window.visualViewport.height = 372.4;
+    window.visualViewport.offsetTop = 118.6;
+    listeners.resize();
+    await flush();
+    expect(dialog.getAttribute("style")).toBe(
+      "--ask-top: 119px; --ask-height: 372px;"
+    );
+    expect(dialog.className).toBe("dialog dialog_short");
+    expect($(element, ".question").getAttribute("placeholder")).toBe(
+      COPY.label
+    );
+    // A zoomed page is left alone.
+    window.visualViewport.scale = 2;
+    listeners.scroll();
+    await flush();
+    expect(dialog.getAttribute("style")).toBeFalsy();
+    $(element, ".close-button").click();
+    await flush();
+    expect(window.visualViewport.removeEventListener).toHaveBeenCalledTimes(2);
+    expect(listeners).toEqual({});
   });
 
   it("starts a new chat when the edge says the old one ended", async () => {
