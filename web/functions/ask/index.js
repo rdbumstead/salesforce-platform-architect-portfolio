@@ -17,7 +17,9 @@
  * fallback: true and the bubble points the visitor to my contact page. A chat the edge no
  * longer knows answers restart: true, and the bubble starts a new one.
  *
- * A turn a cap refuses is given back, because nothing reached the agent. When the agent fails
+ * The caps are read before anything is written, so a question a cap is going to refuse costs
+ * the database no write. A cap reached between that read and the write still refuses the
+ * question, and its turn is given back, because nothing reached the agent. When the agent fails
  * the caps stay spent and the chat ends with its session. A chat also ends, session and row,
  * once it answers its last allowed turn.
  *
@@ -43,6 +45,7 @@ import {
 } from "../_lib/ask/agent-api.js";
 import {
   askStore,
+  capReached,
   dropChat,
   findChat,
   giveTurnBack,
@@ -205,7 +208,9 @@ async function start(context, body, db, visitor, note) {
   const question = cleanQuestion(body.text);
   if (!question) return bad(MESSAGES.tooLong);
   const limits = askLimits(env);
-  const gate = await takeQuestion(db, visitor, limits);
+  // A read first, so a question a cap is going to refuse writes nothing.
+  let gate = await capReached(db, visitor, limits);
+  if (gate === "ok") gate = await takeQuestion(db, visitor, limits);
   if (gate !== "ok") {
     note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
     return fallback("limit");
@@ -241,6 +246,13 @@ async function send(context, body, db, visitor, note) {
   const chat = await findChat(db, handle, visitor);
   if (!chat) return restart();
   const limits = askLimits(env);
+  // A read before the turn is taken. Taking a turn and giving it back are two writes, and a
+  // visitor already at a cap could spend them on every send.
+  const reached = await capReached(db, visitor, limits);
+  if (reached !== "ok") {
+    note(reached === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
+    return fallback("limit");
+  }
   const turn = await takeTurn(db, handle, limits.turnsPerSession);
   if (turn === null) {
     // The chat is at its turn limit, so it is over. Its agent session ends and its row goes.
@@ -253,7 +265,8 @@ async function send(context, body, db, visitor, note) {
   }
   const gate = await takeQuestion(db, visitor, limits);
   if (gate !== "ok") {
-    // Nothing reached the agent, so the turn is given back along with the hold.
+    // A cap was reached between the read above and this write. Nothing reached the agent, so
+    // the turn is given back along with the hold.
     await giveTurnBack(db, handle);
     note(gate === "visitor" ? "CAP_VISITOR" : "CAP_SITE", 429);
     return fallback("limit");
