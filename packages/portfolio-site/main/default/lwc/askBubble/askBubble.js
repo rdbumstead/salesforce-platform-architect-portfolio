@@ -15,14 +15,13 @@
  *                      one as it arrives. The chat survives a move to another page for the rest
  *                      of the visit, in session storage.
  *
- *                      The button lives in a dock of its own, a strip between the page content
- *                      and the footer that exists only while the switch is on. Docked, it takes
- *                      its own space in the page, so it can never sit on top of a link or a
- *                      button at any width or scroll position. Where the screen leaves an empty
- *                      margin beside the content column wide enough for it, the button floats
- *                      in that margin as a round button until the dock scrolls into view, then
- *                      settles into the dock at the same spot. A keyboard visitor who tabs to it
- *                      always sees it, clear of the sticky header and the phone tour bar.
+ *                      The button floats at every screen size: a round button fixed to the
+ *                      bottom right corner, above the phone tour bar. It takes no space in the
+ *                      page, so the page is the same height with the switch on as with it off.
+ *                      At the very end of a page it sits over the corner of the footer.
+ *
+ *                      An empty chat offers a few common questions as pills. A click on one
+ *                      sends it, the same as typing it and pressing Send.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -41,8 +40,6 @@ export const CHAT_KEY = "portfolio-ask-chat";
 export const STATE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CHARS = 500;
 export const GAP = 16;
-/** The empty margin beside the content column the round button needs to float: 48 + 16 + 8. */
-export const FLOAT_GUTTER = 72;
 export const START_DELAY_MS = 400;
 
 export const COPY = {
@@ -53,6 +50,13 @@ export const COPY = {
   intro:
     "Answers come from an AI agent that reads my portfolio data. It can get things wrong, so the pages themselves are the record.",
   label: "Your question",
+  suggestionsLabel: "Questions you can ask",
+  suggestions: [
+    "What is Ryan's current role?",
+    "Which Salesforce certifications does Ryan hold?",
+    "What projects has Ryan built?",
+    "How can I contact Ryan?"
+  ],
   send: "Send",
   close: "Close",
   newChat: "New chat",
@@ -141,7 +145,6 @@ export default class AskBubble extends LightningElement {
   handle = null;
   turnsLeft = null;
   note = "";
-  floating = false;
   focusOnRender;
   copy = COPY;
 
@@ -157,7 +160,6 @@ export default class AskBubble extends LightningElement {
       askState().then((on) => {
         if (!this._connected) return;
         this.enabled = on;
-        if (on) this.watchPlace();
       });
     };
     this._connected = true;
@@ -170,26 +172,9 @@ export default class AskBubble extends LightningElement {
       clearTimeout(this._startTimer);
       this._startTimer = null;
     }
-    if (this._onScroll) {
-      window.removeEventListener("scroll", this._onScroll);
-      window.removeEventListener("resize", this._onScroll);
-      this._onScroll = null;
-    }
-    if (this._resizeObserver) {
-      this._resizeObserver.disconnect();
-      this._resizeObserver = null;
-    }
   }
 
   // ---- position -------------------------------------------------------------------------
-
-  /** A part of the layout this bubble sits in, or null. */
-  layoutPart(selector) {
-    const root = this.template.host && this.template.host.getRootNode();
-    return root && typeof root.querySelector === "function"
-      ? root.querySelector(selector)
-      : null;
-  }
 
   /** The phone tour bar's height, from the layout. */
   get tourSpace() {
@@ -197,76 +182,9 @@ export default class AskBubble extends LightningElement {
     return Number.isFinite(space) && space > 0 ? space : 0;
   }
 
-  watchPlace() {
-    if (typeof window === "undefined" || this._onScroll) return;
-    let queued = false;
-    this._onScroll = () => {
-      if (queued) return;
-      queued = true;
-      requestAnimationFrame(() => {
-        queued = false;
-        this.placeButton();
-      });
-    };
-    window.addEventListener("scroll", this._onScroll, { passive: true });
-    window.addEventListener("resize", this._onScroll, { passive: true });
-    // The page grows as its parts load, which moves the dock without any scroll.
-    if (typeof ResizeObserver === "function" && document.body) {
-      this._resizeObserver = new ResizeObserver(this._onScroll);
-      this._resizeObserver.observe(document.body);
-    }
-    this.placeButton();
-  }
-
-  /**
-   * Floats the button only where the margin beside the content column is wide enough for it
-   * and the dock is not yet fully on screen. Everywhere else it sits in the dock. At the moment
-   * the dock's bottom reaches the bottom of the screen both places are the same spot, so the
-   * hand over does not move the button.
-   */
-  placeButton() {
-    const dock = this.template.querySelector(".ask-dock");
-    if (!dock) return;
-    const content = this.layoutPart(".region-content");
-    const width =
-      (document.documentElement && document.documentElement.clientWidth) ||
-      window.innerWidth;
-    const gutter = content ? width - content.getBoundingClientRect().right : 0;
-    const floor = window.innerHeight - this.tourSpace;
-    const float =
-      gutter >= FLOAT_GUTTER && dock.getBoundingClientRect().bottom > floor;
-    if (float !== this.floating) this.floating = float;
-  }
-
-  get buttonClass() {
-    return this.floating ? "ask-button ask-button_float" : "ask-button";
-  }
-
+  /** The button is fixed to the bottom of the screen, lifted above the phone tour bar. */
   get buttonStyle() {
-    return this.floating
-      ? `bottom: calc(${GAP + this.tourSpace}px + env(safe-area-inset-bottom, 0px));`
-      : "";
-  }
-
-  /**
-   * A docked button reached by Tab is scrolled clear of the sticky header and the phone tour
-   * bar, which would otherwise cover it at the edge of the screen.
-   */
-  handleButtonFocus() {
-    // After the browser's own scroll to the focused button, which ignores the fixed bars.
-    requestAnimationFrame(() => this.keepInSight());
-  }
-
-  keepInSight() {
-    if (this.floating) return;
-    const button = this.template.querySelector(".ask-button");
-    if (!button || typeof window.scrollBy !== "function") return;
-    const box = button.getBoundingClientRect();
-    const header = this.layoutPart("header");
-    const top = (header ? header.getBoundingClientRect().bottom : 0) + GAP;
-    const floor = window.innerHeight - this.tourSpace - GAP;
-    if (box.bottom > floor) window.scrollBy(0, box.bottom - floor);
-    else if (box.top < top) window.scrollBy(0, box.top - top);
+    return `bottom: calc(${GAP + this.tourSpace}px + env(safe-area-inset-bottom, 0px));`;
   }
 
   // ---- chat state -----------------------------------------------------------------------
@@ -308,6 +226,15 @@ export default class AskBubble extends LightningElement {
 
   get hasMessages() {
     return this.messages.length > 0;
+  }
+
+  /** The common questions, offered only while the chat is empty. */
+  get suggestions() {
+    return COPY.suggestions.map((text, index) => ({ key: `s${index}`, text }));
+  }
+
+  get showSuggestions() {
+    return !this.hasMessages && !this.busy;
   }
 
   get contactUrl() {
@@ -439,6 +366,16 @@ export default class AskBubble extends LightningElement {
 
   handleSubmit(event) {
     event.preventDefault();
+    this.ask();
+  }
+
+  /** A pill sends its question. Focus moves to the box first, because the pills then go away. */
+  handleSuggestion(event) {
+    if (this.busy) return;
+    const text = event.currentTarget.dataset.question;
+    if (!text) return;
+    this.focusNow(".question");
+    this.question = text;
     this.ask();
   }
 
