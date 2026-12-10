@@ -1,7 +1,8 @@
 /**
  * @description       : Unit tests for c/revealOnScroll: only elements below the screen are
  *                      hidden, and only from script, an element shows once enough of it is in
- *                      view, bars start empty and fill two frames after they come into view,
+ *                      view, bars start empty and fill two frames after their track comes
+ *                      into view, a shared lane is watched once,
  *                      nothing starts under reduced motion or without IntersectionObserver, a
  *                      change to reduced motion and printing show everything, and the page's
  *                      components are found inside the layout's content.
@@ -256,20 +257,52 @@ describe("c/revealOnScroll", () => {
   });
 
   describe("fillOnView", () => {
-    function bar(share) {
-      const element = block(0, 8);
+    /** A bar inside its own track, or inside the track given. */
+    function bar(share, track = block(0, 10, "span")) {
+      const element = document.createElement("span");
       element.style.setProperty("--s", share);
+      track.appendChild(element);
       return element;
     }
 
-    it("empties each bar from script and fills it two frames after it comes into view", () => {
+    it("empties each bar from script and fills it two frames after its track comes into view", () => {
       const a = bar("0.6");
       fillOnView([a]);
       expect(a.style.getPropertyValue("--s")).toBe("0");
-      observers[0].see(a, 1);
+      observers[0].see(a.parentElement, 1);
       expect(a.style.getPropertyValue("--s")).toBe("0");
       runFrames();
       expect(a.style.getPropertyValue("--s")).toBe("0.6");
+    });
+
+    it("watches the track and not the bar, since a bar at 0 has no width", () => {
+      const a = bar("0.6");
+      fillOnView([a]);
+      expect([...observers[0].observed]).toEqual([a.parentElement]);
+      observers[0].see(a.parentElement, 1);
+      expect(observers[0].observed.size).toBe(0);
+    });
+
+    it("watches a shared lane once and grows every bar in it together", () => {
+      const lane = block(0, 30);
+      const a = bar("0.6", lane);
+      const b = bar("0.25", lane);
+      fillOnView([a, b]);
+      expect([...observers[0].observed]).toEqual([lane]);
+      observers[0].see(lane, 1);
+      runFrames();
+      expect(a.style.getPropertyValue("--s")).toBe("0.6");
+      expect(b.style.getPropertyValue("--s")).toBe("0.25");
+    });
+
+    it("watches a bar with no parent element itself", () => {
+      const loose = document.createElement("span");
+      loose.style.setProperty("--s", "0.7");
+      fillOnView([loose]);
+      expect([...observers[0].observed]).toEqual([loose]);
+      observers[0].see(loose, 1);
+      runFrames();
+      expect(loose.style.getPropertyValue("--s")).toBe("0.7");
     });
 
     it("skips a bar with no share of its own", () => {
@@ -306,7 +339,7 @@ describe("c/revealOnScroll", () => {
       const a = bar("0.6");
       const b = bar("0.5");
       const stop = fillOnView([a, b]);
-      observers[0].see(a, 1);
+      observers[0].see(a.parentElement, 1);
       a.style.setProperty("--s", "0.3");
       runFrames();
       expect(a.style.getPropertyValue("--s")).toBe("0.3");
@@ -320,7 +353,7 @@ describe("c/revealOnScroll", () => {
       window.requestAnimationFrame = undefined;
       const a = bar("0.4");
       fillOnView([a]);
-      observers[0].see(a, 1);
+      observers[0].see(a.parentElement, 1);
       jest.advanceTimersByTime(40);
       expect(a.style.getPropertyValue("--s")).toBe("0.4");
       window.requestAnimationFrame = original;
