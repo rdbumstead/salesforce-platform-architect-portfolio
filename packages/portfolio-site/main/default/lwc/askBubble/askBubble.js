@@ -22,6 +22,18 @@
  *
  *                      An empty chat offers a few common questions as pills. A click on one
  *                      sends it, the same as typing it and pressing Send.
+ *
+ *                      Everything under the Agent label is the agent speaking, so it names me
+ *                      in the third person, the same as its answers do. A failed person check
+ *                      gets its own message with a Try again button, because the visitor can
+ *                      fix that and cannot fix an outage.
+ *
+ *                      On a phone the panel fills the part of the screen the keyboard leaves
+ *                      free, read from the visual viewport, and the header and the form stay
+ *                      put while the conversation scrolls between them. On a touch screen
+ *                      focus rests on the conversation, not the question box, so the keyboard
+ *                      comes up only when the visitor taps the box. When an answer arrives the
+ *                      conversation shows the question from its label down.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -41,6 +53,10 @@ export const STATE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CHARS = 500;
 export const GAP = 16;
 export const START_DELAY_MS = 400;
+/** Below this much visible height the form takes its compact shape. */
+export const SHORT_HEIGHT = 480;
+/** Room kept above a question when the conversation scrolls to it. */
+export const SCROLL_PAD = 4;
 
 export const COPY = {
   button: "Ask",
@@ -63,9 +79,12 @@ export const COPY = {
   waiting: "Waiting for an answer",
   you: "You",
   agent: "Agent",
-  fallbackBefore: "I can't answer here right now. Please reach me through my ",
+  fallbackBefore: "I can't answer right now. You can reach Ryan through his ",
   fallbackLink: "contact page",
   fallbackAfter: ".",
+  checkBefore:
+    "I couldn't confirm you're a person, so your question didn't go through. Try again, or reach Ryan through his ",
+  retry: "Try again",
   restart: "That chat ended. Your next question starts a new one.",
   full: "This chat is full. Your next question starts a new one.",
   turnsLeft(count) {
@@ -127,6 +146,18 @@ export function askState(
     .catch(() => false);
 }
 
+/** True on a touch screen, where focus in a text box brings up a keyboard over the panel. */
+function touchScreen() {
+  try {
+    return (
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(pointer: coarse)").matches
+    );
+  } catch {
+    return false;
+  }
+}
+
 let counter = 0;
 function nextKey() {
   counter += 1;
@@ -146,6 +177,8 @@ export default class AskBubble extends LightningElement {
   turnsLeft = null;
   note = "";
   focusOnRender;
+  viewportStyle = "";
+  short = false;
   copy = COPY;
 
   /**
@@ -168,6 +201,7 @@ export default class AskBubble extends LightningElement {
 
   disconnectedCallback() {
     this._connected = false;
+    this.watchViewport(false);
     if (this._startTimer) {
       clearTimeout(this._startTimer);
       this._startTimer = null;
@@ -187,6 +221,50 @@ export default class AskBubble extends LightningElement {
     return `bottom: calc(${GAP + this.tourSpace}px + env(safe-area-inset-bottom, 0px));`;
   }
 
+  /**
+   * The part of the screen that can be seen, which a phone keyboard makes shorter without
+   * telling the page's own layout. The dialog reads these as its top and height when it fills
+   * the screen. A zoomed page is left alone, so a visitor can still zoom in on the chat.
+   */
+  fitViewport() {
+    const view = typeof window !== "undefined" ? window.visualViewport : null;
+    const zoomed = view && Math.abs((view.scale || 1) - 1) > 0.01;
+    const height = view && !zoomed ? view.height : window.innerHeight;
+    this.short = Number.isFinite(height) && height < SHORT_HEIGHT;
+    this.viewportStyle =
+      view && !zoomed
+        ? `--ask-top: ${Math.max(0, Math.round(view.offsetTop))}px; --ask-height: ${Math.round(view.height)}px;`
+        : "";
+  }
+
+  watchViewport(on) {
+    if (typeof window === "undefined") return;
+    if (!this._fit) this._fit = () => this.fitViewport();
+    const view = window.visualViewport;
+    const verb = on ? "addEventListener" : "removeEventListener";
+    if (on === Boolean(this._watching)) return;
+    this._watching = on;
+    window[verb]("resize", this._fit);
+    if (view && typeof view[verb] === "function") {
+      view[verb]("resize", this._fit);
+      view[verb]("scroll", this._fit);
+    }
+  }
+
+  get dialogClass() {
+    return this.short ? "dialog dialog_short" : "dialog";
+  }
+
+  /** The compact form hides its label, so the box says what it is for. */
+  get questionHint() {
+    return this.short ? COPY.label : "";
+  }
+
+  /** Where focus rests inside the dialog: the question box, or the conversation on a touch screen. */
+  get restingFocus() {
+    return touchScreen() ? ".body" : ".question";
+  }
+
   // ---- chat state -----------------------------------------------------------------------
 
   restoreChat() {
@@ -194,7 +272,13 @@ export default class AskBubble extends LightningElement {
     if (!saved || !Array.isArray(saved.messages)) return;
     this.messages = saved.messages
       .filter((entry) => entry && typeof entry.text === "string")
-      .map((entry) => ({ ...entry, key: nextKey() }));
+      .map(({ who, text, kind, fallback }) => ({
+        key: nextKey(),
+        who,
+        text,
+        // A chat saved before kinds existed marked its fallback with a flag.
+        kind: kind || (fallback ? "fallback" : "")
+      }));
     this.handle = typeof saved.handle === "string" ? saved.handle : null;
     this.turnsLeft = Number.isInteger(saved.turnsLeft) ? saved.turnsLeft : null;
   }
@@ -203,22 +287,28 @@ export default class AskBubble extends LightningElement {
     writeStored(CHAT_KEY, {
       handle: this.handle,
       turnsLeft: this.turnsLeft,
-      messages: this.messages.map(({ who, text, fallback }) => ({
+      messages: this.messages.map(({ who, text, kind }) => ({
         who,
         text,
-        fallback
+        kind
       }))
     });
   }
 
-  add(who, text, fallback = false) {
-    this.messages = [...this.messages, { key: nextKey(), who, text, fallback }];
+  /** kind is "" for words, "fallback" for the contact page message, "check" for a failed check. */
+  add(who, text, kind = "") {
+    this.messages = [...this.messages, { key: nextKey(), who, text, kind }];
   }
 
   get shownMessages() {
-    return this.messages.map((entry) => ({
+    const last = this.messages.length - 1;
+    return this.messages.map((entry, index) => ({
       ...entry,
       isYou: entry.who === "you",
+      isFallback: entry.kind === "fallback",
+      isCheck: entry.kind === "check",
+      // Only the newest message can be tried again, and not while a question is out.
+      canRetry: entry.kind === "check" && index === last && !this.busy,
       className: entry.who === "you" ? "msg msg_you" : "msg msg_agent",
       label: entry.who === "you" ? COPY.you : COPY.agent
     }));
@@ -249,6 +339,11 @@ export default class AskBubble extends LightningElement {
     return "";
   }
 
+  /** An empty note takes no row, so the box and the buttons sit one even gap apart. */
+  get noteClass() {
+    return this.noteText ? "note" : "note note_empty";
+  }
+
   get sendDisabled() {
     return this.busy || !this.question.trim();
   }
@@ -262,15 +357,18 @@ export default class AskBubble extends LightningElement {
   /** The dialog is always in the template, so opening and closing move focus here, not on render. */
   handleOpen() {
     this.isOpen = true;
+    this.fitViewport();
+    this.watchViewport(true);
     this.showDialog();
-    const log = this.template.querySelector(".log");
-    if (log) log.scrollTop = log.scrollHeight;
-    this.focusNow(".question");
+    // An empty chat opens at its top. A chat with messages opens on its newest question.
+    if (this.hasMessages) this.scrollBody("question");
+    this.focusNow(this.restingFocus);
   }
 
   handleClose() {
     // isOpen goes false first, so the focusout that close() fires is not pulled back.
     this.isOpen = false;
+    this.watchViewport(false);
     const dialog = this.template.querySelector("dialog");
     if (dialog && dialog.open && typeof dialog.close === "function")
       dialog.close();
@@ -300,11 +398,29 @@ export default class AskBubble extends LightningElement {
     else dialog.setAttribute("open", "");
   }
 
+  /**
+   * Moves the conversation. "end" shows the newest message. "question" puts the newest
+   * question at the top, label first, so an answer longer than the space is read from its
+   * start and a short one still shows whole.
+   */
+  scrollBody(where) {
+    const body = this.template.querySelector(".body");
+    if (!body) return;
+    const asked = Array.from(this.template.querySelectorAll(".msg_you")).pop();
+    if (where === "question" && asked) {
+      const gap =
+        asked.getBoundingClientRect().top - body.getBoundingClientRect().top;
+      body.scrollTop = Math.max(0, body.scrollTop + gap - SCROLL_PAD);
+      return;
+    }
+    body.scrollTop = body.scrollHeight;
+  }
+
   renderedCallback() {
-    if (this.isOpen && this._scrollLog) {
-      this._scrollLog = false;
-      const log = this.template.querySelector(".log");
-      if (log) log.scrollTop = log.scrollHeight;
+    if (this.isOpen && this._scroll) {
+      const where = this._scroll;
+      this._scroll = null;
+      this.scrollBody(where);
     }
     if (!this.focusOnRender) return;
     const target = this.template.querySelector(this.focusOnRender);
@@ -334,7 +450,7 @@ export default class AskBubble extends LightningElement {
     if (event.key !== "Tab") return;
     const stops = Array.from(
       this.template.querySelectorAll(
-        ".dialog-panel button:not([disabled]), .dialog-panel a[href], .dialog-panel textarea, .log"
+        ".dialog-panel button:not([disabled]), .dialog-panel a[href], .dialog-panel textarea, .body"
       )
     );
     if (!stops.length) return;
@@ -369,14 +485,32 @@ export default class AskBubble extends LightningElement {
     this.ask();
   }
 
-  /** A pill sends its question. Focus moves to the box first, because the pills then go away. */
+  /** A pill sends its question. Focus moves first, because the pills then go away. */
   handleSuggestion(event) {
     if (this.busy) return;
     const text = event.currentTarget.dataset.question;
     if (!text) return;
-    this.focusNow(".question");
+    this.focusNow(this.restingFocus);
     this.question = text;
     this.ask();
+  }
+
+  /**
+   * Try again after a failed check: the message goes and the same question is sent again,
+   * without a second copy of it in the conversation. Focus moves first, because the button
+   * goes with the message.
+   */
+  handleRetry() {
+    if (this.busy) return;
+    const last = this.messages[this.messages.length - 1];
+    if (!last || last.kind !== "check") return;
+    const asked = [...this.messages]
+      .reverse()
+      .find((entry) => entry.who === "you");
+    if (!asked) return;
+    this.focusNow(this.restingFocus);
+    this.messages = this.messages.slice(0, -1);
+    this.run(asked.text);
   }
 
   post(body) {
@@ -401,22 +535,29 @@ export default class AskBubble extends LightningElement {
   async ask() {
     const text = this.question.replace(/\s+/g, " ").trim();
     if (!text || this.busy) return;
-    this.busy = true;
-    this.note = "";
     this.question = "";
     const box = this.template.querySelector(".question");
     if (box) box.value = "";
     this.add("you", text);
-    this._scrollLog = true;
+    // On a touch screen focus leaves the box, so the keyboard gets out of the answer's way.
+    if (touchScreen()) this.focusNow(".body");
+    await this.run(text);
+  }
+
+  /** Sends one question that is already in the conversation and shows what comes back. */
+  async run(text) {
+    this.busy = true;
+    this.note = "";
+    this._scroll = "end";
     try {
       const reply = await this.request(text);
       this.receive(reply);
     } catch {
-      this.add("agent", "", true);
+      this.add("agent", "", "fallback");
     }
     this.busy = false;
-    this._scrollLog = true;
-    this.focusOnRender = ".question";
+    this._scroll = "question";
+    this.focusOnRender = this.restingFocus;
     this.saveChat();
   }
 
@@ -433,7 +574,8 @@ export default class AskBubble extends LightningElement {
     this.handle = null;
     const holder = this.template.querySelector(".check-holder");
     const token = await turnstileToken(holder);
-    if (!token) return { status: 400, payload: { fallback: true } };
+    if (!token)
+      return { status: 400, payload: { fallback: true, reason: "check" } };
     return this.post({ action: "start", turnstileToken: token, text });
   }
 
@@ -444,12 +586,16 @@ export default class AskBubble extends LightningElement {
       this.add("agent", payload.reply);
       return;
     }
+    if (payload.reason === "check") {
+      this.add("agent", "", "check");
+      return;
+    }
     if (payload.restart) {
       this.handle = null;
       this.turnsLeft = null;
       this.note = COPY.restart;
     }
-    this.add("agent", "", true);
+    this.add("agent", "", "fallback");
   }
 
   handleNewChat() {
@@ -459,7 +605,7 @@ export default class AskBubble extends LightningElement {
     this.note = "";
     this.messages = [];
     writeStored(CHAT_KEY, null);
-    this.focusOnRender = ".question";
+    this.focusOnRender = this.restingFocus;
     if (handle) this.post({ action: "end", handle }).catch(() => undefined);
   }
 }

@@ -43,7 +43,7 @@ export const MAX_RAW_REPLY_CHARS = 2 * MAX_REPLY_CHARS;
  * broken by the cut cannot slip through as a part too short to match.
  */
 export const CUT_TAIL_CHARS = 300;
-export const REMOVED = "[see my contact page]";
+export const REMOVED = "[see Ryan's contact page]";
 
 const NAMED_ENTITIES = {
   commat: "@",

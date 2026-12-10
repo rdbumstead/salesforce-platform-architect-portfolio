@@ -29,10 +29,12 @@
   cursor: pointer;
 }
 
-.ask-label {
+.ask-label,
+.status {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
@@ -51,8 +53,8 @@
   flex: 0 0 auto;
 }
 
-/* The dialog. On a wide screen a panel in the bottom right corner, on a phone the whole
-   screen. The page behind it is inert while it is open. */
+/* The dialog. On a wide screen a panel in the bottom right corner. On a phone, or a screen
+   too short for the panel, the whole screen. The page behind it is inert while it is open. */
 .dialog {
   position: fixed;
   inset: auto 16px 16px auto;
@@ -80,18 +82,28 @@
   background-color: rgba(16, 24, 40, 0.35);
 }
 
-@media screen and (max-width: 599.98px) {
+/* Full screen. The top and the height come from the component, which reads the part of the
+   screen a phone keyboard leaves free. Without them the dialog fills the screen. */
+@media screen and (max-width: 599.98px), screen and (max-height: 479.98px) {
   .dialog {
-    inset: 0;
+    inset: var(--ask-top, 0px) 0 auto 0;
     width: 100%;
-    height: 100%;
+    height: var(--ask-height, 100%);
     border: 0;
     border-radius: 0;
   }
+
+  .dialog-panel {
+    padding: calc(16px + env(safe-area-inset-top, 0px))
+      calc(16px + env(safe-area-inset-right, 0px))
+      calc(16px + env(safe-area-inset-bottom, 0px))
+      calc(16px + env(safe-area-inset-left, 0px));
+  }
 }
 
-/* The panel scrolls only on a screen too short for the form, such as a phone on its side, so
-   Send can always be reached. */
+/* Three rows: the header, the conversation and the form. Only the conversation scrolls, so
+   Close and Send stay where they are. The panel itself scrolls only when even the smallest
+   conversation does not fit, such as a page zoomed far in, so Send can always be reached. */
 .dialog-panel {
   display: flex;
   flex-direction: column;
@@ -102,11 +114,16 @@
   overflow-y: auto;
 }
 
+/* The lines under the header and above the form mark where the conversation scrolls out of
+   sight. */
 .dialog-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pf-border, #e5e7eb);
 }
 
 .dialog-heading {
@@ -114,6 +131,31 @@
   font-size: 1.125rem;
   line-height: 1.3;
   font-weight: 700;
+}
+
+/* The conversation: the note about the agent, the common questions while the chat is empty,
+   then the messages. The padding leaves room for focus rings and the margin takes it back, so
+   everything inside lines up with the heading and the form. */
+.body {
+  flex: 1 1 auto;
+  min-height: 96px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 8px;
+}
+
+.body > * {
+  flex: 0 0 auto;
+}
+
+.body:focus-visible {
+  outline: 3px solid var(--pf-accent, #2563eb);
+  outline-offset: -3px;
 }
 
 .intro {
@@ -124,22 +166,13 @@
 }
 
 .log {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 4px 2px;
-}
-
-.log:focus-visible {
-  outline: 3px solid var(--pf-accent, #2563eb);
-  outline-offset: 2px;
-  border-radius: 8px;
 }
 
 .msg {
+  flex: 0 0 auto;
   margin: 0;
   max-width: 88%;
   padding: 10px 12px;
@@ -162,6 +195,10 @@
   border: 1px solid var(--pf-border, #e5e7eb);
 }
 
+.msg_wait .text {
+  color: var(--pf-muted, #667085);
+}
+
 .who {
   display: block;
   font-size: 0.75rem;
@@ -176,17 +213,11 @@
 }
 
 /* The common questions, shown only while the chat is empty. They wrap, and each is a full
-   size touch target. On a short screen the list scrolls inside itself, so Send stays in view.
-   The padding leaves room for a pill's focus ring, and the margin takes it back. */
+   size touch target. */
 .suggestions {
-  flex: 0 1 auto;
-  min-height: 54px;
-  overflow-y: auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 5px;
-  margin: -5px;
 }
 
 .suggestions-title {
@@ -216,28 +247,27 @@
   background-color: var(--pf-bg, #f9fafb);
 }
 
-.status {
-  margin: 0;
-  min-height: 1.25rem;
-  color: var(--pf-muted, #667085);
-  font-size: 0.875rem;
-}
-
 .ask-form {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--pf-border, #e5e7eb);
 }
 
 .question-label {
   font-weight: 600;
   font-size: 0.875rem;
+  line-height: 1.3;
 }
 
 .question {
+  display: block;
   width: 100%;
   box-sizing: border-box;
   min-height: 48px;
+  margin: 0;
   padding: 10px 12px;
   border: 1px solid var(--pf-muted, #667085);
   border-radius: 10px;
@@ -249,6 +279,11 @@
   resize: none;
 }
 
+.question::placeholder {
+  color: var(--pf-muted, #667085);
+  opacity: 1;
+}
+
 .question:focus-visible {
   outline: 3px solid var(--pf-accent, #2563eb);
   outline-offset: 1px;
@@ -256,9 +291,13 @@
 
 .note {
   margin: 0;
-  min-height: 1.25rem;
   color: var(--pf-muted, #667085);
   font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.note_empty {
+  display: none;
 }
 
 .actions {
@@ -269,6 +308,7 @@
 
 .close-button,
 .new-chat-button,
+.retry-button,
 .send-button {
   min-height: 44px;
   min-width: 44px;
@@ -281,10 +321,16 @@
 }
 
 .close-button,
-.new-chat-button {
+.new-chat-button,
+.retry-button {
   border: 1px solid var(--pf-muted, #667085);
   background-color: transparent;
   color: var(--pf-text, #101828);
+}
+
+.retry-button {
+  display: block;
+  margin-top: 10px;
 }
 
 .send-button {
@@ -301,6 +347,7 @@
 .close-button:focus-visible,
 .suggestion:focus-visible,
 .new-chat-button:focus-visible,
+.retry-button:focus-visible,
 .send-button:focus-visible,
 .msg a:focus-visible {
   outline: 3px solid var(--pf-accent, #2563eb);
@@ -309,6 +356,38 @@
 
 .check-holder:empty {
   display: none;
+}
+
+/* A short space, such as a phone with its keyboard up or on its side. The form gives its
+   height to the conversation: the label is kept for screen readers and shown as the box's
+   hint, and the box is one line tall. */
+.dialog_short .dialog-panel {
+  gap: 8px;
+}
+
+.dialog_short .question-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dialog_short .dialog-header,
+.dialog_short .ask-form {
+  position: relative;
+  padding-top: 0;
+  padding-bottom: 0;
+  border: 0;
+}
+
+.dialog_short .question {
+  height: 48px;
+}
+
+.dialog_short .body {
+  min-height: 72px;
 }
 
 /* Motion only for a visitor who has not asked for less of it. */
