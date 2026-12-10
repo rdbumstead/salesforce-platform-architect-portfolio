@@ -52,7 +52,7 @@ export const COPY = {
   label: "Your question",
   suggestionsLabel: "Questions you can ask",
   suggestions: [
-    "What is Ryan's current role?",
+    "Tell me about Ryan",
     "Which Salesforce certifications does Ryan hold?",
     "What projects has Ryan built?",
     "How can I contact Ryan?"
