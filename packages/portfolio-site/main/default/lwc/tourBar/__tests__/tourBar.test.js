@@ -369,23 +369,32 @@ describe("c-tour-bar", () => {
       const element = render("api-lab", { tourspace });
       await flush();
       expect(tourspace).toHaveBeenLastCalledWith(
-        expect.objectContaining({ detail: { height: 133 } })
+        expect.objectContaining({
+          detail: { height: 133, bar: 133, phone: true }
+        })
       );
       byId(element, "tour-end").click();
       await flush();
       expect(tourspace).toHaveBeenLastCalledWith(
-        expect.objectContaining({ detail: { height: 0 } })
+        expect.objectContaining({
+          detail: { height: 0, bar: 0, phone: true }
+        })
       );
     });
 
-    it("reports 0 on a wide screen", async () => {
+    it("reports no page space on a wide screen, but the bar's own height for the scroll offset", async () => {
       phone(false);
       startTour();
       const tourspace = jest.fn();
+      jest
+        .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+        .mockReturnValue({ height: 71.2 });
       render("api-lab", { tourspace });
       await flush();
       expect(tourspace).toHaveBeenLastCalledWith(
-        expect.objectContaining({ detail: { height: 0 } })
+        expect.objectContaining({
+          detail: { height: 0, bar: 72, phone: false }
+        })
       );
     });
   });

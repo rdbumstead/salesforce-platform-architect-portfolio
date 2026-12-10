@@ -63,6 +63,7 @@ import {
   MOTION_REDUCE
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
+import { CASES } from "c/caseNext";
 import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
 
 // The route of the architecture docs page, a header link of its own right after the menu.
@@ -90,6 +91,11 @@ const PAGES = [
 // the footer link keep it reachable at any count.
 export const TESTIMONIALS_MENU_MIN = 3;
 
+// The label of the Work menu, which lists the home case studies and the four case pages.
+export const WORK_MENU_LABEL = "Work";
+// The home page address that shows the case studies section.
+export const WORK_HOME_HASH = "#case-studies";
+
 // The label of the menu that holds the tour, the pillars, GlassOps and the API reference.
 export const BUILT_MENU_LABEL = "How it's built";
 
@@ -114,7 +120,7 @@ export const TOUR_HEADING_POLL_MS = 100;
 // The line under the tour row in the "How it's built" menu.
 export const TOUR_MENU_NOTE = "Six stops, with one task on each";
 // Below this window width the navigation folds behind the menu button, as in the CSS.
-export const PHONE_MENU_WIDTH = 768;
+export const PHONE_MENU_WIDTH = 960;
 // The static site can build a page out of sight and show it once every component is in place.
 // The layout looks this often, and this many times, for the page and its first component to
 // show before it sets up the scroll reveal, so nothing on the first screen is ever hidden.
@@ -511,6 +517,7 @@ function crossfade(change) {
 export default class PortfolioThemeLayout extends LightningElement {
   menuOpen = false;
   pillarsOpen = false;
+  workOpen = false;
   // "light" or "dark" once the visitor has chosen, null while the system setting decides.
   chosenTheme = null;
   systemDark = false;
@@ -632,8 +639,9 @@ export default class PortfolioThemeLayout extends LightningElement {
   _onDocumentClick = () => {
     const inside = this._clickInPillars;
     this._clickInPillars = false;
-    if (this.pillarsOpen && !inside) {
+    if ((this.pillarsOpen || this.workOpen) && !inside) {
       this.pillarsOpen = false;
+      this.workOpen = false;
     }
   };
 
@@ -641,9 +649,8 @@ export default class PortfolioThemeLayout extends LightningElement {
   // outside the header and its keydown handler never hears Escape. This listener closes the
   // menu from anywhere. The header handler runs first when the focus is inside it.
   _onDocumentKeydown = (event) => {
-    if (event.key === "Escape" && this.pillarsOpen) {
-      this.pillarsOpen = false;
-      this.focusControl(".pillars-toggle");
+    if (event.key === "Escape" && (this.pillarsOpen || this.workOpen)) {
+      this.closeOpenMenu();
     }
   };
 
@@ -869,6 +876,7 @@ export default class PortfolioThemeLayout extends LightningElement {
   closePhoneMenu() {
     this.menuOpen = false;
     this.pillarsOpen = false;
+    this.workOpen = false;
   }
 
   /**
@@ -970,6 +978,7 @@ export default class PortfolioThemeLayout extends LightningElement {
     this.releaseMenuGuard();
     this.stopHeadingWait();
     this.stopReveal();
+    this.publishTourOffset(0, false);
   }
 
   /**
@@ -1230,9 +1239,10 @@ export default class PortfolioThemeLayout extends LightningElement {
     return TOUR_MENU_NOTE;
   }
 
-  // The page keeps room at the bottom for the tour bar while it is pinned on a phone.
+  // The tour bar's height goes to the stylesheet, which adds it to the room the closed Ask
+  // button needs at the bottom of a phone page.
   get wrapperStyle() {
-    return this.tourSpace > 0 ? `padding-bottom: ${this.tourSpace}px;` : "";
+    return this.tourSpace > 0 ? `--pf-tour-space: ${this.tourSpace}px;` : "";
   }
 
   /**
@@ -1247,7 +1257,23 @@ export default class PortfolioThemeLayout extends LightningElement {
   handleTourSpace(event) {
     const height = event && event.detail ? Number(event.detail.height) : 0;
     this.tourSpace = Number.isFinite(height) && height > 0 ? height : 0;
+    const bar = event && event.detail ? Number(event.detail.bar) : 0;
+    const phone = Boolean(event && event.detail && event.detail.phone);
+    this.publishTourOffset(Number.isFinite(bar) && bar > 0 ? bar : 0, phone);
     this.measureHeader();
+  }
+
+  /**
+   * Publishes the open tour bar's height on the document root, on the edge it sits on: the top
+   * under the header on a wide screen, the bottom on a phone. The site stylesheet turns the two
+   * properties into the scroll padding of the document scroller, so an anchor jump and
+   * scrollIntoView both leave a heading clear of the bar, whatever scroll margin the section
+   * itself sets. Both go to 0px while the bar is closed.
+   */
+  publishTourOffset(bar, phone) {
+    const root = document.documentElement;
+    root.style.setProperty("--pf-tour-top", phone ? "0px" : `${bar}px`);
+    root.style.setProperty("--pf-tour-bottom", phone ? `${bar}px` : "0px");
   }
 
   /** The bar is about to move the visitor: note the route and the main heading on screen. */
@@ -1344,6 +1370,45 @@ export default class PortfolioThemeLayout extends LightningElement {
     return !this.pillarsOpen;
   }
 
+  get workExpanded() {
+    return this.workOpen ? "true" : "false";
+  }
+
+  get workHidden() {
+    return !this.workOpen;
+  }
+
+  get workMenuLabel() {
+    return WORK_MENU_LABEL;
+  }
+
+  // The home case studies first, then each case page in reading order.
+  get workLinks() {
+    const homeHref = `${toHref("")}${WORK_HOME_HASH}`;
+    const links = [
+      {
+        key: "work-home",
+        number: "All",
+        label: "Case studies",
+        description: "The four cases on the home page",
+        href: homeHref,
+        current: null
+      }
+    ];
+    CASES.forEach((item, index) => {
+      const href = toHref(item.key);
+      links.push({
+        key: `work-${item.key}`,
+        number: String(index + 1),
+        label: item.title,
+        description: item.text,
+        href,
+        current: this.currentFor(href)
+      });
+    });
+    return links;
+  }
+
   get navClass() {
     return this.menuOpen ? "site-nav site-nav_open" : "site-nav";
   }
@@ -1371,6 +1436,7 @@ export default class PortfolioThemeLayout extends LightningElement {
     this.menuOpen = !this.menuOpen;
     if (!this.menuOpen) {
       this.pillarsOpen = false;
+      this.workOpen = false;
     }
     // The phone menu sits before its button in the page, so a Tab from the button would skip
     // it. Focus moves to its first link once it shows, and Escape brings it back to the button.
@@ -1383,11 +1449,26 @@ export default class PortfolioThemeLayout extends LightningElement {
 
   handlePillarsToggle() {
     this.pillarsOpen = !this.pillarsOpen;
+    this.workOpen = false;
+  }
+
+  handleWorkToggle() {
+    this.workOpen = !this.workOpen;
+    this.pillarsOpen = false;
+  }
+
+  /** Closes whichever header menu is open and puts focus back on its button. */
+  closeOpenMenu() {
+    const selector = this.workOpen ? ".work-toggle" : ".pillars-toggle";
+    this.pillarsOpen = false;
+    this.workOpen = false;
+    this.focusControl(selector);
   }
 
   handleNavClick() {
     this.menuOpen = false;
     this.pillarsOpen = false;
+    this.workOpen = false;
   }
 
   /**
@@ -1428,9 +1509,8 @@ export default class PortfolioThemeLayout extends LightningElement {
     if (event.key !== "Escape") {
       return;
     }
-    if (this.pillarsOpen) {
-      this.pillarsOpen = false;
-      this.focusControl(".pillars-toggle");
+    if (this.pillarsOpen || this.workOpen) {
+      this.closeOpenMenu();
     } else if (this.menuOpen) {
       this.menuOpen = false;
       this.focusControl(".menu-toggle");

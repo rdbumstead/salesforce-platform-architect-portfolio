@@ -147,7 +147,7 @@ export default class TourBar extends LightningElement {
   _awaitingArrival = false;
   _phone = null;
   _resizeObserver = null;
-  _reportedSpace = -1;
+  _reportedSpace = null;
   _connected = false;
   // True from Finish until the ending heading has focus.
   _focusEnding = false;
@@ -410,19 +410,25 @@ export default class TourBar extends LightningElement {
   }
 
   /**
-   * Tells the layout how much room to leave at the bottom of the page: the bar's height while
-   * it is pinned on a phone, 0 otherwise. Sent only when the number changes.
+   * Tells the layout how much room the bar takes. height is the room to leave at the bottom of
+   * the page while the bar is pinned on a phone, 0 otherwise. bar is the bar's own height
+   * whenever it shows, and phone says which edge it sits on. The layout turns these into the
+   * scroll offset that keeps a jumped to heading clear of the bar. Sent only when one changes.
    */
   reportSpace() {
-    let space = 0;
-    if (this.shown && this._phone && this._phone.matches) {
-      const bar = this.template.querySelector('[data-id="tour-bar"]');
-      space = bar ? Math.ceil(bar.getBoundingClientRect().height) : 0;
+    let height = 0;
+    let bar = 0;
+    const phone = Boolean(this._phone && this._phone.matches);
+    if (this.shown) {
+      const element = this.template.querySelector('[data-id="tour-bar"]');
+      bar = element ? Math.ceil(element.getBoundingClientRect().height) : 0;
+      height = phone ? bar : 0;
     }
-    if (space !== this._reportedSpace) {
-      this._reportedSpace = space;
+    const key = `${height}:${bar}:${phone}`;
+    if (key !== this._reportedSpace) {
+      this._reportedSpace = key;
       this.dispatchEvent(
-        new CustomEvent("tourspace", { detail: { height: space } })
+        new CustomEvent("tourspace", { detail: { height, bar, phone } })
       );
     }
   }

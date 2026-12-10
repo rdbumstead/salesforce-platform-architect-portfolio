@@ -281,6 +281,13 @@
     0 0 0 1px rgba(148, 163, 184, 0.25), 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
+/* The layout publishes the open tour bar's height on the edge it sits on, so a jump to a
+   heading lands clear of the bar. Scroll padding adds to each section's own scroll margin. */
+html {
+  scroll-padding-top: var(--pf-tour-top, 0px);
+  scroll-padding-bottom: var(--pf-tour-bottom, 0px);
+}
+
 html,
 body {
   height: 100%;

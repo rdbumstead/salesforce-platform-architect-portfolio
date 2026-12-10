@@ -347,8 +347,11 @@
 }
 
 .pillar-link,
+.work-link,
 .pillar-link:link,
+.work-link:link,
 .pillar-link:visited,
+.work-link:visited,
 .docs-link,
 .docs-link:link,
 .docs-link:visited,
@@ -378,6 +381,7 @@
 }
 
 .nav-list,
+.work-menu,
 .pillar-menu {
   list-style: none;
   margin: 0;
@@ -410,13 +414,6 @@
   cursor: pointer;
 }
 
-/* Seven header items and the menu fit on one line from 768 px only with the links a little closer. */
-@media screen and (min-width: 768px) and (max-width: 899.98px) {
-  .nav-link {
-    padding: 0 var(--pf-space-2);
-  }
-}
-
 .nav-link:hover {
   background: var(--pf-chip);
   color: var(--pf-text);
@@ -428,15 +425,18 @@
   font-weight: 600;
 }
 
-.pillars {
+.pillars,
+.work {
   position: relative;
 }
 
-.pillars-toggle[aria-expanded="true"] .chevron {
+.pillars-toggle[aria-expanded="true"] .chevron,
+.work-toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 
 /* 8 px under the 44 px toggle. */
+.work-menu,
 .pillar-menu {
   position: absolute;
   right: 0;
@@ -453,11 +453,13 @@
   gap: 2px;
 }
 
+.work-menu[hidden],
 .pillar-menu[hidden] {
   display: none;
 }
 
 .pillar-link,
+.work-link,
 .docs-link,
 .tour-start {
   display: flex;
@@ -471,6 +473,7 @@
 }
 
 .pillar-link:hover,
+.work-link:hover,
 .docs-link:hover,
 .tour-start:hover {
   background: var(--pf-chip);
@@ -528,6 +531,17 @@
   }
 }
 
+/* On a phone the closed Ask button floats at the bottom right, 16 px up and 48 px tall. The page
+   keeps that much room below its last line, on top of the tour bar's height while the bar is
+   open, so no content sits under either. */
+@media screen and (max-width: 767.98px) {
+  .portfolio-layout-wrapper {
+    padding-bottom: calc(
+      var(--pf-tour-space, 0px) + 64px + env(safe-area-inset-bottom, 0px)
+    );
+  }
+}
+
 /* The tour row opens the menu, set apart from the pillars by a rule. */
 .pillar-menu > .tour-item {
   margin-bottom: 2px;
@@ -563,7 +577,7 @@
 /* While the arrow is hidden its place stays, so it appears in the same spot on every page.
    The links and the divider slide over that place with a transform, which moves no layout
    box, so the divider sits beside the theme toggle with no gap. */
-@media screen and (min-width: 768px) {
+@media screen and (min-width: 960px) {
   .site-header__bar:not(.site-header__bar_arrow-shown) .site-nav,
   .site-header__bar:not(.site-header__bar_arrow-shown) .nav-divider {
     transform: translateX(var(--shell-arrow-room));
@@ -595,6 +609,7 @@
 .site-brand:focus-visible,
 .nav-link:focus-visible,
 .pillar-link:focus-visible,
+.work-link:focus-visible,
 .docs-link:focus-visible,
 .tour-start:focus-visible,
 .icon-button:focus-visible {
@@ -602,8 +617,10 @@
   outline-offset: 2px;
 }
 
-/* Phones and narrow tablets: the navigation folds behind the menu button. */
-@media screen and (max-width: 767.98px) {
+/* Phones and tablets below 960 px: the navigation folds behind the menu button, because the
+   header's items no longer fit on one line. The tour bar and the Ask button's page padding
+   keep their own 768 px phone width. */
+@media screen and (max-width: 959.98px) {
   .portfolio-layout-wrapper {
     min-height: 100dvh;
   }
@@ -664,6 +681,7 @@
     font-size: 16px;
   }
 
+  .work-menu,
   .pillar-menu {
     position: static;
     width: auto;
@@ -674,7 +692,8 @@
 }
 
 /* The layout writes data-motion from the system reduce motion setting. */
-:host([data-motion="full"]) .pillars-toggle .chevron {
+:host([data-motion="full"]) .pillars-toggle .chevron,
+:host([data-motion="full"]) .work-toggle .chevron {
   transition: transform 0.15s;
 }
 
@@ -709,6 +728,7 @@
   }
 
   :host([data-motion="full"]) .pillar-menu:not([hidden]),
+  :host([data-motion="full"]) .work-menu:not([hidden]),
   :host([data-motion="full"]) .site-nav_open {
     animation: shell-menu-in 150ms ease-out;
   }
