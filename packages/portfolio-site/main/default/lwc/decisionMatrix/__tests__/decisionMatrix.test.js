@@ -11,6 +11,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
 import DecisionMatrix, {
+  heatClass,
   computeTotals,
   findFlip,
   leaderKey,
@@ -21,6 +22,7 @@ import { trackEvent } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { showMe } from "c/tourShowMe";
 import { jumpTo } from "c/sectionJump";
+import { fillOnView } from "c/revealOnScroll";
 
 jest.mock(
   "c/motionPreference",
@@ -29,6 +31,12 @@ jest.mock(
     onMotionChange: jest.fn(() => () => {}),
     scrollBehavior: jest.fn(() => "auto")
   }),
+  { virtual: true }
+);
+
+jest.mock(
+  "c/revealOnScroll",
+  () => ({ fillOnView: jest.fn(() => jest.fn()) }),
   { virtual: true }
 );
 
@@ -576,5 +584,104 @@ describe("c-decision-matrix headers and total bars", () => {
     isReduced.mockImplementation(() => true);
     element = await createComponent();
     expect(q(element, '[data-id="total-bars"]').className).toBe("total-bars");
+  });
+});
+
+describe("c-decision-matrix open look, heat cells and bar fill", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    jest.clearAllMocks();
+    isReduced.mockImplementation(() => false);
+  });
+
+  const CSS = readFileSync(join(__dirname, "..", "decisionMatrix.css"), "utf8");
+
+  it("uses the open panel look, with no box", async () => {
+    const element = await createComponent();
+    expect(q(element, "section.matrix").className).toBe(
+      "matrix pf-panel pf-panel_open"
+    );
+  });
+
+  it("shades each score cell by its score and leaves an unscored cell plain", async () => {
+    const element = await createComponent();
+    const cells = qa(element, "td.score-cell");
+    expect(cells.length).toBeGreaterThan(0);
+    cells.forEach((cell) => {
+      const summary = cell.querySelector(".score-summary");
+      expect(cell.className).toBe(
+        `score-cell heat-${summary.textContent.trim()}`
+      );
+    });
+    expect(heatClass(null)).toBe("score-cell");
+    expect(heatClass("")).toBe("score-cell");
+    expect(heatClass(0)).toBe("score-cell");
+    expect(heatClass(6)).toBe("score-cell");
+    expect(heatClass(3)).toBe("score-cell heat-3");
+  });
+
+  it("holds 4.5:1 for the text colour on every shade, from 1 to 5, in light and dark", () => {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const lum = ([r, g, b]) => {
+      const f = (v) => {
+        const c = v / 255;
+        return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const ratio = (a, b) => {
+      const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const themes = {
+      light: { surface: "#f8fafc", accent: "#2563eb", text: "#101828" },
+      dark: { surface: "#0f1520", accent: "#60a5fa", text: "#f3f4f6" }
+    };
+    const shares = {};
+    for (let n = 1; n <= 5; n += 1) {
+      const m = CSS.match(
+        new RegExp(
+          `\\.score-cell\\.heat-${n}\\s*\\{[^}]*var\\(--pf-accent\\) (\\d+)%`
+        )
+      );
+      shares[n] = Number(m[1]) / 100;
+    }
+    // Deeper for a higher score.
+    expect(shares[1]).toBeLessThan(shares[2]);
+    expect(shares[4]).toBeLessThan(shares[5]);
+    Object.values(themes).forEach((t) => {
+      for (let n = 1; n <= 5; n += 1) {
+        const surface = hex(t.surface);
+        const accent = hex(t.accent);
+        const cell = surface.map((v, i) => v + (accent[i] - v) * shares[n]);
+        expect(ratio(hex(t.text), cell)).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  });
+
+  it("hands the bars to fillOnView and finishes the fill when a weight moves", async () => {
+    const element = await createComponent();
+    expect(fillOnView).toHaveBeenCalledTimes(1);
+    const bars = Array.from(fillOnView.mock.calls[0][0]);
+    expect(bars.map((b) => b.className)).toEqual([
+      "bar-fill",
+      "bar-fill",
+      "bar-fill"
+    ]);
+    const stop = fillOnView.mock.results[0].value;
+    expect(stop).not.toHaveBeenCalled();
+    await moveSlider(element, "Licence_Cost", 0);
+    expect(stop).toHaveBeenCalledTimes(1);
+    // The fill is set up once, never again on a later render.
+    expect(fillOnView).toHaveBeenCalledTimes(1);
+  });
+
+  it("finishes the fill when it leaves the page", async () => {
+    const element = await createComponent();
+    const stop = fillOnView.mock.results[0].value;
+    document.body.removeChild(element);
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });

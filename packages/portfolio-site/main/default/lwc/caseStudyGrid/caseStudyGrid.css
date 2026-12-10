@@ -29,7 +29,7 @@
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 24px 0 32px;
+  padding: 8px 0 32px;
 }
 
 /* On a phone the sections sit 56px apart: 16px of padding on each side of the 24px layout
@@ -116,7 +116,7 @@
   }
 }
 
-/* A featured card: the title row with its thumbnail, the outcome and the lines, then the link. */
+/* A featured card: the art strip, the pillar line and title, the outcome and the lines, then the link. */
 .card {
   min-width: 0;
   border: 1px solid var(--pf-border);
@@ -151,18 +151,16 @@
   }
 }
 
-/* The art strip: a drawing of the case across the card's foot, on the second panel colour, with
-   the card's rounded corners. It is decoration, hidden from assistive technology. It sits after
-   the text so the title and the outcome figure keep their place above the fold, and it is
+/* The art strip: a drawing of the case across the card's top, on the second panel colour, with
+   the card's rounded corners. It is decoration, hidden from assistive technology, and it is
    shorter on a phone. */
 .card-art {
   flex: none;
-  order: 2;
   height: 112px;
   overflow: hidden;
-  border-top: 1px solid var(--pf-border);
-  border-radius: 0 0 calc(var(--pf-radius-lg) - 1px)
-    calc(var(--pf-radius-lg) - 1px);
+  border-bottom: 1px solid var(--pf-border);
+  border-radius: calc(var(--pf-radius-lg) - 1px) calc(var(--pf-radius-lg) - 1px)
+    0 0;
   background: color-mix(in srgb, var(--pf-border) 30%, var(--pf-surface));
   color: var(--pf-text);
 }
@@ -250,86 +248,22 @@
   gap: 4px;
 }
 
-/* The title row: the title and the client line on the left, and from 720px a thumbnail of the
-   picture at the right, 120px wide at 16 to 7. The title wraps beside it. The thumbnail comes
-   after the title in the markup, so a screen reader reaches the title first. The thumbnail is a
-   button that opens the picture large. It is not drawn below 720px, and its markup is left out
-   too, so a phone fetches no picture. */
+/* The head of a card: the pillar line, the title, then the client line, in one column. */
 .card-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--pf-space-3);
-}
-
-.card-head-text {
-  flex: 1 1 0;
-  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
 }
 
-.card-figure {
-  display: none;
-}
-
-@media (min-width: 720px) {
-  .card-figure {
-    position: relative;
-    display: block;
-    flex: 0 0 120px;
-    width: 120px;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: var(--pf-radius);
-    background: none;
-    color: var(--pf-text);
-    cursor: zoom-in;
-  }
-
-  .card-figure c-case-study-figure {
-    pointer-events: none;
-  }
-
-  /* A small badge in the corner says the picture opens. It is plain shapes on the button tokens. */
-  .card-figure::after {
-    content: "+";
-    position: absolute;
-    right: 4px;
-    bottom: 4px;
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    background: var(--pf-btn);
-    color: var(--pf-btn-text);
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 18px;
-    text-align: center;
-  }
-
-  .card-figure:hover c-case-study-figure {
-    outline: 2px solid var(--pf-accent);
-    outline-offset: 0;
-    border-radius: var(--pf-radius);
-  }
-
-  .card-figure:focus-visible {
-    outline: 2px solid var(--pf-focus);
-    outline-offset: 2px;
-  }
-}
-
-@media (min-width: 720px) and (prefers-reduced-motion: no-preference) {
-  .card-figure::after {
-    transition: transform 120ms ease-out;
-  }
-
-  .card-figure:hover::after,
-  .card-figure:focus-visible::after {
-    transform: scale(1.2);
-  }
+/* The small accent line over the title that names the pillar, as the mockup's kicker does. */
+.pillar-line {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: var(--pf-accent);
+  text-wrap: pretty;
 }
 
 /* The number follows the title and client line, with its label on the same line when it fits,
@@ -550,86 +484,6 @@
   font-size: var(--pf-font-meta, 12px);
   line-height: 1.4;
   color: var(--pf-muted);
-}
-
-/* The dialog: the picture as large as the window allows, at 16 to 7, with a caption and a Close
-   button under it. It is a native modal dialog, so the browser puts it in the top layer and makes
-   the page behind it inert. */
-.dialog {
-  width: fit-content;
-  max-width: calc(100vw - 2rem);
-  max-height: calc(100vh - 2rem);
-  padding: 0;
-  overflow: auto;
-  background-color: var(--pf-surface);
-  color: var(--pf-text);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius);
-  box-shadow: var(--pf-shadow);
-  font-family: var(--pf-font-sans);
-}
-
-.dialog::backdrop {
-  background-color: rgb(0 0 0 / 50%);
-  background-color: color-mix(in srgb, var(--pf-bg) 80%, transparent);
-}
-
-.dialog-body {
-  padding: var(--pf-space-3);
-  background-color: var(--pf-surface);
-  color: var(--pf-text);
-}
-
-/* The width is the smaller of the window less the margin and the width at which the height still
-   fits, so the picture never needs a scroll bar and keeps its 16 to 7 shape. */
-.dialog-figure {
-  width: min(
-    calc(100vw - 2rem - 2 * var(--pf-space-3)),
-    calc((100vh - 2rem - 6rem) * 16 / 7),
-    1600px
-  );
-}
-
-.dialog-figure c-case-study-figure {
-  width: 100%;
-}
-
-.dialog-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--pf-space-3);
-  margin-top: var(--pf-space-3);
-}
-
-.caption {
-  margin: 0;
-  min-width: 0;
-  font-size: var(--pf-font-card, 17px);
-  line-height: var(--pf-line-card, 1.3);
-  font-weight: var(--pf-weight-card, 600);
-  color: var(--pf-text);
-}
-
-.close-button {
-  flex: 0 0 auto;
-  min-height: 44px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .dialog[open] {
-    animation: picture-in 160ms ease-out;
-  }
-
-  @keyframes picture-in {
-    from {
-      opacity: 0;
-    }
-
-    to {
-      opacity: 1;
-    }
-  }
 }
 
 /* On the narrowest phones a long number such as "1,737 Apex tests" is smaller, so its

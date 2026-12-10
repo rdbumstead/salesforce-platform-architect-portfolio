@@ -8,7 +8,9 @@ import {
   formatReport,
   scanShowcase,
   MAX_GAP,
-  MIN_TAP
+  MIN_TAP,
+  DESKTOP,
+  FOLD_TITLE_LIMIT
 } from "../build/check-showcase.mjs";
 
 const clean = () => ({
@@ -18,8 +20,8 @@ const clean = () => ({
   headingToCard: 60,
   headingLines: 1,
   foldCards: [
-    { number: 700, title: 740, myPart: 780 },
-    { number: 700, title: 740, myPart: 790 }
+    { top: 600, number: 700, title: 740, myPart: 780 },
+    { top: 600, number: 700, title: 740, myPart: 790 }
   ],
   loneWordTitles: [],
   bareNumbers: [],
@@ -61,18 +63,28 @@ test("the heading to first card limit applies at 390 only", () => {
   );
 });
 
-test("at 1280 cards 1 and 2 need their title and number above 800 px, My part may sit below", () => {
+test("at 1280 card 1 must start above 800 px and both titles must end within the limit", () => {
+  assert.equal(FOLD_TITLE_LIMIT, 1040);
+  const late = clean();
+  late.foldCards[0].top = DESKTOP.height;
+  late.foldCards[1].title = FOLD_TITLE_LIMIT + 1;
+  assert.deepEqual(kinds(late, { width: 1280, fold: true }), ["fold", "fold"]);
+  assert.deepEqual(kinds(late, { width: 768, fold: true }), []);
+  const secondCardLow = clean();
+  secondCardLow.foldCards[1].top = 900;
+  assert.deepEqual(kinds(secondCardLow, { width: 1280, fold: true }), []);
+});
+
+test("the v3 home passes: titles and numbers below 800 px are fine within the limit", () => {
   const measure = clean();
-  measure.foldCards[1].title = 801;
-  measure.foldCards[0].number = 900;
-  assert.deepEqual(kinds(measure, { width: 1280, fold: true }), [
-    "fold",
-    "fold"
-  ]);
-  const myPartOnly = clean();
-  myPartOnly.foldCards[1].myPart = 846;
-  assert.deepEqual(kinds(myPartOnly, { width: 1280, fold: true }), []);
-  assert.deepEqual(kinds(measure, { width: 768, fold: true }), []);
+  measure.foldCards[0] = { top: 776, number: 1060, title: 995, myPart: 1100 };
+  measure.foldCards[1] = {
+    top: 776,
+    number: 1060,
+    title: FOLD_TITLE_LIMIT,
+    myPart: 1100
+  };
+  assert.deepEqual(kinds(measure, { width: 1280, fold: true }), []);
 });
 
 test("a section heading on more than one line is flagged at every width", () => {

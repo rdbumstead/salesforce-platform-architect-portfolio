@@ -68,6 +68,7 @@ export function sectionOf(attributes = {}) {
   }
   return {
     columns,
+    tablet: attributes.layoutDirectionTablet || '',
     verticalAlign: attributes.sectionVerticalAlign || '',
     minHeight: attributes.sectionMinHeight || ''
   };

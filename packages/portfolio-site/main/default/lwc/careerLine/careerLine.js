@@ -24,6 +24,9 @@
  *                      highlights. The Earlier roles panel lists one line per role and a resume
  *                      link. Any number of rows can be open at once, and all start closed.
  *                      There is no Expand all: each row opens on its own.
+ *                      Each bar grows from its left edge to its length the first time it scrolls
+ *                      into view (c/revealOnScroll fillOnView), and shows in full without script
+ *                      and under reduced motion.
  *                      Hovering a bar or a row marks its pair. A panel reveals in 220 ms and not
  *                      at all when the system asks for reduced motion. There is no subtitle, since
  *                      the hero already says when the Salesforce work started.
@@ -41,6 +44,7 @@ import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced, onMotionChange } from "c/motionPreference";
 import { onSectionJump, revealSection } from "c/sectionJump";
+import { fillOnView } from "c/revealOnScroll";
 
 const FOLD_KEY = "earlier-roles";
 const FOLD_TITLE = "Earlier roles";
@@ -666,6 +670,8 @@ export default class CareerLine extends LightningElement {
   reduced = false;
   stopMotionListener = null;
   resizeObserver = null;
+  // The stop function of the bars' fill on view, set once the bars are in the page.
+  stopFill = null;
   // Read in place of the hidden arrow between two titles. It carries its own spaces, because
   // the template drops the spaces around plain text, and the titles would run together.
   thenWord = " then ";
@@ -708,9 +714,27 @@ export default class CareerLine extends LightningElement {
       }
     }
     this.measureTicks();
+    this.watchFill();
+  }
+
+  // The bars grow from empty to their length the first time they scroll into view. Each bar
+  // carries its length as an inline --s of 1, so it shows in full wherever this does not run:
+  // with no script, under reduced motion and in print (c/revealOnScroll).
+  watchFill() {
+    if (this.stopFill) {
+      return;
+    }
+    const bars = this.template.querySelectorAll('[data-id="bar"]');
+    if (bars.length > 0) {
+      this.stopFill = fillOnView(bars);
+    }
   }
 
   disconnectedCallback() {
+    if (this.stopFill) {
+      this.stopFill();
+      this.stopFill = null;
+    }
     if (this._offSectionJump) {
       this._offSectionJump();
       this._offSectionJump = undefined;
@@ -830,7 +854,7 @@ export default class CareerLine extends LightningElement {
       return {
         ...bar,
         barClass,
-        barStyle: `left: ${pct(bar.left)}; width: ${pct(bar.width)}; top: ${bar.lane * (px + LANE_GAP_PX)}px`,
+        barStyle: `left: ${pct(bar.left)}; width: ${pct(bar.width)}; top: ${bar.lane * (px + LANE_GAP_PX)}px; --s: 1`,
         showNow: bar.held && bar.tone === "now"
       };
     };

@@ -26,6 +26,7 @@ import {
   loadGraphEngine
 } from "c/graphEngine";
 import { trackEvent } from "c/analyticsService";
+import { fillOnView } from "c/revealOnScroll";
 import getCertificationLinks from "@salesforce/apex/SkillGraphController.getCertificationLinks";
 
 const fs = require("fs");
@@ -51,6 +52,10 @@ function buildPayload({ empty = false } = {}) {
 
 // config/jest.config.js maps every lightning/* import to one universal mock component, so the
 // factory keeps it as the default export and adds a test wire adapter for graphql.
+jest.mock("c/revealOnScroll", () => ({
+  fillOnView: jest.fn(() => jest.fn())
+}));
+
 jest.mock(
   "lightning/uiGraphQLApi",
   () => {
@@ -295,7 +300,7 @@ describe("c-skill-network (Large form factor)", () => {
 
     const rows = [...element.shadowRoot.querySelectorAll(".matrix-row")];
     expect(
-      rows.map((row) => row.querySelector(".row-name").textContent)
+      rows.map((row) => row.querySelector(".row-title").textContent)
     ).toEqual(["Frontend", "Backend", "Data"]);
     expect(element.shadowRoot.querySelector(".graph-view")).toBeNull();
   });
@@ -409,10 +414,65 @@ describe("c-skill-network (Large form factor)", () => {
     expect(trackEvent).toHaveBeenCalledTimes(1);
   });
 
+  describe("collapsible sections", () => {
+    const sections = (element) => [
+      ...element.shadowRoot.querySelectorAll("details.matrix-row")
+    ];
+    const byCategory = (element, name) =>
+      sections(element).find((row) => row.dataset.category === name);
+
+    it("makes every section a details with its name and count in the summary", async () => {
+      const element = await mountWithData();
+      const rows = sections(element);
+      expect(rows.length).toBeGreaterThan(1);
+      rows.forEach((row) => {
+        const summary = row.querySelector("summary.row-summary");
+        expect(summary).not.toBeNull();
+        expect(summary.querySelector(".row-count").textContent).toBe(
+          `(${row.querySelectorAll("button.chip").length})`
+        );
+      });
+    });
+
+    it("starts Core Platform and Strategy open and every other section collapsed", async () => {
+      const element = await mountWithData();
+      sections(element).forEach((row) => {
+        const expected = ["core platform", "strategy"].includes(
+          row.dataset.category.toLowerCase()
+        );
+        expect(row.open).toBe(expected);
+      });
+      // Collapsed text stays in the markup.
+      expect(chipByName(element, "Apex")).not.toBeUndefined();
+    });
+
+    it("opens and closes every section from Expand all and Collapse all", async () => {
+      const element = await mountWithData();
+      const action = (name) =>
+        element.shadowRoot.querySelector(
+          `.section-control[data-action="${name}"]`
+        );
+      action("expand-all").click();
+      await flushPromises();
+      expect(sections(element).every((row) => row.open)).toBe(true);
+      action("collapse-all").click();
+      await flushPromises();
+      expect(sections(element).some((row) => row.open)).toBe(false);
+    });
+
+    it("opens a section that holds a skill the visitor selected", async () => {
+      const element = await mountWithData();
+      expect(byCategory(element, "Backend").open).toBe(false);
+      chipByName(element, "Apex").click();
+      await flushPromises();
+      expect(byCategory(element, "Backend").open).toBe(true);
+    });
+  });
+
   it("draws a years bar on each years figure, the longest full and the rest in proportion", async () => {
     const element = await mountWithData();
     const shares = Array.from(
-      element.shadowRoot.querySelectorAll(".chip-years")
+      element.shadowRoot.querySelectorAll(".chip-fill")
     ).map((node) => {
       const match = /--s: ([0-9.]+)/.exec(node.getAttribute("style") || "");
       return match ? Number(match[1]) : null;
@@ -425,6 +485,23 @@ describe("c-skill-network (Large form factor)", () => {
     const apex = chipByName(element, "Apex").querySelector(".chip-years");
     expect(apex.children).toHaveLength(0);
     expect(apex.textContent).toBe("8.0 yrs");
+  });
+
+  it("hands every years bar to fillOnView once, so it grows when it comes into view", async () => {
+    fillOnView.mockClear();
+    const element = await mountWithData();
+    const bars = [...element.shadowRoot.querySelectorAll(".chip-fill")];
+    expect(bars.length).toBeGreaterThan(1);
+    const handed = fillOnView.mock.calls.flatMap((call) => [...call[0]]);
+    expect(handed).toHaveLength(bars.length);
+    bars.forEach((bar) => expect(handed).toContain(bar));
+    // A bar sits in a track, and a row with no years has an empty track and no fill.
+    expect(
+      bars.every((bar) => bar.parentElement.classList.contains("chip-track"))
+    ).toBe(true);
+    expect(
+      chipByName(element, "Agentforce").querySelector(".chip-fill")
+    ).toBeNull();
   });
 
   it("shows Project for a skill a project links, and counts several projects", async () => {
@@ -527,6 +604,43 @@ describe("c-skill-network (Large form factor)", () => {
     });
     expect(loadGraphEngine).toHaveBeenCalledTimes(1);
     expect(layoutGraph).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts the roles, projects and certifications on an outer ring, one arc for each kind", async () => {
+    const element = await mountWithCertifications();
+    await openGraph(element);
+
+    const options = layoutGraph.mock.calls[0][3];
+    const centre = options.width / 2;
+    const dots = (kind) =>
+      [...element.shadowRoot.querySelectorAll(`.node-${kind} .node-dot`)].map(
+        (dot) => ({
+          x: Number(dot.getAttribute("cx")),
+          y: Number(dot.getAttribute("cy"))
+        })
+      );
+    const angleOf = (point) =>
+      (Math.atan2(point.y - centre, point.x - centre) + 2.5 * Math.PI) %
+      (2 * Math.PI);
+    const kinds = ["role", "project", "certification"];
+    const all = kinds.flatMap((kind) => dots(kind));
+    expect(all.length).toBeGreaterThan(3);
+    const radius = Math.hypot(all[0].x - centre, all[0].y - centre);
+    all.forEach((point) => {
+      expect(Math.hypot(point.x - centre, point.y - centre)).toBeCloseTo(
+        radius,
+        3
+      );
+    });
+    // Each kind holds its own arc: going round the ring, the kinds never interleave.
+    const order = kinds
+      .flatMap((kind) =>
+        dots(kind).map((point) => ({ kind, angle: angleOf(point) }))
+      )
+      .sort((x, y) => x.angle - y.angle)
+      .map((item) => item.kind);
+    const runs = order.filter((kind, index) => kind !== order[index - 1]);
+    expect(runs).toEqual(["role", "project", "certification"]);
   });
 
   it("draws edges only for the hovered or selected node", async () => {
@@ -1052,6 +1166,23 @@ describe("c-skill-network (Large form factor)", () => {
     );
   }
 
+  it("keeps a section's open state when a filter changes", async () => {
+    const element = await mountTagged();
+    const backend = () =>
+      element.shadowRoot.querySelector(
+        'details.matrix-row[data-category="Backend"]'
+      );
+    backend().open = true;
+    backend().dispatchEvent(new CustomEvent("toggle"));
+    await flushPromises();
+    personaButton(element, "Platform Architect").click();
+    await flushPromises();
+    expect(backend().open).toBe(true);
+    personaButton(element, "All").click();
+    await flushPromises();
+    expect(backend().open).toBe(true);
+  });
+
   it("shows no persona filter while no skill is tagged", async () => {
     const element = await mountWithData();
 
@@ -1086,7 +1217,7 @@ describe("c-skill-network (Large form factor)", () => {
 
     expect(chipNames(element)).toEqual(["Apex", "Data Cloud"]);
     expect(
-      [...element.shadowRoot.querySelectorAll(".row-name")].map(
+      [...element.shadowRoot.querySelectorAll(".row-title")].map(
         (node) => node.textContent
       )
     ).toEqual(["Backend", "Data"]);
@@ -1434,7 +1565,7 @@ describe("c-skill-network (Large form factor)", () => {
 
     const rows = [...element.shadowRoot.querySelectorAll(".matrix-row")];
     const dataRow = rows.find(
-      (row) => row.querySelector(".row-name").textContent === "Data"
+      (row) => row.querySelector(".row-title").textContent === "Data"
     );
     const panel = dataRow.querySelector(".selection-panel");
     expect(panel).not.toBeNull();

@@ -8,7 +8,7 @@
   </template>
   <section
     lwc:if={showGallery}
-    class="gallery pf-panel"
+    class="gallery pf-panel pf-panel_open"
     aria-label={heading}
     data-section={sectionSlug}
   >
@@ -16,7 +16,23 @@
       <h2 class="gallery-title section-heading">{heading}</h2>
     </template>
 
-    <div lwc:if={isLoading} class="skeleton" aria-hidden="true"></div>
+    <div lwc:if={showSkeleton} class="skeleton" aria-hidden="true"></div>
+
+    <ul
+      lwc:if={showPlaceholders}
+      class="assets placeholders"
+      aria-hidden="true"
+    >
+      <template for:each={placeholders} for:item="slot">
+        <li key={slot.key} class="asset placeholder">
+          <span class="image-link placeholder-frame">
+            <span class="image placeholder-image"></span>
+          </span>
+          <span class="asset-name placeholder-name"></span>
+          <span class="full-size-link placeholder-link"></span>
+        </li>
+      </template>
+    </ul>
 
     <ul lwc:if={hasAssets} class="assets">
       <template for:each={assets} for:item="asset">

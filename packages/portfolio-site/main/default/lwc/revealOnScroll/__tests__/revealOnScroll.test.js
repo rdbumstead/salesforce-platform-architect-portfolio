@@ -302,6 +302,19 @@ describe("c/revealOnScroll", () => {
       expect(a.style.getPropertyValue("--s")).toBe("0.6");
     });
 
+    it("keeps a share the component wrote while the bar waited", () => {
+      const a = bar("0.6");
+      const b = bar("0.5");
+      const stop = fillOnView([a, b]);
+      observers[0].see(a, 1);
+      a.style.setProperty("--s", "0.3");
+      runFrames();
+      expect(a.style.getPropertyValue("--s")).toBe("0.3");
+      b.style.setProperty("--s", "0.2");
+      stop();
+      expect(b.style.getPropertyValue("--s")).toBe("0.2");
+    });
+
     it("waits a tick per frame where requestAnimationFrame is missing", () => {
       const original = window.requestAnimationFrame;
       window.requestAnimationFrame = undefined;

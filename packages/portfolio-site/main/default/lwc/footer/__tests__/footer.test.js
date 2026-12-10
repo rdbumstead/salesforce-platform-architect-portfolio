@@ -555,23 +555,18 @@ describe("c-footer", () => {
     expect(trackEvent).toHaveBeenCalledWith("finops_quota_visibility");
   });
 
-  it("scrolls to the top from Back to top", () => {
+  it("hands Back to top to the page layout as one bubbling, composed backtotop event", () => {
     window.scrollTo = jest.fn();
     const element = createComponent();
+    const heard = jest.fn();
+    document.body.addEventListener("backtotop", heard);
     q(element, '[data-id="back-to-top"]').click();
-    expect(window.scrollTo).toHaveBeenCalledWith({
-      top: 0,
-      left: 0,
-      behavior: "auto"
-    });
-  });
-
-  it("sends back_to_top_used with no parameters from Back to top", () => {
-    window.scrollTo = jest.fn();
-    const element = createComponent();
-    q(element, '[data-id="back-to-top"]').click();
-    expect(trackEvent).toHaveBeenCalledWith("back_to_top_used");
-    expect(trackEvent.mock.calls.at(-1)).toHaveLength(1);
+    document.body.removeEventListener("backtotop", heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(heard.mock.calls[0][0].composed).toBe(true);
+    // The layout owns the scroll, the focus landing and the analytics event.
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(trackEvent).not.toHaveBeenCalledWith("back_to_top_used");
   });
 
   it("cancels the deferred load when removed before idle", () => {

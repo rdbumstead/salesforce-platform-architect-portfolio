@@ -33,7 +33,7 @@
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-1-pillar-a-business-architecture-employer-hub",
                         "eyebrow": "Case study",
-                        "heading": "Business Architecture",
+                        "heading": "Designing an employer hub for an education provider",
                         "lead": "Business architecture for an education provider. Several departments there worked with the same employer partners, and none could see what the others had agreed. The Employer Hub gives each partner one home, routes every request to the right team and reports the results. Designed so partners get one front door, departments see each other's work with a partner, and leadership reports on the whole relationship.",
                         "points": "Process maps and dashboards for the partner inquiry | The data model behind the hub, read from the org at each build | A walkthrough of how one inquiry moves through it",
                         "stat1Value": "8",
@@ -49,7 +49,8 @@
                     {
                       "attributes": {
                         "heading": "Process maps and dashboards",
-                        "pillar": "A"
+                        "pillar": "A",
+                        "placeholderCount": 4
                       },
                       "definition": "c:projectAssetGallery",
                       "id": "26381aff-3de1-4bf9-a7a6-c8368e6ebd23",

@@ -9,6 +9,7 @@ import {
   ACTIVE_CERTIFICATIONS,
   PROOF_POINTS,
   PILLARS,
+  RAIL_SUB_PILLS,
   LIVE_PILLARS,
   COMING_PILLARS,
   pillarByLetter,
@@ -188,6 +189,29 @@ describe("c/pillarData", () => {
       }
     ]);
     expect(Object.isFrozen(withLinks[0].subLinks[0])).toBe(true);
+  });
+
+  it("lists the two rail sub pills, each on a real pillar and a route of its own", () => {
+    expect(
+      RAIL_SUB_PILLS.map((sub) => [sub.key, sub.parent, sub.url, sub.href])
+    ).toEqual([
+      [
+        "api-reference",
+        "api-lab",
+        "api-lab/reference",
+        "/portfolio/api-lab/reference"
+      ],
+      ["glassops", "governance", "glassops", "/portfolio/glassops"]
+    ]);
+    RAIL_SUB_PILLS.forEach((sub) => {
+      expect(PILLARS.some((pillar) => pillar.key === sub.parent)).toBe(true);
+      expect(Object.isFrozen(sub)).toBe(true);
+      expect(sub.short.length).toBeLessThanOrEqual(sub.label.length);
+    });
+    expect(RAIL_SUB_PILLS.map((sub) => sub.keepsEyebrow)).toEqual([
+      false,
+      true
+    ]);
   });
 
   it("holds the hero proof strip once, frozen, with the certification count in it", () => {

@@ -33,7 +33,7 @@
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-5-pillar-e-agile-delivery-devops-roadmap",
                         "eyebrow": "Case study",
-                        "heading": "Delivery",
+                        "heading": "Building this site as a production org",
                         "lead": "How this site is planned, tested and shipped. Work is tracked in Jira, and GitHub Actions tests and deploys every change. The checklist below shows whether the latest deploy and today's health check passed.",
                         "statSource": "delivery",
                         "meta": "Tracked in=Jira|Tested and deployed by=GitHub Actions",
