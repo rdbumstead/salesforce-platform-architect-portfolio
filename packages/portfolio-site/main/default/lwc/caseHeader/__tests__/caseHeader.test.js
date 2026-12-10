@@ -221,6 +221,16 @@ describe("c-case-header", () => {
       expect(cardForRoute(CARDS, "/portfolio/delivery")).toBeDefined();
       expect(cardForRoute(CARDS, "glassops")).toBeUndefined();
       expect(cardForRoute(undefined, "delivery")).toBeUndefined();
+      const stored = [
+        { title: "Full address", liveUrl: "https://ryanbumstead.com/delivery" },
+        {
+          title: "With a query",
+          liveUrl: "https://example.com/glassops/?from=home#top"
+        }
+      ];
+      expect(cardForRoute(stored, "delivery").title).toBe("Full address");
+      expect(cardForRoute(stored, "glassops").title).toBe("With a query");
+      expect(cardForRoute(stored, "business-architecture")).toBeUndefined();
       expect(clientOf(CARDS[1])).toBe("Personal project ·\u00A0open source");
       expect(clientOf({ figureKey: "employer-hub" })).toBe(
         "Private client work"
