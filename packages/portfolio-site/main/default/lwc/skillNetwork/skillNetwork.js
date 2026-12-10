@@ -233,6 +233,13 @@ const CATEGORY_ARC = 140;
 const CATEGORY_RING_MIN = 120;
 const OUTER_ARC = 100;
 const CLUSTER_ROOM = 170;
+// The skills decide how big the ring is. Each skill claims this much area of the cluster in
+// the first pass, and once the skills have settled the ring is set RING_GAP outside the one
+// furthest from the centre, so the evidence reads as outside the skills at any skill count.
+const SKILL_AREA = 13000;
+const RING_GAP = 90;
+// What a skill's evidence ring adds to its radius at most: the gap of 2 and the width of 3.
+const SKILL_EVIDENCE_ROOM = 5;
 const BOX_MARGIN = 40;
 const WORK_RADIUS = 10;
 // A label longer than this wraps onto a second line at a space. Labels are never cut.
@@ -302,6 +309,16 @@ const LABEL_GAP = 4;
 const FAR_STEP = 14;
 // Spare room kept round a skill's label drawn at rest, since a label box is an estimate.
 const REST_LABEL_PAD = 4;
+// A label is drawn at least this many pixels tall on screen, so a wide graph fitted into a
+// narrow box (about 820 px) stays readable. The labels grow by a scale in layout units, up to
+// LABEL_SCALE_MAX, and the placement and the fit use the grown size, so labels still keep clear.
+const LABEL_MIN_PX = 11.5;
+const LABEL_SCALE_MAX = 2.4;
+// A label stays attached to its dot: the gap from the dot's centre to the label box is at most
+// this many label font sizes. A spot further out is never used, so a label never floats.
+const LABEL_ATTACH = 1.5;
+// The resize handler waits this long after the last resize before it settles the labels again.
+const RESIZE_MS = 150;
 
 // sessionStorage key for the dragged positions of this visit.
 export const POSITIONS_KEY = "skillNetwork.positions";
@@ -655,7 +672,15 @@ function buildModel(data, certificationLinks, today) {
 // ---------- label placement ----------
 
 // The box a label covers, with y the first line's baseline.
-function textBox(x, y, anchor, lines, charWidth, fontSize) {
+function textBox(
+  x,
+  y,
+  anchor,
+  lines,
+  charWidth,
+  fontSize,
+  lineHeight = LINE_HEIGHT
+) {
   const width = Math.max(...lines.map((line) => line.length)) * charWidth;
   let left = x;
   if (anchor === "middle") {
@@ -667,7 +692,7 @@ function textBox(x, y, anchor, lines, charWidth, fontSize) {
     left,
     right: left + width,
     top: y - 0.75 * fontSize,
-    bottom: y + (lines.length - 1) * LINE_HEIGHT + 0.25 * fontSize
+    bottom: y + (lines.length - 1) * lineHeight + 0.25 * fontSize
   };
 }
 
@@ -675,6 +700,13 @@ function boxesOverlap(a, b) {
   return (
     a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
   );
+}
+
+// How far a point is from the nearest edge of a box, 0 inside it.
+export function boxDistance(box, x, y) {
+  const nearX = Math.min(Math.max(x, box.left), box.right);
+  const nearY = Math.min(Math.max(y, box.top), box.bottom);
+  return Math.hypot(x - nearX, y - nearY);
 }
 
 function boxHitsCircle(box, circle) {
@@ -686,28 +718,32 @@ function boxHitsCircle(box, circle) {
 // Spots round a node, nearest first: beside it on the outward side, then the other side, then
 // above or below, then the four corners. Lift is how much of a second line the label moves
 // up by, so a two line label stays centred beside its node and grows away from it above.
-function labelSpots(entry, centre) {
+function labelSpots(entry, centre, scale = 1) {
   const { x, y, r } = entry;
-  const side = r + LABEL_GAP;
-  const right = { x: x + side, y: y + 4, anchor: "start", lift: 0.5 };
-  const left = { x: x - side, y: y + 4, anchor: "end", lift: 0.5 };
+  const side = r + LABEL_GAP * scale;
+  const base = 4 * scale;
+  const drop = 9 * scale;
+  const low = 8 * scale;
+  const step = FAR_STEP * scale;
+  const right = { x: x + side, y: y + base, anchor: "start", lift: 0.5 };
+  const left = { x: x - side, y: y + base, anchor: "end", lift: 0.5 };
   const above = { x, y: y - side - 1, anchor: "middle", lift: 1 };
-  const below = { x, y: y + side + 9, anchor: "middle", lift: 0 };
-  const corner = r * 0.7 + LABEL_GAP;
+  const below = { x, y: y + side + drop, anchor: "middle", lift: 0 };
+  const corner = r * 0.7 + LABEL_GAP * scale;
   const corners = [
     { x: x + corner, y: y - corner, anchor: "start", lift: 1 },
-    { x: x + corner, y: y + corner + 8, anchor: "start", lift: 0 },
+    { x: x + corner, y: y + corner + low, anchor: "start", lift: 0 },
     { x: x - corner, y: y - corner, anchor: "end", lift: 1 },
-    { x: x - corner, y: y + corner + 8, anchor: "end", lift: 0 }
+    { x: x - corner, y: y + corner + low, anchor: "end", lift: 0 }
   ];
   const sideFirst = x >= centre.x ? [right, left] : [left, right];
   const verticalFirst = y >= centre.y ? [below, above] : [above, below];
   // Further out, for a node whose near spots are all taken.
-  const far = [FAR_STEP, 2 * FAR_STEP].flatMap((step) => [
-    { x: x + side + step, y: y + 4, anchor: "start", lift: 0.5 },
-    { x: x - side - step, y: y + 4, anchor: "end", lift: 0.5 },
-    { x, y: y - side - 1 - step, anchor: "middle", lift: 1 },
-    { x, y: y + side + 9 + step, anchor: "middle", lift: 0 }
+  const far = [step, 2 * step].flatMap((out) => [
+    { x: x + side + out, y: y + base, anchor: "start", lift: 0.5 },
+    { x: x - side - out, y: y + base, anchor: "end", lift: 0.5 },
+    { x, y: y - side - 1 - out, anchor: "middle", lift: 1 },
+    { x, y: y + side + drop + out, anchor: "middle", lift: 0 }
   ]);
   return [...sideFirst, ...verticalFirst, ...corners, ...far];
 }
@@ -715,8 +751,8 @@ function labelSpots(entry, centre) {
 // What placeLabels tries for one label, in order. A label that wraps tries every spot as two
 // lines, then beside the node with the block growing down or up from the node's line, and
 // last the whole text on one line, which fits a gap that is wide but not tall.
-function labelCandidates(entry, centre) {
-  const spots = labelSpots(entry, centre);
+function labelCandidates(entry, centre, scale = 1) {
+  const spots = labelSpots(entry, centre, scale);
   const lines = labelLines(entry.text);
   if (lines.length === 1) {
     return spots.map((spot) => ({ ...spot, lines }));
@@ -741,26 +777,40 @@ function labelCandidates(entry, centre) {
  * @param {Array<object>} circles every drawn node as { id, x, y, r }
  * @param {Array<object>} fixed boxes labels must not cover, such as the category labels
  * @param {object} centre the graph's centre { x, y }, so labels lean outward
+ * @param {number} scale how much bigger than the base size the labels are drawn, 1 or more
  * @returns {Map<string, object>} id to { x, y, anchor, lines, box }, y the first baseline
  */
-export function placeLabels(entries, circles, fixed, centre) {
+export function placeLabels(entries, circles, fixed, centre, scale = 1) {
   const placed = new Map();
   const taken = [...fixed];
   entries.forEach((entry) => {
     let best;
     let bestHits = Infinity;
-    for (const spot of labelCandidates(entry, centre)) {
+    // The first spot tried, kept for a label that must be drawn when every spot is too far.
+    let first;
+    for (const spot of labelCandidates(entry, centre, scale)) {
       const { lines } = spot;
-      const y = spot.y - spot.lift * (lines.length - 1) * LINE_HEIGHT;
+      const y = spot.y - spot.lift * (lines.length - 1) * LINE_HEIGHT * scale;
       const margin = entry.optional ? REST_LABEL_PAD : 0;
       const plain = textBox(
         spot.x,
         y,
         spot.anchor,
         lines,
-        NODE_CHAR,
-        NODE_FONT
+        NODE_CHAR * scale,
+        NODE_FONT * scale,
+        LINE_HEIGHT * scale
       );
+      if (!first) {
+        first = { x: spot.x, y, anchor: spot.anchor, lines, box: plain };
+      }
+      // A name shown on hover may go further out, since it is gone when the pointer leaves.
+      if (
+        !entry.mayFloat &&
+        boxDistance(plain, entry.x, entry.y) > LABEL_ATTACH * NODE_FONT * scale
+      ) {
+        continue;
+      }
       const box = {
         left: plain.left - margin,
         right: plain.right + margin,
@@ -789,10 +839,66 @@ export function placeLabels(entries, circles, fixed, centre) {
     if (entry.optional && bestHits > 0) {
       return;
     }
+    // A label that must be drawn and found no spot near enough goes at the first spot tried.
+    best = best || first;
+    if (!best) {
+      return;
+    }
     placed.set(entry.id, best);
     taken.push(best.box);
   });
   return placed;
+}
+
+// Moves category labels apart where their boxes overlap, along the shorter way out, with a
+// little air between. A label keeps its place when nothing overlaps it, so the pure layout is
+// only touched where grown labels would run into each other. Changes the points in place.
+export function separateCategoryLabels(points, scale = 1) {
+  const air = 10 * scale;
+  // Each box is held air wide on every side, so two labels end up at least air apart.
+  const boxOf = (point) => {
+    const box = textBox(
+      point.x,
+      point.y,
+      "middle",
+      [point.name],
+      CATEGORY_CHAR * scale,
+      CATEGORY_FONT * scale
+    );
+    return {
+      left: box.left - air / 2,
+      right: box.right + air / 2,
+      top: box.top - air / 2,
+      bottom: box.bottom + air / 2
+    };
+  };
+  for (let pass = 0; pass < 40; pass++) {
+    let moved = false;
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const a = boxOf(points[i]);
+        const b = boxOf(points[j]);
+        if (!boxesOverlap(a, b)) {
+          continue;
+        }
+        moved = true;
+        const pushX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const pushY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (pushX <= pushY) {
+          const sign = points[i].x <= points[j].x ? -1 : 1;
+          points[i].x += (sign * pushX) / 2;
+          points[j].x -= (sign * pushX) / 2;
+        } else {
+          const sign = points[i].y <= points[j].y ? -1 : 1;
+          points[i].y += (sign * pushY) / 2;
+          points[j].y -= (sign * pushY) / 2;
+        }
+      }
+    }
+    if (!moved) {
+      break;
+    }
+  }
 }
 
 // ---------- visit storage ----------
@@ -863,6 +969,10 @@ export default class SkillNetwork extends LightningElement {
   // Pan, zoom and drag state. moved holds the dragged positions by node id, on top of
   // the computed layout. engine, panZoom and the bound markers are plain references, not drawn.
   zoomTransform = "translate(0,0) scale(1)";
+  // How much bigger than the base size the graph labels are drawn, set from the box width.
+  labelScale = 1;
+  settledWidth = 0;
+  resizeTimer;
   zoomScale = 1;
   fitScale = 1;
   moved = {};
@@ -898,6 +1008,7 @@ export default class SkillNetwork extends LightningElement {
 
   connectedCallback() {
     this.disconnected = false;
+    window.addEventListener("resize", this.handleWindowResize);
     this.watchActionsPlacement();
     this.isSmall = FORM_FACTOR === "Small" || this.isNarrowViewport();
     if (this.isSmall) {
@@ -907,6 +1018,8 @@ export default class SkillNetwork extends LightningElement {
 
   disconnectedCallback() {
     this.disconnected = true;
+    window.removeEventListener("resize", this.handleWindowResize);
+    clearTimeout(this.resizeTimer);
     this.stopActionsPlacement();
     this.stopFills.forEach((stop) => stop());
     this.stopFills = [];
@@ -1725,6 +1838,7 @@ export default class SkillNetwork extends LightningElement {
   openGraph() {
     if (this.isSmall || this.layout || this.graphLoading || !this.hasSkills) {
       if (this.layout) {
+        this.settleLabelScale();
         this.applyFit(this.fitFor(true));
       }
       return Promise.resolve();
@@ -1736,6 +1850,12 @@ export default class SkillNetwork extends LightningElement {
         if (!this.disconnected) {
           this.engine = d3;
           this.layout = this.computeLayout(d3);
+          this.settleLabelScale();
+          if (this.labelScale > 1) {
+            // Grown labels need a roomier layout, so it runs once more with their size.
+            this.layout = this.computeLayout(d3, this.labelScale);
+            this.settleLabelScale();
+          }
           this.moved = this.restoreMoved();
           this.applyFit(this.fitFor(true));
         }
@@ -1797,20 +1917,30 @@ export default class SkillNetwork extends LightningElement {
   }
 
   // Ring sizes from the node counts: the categories on the inner ring, then roles, projects
-  // and certifications, each kind an arc of its own, on the outer ring.
+  // and certifications, each kind an arc of its own, on the outer ring. The first pass sizes
+  // the skill cluster from the skill count, so the box has room for it at any count.
   graphGeometry(categoryCount) {
     const outerCount =
       this.model.roles.size +
       this.model.projects.size +
       this.model.certifications.size;
+    const skillReach = Math.sqrt(
+      (this.model.skills.size * SKILL_AREA) / Math.PI
+    );
     const categoryRadius = Math.max(
       CATEGORY_RING_MIN,
-      (categoryCount * CATEGORY_ARC) / (2 * Math.PI)
+      (categoryCount * CATEGORY_ARC) / (2 * Math.PI),
+      skillReach * 0.6
     );
     const outerRadius = Math.max(
       categoryRadius + CLUSTER_ROOM,
-      (outerCount * OUTER_ARC) / (2 * Math.PI)
+      (outerCount * OUTER_ARC) / (2 * Math.PI),
+      skillReach + RING_GAP
     );
+    return this.geometryOf(categoryRadius, outerRadius);
+  }
+
+  geometryOf(categoryRadius, outerRadius) {
     const size = Math.round(2 * (outerRadius + BOX_MARGIN));
     return { categoryRadius, outerRadius, size };
   }
@@ -1853,7 +1983,9 @@ export default class SkillNetwork extends LightningElement {
     return anchors;
   }
 
-  computeLayout(d3) {
+  // labelScale makes the unseen label nodes as big as the grown category labels, so the skills
+  // settle round them and two category names do not run into each other.
+  computeLayout(d3, labelScale = 1) {
     const categoryNames = this.categoryRows.map((row) => row.name);
     const geometry = this.graphGeometry(categoryNames.length);
     const anchors = this.graphAnchors(categoryNames, geometry);
@@ -1862,7 +1994,7 @@ export default class SkillNetwork extends LightningElement {
       kind: "category",
       name,
       group: `category:${name}`,
-      radius: name.length * CATEGORY_RADIUS_PER_CHAR
+      radius: name.length * CATEGORY_RADIUS_PER_CHAR * labelScale
     }));
     const result = layoutGraph(
       d3,
@@ -1881,13 +2013,42 @@ export default class SkillNetwork extends LightningElement {
         padding: 18
       }
     );
-    // The outer nodes sit exactly on their slot of the ring. The skills settle round the
-    // category labels inside it.
+    // The skills have settled. The ring now goes RING_GAP outside the skill furthest from the
+    // centre, never closer than the node count asks for, and the box is cut to fit it, so the
+    // ring of roles, projects and certifications holds the same gap round the skills whatever
+    // their count. Everything moves with the box centre.
+    const centre = geometry.size / 2;
+    const reach = result.nodes
+      .filter((node) => node.kind === "skill")
+      .reduce(
+        (furthest, node) =>
+          Math.max(
+            furthest,
+            Math.hypot(node.x - centre, node.y - centre) +
+              node.radius +
+              SKILL_EVIDENCE_ROOM
+          ),
+        0
+      );
+    const outerCount =
+      this.model.roles.size +
+      this.model.projects.size +
+      this.model.certifications.size;
+    const finalGeometry = this.geometryOf(
+      geometry.categoryRadius,
+      Math.max((outerCount * OUTER_ARC) / (2 * Math.PI), reach + RING_GAP)
+    );
+    const shift = (finalGeometry.size - geometry.size) / 2;
+    const finalAnchors = this.graphAnchors(categoryNames, finalGeometry);
+    // The outer nodes sit exactly on their slot of the ring.
     result.nodes.forEach((node) => {
-      const anchor = anchors[`work:${node.id}`];
+      const anchor = finalAnchors[`work:${node.id}`];
       if (anchor) {
         node.x = anchor.x;
         node.y = anchor.y;
+      } else {
+        node.x += shift;
+        node.y += shift;
       }
     });
     const placed = new Map(result.nodes.map((node) => [node.id, node]));
@@ -1906,8 +2067,14 @@ export default class SkillNetwork extends LightningElement {
         x: node.x,
         y: node.y
       }));
+    separateCategoryLabels(categories, labelScale);
     const nodes = result.nodes.filter((node) => node.kind !== "category");
-    return { nodes, edges: result.edges, categories, size: geometry.size };
+    return {
+      nodes,
+      edges: result.edges,
+      categories,
+      size: finalGeometry.size
+    };
   }
 
   // The saved positions of this visit, for nodes the layout still has, inside its box. A
@@ -2003,8 +2170,8 @@ export default class SkillNetwork extends LightningElement {
         category.y,
         "middle",
         [category.name],
-        CATEGORY_CHAR,
-        CATEGORY_FONT
+        CATEGORY_CHAR * this.labelScale,
+        CATEGORY_FONT * this.labelScale
       )
     );
     const byId = new Map(nodes.map((node) => [node.id, node]));
@@ -2019,7 +2186,7 @@ export default class SkillNetwork extends LightningElement {
     const extra = extraIds
       .map((id) => byId.get(id))
       .filter((node) => node && node.kind === "skill")
-      .map(entryOf);
+      .map((node) => ({ ...entryOf(node), mayFloat: true }));
     // Skill names at rest go last and only where they cover nothing, the best evidenced and
     // highest rated first, so a crowded cluster drops its quietest names and not its best.
     const named = new Set(extraIds);
@@ -2032,11 +2199,69 @@ export default class SkillNetwork extends LightningElement {
         [...rest, ...extra, ...atRest],
         circles,
         fixed,
-        centre
+        centre,
+        this.labelScale
       ),
       circles,
       fixed
     };
+  }
+
+  // The label scale that keeps the labels at least LABEL_MIN_PX tall on screen. The graph is
+  // fitted into a box of one shape, so a narrow page shrinks everything. Growing the labels
+  // makes the fit shrink a little more, so the scale is settled in a few steps. A box with no
+  // width yet keeps the base size.
+  settleLabelScale() {
+    const view = this.template.querySelector(".graph-view");
+    const width = view ? view.getBoundingClientRect().width : 0;
+    this.settledWidth = Math.round(width);
+    this.labelScale = 1;
+    if (!(width > 0)) {
+      return;
+    }
+    let scale = 1;
+    for (let step = 0; step < 6; step++) {
+      this.labelScale = scale;
+      this.spreadCategories();
+      const onScreen =
+        (NODE_FONT * scale * this.fitFor(true).k * width) / VIEW_WIDTH;
+      const next = Math.min(
+        Math.max((scale * LABEL_MIN_PX) / onScreen, 1),
+        LABEL_SCALE_MAX
+      );
+      if (Math.abs(next - scale) < 0.01) {
+        break;
+      }
+      scale = next;
+    }
+    this.labelScale = Math.round(scale * 100) / 100;
+    this.spreadCategories();
+  }
+
+  // Keeps the category labels clear of each other at the size they are drawn now.
+  spreadCategories() {
+    if (this.layout) {
+      separateCategoryLabels(this.layout.categories, this.labelScale);
+    }
+  }
+
+  // After the window is resized, the graph box has another width, so the labels are sized and
+  // placed again for it. Waits for the resizing to stop.
+  handleWindowResize = () => {
+    clearTimeout(this.resizeTimer);
+    this.resizeTimer = setTimeout(() => this.resettleLabels(), RESIZE_MS);
+  };
+
+  resettleLabels() {
+    const view = this.template.querySelector(".graph-view");
+    const width = view ? Math.round(view.getBoundingClientRect().width) : 0;
+    if (!this.layout || !width || width === this.settledWidth) {
+      return;
+    }
+    this.settleLabelScale();
+    // A new layout object makes the pan and zoom bind again to the new fit.
+    this.layout = { ...this.layout };
+    this.applyFit(this.fitFor(true));
   }
 
   // The view that shows every drawn node and every label at rest. allNodes ignores the
@@ -2180,7 +2405,7 @@ export default class SkillNetwork extends LightningElement {
         labelLines: (spot ? spot.lines : [labelOf(node)]).map((text, i) => ({
           key: `${node.id}-${i}`,
           text,
-          dy: i === 0 ? 0 : LINE_HEIGHT
+          dy: i === 0 ? 0 : LINE_HEIGHT * this.labelScale
         })),
         labelX: spot ? spot.x : node.x,
         labelY: spot ? spot.y : node.y,
@@ -2189,6 +2414,8 @@ export default class SkillNetwork extends LightningElement {
     });
     return {
       viewBox: `0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`,
+      labelStyle: `--label-scale: ${this.labelScale}`,
+      layoutSize: this.layout.size,
       transform: this.zoomTransform,
       edges,
       nodes,

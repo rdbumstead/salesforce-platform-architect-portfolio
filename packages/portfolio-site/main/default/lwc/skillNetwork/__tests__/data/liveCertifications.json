@@ -1,0 +1,58 @@
+[
+  {
+    "skillIds": ["S007", "S013", "S016", "S017", "S046"],
+    "name": "Salesforce Certified Agentforce Specialist",
+    "isRetired": false,
+    "id": "C212",
+    "earnedYear": 2025
+  },
+  {
+    "skillIds": ["S016", "S046"],
+    "name": "Salesforce Certified AI Associate",
+    "isRetired": true,
+    "id": "C213",
+    "earnedYear": 2024
+  },
+  {
+    "skillIds": ["S013", "S025", "S031"],
+    "name": "Salesforce Certified Data 360 Consultant",
+    "isRetired": false,
+    "id": "C214",
+    "earnedYear": 2025
+  },
+  {
+    "skillIds": ["S014", "S018", "S019"],
+    "name": "Salesforce Certified Education Cloud Consultant",
+    "isRetired": false,
+    "id": "C215",
+    "earnedYear": 2025
+  },
+  {
+    "skillIds": ["S006"],
+    "name": "Salesforce Certified Marketing Cloud Engagement Foundations",
+    "isRetired": false,
+    "id": "C216",
+    "earnedYear": 2025
+  },
+  {
+    "skillIds": ["S001", "S007", "S015", "S053", "S056"],
+    "name": "Salesforce Certified Platform Administrator",
+    "isRetired": false,
+    "id": "C217",
+    "earnedYear": 2024
+  },
+  {
+    "skillIds": ["S001", "S007", "S043", "S053", "S056"],
+    "name": "Salesforce Certified Platform Administrator II",
+    "isRetired": false,
+    "id": "C218",
+    "earnedYear": 2024
+  },
+  {
+    "skillIds": ["S001", "S007", "S012", "S053"],
+    "name": "Salesforce Certified Platform App Builder",
+    "isRetired": false,
+    "id": "C219",
+    "earnedYear": 2024
+  }
+]

@@ -14,6 +14,7 @@ import SkillNetwork, {
   evidenceSentence,
   labelLines,
   placeLabels,
+  separateCategoryLabels,
   shortLabel
 } from "c/skillNetwork";
 // Same module as the component, which the site pins.
@@ -174,6 +175,15 @@ function evidenceOf(chip) {
 
 function switchButton(element, view) {
   return element.shadowRoot.querySelector(`.view-button[data-view="${view}"]`);
+}
+
+// The side of the layout box the graph was laid out in, which the svg carries for tests.
+function layoutSizeOf(element) {
+  return Number(
+    element.shadowRoot
+      .querySelector("svg.graph-svg")
+      .getAttribute("data-layout-size")
+  );
 }
 
 function count(element, selector) {
@@ -606,12 +616,130 @@ describe("c-skill-network (Large form factor)", () => {
     expect(layoutGraph).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the ring of roles, projects and certifications a clear gap outside the furthest skill", async () => {
+    const element = await mountWithCertifications();
+    await openGraph(element);
+
+    const centre = layoutSizeOf(element) / 2;
+    const distance = (dot) =>
+      Math.hypot(
+        Number(dot.getAttribute("cx")) - centre,
+        Number(dot.getAttribute("cy")) - centre
+      );
+    const dots = (kind) => [
+      ...element.shadowRoot.querySelectorAll(`.node-${kind} .node-dot`)
+    ];
+    const ring = Math.min(
+      ...["role", "project", "certification"].flatMap((kind) =>
+        dots(kind).map(distance)
+      )
+    );
+    const skills = dots("skill");
+    expect(skills.length).toBeGreaterThan(1);
+    const reach = Math.max(
+      ...skills.map((dot) => distance(dot) + Number(dot.getAttribute("r")) + 5)
+    );
+    // The first pass box is sized for the skills, but the ring follows where they settled.
+    expect(ring - 10 - reach).toBeGreaterThanOrEqual(80);
+    expect(layoutSizeOf(element)).not.toBe(layoutGraph.mock.calls[0][3].width);
+  });
+
+  it("keeps node and category labels at least 11 px tall on screen in a narrow box, and the base size with no width", async () => {
+    const readScale = (element) =>
+      Number(
+        /--label-scale: ([0-9.]+)/.exec(
+          element.shadowRoot
+            .querySelector("svg.graph-svg")
+            .getAttribute("style")
+        )[1]
+      );
+    const element = await mountWithCertifications();
+    await openGraph(element);
+    expect(readScale(element)).toBe(1);
+
+    // 740 px wide, as the graph box is at an 820 px page. The base labels would be under 11 px.
+    const rect = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        return this.classList && this.classList.contains("graph-view")
+          ? { width: 740, height: 500, left: 0, top: 0 }
+          : { width: 0, height: 0, left: 0, top: 0 };
+      });
+    try {
+      layoutGraph.mockClear();
+      const narrow = await mountWithCertifications();
+      await openGraph(narrow);
+      const scale = readScale(narrow);
+      const fit = Number(
+        /scale\(([0-9.]+)\)/.exec(
+          narrow.shadowRoot
+            .querySelector(".graph-viewport")
+            .getAttribute("transform")
+        )[1]
+      );
+      const onScreen = (12 * scale * fit * 740) / 1280;
+      expect(scale).toBeGreaterThan(1);
+      expect(scale).toBeLessThanOrEqual(2.4);
+      expect(onScreen).toBeGreaterThanOrEqual(10.5);
+      // The category labels grow with the same scale, so they stay readable too.
+      expect(13 * scale * fit * (740 / 1280)).toBeGreaterThanOrEqual(11);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("settles the label scale again, after a pause, when the graph box changes width", async () => {
+    let width = 740;
+    const rect = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        return this.classList && this.classList.contains("graph-view")
+          ? { width, height: 500, left: 0, top: 0 }
+          : { width: 0, height: 0, left: 0, top: 0 };
+      });
+    try {
+      const element = await mountWithCertifications();
+      await openGraph(element);
+      const readScale = () =>
+        Number(
+          /--label-scale: ([0-9.]+)/.exec(
+            element.shadowRoot
+              .querySelector("svg.graph-svg")
+              .getAttribute("style")
+          )[1]
+        );
+      const narrow = readScale();
+      expect(narrow).toBeGreaterThan(1);
+
+      width = 3000;
+      window.dispatchEvent(new CustomEvent("resize"));
+      window.dispatchEvent(new CustomEvent("resize"));
+      jest.advanceTimersByTime(100);
+      await flushPromises();
+      // Still inside the pause, so nothing has changed.
+      expect(readScale()).toBe(narrow);
+
+      jest.advanceTimersByTime(100);
+      await flushPromises();
+      expect(readScale()).toBeLessThan(narrow);
+
+      // Once removed, a resize does nothing.
+      document.body.removeChild(element);
+      width = 740;
+      expect(() => {
+        window.dispatchEvent(new CustomEvent("resize"));
+        jest.advanceTimersByTime(300);
+      }).not.toThrow();
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
   it("puts the roles, projects and certifications on an outer ring, one arc for each kind", async () => {
     const element = await mountWithCertifications();
     await openGraph(element);
 
-    const options = layoutGraph.mock.calls[0][3];
-    const centre = options.width / 2;
+    const centre = layoutSizeOf(element) / 2;
     const dots = (kind) =>
       [...element.shadowRoot.querySelectorAll(`.node-${kind} .node-dot`)].map(
         (dot) => ({
@@ -891,7 +1019,7 @@ describe("c-skill-network (Large form factor)", () => {
     attachPanZoom.mockReturnValue(controls);
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
 
     expect(attachNodeDrag).toHaveBeenCalledTimes(1);
     const [, nodes, options] = attachNodeDrag.mock.calls[0];
@@ -931,7 +1059,7 @@ describe("c-skill-network (Large form factor)", () => {
   it("keeps dragged nodes for the visit and drops saved ids the data no longer has", async () => {
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
     const options = attachNodeDrag.mock.calls[0][2];
     trackEvent.mockClear();
 
@@ -985,7 +1113,7 @@ describe("c-skill-network (Large form factor)", () => {
     attachPanZoom.mockReturnValue(fakeControls());
     const element = await mountWithData();
     await openGraph(element);
-    const size = layoutGraph.mock.calls[0][3].width;
+    const size = layoutSizeOf(element);
 
     const options = attachPanZoom.mock.calls[0][2];
     const [[left, top], [right, bottom]] = options.translateExtent;
@@ -1722,6 +1850,42 @@ describe("c-skill-network evidence words and label placement", () => {
     expect(long).not.toContain("  ");
   });
 
+  it("grows the label boxes with the scale, so grown labels still keep clear of each other", () => {
+    const centre = { x: 0, y: 0 };
+    const entries = [
+      { id: "a", text: "Alpha Beta Gamma", x: 100, y: 0, r: 8 },
+      { id: "b", text: "Delta Epsilon Zeta", x: 130, y: 6, r: 8 }
+    ];
+    const circles = entries.map(({ id, x, y, r }) => ({ id, x, y, r }));
+    const small = placeLabels(entries, circles, [], centre, 1);
+    const big = placeLabels(entries, circles, [], centre, 2);
+    const width = (spot) => spot.box.right - spot.box.left;
+    expect(width(big.get("a"))).toBeCloseTo(2 * width(small.get("a")), 5);
+    const [first, second] = [big.get("a").box, big.get("b").box];
+    const overlap =
+      first.left < second.right &&
+      second.left < first.right &&
+      first.top < second.bottom &&
+      second.top < first.bottom;
+    expect(overlap).toBe(false);
+  });
+
+  it("moves category labels apart when grown labels overlap, and leaves clear ones alone", () => {
+    const points = [
+      { name: "Process Automation", x: 0, y: 0 },
+      { name: "Integration", x: 60, y: 0 },
+      { name: "Data", x: 400, y: 300 }
+    ];
+    separateCategoryLabels(points, 1.3);
+    // Process Automation is 18 characters wide and Integration 11, at 13px mono scaled 1.3.
+    const half = (point) => (point.name.length * 0.6 * 13 * 1.3) / 2;
+    const apartX =
+      Math.abs(points[1].x - points[0].x) >= half(points[0]) + half(points[1]);
+    const apartY = Math.abs(points[1].y - points[0].y) >= 13 * 1.3;
+    expect(apartX || apartY).toBe(true);
+    expect(points[2]).toEqual({ name: "Data", x: 400, y: 300 });
+  });
+
   it("leaves an optional label out when no spot is clear and draws it when one is", () => {
     const centre = { x: 0, y: 0 };
     const entries = [
@@ -1739,6 +1903,18 @@ describe("c-skill-network evidence words and label placement", () => {
       centre
     );
     expect(none.has("c")).toBe(false);
+  });
+
+  it("still draws a required label when every spot is beyond the attach distance", () => {
+    const centre = { x: 0, y: 0 };
+    const placed = placeLabels(
+      [{ id: "big", text: "Huge node", x: 100, y: 0, r: 200 }],
+      [],
+      [],
+      centre
+    );
+    expect(placed.has("big")).toBe(true);
+    expect(placed.get("big").box).toBeDefined();
   });
 
   it("puts a label where it covers no other label or node, and the outward side first", () => {
