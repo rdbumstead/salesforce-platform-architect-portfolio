@@ -222,7 +222,7 @@ describe("c-site-build-section", () => {
   it("shows the big number only when the number and its label are both set", async () => {
     const element = render();
     expect(element.shadowRoot.querySelectorAll(".metric-number")).toHaveLength(
-      0
+      1
     );
     getPillarCards.emit([
       CASE_E,
@@ -230,7 +230,7 @@ describe("c-site-build-section", () => {
     ]);
     await flush();
     expect(element.shadowRoot.querySelectorAll(".metric-number")).toHaveLength(
-      1
+      2
     );
     const delivery = card(element, "delivery");
     expect(text(delivery.querySelector('[data-id="pillar-stat"]'))).toBe(
@@ -257,7 +257,7 @@ describe("c-site-build-section", () => {
     await flush();
     expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(6);
     expect(element.shadowRoot.querySelectorAll(".metric-number")).toHaveLength(
-      0
+      1
     );
   });
 
@@ -270,7 +270,7 @@ describe("c-site-build-section", () => {
     ]);
     await flush();
     expect(element.shadowRoot.querySelectorAll(".metric-number")).toHaveLength(
-      1
+      2
     );
     expect(
       text(card(element, "delivery").querySelector(".metric-number"))

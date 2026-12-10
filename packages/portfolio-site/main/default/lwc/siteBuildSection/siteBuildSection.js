@@ -93,13 +93,14 @@ function toStat(row) {
 
 /**
  * The GlassOps card, drawn after the pillar cards. GlassOps is a case study page and not a
- * pillar, so it is not in c/pillarData, the tour, the header menu or the Home list, and it has
- * no stat. Its title and summary are the wording the GlassOps page uses for itself.
+ * pillar, so it is not in c/pillarData, the tour, the header menu or the Home list. Its stat is the policy checks the GlassOps page names, and its title and summary are the wording the GlassOps page uses for itself.
  */
 export const GLASSOPS_CARD = Object.freeze({
   key: "glassops",
   letter: "G",
   name: "GlassOps",
+  headlineMetric: "10 policy checks",
+  headlineLabel: "feed every deploy permit, and nine of them can deny it",
   summary:
     "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
   url: "glassops"
@@ -131,7 +132,7 @@ export default class SiteBuildSection extends LightningElement {
       linkAriaLabel: `Open ${pillar.pageLabel}`
     }));
     cards.push({
-      ...toStat(null),
+      ...toStat(GLASSOPS_CARD),
       key: GLASSOPS_CARD.key,
       letter: GLASSOPS_CARD.letter,
       name: GLASSOPS_CARD.name,

@@ -227,7 +227,7 @@ export default class HeroBanner extends LightningElement {
     const coverage = countText(this.counts.coverage);
     const jest = countText(this.counts.jestPassed);
     return [
-      `${apex} Apex tests passing`,
+      `${apex} Apex tests passing at the latest deploy`,
       coverage ? `${coverage}% coverage` : null,
       jest ? `${jest} Jest tests passing` : null
     ].filter(Boolean);

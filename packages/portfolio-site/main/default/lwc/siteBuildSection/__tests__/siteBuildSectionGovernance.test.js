@@ -29,6 +29,15 @@ jest.mock(
   { virtual: true }
 );
 
+jest.mock(
+  "@salesforce/apex/PortfolioStatsController.getStats",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
 const ROW_E = {
   pillar: "E",
   headlineMetric: "1350 Apex tests",
@@ -73,7 +82,7 @@ describe("c-site-build-section with the real pillars", () => {
     jest.clearAllMocks();
   });
 
-  it("draws six pillar cards, then the GlassOps card with no stat and a link to /glassops", () => {
+  it("draws six pillar cards, then the GlassOps card and a link to /glassops", () => {
     const element = render();
     const letters = Array.from(
       element.shadowRoot.querySelectorAll(".card-title > .letter")
@@ -81,7 +90,6 @@ describe("c-site-build-section with the real pillars", () => {
     expect(letters).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
     const glassops = card(element, "G");
     expect(text(glassops.querySelector(".card-name"))).toBe("GlassOps");
-    expect(glassops.querySelector('[data-id="pillar-stat"]')).toBeNull();
     expect(
       glassops.querySelector('[data-id="pillar-link"]').getAttribute("href")
     ).toBe("/portfolio/glassops");
@@ -91,6 +99,28 @@ describe("c-site-build-section with the real pillars", () => {
     expect(text(card(element, "F").querySelector(".card-name"))).toBe(
       "Governance"
     );
+  });
+
+  it("gives the GlassOps card a stat, laid out like the others", async () => {
+    const element = render();
+    getPillarCards.emit([ROW_E, ROW_F]);
+    await Promise.resolve();
+    const glassops = card(element, "G");
+    expect(text(glassops.querySelector(".metric-number"))).toBe(
+      "10 policy checks"
+    );
+    expect(text(glassops.querySelector(".metric-label"))).toBe(
+      "feed every deploy permit, and nine of them can deny it"
+    );
+    expect(glassops.querySelector('[data-id="metric-spacer"]')).toBeNull();
+    expect(shape(glassops)).toEqual(shape(card(element, "E")));
+  });
+
+  it("names the count the cards show: six pillars and the GlassOps case study", () => {
+    const element = render();
+    expect(
+      text(element.shadowRoot.querySelector('[data-id="intro"]'))
+    ).toContain("Six pillars and the GlassOps case study");
   });
 
   it("draws the Governance number and label like the other cards once its row has them", async () => {
