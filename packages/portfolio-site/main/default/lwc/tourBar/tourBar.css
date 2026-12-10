@@ -15,29 +15,32 @@
   color: var(--pf-text);
 }
 
+/* One row on a wide screen: the progress and the task line side by side on the left, the
+   buttons on the right. The controls stay 44 px high, so the bar is 44 px plus its padding.
+   It wraps to a second row only when the text and the buttons do not fit together. */
 .tour-inner {
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: var(--pf-space-3) var(--pf-space-4);
+  padding: 6px var(--pf-space-4);
   display: flex;
   flex-wrap: wrap;
-  /* The buttons line up with the task line, both 44 px, not with the whole text block. */
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--pf-space-2) var(--pf-space-4);
+  gap: 0 var(--pf-space-4);
 }
 
 .tour-text {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--pf-space-4);
   min-width: 0;
   flex: 1 1 320px;
 }
 
 .tour-progress {
   margin: 0;
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
@@ -136,13 +139,14 @@
   border-radius: 4px;
 }
 
-/* The ending has one line of text and no task line, so Close centres on it. */
-.tour-bar_ending .tour-inner {
-  align-items: center;
+/* The ending has one line of text and no task line. */
+.tour-bar_ending .tour-progress {
+  white-space: normal;
 }
 
 /* On a phone the bar is pinned to the bottom of the screen, above the page, and the layout
-   pads the page by its height so it covers nothing. */
+   pads the page by its height so it covers nothing. It is two rows on a grid: the progress and
+   End tour on the first, the task line with Back and Next on the second. */
 @media screen and (max-width: 767.98px) {
   .tour-bar {
     position: fixed;
@@ -157,32 +161,56 @@
   }
 
   .tour-inner {
-    padding: var(--pf-space-2) var(--pf-space-4);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    padding: 0 var(--pf-space-4);
     gap: 0 var(--pf-space-2);
   }
 
-  .tour-text {
-    flex-basis: 100%;
+  .tour-text,
+  .tour-actions {
+    display: contents;
   }
 
-  .tour-actions {
-    width: 100%;
+  .tour-progress {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    white-space: normal;
+  }
+
+  .tour-task {
+    grid-row: 2;
+    grid-column: 1;
   }
 
   .tour-actions > .tour-end {
-    margin-left: auto;
+    grid-row: 1;
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .tour-actions > [data-id="tour-back"] {
+    grid-row: 2;
+    grid-column: 2;
+  }
+
+  .tour-actions > [data-id="tour-next"],
+  .tour-actions > [data-id="tour-finish"] {
+    grid-row: 2;
+    grid-column: 3;
   }
 
   /* The ending's one line and Close share a row, as they fit. */
   .tour-bar_ending .tour-inner {
-    flex-wrap: nowrap;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .tour-bar_ending .tour-text {
-    flex-basis: auto;
+  .tour-bar_ending .tour-progress {
+    grid-column: 1;
   }
 
-  .tour-bar_ending .tour-actions {
-    width: auto;
+  .tour-bar_ending .tour-actions > .tour-end {
+    grid-column: 2;
   }
 }
