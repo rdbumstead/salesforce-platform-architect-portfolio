@@ -56,6 +56,13 @@
         <masterLabel>instruction_6</masterLabel>
         <sortOrder>6</sortOrder>
     </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. Never ask which Ryan.</description>
+        <developerName>instruction_7</developerName>
+        <masterLabel>instruction_7</masterLabel>
+        <sortOrder>7</sortOrder>
+    </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Projects and Case Studies</masterLabel>
     <pluginType>Topic</pluginType>
