@@ -101,6 +101,8 @@ export function sectionCss() {
 .comm-column {
   display: flex;
   min-width: 0;
+  /* The row gap comes out of the columns, so two halves still fit the row. */
+  flex: 0 1 var(--column-basis, 100%);
 }
 
 .column-content {
@@ -126,13 +128,20 @@ export function sectionCss() {
   }
 
   .columns-content {
-    flex-direction: column;
     max-width: var(--dxp-s-section-columns-max-width-mobile);
     row-gap: var(--dxp-s-column-spacer-size-mobile);
   }
 
+  .columns-content:not([data-tablet="row"]) {
+    flex-direction: column;
+  }
+
   .comm-column {
     width: 100%;
+  }
+
+  .columns-content:not([data-tablet="row"]) > .comm-column {
+    flex: 0 0 auto;
   }
 
   .component-wrapper-spacer {
@@ -141,6 +150,17 @@ export function sectionCss() {
 
   .component-wrapper-spacer[data-empty] {
     margin-bottom: 0;
+  }
+}
+
+/* A section the view keeps in a row on a tablet still stacks on a phone. */
+@media (max-width: 47.99em) {
+  .columns-content {
+    flex-direction: column;
+  }
+
+  .columns-content > .comm-column {
+    flex: 0 0 auto;
   }
 }
 `;

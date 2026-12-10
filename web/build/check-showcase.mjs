@@ -16,8 +16,10 @@
  *   scroll    the page scrolls sideways
  *   tap       a link or button in the showcase is under 24 by 24 px
  *   gap       at 390 wide, the heading is more than 80 px above the first card
- *   fold      at 1280 by 800, card 1 or card 2 has its title or Outcome number below the fold.
- *             "My part" may sit just below it (owner, 2026-11-21)
+ *   fold      at 1280 by 800, card 1 starts below the fold, or card 1 or card 2 has its title
+ *             ending past FOLD_TITLE_LIMIT. The home hero is tall by design, so a card's title
+ *             and number may sit below the fold, but card 1 must show its top edge and the
+ *             titles must arrive within about 1.3 screens (owner, 2026-12-09, R29-D264)
  *   lone      a card or row title ends with one word alone on its last line
  *   bare      a card or row number has its label on a later line, so the number stands alone
  *   split     a card or row headline figure (the number itself, not the words after it) is
@@ -59,6 +61,7 @@ export const MIN_TAP = 24;
 export const MAX_GAP = 80;
 export const PHONE_WIDTH = 390;
 export const DESKTOP = { width: 1280, height: 800 };
+export const FOLD_TITLE_LIMIT = Math.round(DESKTOP.height * 1.3);
 const READ_KEY = "ProjectCardController.getHomeCaseStudies";
 
 /**
@@ -118,13 +121,21 @@ export function judge(measure, context) {
   }
   if (context.width === DESKTOP.width && context.fold) {
     measure.foldCards.slice(0, 2).forEach((card, index) => {
-      for (const part of ["number", "title"]) {
-        if (typeof card[part] === "number" && card[part] > DESKTOP.height) {
-          add(
-            "fold",
-            `card ${index + 1} ${part} ends at ${Math.round(card[part])} px, below the ${DESKTOP.height} px fold`
-          );
-        }
+      if (
+        index === 0 &&
+        typeof card.top === "number" &&
+        card.top >= DESKTOP.height
+      ) {
+        add(
+          "fold",
+          `card 1 starts at ${Math.round(card.top)} px, below the ${DESKTOP.height} px fold`
+        );
+      }
+      if (typeof card.title === "number" && card.title > FOLD_TITLE_LIMIT) {
+        add(
+          "fold",
+          `card ${index + 1} title ends at ${Math.round(card.title)} px, past the ${FOLD_TITLE_LIMIT} px limit`
+        );
       }
     });
   }
@@ -237,6 +248,7 @@ export function scanShowcase(patterns) {
       return el && visible(el) ? bottom(el) : null;
     };
     return {
+      top: visible(card) ? top(card) : null,
       number: pick(".metric-number"),
       title: pick(".card-title, .row-title"),
       myPart: pick('[data-id="my-part"]')

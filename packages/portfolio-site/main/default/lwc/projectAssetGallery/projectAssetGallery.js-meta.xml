@@ -28,6 +28,14 @@
         label="Heading"
         description="Optional heading above the gallery."
       />
+            <property
+        name="placeholderCount"
+        type="Integer"
+        label="Placeholder cards"
+        description="How many cards to hold space for while the assets load. Set it to the number of assets the pillar has. 0 shows nothing until they load."
+        min="0"
+        max="50"
+      />
         </targetConfig>
     </targetConfigs>
 </LightningComponentBundle>

@@ -123,6 +123,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The count up: the real figure and its counting copy share one grid cell, so nothing shifts.
+   The copy is drawn only while it counts. */
+.count-cell {
+  display: inline-grid;
+}
+
+.count-final,
+.count-live {
+  grid-area: 1 / 1;
+}
+
+.count-final {
+  transition: opacity 0.15s ease;
+}
+
+.count-hidden {
+  opacity: 0;
+}
+
 .stat-label {
   margin: var(--pf-space-1) 0 0;
   color: var(--pf-muted);
@@ -340,5 +359,12 @@
 
   .contents.contents-open {
     display: flex;
+  }
+}
+
+/* Nothing fades under reduced motion. The figure counts only when motion is allowed. */
+@media (prefers-reduced-motion: reduce) {
+  .count-final {
+    transition: none;
   }
 }

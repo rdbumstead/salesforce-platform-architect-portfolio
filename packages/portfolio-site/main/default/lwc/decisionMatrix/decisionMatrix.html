@@ -1,6 +1,6 @@
 <template>
   <section
-    class="matrix pf-panel"
+    class="matrix pf-panel pf-panel_open"
     aria-label="Decision matrix"
     data-section="matrix"
   >
@@ -99,7 +99,7 @@
                 <template for:each={row.cells} for:item="cell">
                   <td
                     key={cell.key}
-                    class="score-cell"
+                    class={cell.className}
                     role="cell"
                     data-label={cell.optionLabel}
                   >

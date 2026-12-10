@@ -12,6 +12,18 @@
               data-key={pill.key}
               ><span class="pill-letter">{pill.letter}</span
               ><span class="pill-name">&#32;{pill.label}</span></a
+            ><template lwc:if={pill.sub}
+              ><a
+                class={pill.sub.className}
+                href={pill.sub.href}
+                aria-current={pill.sub.ariaCurrent}
+                data-id="sub-pill"
+                data-key={pill.sub.key}
+                ><span class="sub-full">{pill.sub.label}</span
+                ><span class="sub-short" aria-hidden="true"
+                  >{pill.sub.short}</span
+                ></a
+              ></template
             >
           </li>
         </template>

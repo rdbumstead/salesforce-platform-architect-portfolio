@@ -16,12 +16,15 @@ import CaseHeader, {
   matrixFigures,
   deliveryFigures,
   glassopsFigures,
-  schemaFigures
+  schemaFigures,
+  cardForRoute,
+  clientOf
 } from "c/caseHeader";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getMatrix from "@salesforce/apex/DecisionMatrixController.getMatrix";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import getSchemaGraph from "@salesforce/apex/SchemaService.getSchemaGraph";
+import getHomeCaseStudies from "@salesforce/apex/ProjectCardController.getHomeCaseStudies";
 import { SECTION_JUMP_EVENT } from "c/sectionJump";
 
 jest.mock(
@@ -47,6 +50,12 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/SchemaService.getSchemaGraph",
+  () => ({ __esModule: true, default: jest.fn() }),
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/ProjectCardController.getHomeCaseStudies",
   () => ({ __esModule: true, default: jest.fn() }),
   { virtual: true }
 );
@@ -89,9 +98,13 @@ const MATRIX = {
 
 describe("c-case-header", () => {
   beforeEach(() => {
-    [getStats, getMatrix, getGovernanceEvidence, getSchemaGraph].forEach(
-      (read) => read.mockReset()
-    );
+    [
+      getStats,
+      getMatrix,
+      getGovernanceEvidence,
+      getSchemaGraph,
+      getHomeCaseStudies
+    ].forEach((read) => read.mockReset());
   });
 
   afterEach(() => {
@@ -145,6 +158,166 @@ describe("c-case-header", () => {
     } finally {
       window.history.pushState({}, "", "/");
     }
+  });
+
+  describe("the case title and client from the home card", () => {
+    const CARDS = [
+      {
+        title: "Choosing the right platform for a literacy nonprofit",
+        clientLine: "Adult literacy nonprofit · freelance",
+        liveUrl: "/nonprofit-solutions",
+        figureKey: "literacy-platform"
+      },
+      {
+        title: "Building this site as a production org",
+        clientLine: "Personal project · open source",
+        liveUrl: "/delivery",
+        figureKey: "site-org"
+      }
+    ];
+
+    afterEach(() => window.history.pushState({}, "", "/"));
+
+    it("titles the page with its card's title and keeps the pillar in the eyebrow", async () => {
+      window.history.pushState({}, "", "/portfolio/nonprofit-solutions");
+      getHomeCaseStudies.mockResolvedValue(CARDS);
+      const element = mount({ eyebrow: "Case study", heading: "Fallback" });
+      expect(text(element.shadowRoot.querySelector("h1"))).toBe("Fallback");
+      await flush();
+      expect(text(element.shadowRoot.querySelector("h1"))).toBe(
+        "Choosing the right platform for a literacy nonprofit"
+      );
+      expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
+        "Pillar B · Solution Architecture"
+      );
+    });
+
+    it("shows the card's client first, marked private for private work, then the view's pairs", async () => {
+      window.history.pushState({}, "", "/portfolio/nonprofit-solutions");
+      getHomeCaseStudies.mockResolvedValue(CARDS);
+      const element = mount({ heading: "Page", meta: "Status=In testing" });
+      await flush();
+      expect(qa(element, ".meta-item").map(text)).toEqual([
+        "Client Adult literacy nonprofit · freelance · private",
+        "Status In testing"
+      ]);
+    });
+
+    it("keeps the view's heading and shows no client when no card links here or the read fails", async () => {
+      window.history.pushState({}, "", "/portfolio/governance");
+      getHomeCaseStudies.mockResolvedValue(CARDS);
+      const element = mount({ heading: "Governance" });
+      await flush();
+      expect(text(element.shadowRoot.querySelector("h1"))).toBe("Governance");
+      expect(element.shadowRoot.querySelector('[data-id="meta"]')).toBeNull();
+      getHomeCaseStudies.mockRejectedValue(new Error("down"));
+      const failed = mount({ heading: "Governance" });
+      await flush();
+      expect(text(failed.shadowRoot.querySelector("h1"))).toBe("Governance");
+    });
+
+    it("finds the card by route and words the client", () => {
+      expect(cardForRoute(CARDS, "delivery").title).toBe(CARDS[1].title);
+      expect(cardForRoute(CARDS, "/portfolio/delivery")).toBeDefined();
+      expect(cardForRoute(CARDS, "glassops")).toBeUndefined();
+      expect(cardForRoute(undefined, "delivery")).toBeUndefined();
+      expect(clientOf(CARDS[1])).toBe("Personal project ·\u00A0open source");
+      expect(clientOf({ figureKey: "employer-hub" })).toBe(
+        "Private client work"
+      );
+      expect(clientOf(undefined)).toBe("");
+    });
+
+    it("keeps the Case study eyebrow on the GlassOps page, which joins Governance in the rail", async () => {
+      window.history.pushState({}, "", "/portfolio/glassops");
+      getHomeCaseStudies.mockResolvedValue([
+        {
+          title: "Shipping Salesforce changes through a gated pipeline",
+          liveUrl: "/glassops"
+        }
+      ]);
+      const element = mount({ eyebrow: "Case study", heading: "GlassOps" });
+      await flush();
+      expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
+        "Case study"
+      );
+      expect(text(element.shadowRoot.querySelector("h1"))).toBe(
+        "Shipping Salesforce changes through a gated pipeline"
+      );
+    });
+  });
+
+  describe("count up of the figures", () => {
+    const originalObserver = window.IntersectionObserver;
+    const originalFrame = window.requestAnimationFrame;
+    let observers;
+    let frames;
+
+    beforeEach(() => {
+      observers = [];
+      frames = [];
+      window.IntersectionObserver = jest.fn((callback) => {
+        const observer = {
+          callback,
+          observe: jest.fn(),
+          disconnect: jest.fn()
+        };
+        observers.push(observer);
+        return observer;
+      });
+      window.requestAnimationFrame = jest.fn((fn) => {
+        frames.push(fn);
+        return frames.length;
+      });
+      window.cancelAnimationFrame = jest.fn();
+      window.scrollY = 400;
+    });
+
+    afterEach(() => {
+      window.IntersectionObserver = originalObserver;
+      window.requestAnimationFrame = originalFrame;
+      window.scrollY = 0;
+    });
+
+    it("counts a figure up over its real number, which stays in the markup", async () => {
+      const element = mount({
+        heading: "Page",
+        stat1Value: "1,771",
+        stat1Label: "tests",
+        stat2Value: "Free",
+        stat2Label: "licence cost"
+      });
+      const list = element.shadowRoot.querySelector('[data-id="stats"]');
+      expect(observers[0].observe).toHaveBeenCalledWith(list);
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      observers[0].callback([{ isIntersecting: true }]);
+      frames.shift()(0);
+      frames.shift()(300);
+      await flush();
+      const live = element.shadowRoot.querySelector(".count-live");
+      expect(live.getAttribute("aria-hidden")).toBe("true");
+      expect(Number(live.textContent.replace(/,/g, ""))).toBeLessThan(1771);
+      const first = qa(element, ".stat-value")[0];
+      expect(first.querySelector(".count-final").textContent).toBe("1,771");
+      expect(first.querySelector(".count-final").className).toContain(
+        "count-hidden"
+      );
+      // A figure with no number never counts and is never hidden.
+      expect(qa(element, ".count-live")).toHaveLength(1);
+      expect(text(qa(element, ".stat-value")[1])).toBe("Free");
+      frames.shift()(2000);
+      await flush();
+      expect(element.shadowRoot.querySelector(".count-live")).toBeNull();
+      expect(text(first)).toBe("1,771");
+    });
+
+    it("does not count under reduced motion", () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = jest.fn(() => ({ matches: true }));
+      mount({ heading: "Page", stat1Value: "8", stat1Label: "steps" });
+      expect(observers).toHaveLength(0);
+      window.matchMedia = originalMatchMedia;
+    });
   });
 
   it("draws nothing for a row with no content", () => {

@@ -38,6 +38,12 @@
  *                      skill. The choice shows only once at least one skill has a priority, and
  *                      the skills wait for that query so the page never narrows after it draws.
  *                      Both filters apply together, and one polite line counts what shows.
+ *                      Each matrix category is a native details with its name and count in the summary.
+ *                      Core Platform and Strategy start open and the rest collapsed, Expand all and
+ *                      Collapse all sit with the filters, and a section keeps the state the visitor gave it
+ *                      through every filter change. A skill's years draw as a bar scaled to the longest years
+ *                      shown, which c/revealOnScroll grows when it comes into view. In the graph the roles,
+ *                      projects and certifications sit exactly on the outer ring, one arc for each kind.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -61,6 +67,7 @@ import {
 } from "c/graphEngine";
 import { EVENTS, trackEvent } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
+import { fillOnView } from "c/revealOnScroll";
 import { watchMedia } from "c/mediaWatch";
 import {
   DEFAULT_TIER_VIEW,
@@ -197,6 +204,8 @@ const ACTIONS_IN_BODY_QUERY = NARROW_VIEWPORT_QUERY;
 const OTHER_CATEGORY = "Other";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const YEAR_DAYS = 365.25;
+// The sections that start open. Every other section starts collapsed. Matched without case.
+const OPEN_SECTIONS = ["core platform", "strategy"];
 const VIEW_MATRIX = "matrix";
 const VIEW_GRAPH = "graph";
 
@@ -830,6 +839,12 @@ export default class SkillNetwork extends LightningElement {
   priorities = new Map();
   tiersSettled = false;
   tierChoice = DEFAULT_TIER_VIEW;
+  // Which matrix sections the visitor opened or closed, by category name. A section with no entry
+  // follows OPEN_SECTIONS, and an entry stays through every filter change.
+  sectionOpen = {};
+  // The years bars already handed to fillOnView, and the function that stops them.
+  filledBars = new WeakSet();
+  stopFills = [];
   // Chips fading out or in after a persona change, by skill id.
   leavingIds = new Set();
   enteringIds = new Set();
@@ -893,6 +908,8 @@ export default class SkillNetwork extends LightningElement {
   disconnectedCallback() {
     this.disconnected = true;
     this.stopActionsPlacement();
+    this.stopFills.forEach((stop) => stop());
+    this.stopFills = [];
     this.unbindGraph();
     if (this.fadeTimer) {
       clearTimeout(this.fadeTimer);
@@ -901,8 +918,22 @@ export default class SkillNetwork extends LightningElement {
   }
 
   renderedCallback() {
+    this.watchYearsBars();
     this.bindGraphInteractions();
     this.applyPendingFocus();
+  }
+
+  // Each years bar grows once, when it first comes into view. A bar in a closed section waits
+  // until the section opens and the bar scrolls into view.
+  watchYearsBars() {
+    const fresh = [...this.template.querySelectorAll(".chip-fill")].filter(
+      (bar) => !this.filledBars.has(bar)
+    );
+    if (!fresh.length) {
+      return;
+    }
+    fresh.forEach((bar) => this.filledBars.add(bar));
+    this.stopFills.push(fillOnView(fresh));
   }
 
   isNarrowViewport() {
@@ -1291,6 +1322,8 @@ export default class SkillNetwork extends LightningElement {
           ...row,
           chips,
           showSelection,
+          count: chips.filter((chip) => !chip.isLeaving).length,
+          isOpen: this.isSectionOpen(row.name) || showSelection,
           leavingOnly: chips.every((chip) => chip.isLeaving)
         };
       })
@@ -1299,6 +1332,47 @@ export default class SkillNetwork extends LightningElement {
         ...row,
         rowClass: row.leavingOnly ? "matrix-row is-leaving" : "matrix-row"
       }));
+  }
+
+  // A section is open when the visitor opened it, or when they have not chosen and it is one of
+  // the sections that start open.
+  isSectionOpen(name) {
+    return Object.prototype.hasOwnProperty.call(this.sectionOpen, name)
+      ? this.sectionOpen[name]
+      : OPEN_SECTIONS.includes(name.toLowerCase());
+  }
+
+  get showSectionControls() {
+    return this.isMatrix && this.hasSkills && !this.matrixIsEmpty;
+  }
+
+  // The toggle event fires for a click, a key, find in page and the attribute changing from the
+  // template, so the stored state is only written when it differs.
+  handleSectionToggle(event) {
+    const name = event.currentTarget.dataset.category;
+    const open = event.currentTarget.open;
+    if (name && this.isSectionOpen(name) !== open) {
+      this.sectionOpen = { ...this.sectionOpen, [name]: open };
+    }
+  }
+
+  setAllSections(open) {
+    const next = {};
+    this.categoryRows.forEach((row) => {
+      next[row.name] = open;
+    });
+    this.sectionOpen = next;
+    if (!open && this.selectedSkillId) {
+      this.selectedSkillId = undefined;
+    }
+  }
+
+  handleExpandAll() {
+    this.setAllSections(true);
+  }
+
+  handleCollapseAll() {
+    this.setAllSections(false);
   }
 
   get matrixIsEmpty() {
@@ -1615,6 +1689,10 @@ export default class SkillNetwork extends LightningElement {
       return;
     }
     this.selectedSkillId = id;
+    const open = this.model.skills.get(id).category;
+    if (!this.isSectionOpen(open)) {
+      this.sectionOpen = { ...this.sectionOpen, [open]: true };
+    }
     trackEvent(EVENTS.SKILL_SELECTED, {
       skill: skill.name,
       years: skill.years === null ? null : Number(skill.years.toFixed(1))
@@ -1752,12 +1830,26 @@ export default class SkillNetwork extends LightningElement {
       categoryNames.map((name) => `category:${name}`),
       geometry.categoryRadius
     );
-    const outer = [
-      ...[...this.model.roles.values()].sort(byName),
-      ...[...this.model.projects.values()].sort(byName),
-      ...[...this.model.certifications.values()].sort(byName)
-    ].map((item) => `work:${item.id}`);
-    onRing(outer, geometry.outerRadius);
+    // Roles, projects and certifications on the outer ring, each kind in an arc of its own with
+    // one empty slot between the arcs, so the kinds read as three groups.
+    const kinds = [
+      [...this.model.roles.values()].sort(byName),
+      [...this.model.projects.values()].sort(byName),
+      [...this.model.certifications.values()].sort(byName)
+    ].filter((items) => items.length > 0);
+    const slots = kinds.reduce((total, items) => total + items.length + 1, 0);
+    let slot = 0;
+    kinds.forEach((items) => {
+      items.forEach((item) => {
+        const angle = (2 * Math.PI * slot) / slots - Math.PI / 2;
+        anchors[`work:${item.id}`] = {
+          x: centre + geometry.outerRadius * Math.cos(angle),
+          y: centre + geometry.outerRadius * Math.sin(angle)
+        };
+        slot++;
+      });
+      slot++;
+    });
     return anchors;
   }
 
@@ -1782,18 +1874,30 @@ export default class SkillNetwork extends LightningElement {
         anchors,
         // Category labels hold their anchor and the outer nodes their place on the ring.
         // Skills gather by category.
-        anchorStrength: (node) => {
-          if (node.kind === "skill") {
-            return 0.15;
-          }
-          return node.kind === "category" ? 1 : 0.9;
-        },
+        anchorStrength: (node) => (node.kind === "skill" ? 0.15 : 1),
         linkDistance: 80,
         linkStrength: 0.01,
         charge: -130,
         padding: 18
       }
     );
+    // The outer nodes sit exactly on their slot of the ring. The skills settle round the
+    // category labels inside it.
+    result.nodes.forEach((node) => {
+      const anchor = anchors[`work:${node.id}`];
+      if (anchor) {
+        node.x = anchor.x;
+        node.y = anchor.y;
+      }
+    });
+    const placed = new Map(result.nodes.map((node) => [node.id, node]));
+    result.edges.forEach((edge) => {
+      const from = placed.get(edge.source);
+      const to = placed.get(edge.target);
+      if (from && to) {
+        Object.assign(edge, { x1: from.x, y1: from.y, x2: to.x, y2: to.y });
+      }
+    });
     const categories = result.nodes
       .filter((node) => node.kind === "category")
       .map((node) => ({

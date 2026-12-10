@@ -96,24 +96,71 @@
   gap: var(--pf-space-4);
 }
 
+/* Each section is a native details: a summary row with the name and count, then the skills. */
 .matrix-row {
-  display: grid;
-  grid-template-columns: minmax(8rem, 12rem) 1fr;
-  gap: var(--pf-space-3);
-  align-items: start;
-  padding-bottom: var(--pf-space-4);
+  padding-bottom: var(--pf-space-3);
   border-bottom: 1px solid var(--pf-border);
+}
+
+.row-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  min-height: var(--pf-control-height, 44px);
+  cursor: pointer;
+  list-style: none;
+}
+
+.row-summary::-webkit-details-marker {
+  display: none;
+}
+
+.row-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+  border-radius: var(--pf-radius-sm);
 }
 
 .row-name {
   margin: 0;
-  padding-top: var(--pf-space-2);
   font-family: var(--pf-font-mono);
   font-size: 1rem;
   font-weight: 600;
   color: var(--pf-text);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+.row-count {
+  margin-left: var(--pf-space-1);
+  font-weight: 400;
+  color: var(--pf-muted);
+}
+
+/* A chevron drawn with borders, turned when the section is open. */
+.row-chevron {
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: var(--pf-space-2);
+  border-right: 2px solid var(--pf-muted);
+  border-bottom: 2px solid var(--pf-muted);
+  transform: rotate(45deg);
+}
+
+.matrix-row[open] > .row-summary .row-chevron {
+  transform: rotate(-135deg);
+}
+
+.row-body {
+  padding-top: var(--pf-space-1);
+}
+
+.section-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2);
 }
 
 .chips {
@@ -194,23 +241,33 @@
   white-space: nowrap;
 }
 
-/* The years bar: a short track drawn as the background before the years figure, filled to the skill's share of the
-   longest years any skill has. It draws in the row's text colour, so it follows the pressed
-   fill, and it is hidden with the rest of the details from a screen reader, which hears the
-   years in words. It is drawn still, so it has nothing to turn off under reduced motion. */
-.chip-years {
-  padding-left: 48px;
-  background-image:
-    linear-gradient(currentColor, currentColor),
-    linear-gradient(
-      color-mix(in srgb, currentColor 22%, transparent),
-      color-mix(in srgb, currentColor 22%, transparent)
-    );
-  background-repeat: no-repeat;
-  background-position: left center;
-  background-size:
-    calc(40px * var(--s, 0)) 4px,
-    40px 4px;
+/* The years bar: a track about a third of the row, filled in blue to the skill's share of the
+   longest years any skill has. The fill is a block scaled from its left edge by --s, which is
+   set inline, so it shows full length without JavaScript and under reduced motion. Only
+   c/revealOnScroll starts it empty, and the transition below runs only when motion is allowed.
+   The track edge and the fill both hold 3:1 against the panel. Both are hidden from a screen
+   reader, which hears the years in words. */
+.chip-track {
+  display: none;
+}
+
+.chip-track:empty {
+  visibility: hidden;
+}
+
+.chip-fill {
+  display: block;
+  height: 100%;
+  border-radius: 6px;
+  background-color: var(--pf-accent);
+  transform-origin: left center;
+  transform: scaleX(var(--s, 0));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .chip-fill {
+    transition: transform 1s cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
 }
 
 .chip-meta > span:not(:last-child)::after {
@@ -220,8 +277,26 @@
 
 @media (min-width: 700px) {
   .chip {
-    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr) minmax(
+        7rem,
+        11rem
+      );
     column-gap: var(--pf-space-4);
+  }
+
+  .chip-track {
+    display: block;
+    height: 10px;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid var(--pf-muted);
+    border-radius: 6px;
+    background-color: var(--pf-border);
+  }
+
+  .chip-track:empty {
+    border-color: transparent;
+    background-color: transparent;
   }
 
   .chip-meta {
@@ -561,19 +636,6 @@
 
 .legend-swatch_wide {
   width: 84px;
-}
-
-@media (max-width: 1023px) {
-  .matrix-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* From 1024 up the detail sits under the chips, in the chip column, so the grid holds. */
-@media (min-width: 1024px) {
-  .selection {
-    grid-column: 2;
-  }
 }
 
 /* View source and the live data marker share the card title row on the right, centred on

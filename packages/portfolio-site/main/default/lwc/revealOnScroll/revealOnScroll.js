@@ -213,11 +213,18 @@ export function fillOnView(bars, property = "--s") {
     typeof window.requestAnimationFrame === "function"
       ? (callback) => window.requestAnimationFrame(callback)
       : (callback) => setTimeout(callback, 16);
+  // A component that writes a new share while a bar waits, for example after a weight moves,
+  // owns that value. The fill only replaces the empty start state, never a newer share.
+  const fill = (bar, share) => {
+    if (bar.style.getPropertyValue(property) === "0") {
+      bar.style.setProperty(property, share);
+    }
+  };
   return watch(waiting, (bar, share, animate) => {
     if (animate) {
-      frame(() => frame(() => bar.style.setProperty(property, share)));
+      frame(() => frame(() => fill(bar, share)));
     } else {
-      bar.style.setProperty(property, share);
+      fill(bar, share);
     }
   });
 }

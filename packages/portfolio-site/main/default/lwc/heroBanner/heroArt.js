@@ -1,27 +1,28 @@
 /**
  * The hero's art: a grid like an org's schema canvas, with a path of nodes joined at right
- * angles. It sits behind the proof panel from 900px, faded out before every edge, and is hidden
- * from assistive technology. The nodes glow in turn only while motion is allowed.
+ * angles. It is the hero's right column from 900px, a little taller than wide, softened at its
+ * edges, and hidden from assistive technology. The nodes glow in turn only while motion is
+ * allowed.
  */
 
 /** The drawing's coordinate box. */
-export const HERO_ART_VIEWBOX = "0 0 440 264";
+export const HERO_ART_VIEWBOX = "0 0 352 396";
 
 const STEP = 44;
-const WIDTH = 440;
-const HEIGHT = 264;
+const WIDTH = 352;
+const HEIGHT = 396;
 
 // The nodes on the grid, in the order the path joins them. Every third is a larger node.
 const NODES = [
-  [44, 176],
+  [88, 352],
+  [176, 352],
+  [176, 264],
+  [264, 264],
+  [264, 176],
   [132, 176],
   [132, 88],
   [220, 88],
-  [220, 220],
-  [308, 220],
-  [308, 44],
-  [396, 44],
-  [396, 132]
+  [264, 88]
 ];
 
 /**

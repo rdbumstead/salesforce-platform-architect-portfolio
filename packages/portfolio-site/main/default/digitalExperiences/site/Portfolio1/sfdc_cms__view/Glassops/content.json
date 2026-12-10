@@ -33,7 +33,7 @@
                         "designLabel": "",
                         "designUrl": "",
                         "eyebrow": "Case study",
-                        "heading": "GlassOps",
+                        "heading": "Shipping Salesforce changes through a gated pipeline",
                         "lead": "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
                         "stat3Value": "0",
                         "stat3Label": "disagreements in 23 shadow runs beside the old pipeline",

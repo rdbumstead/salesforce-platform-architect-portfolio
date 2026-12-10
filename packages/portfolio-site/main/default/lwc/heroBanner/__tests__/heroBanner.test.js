@@ -1,18 +1,21 @@
 /**
  * @description       : Unit tests for heroBanner LWC: the static hero (photo, name, meta line),
  *                      the title line and the outcome sentence from the ResumeController
- *                      header wire, the proof panel and its two buttons, no chips, the profile links, the tour link that starts
- *                      the tour at its first stop, and that the pillars, Start here, the tour
- *                      list and a case studies button are not in the hero.
+ *                      header wire, the proof facts under the headline (counts, two buttons,
+ *                      the sentence), no chips, the profile links, the tour link that starts
+ *                      the tour at its first stop, the art as the right column, the "What
+ *                      people say" pill only while that section shows, and that the pillars,
+ *                      Start here, the tour list and a case studies button are not in the hero.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 12/19/2025
  **/
 import { createElement } from "@lwc/engine-dom";
-import HeroBanner, { HOME_CONTENTS } from "c/heroBanner";
+import HeroBanner, { HOME_CONTENTS, homeContents } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import { trackEvent } from "c/analyticsService";
 
 jest.mock(
@@ -32,6 +35,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ProjectCardController.getBuildCounts",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/TestimonialController.getHomeTestimonials",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -103,6 +115,19 @@ describe("c-hero-banner", () => {
       expect(photo.getAttribute("src")).toContain("Portfolio_Headshot");
       expect(photo.getAttribute("width")).toBe("132");
       expect(photo.getAttribute("height")).toBe("132");
+    });
+
+    it("keeps the location on one line and the photo at the top of the text from 900px", () => {
+      const element = render();
+      const location = byId(element, "hero-meta").querySelector(".nowrap");
+      expect(text(location)).toBe("Greater Toledo, Ohio");
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "heroBanner.css"),
+        "utf8"
+      );
+      expect(css).toMatch(/\.nowrap \{\s*white-space: nowrap;/);
+      const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
+      expect(wide).toMatch(/\.hero-photo \{\s*align-self: start;/);
     });
 
     it("never says Multi-Cloud Strategist or Technical Architect", async () => {
@@ -540,6 +565,31 @@ describe("c-hero-banner", () => {
       expect(byId(element, "proof-stats")).toBeNull();
     });
 
+    it("puts the counts, then both buttons, then the sentence, with no box around them", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      await flush();
+      const proof = byId(element, "proof-panel");
+      expect(proof.classList.contains("hero-proof")).toBe(true);
+      expect(
+        Array.from(proof.children).map((el) => el.dataset.id || el.className)
+      ).toEqual(["proof-stats", "proof-actions", "proof-intro"]);
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "heroBanner.css"),
+        "utf8"
+      );
+      const rule = css.match(/\.hero-proof \{([^}]*)\}/)[1];
+      expect(rule).not.toMatch(/(^|\s)(border|padding|background):/);
+      expect(css).not.toMatch(/\.proof-panel/);
+    });
+
+    it("keeps every word of the proof sentence in the hero", () => {
+      const element = render();
+      expect(text(element.shadowRoot.querySelector(".hero"))).toContain(
+        "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API."
+      );
+    });
+
     it("holds the architecture button as the one secondary button", () => {
       const element = render();
       const docs = byId(element, "docs-link");
@@ -583,7 +633,7 @@ describe("c-hero-banner view source", () => {
       nav.compareDocumentPosition(controls[0]) &
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(controls[0].closest(".proof-panel")).toBeNull();
+    expect(controls[0].closest(".hero-proof")).toBeNull();
     const row = element.shadowRoot.querySelector('[data-id="hero-links"]');
     expect(row.contains(nav)).toBe(true);
     expect(row.contains(controls[0])).toBe(true);
@@ -601,10 +651,75 @@ describe("c-hero-banner contents pills", () => {
     const element = render();
     const pills = byId(element, "hero-contents");
     expect(pills).not.toBeNull();
-    expect(pills.contents).toBe(HOME_CONTENTS);
+    expect(pills.contents).toBe(homeContents(false));
     expect(
       element.shadowRoot.querySelector("section.hero + c-contents-pills")
     ).toBe(pills);
+  });
+
+  describe("What people say pill", () => {
+    const labels = (element) =>
+      byId(element, "hero-contents")
+        .contents.split("|")
+        .map((part) => part.split("=")[0]);
+
+    it("is left out until a testimonial is approved, and the other pills keep their order", async () => {
+      const element = render();
+      expect(labels(element)).toEqual([
+        "Case studies",
+        "Six pillars",
+        "Experience",
+        "Certifications",
+        "Get in touch"
+      ]);
+      getHomeTestimonials.emit([]);
+      await flush();
+      expect(labels(element)).not.toContain("What people say");
+      getHomeTestimonials.error();
+      await flush();
+      expect(labels(element)).not.toContain("What people say");
+      getHomeTestimonials.emit(null);
+      await flush();
+      expect(labels(element)).not.toContain("What people say");
+    });
+
+    it("shows between Certifications and Get in touch once the section has a quote", async () => {
+      const element = render();
+      getHomeTestimonials.emit([{ sentence: "  A real quote.  " }]);
+      await flush();
+      expect(byId(element, "hero-contents").contents).toBe(HOME_CONTENTS);
+      expect(labels(element)).toEqual([
+        "Case studies",
+        "Six pillars",
+        "Experience",
+        "Certifications",
+        "What people say",
+        "Get in touch"
+      ]);
+    });
+
+    it("counts a quote with no text as no section, as the section itself does", async () => {
+      const element = render();
+      getHomeTestimonials.emit([{ sentence: "   " }, null, { sentence: 5 }]);
+      await flush();
+      expect(labels(element)).not.toContain("What people say");
+    });
+
+    it("hides the pill again when the section goes away", async () => {
+      const element = render();
+      getHomeTestimonials.emit([{ sentence: "Quote" }]);
+      await flush();
+      expect(labels(element)).toContain("What people say");
+      getHomeTestimonials.emit([]);
+      await flush();
+      expect(labels(element)).not.toContain("What people say");
+    });
+
+    it("builds the pills from the full list in one place", () => {
+      expect(homeContents(true)).toBe(HOME_CONTENTS);
+      expect(homeContents(false)).not.toContain("testimonials");
+      expect(homeContents(false).split("|")).toHaveLength(5);
+    });
   });
 
   it("names every home section once, in page order", () => {
@@ -646,6 +761,20 @@ describe("c-hero-banner art", () => {
     expect(art.querySelectorAll("path.art-grid").length).toBeGreaterThan(10);
     expect(art.querySelectorAll("path.art-link")).toHaveLength(8);
     expect(art.querySelectorAll("circle")).toHaveLength(9);
+  });
+
+  it("is the hero's own third column from 900px, beside the text and never behind it", () => {
+    const css = require("fs").readFileSync(
+      require("path").join(__dirname, "..", "heroBanner.css"),
+      "utf8"
+    );
+    const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
+    expect(wide).toMatch(
+      /\.hero \{[^}]*grid-template-columns: 132px minmax\(0, 1fr\) minmax\(14rem, 34%\)/
+    );
+    expect(wide).toMatch(/\.hero-art \{[^}]*grid-column: 3/);
+    expect(css).not.toMatch(/\.hero-art \{[^}]*position: absolute/);
+    expect(css).toMatch(/\.hero-art \{\s*display: none;/);
   });
 
   it("lets the nodes glow only while motion is allowed", async () => {

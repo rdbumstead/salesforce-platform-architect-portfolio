@@ -16,7 +16,7 @@
                 "layoutDirectionTablet": "column",
                 "maxContentWidth": "",
                 "sectionColumnGutterWidth": "",
-                "sectionConfig": "{\"UUID\":\"39c95677-65ed-4172-bde6-b3f32a7f155b\",\"columns\":[{\"UUID\":\"751c5dfa-d573-4ed1-962a-c51ea1aa7ad0\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"12\",\"seedComponents\":null}]}",
+                "sectionConfig": "{\"UUID\":\"38724dd2-555b-4767-9a0a-506fde32858c\",\"columns\":[{\"UUID\":\"62eaa851-f5a7-4ae8-a71e-2ee2df5de835\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"12\",\"seedComponents\":null}]}",
                 "sectionMinHeight": "",
                 "sectionVerticalAlign": "flex-start"
               },
@@ -32,7 +32,35 @@
                       "definition": "c:pageIntro",
                       "id": "0a4bdac9-58a1-43d1-9fc8-f9e965b4e2a8",
                       "type": "component"
-                    },
+                    }
+                  ],
+                  "id": "62eaa851-f5a7-4ae8-a71e-2ee2df5de835",
+                  "name": "col1",
+                  "title": "Column 1",
+                  "type": "region"
+                }
+              ],
+              "definition": "community_layout:section",
+              "id": "38724dd2-555b-4767-9a0a-506fde32858c",
+              "type": "component"
+            },
+            {
+              "attributes": {
+                "backgroundImageConfig": "",
+                "backgroundImageOverlay": "rgba(0,0,0,0)",
+                "componentSpacerSize": "",
+                "layoutDirectionDesktop": "row",
+                "layoutDirectionMobile": "column",
+                "layoutDirectionTablet": "row",
+                "maxContentWidth": "",
+                "sectionColumnGutterWidth": "",
+                "sectionConfig": "{\"UUID\":\"a9181e3f-0e66-44bc-b077-bd0290e9bfd2\",\"columns\":[{\"UUID\":\"9ffe3250-64d7-4f98-bea0-19a288011c29\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"6\",\"seedComponents\":null},{\"UUID\":\"9b922ee3-fe68-40f3-bf97-6a86bed00815\",\"columnName\":\"Column 2\",\"columnKey\":\"col2\",\"columnWidth\":\"6\",\"seedComponents\":null}]}",
+                "sectionMinHeight": "",
+                "sectionVerticalAlign": "flex-start"
+              },
+              "children": [
+                {
+                  "children": [
                     {
                       "attributes": {
                         "heading": "Get in touch"
@@ -40,7 +68,15 @@
                       "definition": "c:contactForm",
                       "id": "2d22e199-1dbc-4076-8f6f-5255c5958a3e",
                       "type": "component"
-                    },
+                    }
+                  ],
+                  "id": "9ffe3250-64d7-4f98-bea0-19a288011c29",
+                  "name": "col1",
+                  "title": "Column 1",
+                  "type": "region"
+                },
+                {
+                  "children": [
                     {
                       "attributes": {},
                       "definition": "c:contactLinks",
@@ -48,14 +84,14 @@
                       "type": "component"
                     }
                   ],
-                  "id": "751c5dfa-d573-4ed1-962a-c51ea1aa7ad0",
-                  "name": "col1",
-                  "title": "Column 1",
+                  "id": "9b922ee3-fe68-40f3-bf97-6a86bed00815",
+                  "name": "col2",
+                  "title": "Column 2",
                   "type": "region"
                 }
               ],
               "definition": "community_layout:section",
-              "id": "39c95677-65ed-4172-bde6-b3f32a7f155b",
+              "id": "a9181e3f-0e66-44bc-b077-bd0290e9bfd2",
               "type": "component"
             }
           ],

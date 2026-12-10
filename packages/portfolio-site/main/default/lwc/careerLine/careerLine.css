@@ -108,9 +108,22 @@
   height: 30px;
   border-radius: 6px;
   cursor: pointer;
+  /* The length is the bar's own width. The scale only plays the grow in, and stays 1 where no
+     script runs. */
+  transform-origin: left center;
+  transform: scaleX(var(--s, 1));
   transition:
     box-shadow 160ms ease,
     filter 160ms ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar {
+    transition:
+      transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+      box-shadow 160ms ease,
+      filter 160ms ease;
+  }
 }
 
 .lane[data-id="lane-side"] .bar {
