@@ -347,8 +347,11 @@
 }
 
 .pillar-link,
+.work-link,
 .pillar-link:link,
+.work-link:link,
 .pillar-link:visited,
+.work-link:visited,
 .docs-link,
 .docs-link:link,
 .docs-link:visited,
@@ -378,6 +381,7 @@
 }
 
 .nav-list,
+.work-menu,
 .pillar-menu {
   list-style: none;
   margin: 0;
@@ -428,15 +432,18 @@
   font-weight: 600;
 }
 
-.pillars {
+.pillars,
+.work {
   position: relative;
 }
 
-.pillars-toggle[aria-expanded="true"] .chevron {
+.pillars-toggle[aria-expanded="true"] .chevron,
+.work-toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 
 /* 8 px under the 44 px toggle. */
+.work-menu,
 .pillar-menu {
   position: absolute;
   right: 0;
@@ -453,11 +460,13 @@
   gap: 2px;
 }
 
+.work-menu[hidden],
 .pillar-menu[hidden] {
   display: none;
 }
 
 .pillar-link,
+.work-link,
 .docs-link,
 .tour-start {
   display: flex;
@@ -471,6 +480,7 @@
 }
 
 .pillar-link:hover,
+.work-link:hover,
 .docs-link:hover,
 .tour-start:hover {
   background: var(--pf-chip);
@@ -525,6 +535,17 @@
   c-tour-bar {
     position: sticky;
     z-index: 9;
+  }
+}
+
+/* On a phone the closed Ask button floats at the bottom right, 16 px up and 48 px tall. The page
+   keeps that much room below its last line, on top of the tour bar's height while the bar is
+   open, so no content sits under either. */
+@media screen and (max-width: 767.98px) {
+  .portfolio-layout-wrapper {
+    padding-bottom: calc(
+      var(--pf-tour-space, 0px) + 64px + env(safe-area-inset-bottom, 0px)
+    );
   }
 }
 
@@ -595,6 +616,7 @@
 .site-brand:focus-visible,
 .nav-link:focus-visible,
 .pillar-link:focus-visible,
+.work-link:focus-visible,
 .docs-link:focus-visible,
 .tour-start:focus-visible,
 .icon-button:focus-visible {
@@ -664,6 +686,7 @@
     font-size: 16px;
   }
 
+  .work-menu,
   .pillar-menu {
     position: static;
     width: auto;
@@ -674,7 +697,8 @@
 }
 
 /* The layout writes data-motion from the system reduce motion setting. */
-:host([data-motion="full"]) .pillars-toggle .chevron {
+:host([data-motion="full"]) .pillars-toggle .chevron,
+:host([data-motion="full"]) .work-toggle .chevron {
   transition: transform 0.15s;
 }
 
@@ -709,6 +733,7 @@
   }
 
   :host([data-motion="full"]) .pillar-menu:not([hidden]),
+  :host([data-motion="full"]) .work-menu:not([hidden]),
   :host([data-motion="full"]) .site-nav_open {
     animation: shell-menu-in 150ms ease-out;
   }

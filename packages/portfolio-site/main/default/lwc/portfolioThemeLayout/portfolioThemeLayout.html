@@ -25,6 +25,57 @@
                 >
               </li>
             </template>
+            <li class="nav-item work" onclick={handlePillarsClick}>
+              <button
+                class="nav-link work-toggle"
+                type="button"
+                aria-expanded={workExpanded}
+                aria-controls="work-menu"
+                onclick={handleWorkToggle}
+              >
+                {workMenuLabel}
+                <svg
+                  class="chevron"
+                  aria-hidden="true"
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <ul
+                id="work-menu"
+                class="work-menu"
+                aria-label={workMenuLabel}
+                hidden={workHidden}
+              >
+                <template for:each={workLinks} for:item="link">
+                  <li key={link.key}>
+                    <a
+                      class="work-link"
+                      href={link.href}
+                      data-key={link.key}
+                      aria-current={link.current}
+                      onclick={handleNavClick}
+                    >
+                      <span class="pillar-letter" aria-hidden="true"
+                        >{link.number}</span
+                      >
+                      <span class="pillar-text">
+                        <span class="pillar-label">{link.label}</span>
+                        <span class="pillar-sas">{link.description}</span>
+                      </span>
+                    </a>
+                  </li>
+                </template>
+              </ul>
+            </li>
             <li class="nav-item pillars" onclick={handlePillarsClick}>
               <button
                 class="nav-link pillars-toggle"
