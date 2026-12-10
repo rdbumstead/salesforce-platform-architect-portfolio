@@ -101,6 +101,29 @@ async function giveBack(db, day, key) {
 }
 
 /**
+ * Reads the visitor's count and the site's and says whether either is already at its cap. It
+ * writes nothing, so a question a cap is going to refuse costs the database no write. The free
+ * plan allows far fewer writes a day than reads, and a visitor at their cap can keep sending.
+ * It is a first look only. Two visitors can both pass it at the same moment, so takeQuestion
+ * still decides.
+ * @returns {Promise<'ok'|'visitor'|'site'>}
+ */
+export async function capReached(db, visitor, limits, now = Date.now()) {
+  await prepared(db);
+  const { results } = await db
+    .prepare("SELECT key, n FROM ask_counts WHERE day = ? AND key IN (?, ?)")
+    .bind(utcDay(now), visitor, SITE_KEY)
+    .all();
+  const count = (key) => {
+    const row = (results || []).find((entry) => entry.key === key);
+    return row ? Number(row.n) : 0;
+  };
+  if (count(visitor) >= limits.visitorDaily) return "visitor";
+  if (count(SITE_KEY) >= limits.siteDaily) return "site";
+  return "ok";
+}
+
+/**
  * Takes one question from the visitor's cap and then the site's. A visitor already at their
  * cap never touches the site count, so one visitor cannot use up the site's day. When the site
  * is at its cap the visitor's question is given back.

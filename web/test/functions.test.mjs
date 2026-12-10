@@ -87,6 +87,19 @@ test('wrangler.toml sets every switch, because a deploy drops the dashboard text
   assert.doesNotMatch(table, /^(SF_|IP_HASH|TURNSTILE_SECRET)/m, 'secrets never go in [vars]');
 });
 
+test('wrangler.toml carries the Ask switch and the database binding the Ask function reads', () => {
+  const toml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  const table = toml.split(/^\[vars\]\s*$/m)[1].split(/^\[/m)[0];
+  assert.match(table, /^FEATURE_ASK\s*=\s*"(live|off)"\s*$/m, 'FEATURE_ASK is live or off, on a line of its own');
+  const bindings = toml
+    .split(/^\[\[d1_databases\]\]\s*$/m)
+    .slice(1)
+    .map((block) => block.split(/^\[/m)[0]);
+  const ask = bindings.find((block) => /^binding\s*=\s*"ASK_DB"\s*$/m.test(block));
+  assert.ok(ask, 'a database is bound as ASK_DB, the name the store reads');
+  assert.match(ask, /^database_id\s*=\s*"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"\s*$/m, 'the binding names a database id');
+});
+
 test('the features function returns the five switches and says whether this is production', async () => {
   const body = await (await features({ request: new Request(`${PROD}/api/features`), env: { FEATURE_CONTACT: 'recorded' } })).json();
   assert.deepEqual(body, { contact: 'recorded', testimonial: 'live', coverLetter: 'live', apiLab: 'live', liveReads: 'live', production: true });
