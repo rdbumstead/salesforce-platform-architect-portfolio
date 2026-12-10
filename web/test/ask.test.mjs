@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   onRequest as ask,
   crossSite,
-  jsonType
+  jsonType,
+  MESSAGES
 } from "../functions/ask/index.js";
 import { askOn, askLimits } from "../functions/_lib/ask/settings.js";
 import {
@@ -416,8 +417,15 @@ test(
       assert.equal(result.response.status, 400);
       assert.equal(result.body.fallback, true);
       assert.equal(result.body.reason, "check");
+      // A failed check says so, in the agent's voice, and is not the outage message.
+      assert.equal(result.body.message, MESSAGES.check);
+      assert.match(result.body.message, /couldn't confirm you're a person/);
+      assert.match(result.body.message, /Try again/);
+      assert.notEqual(MESSAGES.check, MESSAGES.fallback);
       result = await call(post({ action: "start", text: "hi" }), env());
       assert.equal(result.body.fallback, true);
+      assert.equal(result.body.reason, "check");
+      assert.equal(result.body.message, MESSAGES.check);
       result = await call(
         post({ action: "start", turnstileToken: "tok", text: "hi" }),
         env({ TURNSTILE_SECRET: undefined })
@@ -425,7 +433,13 @@ test(
       // With no Turnstile secret the edge is not ready, so it answers down before any check.
       assert.equal(result.response.status, 503);
       assert.equal(result.body.reason, "down");
+      assert.equal(result.body.message, MESSAGES.fallback);
       assert.ok(net.seen.every((entry) => entry.url.includes("/turnstile/")));
+      // Every message the agent's label can carry names me in the third person.
+      for (const text of [MESSAGES.fallback, MESSAGES.check, REMOVED]) {
+        assert.match(text, /Ryan/);
+        assert.doesNotMatch(text, /\b(me|my)\b/i);
+      }
     } finally {
       net.restore();
     }

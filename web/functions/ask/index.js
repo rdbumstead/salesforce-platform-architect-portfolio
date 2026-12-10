@@ -13,9 +13,14 @@
  *       and a turn limit per chat.
  *   { action: "end", handle }  ends the chat and its agent session.
  *
- * Whenever a cap is reached, Turnstile fails or the agent cannot answer, the answer carries
- * fallback: true and the bubble points the visitor to my contact page. A chat the edge no
- * longer knows answers restart: true, and the bubble starts a new one.
+ * Whenever a cap is reached or the agent cannot answer, the answer carries fallback: true and
+ * the bubble points the visitor to my contact page. A failed Turnstile check also carries
+ * reason: "check" and its own message, so the bubble can say the check did not pass and offer
+ * to try again, which an outage message would not. A chat the edge no longer knows answers
+ * restart: true, and the bubble starts a new one.
+ *
+ * The messages are the agent's words, so they speak of me in the third person, the same as
+ * its answers do.
  *
  * The caps are read before anything is written, so a question a cap is going to refuse costs
  * the database no write. A cap reached between that read and the write still refuses the
@@ -65,7 +70,9 @@ const HANDLE_SHAPE = /^[0-9a-f-]{36}$/;
 export const MESSAGES = {
   off: "Ask is switched off right now.",
   fallback:
-    "I can't answer here right now. Please reach me through my contact page.",
+    "I can't answer right now. You can reach Ryan through his contact page.",
+  check:
+    "I couldn't confirm you're a person, so your question didn't go through. Try again, or reach Ryan through his contact page.",
   tooLong: `A question can be up to ${MAX_QUESTION_CHARS} characters.`,
   restart: "That chat has ended. Ask again to start a new one.",
   forbidden: "This is not allowed.",
@@ -87,7 +94,10 @@ function fallback(reason) {
       error: reason === "limit" ? "RATE_LIMITED" : "UNAVAILABLE",
       fallback: true,
       reason: reason === "checkDown" ? "check" : reason,
-      message: MESSAGES.fallback
+      message:
+        reason === "check" || reason === "checkDown"
+          ? MESSAGES.check
+          : MESSAGES.fallback
     },
     STATUS_FOR[reason] || 503,
     reason === "limit" ? { "Retry-After": "3600" } : {}
