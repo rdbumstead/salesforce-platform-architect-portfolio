@@ -499,10 +499,10 @@
 .category-label {
   fill: var(--pf-muted);
   stroke: var(--pf-surface);
-  stroke-width: 4px;
+  stroke-width: calc(4px * var(--label-scale, 1));
   paint-order: stroke;
   font-family: var(--pf-font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--label-scale, 1));
   font-weight: 500;
   pointer-events: none;
 }
@@ -599,9 +599,9 @@
 .node-label {
   fill: var(--pf-text);
   stroke: var(--pf-surface);
-  stroke-width: 3px;
+  stroke-width: calc(3px * var(--label-scale, 1));
   paint-order: stroke;
-  font-size: 12px;
+  font-size: calc(12px * var(--label-scale, 1));
   pointer-events: none;
 }
 

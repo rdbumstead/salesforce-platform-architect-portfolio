@@ -14,6 +14,7 @@ import SkillNetwork, {
   evidenceSentence,
   labelLines,
   placeLabels,
+  separateCategoryLabels,
   shortLabel
 } from "c/skillNetwork";
 // Same module as the component, which the site pins.
@@ -641,6 +642,50 @@ describe("c-skill-network (Large form factor)", () => {
     // The first pass box is sized for the skills, but the ring follows where they settled.
     expect(ring - 10 - reach).toBeGreaterThanOrEqual(80);
     expect(layoutSizeOf(element)).not.toBe(layoutGraph.mock.calls[0][3].width);
+  });
+
+  it("keeps node and category labels at least 11 px tall on screen in a narrow box, and the base size with no width", async () => {
+    const readScale = (element) =>
+      Number(
+        /--label-scale: ([0-9.]+)/.exec(
+          element.shadowRoot
+            .querySelector("svg.graph-svg")
+            .getAttribute("style")
+        )[1]
+      );
+    const element = await mountWithCertifications();
+    await openGraph(element);
+    expect(readScale(element)).toBe(1);
+
+    // 740 px wide, as the graph box is at an 820 px page. The base labels would be under 11 px.
+    const rect = jest
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function () {
+        return this.classList && this.classList.contains("graph-view")
+          ? { width: 740, height: 500, left: 0, top: 0 }
+          : { width: 0, height: 0, left: 0, top: 0 };
+      });
+    try {
+      layoutGraph.mockClear();
+      const narrow = await mountWithCertifications();
+      await openGraph(narrow);
+      const scale = readScale(narrow);
+      const fit = Number(
+        /scale\(([0-9.]+)\)/.exec(
+          narrow.shadowRoot
+            .querySelector(".graph-viewport")
+            .getAttribute("transform")
+        )[1]
+      );
+      const onScreen = (12 * scale * fit * 740) / 1280;
+      expect(scale).toBeGreaterThan(1);
+      expect(scale).toBeLessThanOrEqual(2.4);
+      expect(onScreen).toBeGreaterThanOrEqual(10.5);
+      // The category labels grow with the same scale, so they stay readable too.
+      expect(13 * scale * fit * (740 / 1280)).toBeGreaterThanOrEqual(11);
+    } finally {
+      rect.mockRestore();
+    }
   });
 
   it("puts the roles, projects and certifications on an outer ring, one arc for each kind", async () => {
@@ -1756,6 +1801,42 @@ describe("c-skill-network evidence words and label placement", () => {
     expect(long.endsWith("…")).toBe(true);
     expect(long.length).toBeLessThanOrEqual(34);
     expect(long).not.toContain("  ");
+  });
+
+  it("grows the label boxes with the scale, so grown labels still keep clear of each other", () => {
+    const centre = { x: 0, y: 0 };
+    const entries = [
+      { id: "a", text: "Alpha Beta Gamma", x: 100, y: 0, r: 8 },
+      { id: "b", text: "Delta Epsilon Zeta", x: 130, y: 6, r: 8 }
+    ];
+    const circles = entries.map(({ id, x, y, r }) => ({ id, x, y, r }));
+    const small = placeLabels(entries, circles, [], centre, 1);
+    const big = placeLabels(entries, circles, [], centre, 2);
+    const width = (spot) => spot.box.right - spot.box.left;
+    expect(width(big.get("a"))).toBeCloseTo(2 * width(small.get("a")), 5);
+    const [first, second] = [big.get("a").box, big.get("b").box];
+    const overlap =
+      first.left < second.right &&
+      second.left < first.right &&
+      first.top < second.bottom &&
+      second.top < first.bottom;
+    expect(overlap).toBe(false);
+  });
+
+  it("moves category labels apart when grown labels overlap, and leaves clear ones alone", () => {
+    const points = [
+      { name: "Process Automation", x: 0, y: 0 },
+      { name: "Integration", x: 60, y: 0 },
+      { name: "Data", x: 400, y: 300 }
+    ];
+    separateCategoryLabels(points, 1.3);
+    // Process Automation is 18 characters wide and Integration 11, at 13px mono scaled 1.3.
+    const half = (point) => (point.name.length * 0.6 * 13 * 1.3) / 2;
+    const apartX =
+      Math.abs(points[1].x - points[0].x) >= half(points[0]) + half(points[1]);
+    const apartY = Math.abs(points[1].y - points[0].y) >= 13 * 1.3;
+    expect(apartX || apartY).toBe(true);
+    expect(points[2]).toEqual({ name: "Data", x: 400, y: 300 });
   });
 
   it("leaves an optional label out when no spot is clear and draws it when one is", () => {
