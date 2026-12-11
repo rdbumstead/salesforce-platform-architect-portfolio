@@ -2,7 +2,7 @@
  * @description       : Glass Box footer, in the same column as the header, in three columns
  *                      since the 2026-12-06 redesign (SPAP-128): who I am with the copyright line,
  *                      System health, and the links (Contact, Docs, Testimonials, the profile links from
- *                      getLinks()) with Back to top last. Skills is in the header, not here.
+ *                      getLinks()). Skills is in the header, not here.
  *                      System health starts with the CI badges, one list in pipeline order: the production
  *                      deploy, the static site build, the Live Smoke Test and the Postman Sync, each linking
  *                      to its Actions page with a text link fallback when the image fails. They come from
@@ -40,8 +40,6 @@
  *                      before first paint. A statically rendered child, even behind lwc:if, still
  *                      put it in the layout's preloads. Hovering over the AI requests line
  *                      sends finops_quota_visibility once.
- *                      Back to top asks the page layout to scroll, which lands on the page content and sends
- *                      back_to_top_used, as the header's arrow does.
  *                      Storage is a group of its own, after Daily quotas, once the snapshot holds
  *                      stored figures. It is one line, "Data 1 of 5 MB, Files 5 of 20 MB",
  *                      and a button that opens a small panel grouped by area, not by object:
@@ -725,16 +723,5 @@ export default class Footer extends LightningElement {
       this.allOpen = false;
       this.template.querySelector('[data-id="details-toggle"]')?.focus();
     }
-  }
-
-  /**
-   * Asks the page layout to take the visitor to the top. The layout owns the scroll, the
-   * landing on the page content and the back_to_top_used event, so this link and the header
-   * arrow share one path.
-   */
-  handleBackToTop() {
-    this.dispatchEvent(
-      new CustomEvent("backtotop", { bubbles: true, composed: true })
-    );
   }
 }
