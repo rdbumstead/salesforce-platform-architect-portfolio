@@ -21,6 +21,17 @@ describe("skillNetwork.css", () => {
     expect(css).toMatch(/\.row-count \{[^}]*letter-spacing:\s*0[;\s]/);
   });
 
+  it("hides the duplicate project item on the phone line only, below 700 px", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 699px)"));
+    expect(phone).toMatch(/\.chip-evidence-dup \{[^}]*display:\s*none/);
+    expect(phone).toMatch(
+      /\.chip-meta-lone \.chip-years-source::after \{[^}]*content:\s*none/
+    );
+    // No rule outside that block hides it, so the desktop column keeps it.
+    const outside = css.slice(0, css.indexOf("@media (max-width: 699px)"));
+    expect(outside).not.toMatch(/chip-evidence-dup/);
+  });
+
   it("keeps the years track for a row with no years, empty and not hidden", () => {
     expect(css).not.toMatch(/\.chip-track:empty/);
     expect(css).not.toMatch(/\.chip-track[^{]*\{[^}]*visibility:\s*hidden/);

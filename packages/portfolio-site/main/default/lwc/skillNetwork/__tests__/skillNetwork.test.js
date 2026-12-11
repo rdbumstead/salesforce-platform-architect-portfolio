@@ -572,6 +572,280 @@ describe("c-skill-network (Large form factor)", () => {
     expect(element.shadowRoot.querySelector(".selection-roles")).toBeNull();
   });
 
+  describe("the matrix column labels", () => {
+    it("shows one label row and one line about opening a row, above the sections", async () => {
+      const element = await mountWithData();
+      const head = element.shadowRoot.querySelector(".matrix-head");
+      const hint = element.shadowRoot.querySelector(".matrix-hint");
+
+      expect(
+        [...head.children].map((node) =>
+          node.textContent.replace(/\s+/g, " ").trim()
+        )
+      ).toEqual([
+        "Skill",
+        "Rating",
+        "Years used (roles or projects)",
+        "Backed by"
+      ]);
+      expect(hint.textContent.replace(/\s+/g, " ").trim()).toBe(
+        "Select a row to see the roles, projects and certifications where I used that skill."
+      );
+      // One of each, ahead of the matrix.
+      expect(element.shadowRoot.querySelectorAll(".matrix-head")).toHaveLength(
+        1
+      );
+      expect(
+        head.compareDocumentPosition(
+          element.shadowRoot.querySelector(".matrix")
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("hides the labels from a screen reader because every row says rating, years and evidence in words", async () => {
+      const element = await mountWithData();
+      getCertificationLinks.emit(JSON.parse(JSON.stringify(CERTIFICATIONS)));
+      await flushPromises();
+
+      expect(
+        element.shadowRoot
+          .querySelector(".matrix-head")
+          .getAttribute("aria-hidden")
+      ).toBe("true");
+      const spoken = chipByName(element, "Apex").querySelector(
+        ".chip-spoken"
+      ).textContent;
+      expect(spoken).toMatch(
+        /^proficiency \d of 5, used for [\d.]+ years, certified in 2021, used on 2 projects$/
+      );
+    });
+
+    it("shows no labels when the matrix has no rows", async () => {
+      const element = mount();
+      graphql.emit({ data: buildPayload({ empty: true }), errors: undefined });
+      await flushPromises();
+
+      expect(element.shadowRoot.querySelector(".matrix-head")).toBeNull();
+      expect(element.shadowRoot.querySelector(".matrix-hint")).toBeNull();
+    });
+  });
+
+  describe("project time in a skill's years", () => {
+    // Portfolio (a0AP1) backs Apex, LWC and Agentforce. Employer Hub (a0AP2) backs Apex.
+    // Today is 2026-01-01. Apex has roles 2018 to 2026, LWC has the Architect role 2020 to
+    // 2026, Flow has the Senior Developer role 2018 to 2021, and Agentforce has no role.
+    async function mountWithProjects(
+      dates,
+      { extraSkill = false, mutate = null, withCertifications = false } = {}
+    ) {
+      const data = buildPayload();
+      data.uiapi.query.Project_Skill__c.edges.forEach((edge) => {
+        const entry = dates[edge.node.Project__c.value];
+        if (entry) {
+          edge.node.Project__r.Start_Date__c = { value: entry.start || null };
+          edge.node.Project__r.Date_Completed__c = { value: entry.end || null };
+        }
+      });
+      if (extraSkill) {
+        data.uiapi.query.Skill__c.edges.push({
+          node: {
+            Id: "a01S9",
+            Name: { value: "Unlinked" },
+            Category__c: { value: "Platform" },
+            Category_Order__c: { value: 1 },
+            Display_Name__c: { value: "Unlinked" },
+            Proficiency__c: { value: 2 }
+          }
+        });
+      }
+      if (mutate) {
+        mutate(data);
+      }
+      const element = mount();
+      graphql.emit({ data, errors: undefined });
+      await flushPromises();
+      if (withCertifications) {
+        getCertificationLinks.emit(JSON.parse(JSON.stringify(CERTIFICATIONS)));
+        await flushPromises();
+      }
+      return element;
+    }
+    const yearsOf = (element, name) => {
+      const node = chipByName(element, name).querySelector(".chip-years");
+      return node ? node.textContent : null;
+    };
+    const markerOf = (element, name) => {
+      const node = chipByName(element, name).querySelector(
+        ".chip-years-source"
+      );
+      return node ? node.textContent : null;
+    };
+
+    it("leaves a skill with role time alone and gives it no marker", async () => {
+      const element = await mountWithProjects({});
+      // Senior Developer 2018-01-01 to 2021-01-01 is 1096 days, 1096 / 365.25 = 3.0.
+      expect(yearsOf(element, "Flow")).toBe("3.0 yrs");
+      expect(markerOf(element, "Flow")).toBeNull();
+      expect(yearsOf(element, "Apex")).toBe("8.0 yrs");
+      expect(markerOf(element, "Apex")).toBeNull();
+    });
+
+    it("gives a skill with only project time its years and the project marker", async () => {
+      const element = await mountWithProjects({
+        a0AP1: { start: "2024-07-01", end: "2025-09-01" }
+      });
+      // 2024-07-01 to 2025-09-01 is 365 + 62 = 427 days, 427 / 365.25 = 1.17.
+      expect(yearsOf(element, "Agentforce")).toBe("1.2 yrs");
+      expect(markerOf(element, "Agentforce")).toBe("project");
+      const spoken = chipByName(element, "Agentforce").querySelector(
+        ".chip-spoken"
+      ).textContent;
+      expect(spoken).toContain("used for 1.2 years on projects only");
+      chipByName(element, "Agentforce").click();
+      await flushPromises();
+      expect(
+        element.shadowRoot.querySelector(".selection-summary").textContent
+      ).toBe(
+        "Proficiency 3 of 5, 1.2 yrs used on projects, used on a project."
+      );
+    });
+
+    it("counts time in both a role and a project once, with one plain number", async () => {
+      const element = await mountWithProjects({
+        // Inside the Apex roles, so Apex gains nothing.
+        a0AP2: { start: "2023-01-01", end: "2024-01-01" },
+        // Starts before the Architect role and ends inside it: 2019-01-01 to 2026-01-01.
+        a0AP1: { start: "2019-01-01", end: "2020-06-01" }
+      });
+      expect(yearsOf(element, "Apex")).toBe("8.0 yrs");
+      // 2019-01-01 to 2026-01-01 is 2557 days, 2557 / 365.25 = 7.0.
+      expect(yearsOf(element, "Lightning Web Components")).toBe("7.0 yrs");
+      expect(markerOf(element, "Apex")).toBeNull();
+      expect(markerOf(element, "Lightning Web Components")).toBeNull();
+    });
+
+    it("counts a project with no end date to today", async () => {
+      const element = await mountWithProjects({
+        a0AP1: { start: "2024-01-01", end: null }
+      });
+      // 2024-01-01 to 2026-01-01 is 366 + 365 = 731 days, 731 / 365.25 = 2.0.
+      expect(yearsOf(element, "Agentforce")).toBe("2.0 yrs");
+      expect(markerOf(element, "Agentforce")).toBe("project");
+    });
+
+    it("says under 1 yr with the marker when project time is short", async () => {
+      const element = await mountWithProjects({
+        a0AP1: { start: "2025-09-01", end: "2025-12-01" }
+      });
+      expect(yearsOf(element, "Agentforce")).toBe("under 1 yr");
+      expect(markerOf(element, "Agentforce")).toBe("project");
+    });
+
+    it("adds nothing for a project with no start date", async () => {
+      const element = await mountWithProjects({
+        a0AP1: { start: null, end: "2025-09-01" }
+      });
+      expect(yearsOf(element, "Agentforce")).toBeNull();
+      expect(markerOf(element, "Agentforce")).toBeNull();
+      // A role skill keeps its role years.
+      expect(yearsOf(element, "Lightning Web Components")).toBe("6.0 yrs");
+    });
+
+    it("adds no time for a certification, with or without a role", async () => {
+      const element = await mountWithProjects({}, { withCertifications: true });
+      // Agentforce has only a certification and a project with no dates, so no years at all.
+      expect(chipByName(element, "Agentforce")).toBeTruthy();
+      expect(yearsOf(element, "Agentforce")).toBeNull();
+      expect(markerOf(element, "Agentforce")).toBeNull();
+      // Apex has roles and a certification earned in 2021: the roles' 8.0 years only.
+      expect(yearsOf(element, "Apex")).toBe("8.0 yrs");
+      expect(evidenceOf(chipByName(element, "Apex"))).toContain(
+        "Certified 2021"
+      );
+      // Data Cloud has a six month role and a certification, and stays under a year.
+      expect(yearsOf(element, "Data Cloud")).toBe("under 1 yr");
+    });
+
+    it("counts a current role to today whether its end date is set or empty", async () => {
+      const setCurrent = (endDate) => (data) => {
+        data.uiapi.query.Experience_Skill__c.edges.forEach((edge) => {
+          if (edge.node.Experience__c.value === "a05R3") {
+            edge.node.Experience__r.Is_Current_Role__c = { value: true };
+            edge.node.Experience__r.End_Date__c = { value: endDate };
+          }
+        });
+      };
+      // Analyst starts 2024-01-01. To today 2026-01-01 is 731 days, 731 / 365.25 = 2.0.
+      const withEnd = await mountWithProjects(
+        {},
+        { mutate: setCurrent("2024-06-30") }
+      );
+      expect(yearsOf(withEnd, "Data Cloud")).toBe("2.0 yrs");
+      document.body.removeChild(document.body.firstChild);
+      const noEnd = await mountWithProjects({}, { mutate: setCurrent(null) });
+      expect(yearsOf(noEnd, "Data Cloud")).toBe("2.0 yrs");
+      // The same role, not current and with that end date, stops at it.
+      document.body.removeChild(document.body.firstChild);
+      const ended = await mountWithProjects({});
+      expect(yearsOf(ended, "Data Cloud")).toBe("under 1 yr");
+    });
+
+    it("drops the repeated project item from the phone line only when the marker shows", async () => {
+      const dates = { a0AP1: { start: "2024-07-01", end: "2025-09-01" } };
+      const element = await mountWithProjects(dates);
+      const only = chipByName(element, "Agentforce");
+      // Project only years, and the project item is the only evidence: the item is marked as
+      // the duplicate and the meta line is marked lone, so the phone line reads "1.2 yrs · project".
+      expect(only.querySelector(".chip-meta").className).toContain(
+        "chip-meta-lone"
+      );
+      const item = only.querySelector('[data-evidence="projects"]');
+      expect(item).not.toBeNull();
+      expect(item.className).toContain("chip-evidence-dup");
+      // The spoken row text still says it, and the desktop Backed by column still holds the item.
+      expect(only.querySelector(".chip-spoken").textContent).toContain(
+        "used on a project"
+      );
+      expect(only.querySelector(".chip-meta-evidence")).not.toBeNull();
+      expect(only.querySelector(".chip-meta-evidence").contains(item)).toBe(
+        true
+      );
+    });
+
+    it("keeps a certification beside the marker on the phone line, and the project item elsewhere", async () => {
+      const dates = { a0AP1: { start: "2024-07-01", end: "2025-09-01" } };
+      const element = await mountWithProjects(dates, {
+        withCertifications: true
+      });
+      const chip = chipByName(element, "Agentforce");
+      expect(chip.querySelector(".chip-meta").className).not.toContain(
+        "chip-meta-lone"
+      );
+      expect(
+        chip.querySelector('[data-evidence="certification"]').className
+      ).not.toContain("chip-evidence-dup");
+      expect(
+        chip.querySelector('[data-evidence="projects"]').className
+      ).toContain("chip-evidence-dup");
+      // A skill with role years keeps the plain project item, since no marker repeats it.
+      const apex = chipByName(element, "Apex");
+      expect(apex.querySelector(".chip-years-source")).toBeNull();
+      expect(
+        apex.querySelector('[data-evidence="projects"]').className
+      ).not.toContain("chip-evidence-dup");
+      expect(apex.querySelector(".chip-meta").className).not.toContain(
+        "chip-meta-lone"
+      );
+    });
+
+    it("shows no years and no marker for a skill with no links", async () => {
+      const element = await mountWithProjects({}, { extraSkill: true });
+      expect(chipByName(element, "Unlinked")).toBeTruthy();
+      expect(yearsOf(element, "Unlinked")).toBeNull();
+      expect(markerOf(element, "Unlinked")).toBeNull();
+    });
+  });
+
   it("does not request the engine until the graph opens", async () => {
     const element = await mountWithData();
 

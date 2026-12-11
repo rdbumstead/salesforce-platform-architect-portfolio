@@ -1,7 +1,9 @@
 /**
  * @description       : Skills page. A matrix by default: one row per category, one chip per
  *                      skill with its proficiency and the years it was used, worked out from the dates of the
- *                      roles linked through Experience_Skill__c. Selecting a chip opens its detail under
+ *                      roles linked through Experience_Skill__c and the projects linked through
+ *                      Project_Skill__c, with time in both counted once. Years that come only from
+ *                      projects carry a "project" marker. Selecting a chip opens its detail under
  *                      the chip's row, moves focus to the detail's heading and lists the roles, projects
  *                      and certifications that back it, with a line saying which kinds of evidence back
  *                      it. On desktop and tablet a "Matrix | Graph" switch opens a graph view that
@@ -119,6 +121,12 @@ const SKILL_NETWORK_QUERY = gql`
               }
               Project__r {
                 Name {
+                  value
+                }
+                Start_Date__c {
+                  value
+                }
+                Date_Completed__c {
                   value
                 }
               }
@@ -348,22 +356,32 @@ function todayUtc() {
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 }
 
-// Years a skill was used: the union of its roles' date ranges with overlaps merged. A role with
-// no end date, or marked current, counts to today. A role with no start date is left out.
-// Returns null when no role with a start date is linked.
-function yearsUsed(roles, today) {
-  const ranges = roles
-    .map((role) => {
-      const start = parseDay(role.startDate);
-      if (start === null) {
-        return null;
-      }
-      const end =
-        role.isCurrent || !role.endDate ? today : parseDay(role.endDate);
-      return end === null || end < start ? null : [start, end];
-    })
-    .filter(Boolean)
-    .sort((a, b) => a[0] - b[0]);
+// The [start, end] of a dated stretch in milliseconds, or null. A stretch with no start date is
+// left out, one with no end date counts to today, and one that ends before it starts is left out.
+function spanOf(startDate, endDate, today, runsToToday) {
+  const start = parseDay(startDate);
+  if (start === null) {
+    return null;
+  }
+  const end = runsToToday || !endDate ? today : parseDay(endDate);
+  return end === null || end < start ? null : [start, end];
+}
+
+// Years a skill was used: the union of the date ranges of its roles and its projects, with
+// overlaps merged so time in both a role and a project counts once. A role with no end date, or
+// marked current, counts to today. A project with no end date is still active and counts to
+// today. A role or project with no start date is left out. Returns null when nothing dated is
+// linked, otherwise the years and whether they come from projects alone, with no role span.
+function yearsUsed(roles, projects, today) {
+  const roleRanges = roles
+    .map((role) =>
+      spanOf(role.startDate, role.endDate, today, role.isCurrent === true)
+    )
+    .filter(Boolean);
+  const projectRanges = projects
+    .map((project) => spanOf(project.startDate, project.endDate, today, false))
+    .filter(Boolean);
+  const ranges = [...roleRanges, ...projectRanges].sort((x, y) => x[0] - y[0]);
   if (!ranges.length) {
     return null;
   }
@@ -379,7 +397,10 @@ function yearsUsed(roles, today) {
     }
   });
   total += currentEnd - currentStart;
-  return total / DAY_MS / YEAR_DAYS;
+  return {
+    years: total / DAY_MS / YEAR_DAYS,
+    projectsOnly: roleRanges.length === 0
+  };
 }
 
 function yearsLabel(years) {
@@ -396,7 +417,8 @@ function yearsLabel(years) {
 // Everything besides time worked that backs a skill, each shown beside the years: "Certified 2024"
 // from the earliest year a linked certification was earned, then "Project" or "3 projects". A
 // certification, a project and years in a role are different evidence, so a chip shows every one
-// it has. Years stay a number of years worked, so a skill with no role never gets one.
+// it has. Years count the dated time of a skill's roles and projects, and a skill with neither
+// never gets one.
 function evidenceParts(skill) {
   const parts = [];
   if (skill.certifiedYear !== null) {
@@ -418,14 +440,39 @@ function evidenceParts(skill) {
   return parts;
 }
 
-function yearsSpoken(years) {
+// The years in words for a screen reader. Years that come only from projects say so.
+// The evidence parts with a class each. The project item of a skill whose years come only from
+// projects carries chip-evidence-dup, which the phone layout hides because the marker says it.
+function evidenceWithClasses(skill) {
+  return evidenceParts(skill).map((part) => ({
+    ...part,
+    className:
+      part.key === "projects" && skill.yearsFromProjectsOnly === true
+        ? "chip-evidence chip-evidence-dup"
+        : "chip-evidence"
+  }));
+}
+
+// True when the project item is the only evidence and the marker already says it.
+function lonePhoneDuplicate(skill) {
+  const parts = evidenceParts(skill);
+  return (
+    skill.years !== null &&
+    skill.yearsFromProjectsOnly === true &&
+    parts.length === 1 &&
+    parts[0].key === "projects"
+  );
+}
+
+function yearsSpoken(years, projectsOnly) {
   if (years === null) {
     return "";
   }
+  const suffix = projectsOnly ? " on projects only" : "";
   if (years < 1) {
-    return "used for under 1 year";
+    return `used for under 1 year${suffix}`;
   }
-  return `used for ${years.toFixed(1)} years`;
+  return `used for ${years.toFixed(1)} years${suffix}`;
 }
 
 function evidenceSpoken(skill) {
@@ -446,7 +493,9 @@ function earliestYear(certificationIds, certifications) {
 function summaryOf(skill, years) {
   const parts = [
     `Proficiency ${skill.proficiency} of 5`,
-    years ? `${years} used` : "",
+    years
+      ? `${years} used${skill.yearsFromProjectsOnly ? " on projects" : ""}`
+      : "",
     evidenceSpoken(skill)
   ].filter(Boolean);
   return `${parts.join(", ")}.`;
@@ -618,7 +667,9 @@ function buildModel(data, certificationLinks, today) {
     if (!projects.has(projectId)) {
       projects.set(projectId, {
         id: projectId,
-        name: fieldValue(row.Project__r, "Name") || "Project"
+        name: fieldValue(row.Project__r, "Name") || "Project",
+        startDate: fieldValue(row.Project__r, "Start_Date__c"),
+        endDate: fieldValue(row.Project__r, "Date_Completed__c")
       });
     }
     if (!skill.projectIds.includes(projectId)) {
@@ -658,10 +709,13 @@ function buildModel(data, certificationLinks, today) {
   );
 
   skills.forEach((skill) => {
-    skill.years = yearsUsed(
+    const used = yearsUsed(
       skill.roleIds.map((id) => roles.get(id)),
+      skill.projectIds.map((id) => projects.get(id)),
       today
     );
+    skill.years = used ? used.years : null;
+    skill.yearsFromProjectsOnly = used ? used.projectsOnly : false;
     skill.certifiedYear = earliestYear(skill.certificationIds, certifications);
     skill.evidence = evidenceOf(skill);
   });
@@ -1488,6 +1542,11 @@ export default class SkillNetwork extends LightningElement {
     this.setAllSections(false);
   }
 
+  // The column labels and the line about opening a row show whenever the matrix has a row.
+  get showMatrixHead() {
+    return !this.matrixIsEmpty && this.matrixRows.length > 0;
+  }
+
   get matrixIsEmpty() {
     return (
       this.filterActive &&
@@ -1693,15 +1752,23 @@ export default class SkillNetwork extends LightningElement {
       })),
       years,
       hasYears: Boolean(years),
+      // Years that come only from projects carry a marker, so they never read as job experience.
+      projectYears: Boolean(years) && skill.yearsFromProjectsOnly === true,
       // The years drawn as a short bar against the longest any skill has, beside the figure.
       trackStyle: years ? `--s: ${this.yearsShare(skill.years)}` : null,
-      evidence: evidenceParts(skill),
+      evidence: evidenceWithClasses(skill),
+      hasEvidence: evidenceParts(skill).length > 0,
+      // On a phone the years and the evidence share one line, so a project item that only
+      // repeats the "project" marker is dropped there. A lone one also drops the marker's dot.
+      metaClass: lonePhoneDuplicate(skill)
+        ? "chip-meta chip-meta-lone"
+        : "chip-meta",
       pressed: String(selected),
       // No aria-label, so the name is computed from the content: the shown skill name, then this
       // wording in visually hidden text. The shown abbreviations are hidden from readers.
       spoken: [
         `proficiency ${skill.proficiency} of 5`,
-        yearsSpoken(skill.years),
+        yearsSpoken(skill.years, skill.yearsFromProjectsOnly),
         evidenceSpoken(skill)
       ]
         .filter(Boolean)
