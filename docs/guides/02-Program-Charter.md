@@ -75,7 +75,7 @@ This is not a static website. It is a live, observable platform governed by prod
 - **External API Integration (GitHub):** the portfolio repository's recent commits on the site, read by a scheduled job into a cache.
 - **External API Integration (Jira):** the portfolio roadmap's Epics and Stories, read by a scheduled job into a cache.
 - **Phase 8 (2027 to 2028), Designed:** multi-cloud integration patterns on the AWS free tier (a Lambda Function URL, object storage and CloudFront). Nothing of it is built.
-- **Advanced Visualization:** a skills matrix with "years used" from linked roles, and a D3.js force graph that loads only when a visitor opens it ([ADR-020 amendment](../adr/020-mobile-performance-static-svg-fallback-strategy.md)).
+- **Advanced Visualization:** a skills matrix with "years used" from linked roles and projects, and a D3.js force graph that loads only when a visitor opens it ([ADR-020 amendment](../adr/020-mobile-performance-static-svg-fallback-strategy.md)).
 - **Dynamic ERD Visualizer:** an Entity Relationship Diagram drawn from the org's own schema through the Apex Schema class and the same D3.js engine, in place of a static architecture diagram.
 - **Executable Governance:** LWC-based documentation that verifies its own success criteria from pipeline evidence. CI publishes a platform event, an Apex trigger persists it, and the checklist reads the result when viewed (for example, ticking "production deploy green" with the commit and the run behind it).
 - **Enterprise Observability:** structured Apex logging through one seam (`PortfolioLog`) that writes to **Nebula Logger** (Open Source) when I have installed it, and to debug logs when not. Nebula is optional, so CI and scratch orgs run without it.
