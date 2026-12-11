@@ -28,7 +28,7 @@ export const APEX_GROUPS = [
   },
   {
     name: "Delivery data and the numbers panel",
-    tests: 266
+    tests: 267
   },
   {
     name: "Rate limits, tokens and request rules",
