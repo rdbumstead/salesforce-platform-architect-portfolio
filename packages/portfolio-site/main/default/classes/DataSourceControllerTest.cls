@@ -297,9 +297,16 @@ private class DataSourceControllerTest {
       )
     };
 
-    List<DataSourceController.DataSource> sources = DataSourceController.getObjectSources(
-      new List<String>{ 'Skill__c' }
-    );
+    // The site build user reads Is_Verified__c, so the count leaves the unverified rows out.
+    User build = SiteExportTestSupport.createBuildUser();
+    List<DataSourceController.DataSource> sources;
+    Test.startTest();
+    System.runAs(build) {
+      sources = DataSourceController.getObjectSources(
+        new List<String>{ 'Skill__c' }
+      );
+    }
+    Test.stopTest();
 
     Assert.areEqual(1, sources.size());
     Assert.isTrue(sources[0].hasCount);
