@@ -155,6 +155,44 @@ private class PortfolioAgentCareerTest {
   }
 
   @IsTest
+  static void eachRoleCarriesItsHighlightsAsReadyLines() {
+    insertCareer();
+
+    List<Object> result = roles('Architect');
+    Map<String, Object> first = (Map<String, Object>) result[0];
+    List<Object> highlights = highlightsOfFirst(result);
+    List<String> expected = new List<String>();
+    for (Object text : highlights) {
+      expected.add('- ' + (String) text);
+    }
+
+    Assert.areEqual(
+      String.join(expected, '\n'),
+      (String) first.get('highlightLines'),
+      'One bullet per highlight, the words unchanged, in the same order'
+    );
+    Assert.isTrue(
+      ((String) first.get('highlightLines'))
+        .startsWith('- Designed the integration layer.'),
+      'Persona first'
+    );
+  }
+
+  @IsTest
+  static void noHighlightsGiveNoLines() {
+    Assert.isNull(PortfolioAgentCareer.toLines(null), 'No list');
+    Assert.isNull(
+      PortfolioAgentCareer.toLines(new List<String>()),
+      'Empty list'
+    );
+    Assert.areEqual(
+      '- One.\n- Two.',
+      PortfolioAgentCareer.toLines(new List<String>{ 'One.', 'Two.' }),
+      'Bullets'
+    );
+  }
+
+  @IsTest
   static void blankHighlightsAreSkipped() {
     List<String> picked = PortfolioAgentCareer.pickHighlights(
       new List<Experience_Highlight__c>{

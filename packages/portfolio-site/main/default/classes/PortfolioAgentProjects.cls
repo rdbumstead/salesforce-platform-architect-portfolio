@@ -1,7 +1,8 @@
 /**
  * @description       : Agent action "Get Portfolio Projects" for the Portfolio Guide Agent.
  *                      Returns the featured projects and the home page case studies, each with
- *                      its name, the problem, the solution, the business value, its headline
+ *                      its name, the problem, the solution, the business value (also as a ready
+ *                      made display line the agent pastes as it is), its headline
  *                      metric, status and year, as JSON the agent reads. The headline metric is
  *                      the line the site's project card shows, read through
  *                      ProjectCardController.HeadlineReader, so a computed number is current
@@ -58,6 +59,8 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
     public String problem;
     public String solution;
     public String businessValue;
+    /** The business value as a display line, exactly as the record says it, or null. */
+    public String businessValueLine;
     public String headlineMetric;
     public String status;
     public String year;
@@ -153,6 +156,9 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
     view.problem = PortfolioAgentText.clean(project.Challenge__c);
     view.solution = PortfolioAgentText.clean(project.Solution__c);
     view.businessValue = PortfolioAgentText.clean(project.Business_Value__c);
+    view.businessValueLine = view.businessValue == null
+      ? null
+      : 'Business value: ' + view.businessValue;
     // The same line the project card shows, so no token and no stale count reaches the agent.
     view.headlineMetric = PortfolioAgentText.clean(headlines.lineFor(project));
     view.status = PortfolioAgentText.clean(project.Status__c);
