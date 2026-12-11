@@ -232,31 +232,47 @@ jobs:
           SITE_ALLOWED_EMAILS: "@ryanbumstead.com"
         run: node build/leak-scan.mjs dist
 
-      # Fails when a table, diagram or code block on any route scrolls sideways with no cue, at
-      # 390 and 1280 in both schemes. It blocks a pull request. On main and the scheduled build
-      # it only warns, so a layout cue never stops fresh data from publishing.
-      - name: Overflow check
+      # The overflow, showcase and alignment checks run side by side, each on its own copy of dist
+      # and its own free port, and the step waits for all three. Every check still runs on every
+      # build, and a failure in any of them fails the step. On a pull request that blocks the
+      # publish. On main and the scheduled build it only warns, so a layout cue never stops fresh
+      # data from publishing, as before. Each log prints in its own group once all three end.
+      #   overflow: a table, diagram or code block on any route scrolls sideways with no cue, at
+      #   390 and 1280 in both schemes.
+      #   showcase: the home showcase breaks its layout rules with 3, 4, 5 or 8 projects, at 360 to
+      #   1280 in both schemes.
+      #   alignment: multiline text is centred or right aligned where it should start at the left,
+      #   or text is cut off by its container, on every route at 360 to 1280 in both schemes.
+      - name: Page checks side by side (overflow, showcase, alignment)
         working-directory: web
         continue-on-error: ${{ github.event_name != 'pull_request' }}
-        run: CHROME_PATH="$(command -v google-chrome)" npm run check:overflow
-
-      # Fails when the home showcase breaks its layout rules with 3, 4, 5 or 8 projects, at 360 to
-      # 1280 in both schemes: sideways scroll, a link under 24 px, the heading too far above the
-      # first card on a phone, the first two cards below the fold at 1280, a title ending with one
-      # word alone, or the section heading on more than one line. Blocks a pull request and only
-      # warns on main and the scheduled build, as the overflow check does.
-      - name: Showcase check
-        working-directory: web
-        continue-on-error: ${{ github.event_name != 'pull_request' }}
-        run: CHROME_PATH="$(command -v google-chrome)" npm run check:showcase
-
-      # Fails when multiline text is centred or right aligned where it should start at the left,
-      # or when text is cut off by its container, on every route at 360 to 1280 in both schemes.
-      # Blocks a pull request and only warns on main and the scheduled build.
-      - name: Alignment check
-        working-directory: web
-        continue-on-error: ${{ github.event_name != 'pull_request' }}
-        run: CHROME_PATH="$(command -v google-chrome)" npm run check:alignment
+        run: |
+          export CHROME_PATH="$(command -v google-chrome)"
+          out="$RUNNER_TEMP/page-checks"
+          mkdir -p "$out"
+          checks="overflow showcase alignment"
+          for name in $checks; do
+            cp -r dist "$out/dist-$name"
+            rm -f "$out/$name.code"
+            (
+              status=0
+              node "build/check-$name.mjs" --dist "$out/dist-$name" > "$out/$name.log" 2>&1 || status=$?
+              echo "$status" > "$out/$name.code"
+            ) &
+          done
+          wait
+          failed=0
+          for name in $checks; do
+            code=$(cat "$out/$name.code" 2>/dev/null || echo missing)
+            echo "::group::$name check, exit $code"
+            cat "$out/$name.log"
+            echo "::endgroup::"
+            if [ "$code" != "0" ]; then
+              echo "::error title=Page check failed::The $name check failed with exit $code."
+              failed=1
+            fi
+          done
+          exit $failed
 
       # The project is made once by hand (see the runbook). Until it exists, or while the token
       # cannot see it, the deploy is skipped with a notice instead of failing every run.

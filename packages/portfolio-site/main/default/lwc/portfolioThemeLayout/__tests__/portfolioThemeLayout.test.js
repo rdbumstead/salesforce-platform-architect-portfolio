@@ -2206,26 +2206,16 @@ describe("c-portfolio-theme-layout", () => {
       expect(trackEvent.mock.calls.at(-1)).toHaveLength(1);
     });
 
-    it("takes the footer's Back to top the same way as the arrow: smooth scroll, focus on the content, one event", async () => {
+    it("listens for no Back to top from the footer, so a backtotop event scrolls nothing", async () => {
       window.scrollTo = jest.fn();
       const element = render();
-      const main = element.shadowRoot.querySelector(".region-content");
-      main.focus = jest.fn();
       const slot = element.shadowRoot.querySelector(".region-footer slot");
       slot.dispatchEvent(
         new CustomEvent("backtotop", { bubbles: true, composed: true })
       );
       await flush();
-      expect(window.scrollTo).toHaveBeenCalledTimes(1);
-      expect(window.scrollTo).toHaveBeenCalledWith({
-        top: 0,
-        left: 0,
-        behavior: "smooth"
-      });
-      expect(main.focus).toHaveBeenCalledWith({ preventScroll: true });
-      expect(
-        trackEvent.mock.calls.filter(([name]) => name === "back_to_top_used")
-      ).toHaveLength(1);
+      expect(window.scrollTo).not.toHaveBeenCalled();
+      expect(trackEvent).not.toHaveBeenCalledWith("back_to_top_used");
     });
 
     it("stays while it has focus, even when the page scrolls back up", async () => {

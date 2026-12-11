@@ -240,7 +240,14 @@
   opacity: 0.85;
 }
 
-.chip-meta > span {
+/* The years and the evidence are two groups. On a phone they join the one line above, and from
+   700 px each is a column of its own under its header. */
+.chip-meta-years,
+.chip-meta-evidence {
+  display: contents;
+}
+
+.chip-meta span {
   white-space: nowrap;
 }
 
@@ -270,17 +277,65 @@
   }
 }
 
-.chip-meta > span:not(:last-child)::after {
+.chip-meta .chip-years::after,
+.chip-meta .chip-years-source::after,
+.chip-meta .chip-evidence::after {
   content: "\00B7";
   margin-left: var(--pf-space-2);
 }
 
+.chip-meta-evidence > :last-child::after,
+.chip-meta-years:last-child > :last-child::after {
+  content: none;
+}
+
+/* On a phone the years and the evidence share a line. A project item that only repeats the
+   "project" marker is left off it, and a lone one takes the marker's trailing dot with it. The
+   desktop columns keep both, since their headers explain them. */
+@media (max-width: 699px) {
+  .chip-evidence-dup {
+    display: none;
+  }
+
+  .chip-meta-lone .chip-years-source::after {
+    content: none;
+  }
+}
+
+/* Above the matrix: one line saying a row opens its detail, then the column labels. The labels
+   use the row's own columns and padding, so each sits over its column. They are hidden from a
+   screen reader, because every row already says its rating, years and evidence in words. On a
+   phone the bar column is gone, so the labels fold into one plain line. */
+.matrix-hint {
+  margin: 0 0 var(--pf-space-2);
+  font-size: var(--pf-font-caption, 14px);
+  color: var(--pf-muted);
+}
+
+.matrix-head {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--pf-space-2);
+  margin: 0 0 var(--pf-space-1);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+.matrix-head > span:not(:last-child)::after {
+  content: "\00B7";
+  margin-left: var(--pf-space-2);
+}
+
+.head-note {
+  font-weight: 400;
+}
+
 @media (min-width: 700px) {
   .chip {
-    grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr) minmax(
-        7rem,
-        11rem
-      );
+    grid-template-columns:
+      minmax(0, 1.3fr) 4.25rem minmax(0, 1fr)
+      8.25rem minmax(7rem, 11rem);
     column-gap: var(--pf-space-4);
   }
 
@@ -295,7 +350,51 @@
   }
 
   .chip-meta {
-    grid-column: auto;
+    display: contents;
+  }
+
+  .chip-meta-years,
+  .chip-meta-evidence {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--pf-space-2);
+    opacity: 0.85;
+  }
+
+  .chip-meta-years {
+    grid-column: 4;
+  }
+
+  .chip-meta-evidence {
+    grid-column: 5;
+  }
+
+  .chip-meta-years > :last-child::after {
+    content: none;
+  }
+
+  .matrix-head {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.3fr) 4.25rem minmax(0, 1fr)
+      8.25rem minmax(7rem, 11rem);
+    column-gap: var(--pf-space-4);
+    box-sizing: border-box;
+    padding: 0 calc(var(--pf-space-3) + 1px);
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+  }
+
+  .matrix-head > span:not(:last-child)::after {
+    content: none;
+  }
+
+  .head-years {
+    grid-column: 3 / 5;
+  }
+
+  .head-backed {
+    grid-column: 5;
   }
 }
 
