@@ -555,20 +555,6 @@ describe("c-footer", () => {
     expect(trackEvent).toHaveBeenCalledWith("finops_quota_visibility");
   });
 
-  it("hands Back to top to the page layout as one bubbling, composed backtotop event", () => {
-    window.scrollTo = jest.fn();
-    const element = createComponent();
-    const heard = jest.fn();
-    document.body.addEventListener("backtotop", heard);
-    q(element, '[data-id="back-to-top"]').click();
-    document.body.removeEventListener("backtotop", heard);
-    expect(heard).toHaveBeenCalledTimes(1);
-    expect(heard.mock.calls[0][0].composed).toBe(true);
-    // The layout owns the scroll, the focus landing and the analytics event.
-    expect(window.scrollTo).not.toHaveBeenCalled();
-    expect(trackEvent).not.toHaveBeenCalledWith("back_to_top_used");
-  });
-
   it("cancels the deferred load when removed before idle", () => {
     const element = createComponent();
     document.body.removeChild(element);
@@ -1023,15 +1009,14 @@ describe("c-footer", () => {
       );
       expect(css).toMatch(/\.panel\[hidden\] \{[^}]*display: none/);
       expect(css).not.toMatch(/\.chip/);
-      expect(css).toMatch(
-        /\.back-to-top \{[^}]*min-height: var\(--pf-control-height, 44px\)/
-      );
     });
 
-    it("keeps Back to top last in the tab order", async () => {
+    it("renders no Back to top, so the last tab stop is a link", async () => {
       const element = await loaded();
       const stops = all(element, "button, a[href]");
-      expect(stops[stops.length - 1].dataset.id).toBe("back-to-top");
+      expect(stops[stops.length - 1].tagName).toBe("A");
+      expect(q(element, '[data-id="back-to-top"]')).toBeNull();
+      expect(element.shadowRoot.textContent).not.toMatch(/Back to top/);
     });
   });
 
@@ -1271,7 +1256,7 @@ describe("c-footer", () => {
     const inner = q(element, ".footer__inner");
     expect(inner.parentElement).toBe(q(element, "footer"));
     expect(inner.querySelector(".copyright")).not.toBeNull();
-    expect(inner.querySelector('[data-id="back-to-top"]')).not.toBeNull();
+    expect(inner.querySelector('[data-id="back-to-top"]')).toBeNull();
   });
 
   it("links Docs to the /docs page, right after Contact", () => {

@@ -1,8 +1,7 @@
 /* Glass Box footer. Only --pf- site token names, no literal colors. */
 /*
  * Three columns since the 2026-12-06 redesign: who I am, system health and the links. Under
- * 900 px they stack in that order, which is also the tab order, so Back to top is still the last
- * stop. The footer sits straight in the layout's footer region, so the rule spans the page, and
+ * 900 px they stack in that order, which is also the tab order. The footer sits straight in the layout's footer region, so the rule spans the page, and
  * the content takes the page column and the header brand's 16 px gutter.
  * The links column is only as wide as its longest link, and system health takes most of what is
  * left, so at the full page column the four headline readings sit on one line, with a five
@@ -320,22 +319,8 @@
   color: var(--pf-body);
 }
 
-a.target:hover,
-.back-to-top:hover {
+a.target:hover {
   color: var(--pf-accent);
-}
-
-/* Back to top is a control, not a link in a line of text, so it takes the 44 px target. */
-.back-to-top {
-  gap: 4px;
-  min-width: var(--pf-control-height, 44px);
-  min-height: var(--pf-control-height, 44px);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--pf-muted);
-  font: inherit;
-  cursor: pointer;
 }
 
 .target:focus-visible {

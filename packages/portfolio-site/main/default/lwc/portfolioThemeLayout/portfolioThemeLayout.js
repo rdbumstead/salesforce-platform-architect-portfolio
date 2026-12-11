@@ -1106,17 +1106,6 @@ export default class PortfolioThemeLayout extends LightningElement {
   }
 
   /**
-   * The footer's Back to top link sends a backtotop event up through the footer slot. It goes
-   * the same way as the header arrow, so the scroll, the focus landing and the event are one
-   * path.
-   * @param {Event} event the backtotop event from the footer
-   */
-  handleFooterBackToTop(event) {
-    event.stopPropagation();
-    this.handleBackToTop();
-  }
-
-  /**
    * Writes data-theme on the html element, which styles.css reads, and on this host, whose
    * :host rules mirror the tokens for every slotted page.
    * @param {string} theme "light" or "dark"
