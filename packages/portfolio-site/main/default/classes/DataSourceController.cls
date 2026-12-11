@@ -18,7 +18,11 @@
  *                      It serves only an object that an active definition reads, labels it with
  *                      the Visitor_Label__c of the first such definition by developer name that
  *                      has one, and counts it in user mode, which is what the GraphQL read
- *                      itself sees.
+ *                      itself sees. For Skill__c and Project__c a reader who can read
+ *                      Is_Verified__c counts only rows where it is true, because the site build
+ *                      drops the rest. The guest cannot read that field and needs no filter,
+ *                      since its sharing rules share only verified rows. Either way the count
+ *                      matches the rows the site shows.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -30,6 +34,32 @@ public with sharing class DataSourceController {
   /** The most names one call reads. Names past this are ignored. */
   public static final Integer MAX_NAMES = 12;
   private static final Integer TEXT_READ_LENGTH = 255;
+
+  /**
+   * Objects the site shows only when verified, lower case. The guest sharing rules share these
+   * only where Is_Verified__c is true, and the build drops the rest (web/build/verified.mjs).
+   */
+  private static final Set<String> VERIFIED_ONLY = new Set<String>{
+    'skill__c',
+    'project__c'
+  };
+
+  /**
+   * True when the count of this object should leave out unverified rows. That needs the reader
+   * to read Is_Verified__c, because the count runs in user mode. A reader without it, such as
+   * the guest, already reads only verified rows through sharing.
+   */
+  private static Boolean filtersOnVerified(String objectName) {
+    if (!VERIFIED_ONLY.contains(objectName.toLowerCase())) {
+      return false;
+    }
+    Schema.SObjectField field = Schema.describeSObjects(
+        new List<String>{ objectName }
+      )[0]
+      .fields.getMap()
+      .get('is_verified__c');
+    return field != null && field.getDescribe().isAccessible();
+  }
 
   @TestVisible
   private static Map<String, Query_Definition__mdt> overrides = new Map<String, Query_Definition__mdt>();
@@ -125,8 +155,13 @@ public with sharing class DataSourceController {
       source.objectName = name;
       source.hasCount = false;
       try {
+        // name is one of the served objects above, never free request text.
+        String countQuery = 'SELECT COUNT() FROM ' + name;
+        if (filtersOnVerified(name)) {
+          countQuery += ' WHERE Is_Verified__c = TRUE';
+        }
         source.count = Database.countQueryWithBinds(
-          'SELECT COUNT() FROM ' + name,
+          countQuery,
           new Map<String, Object>(),
           AccessLevel.USER_MODE
         );
