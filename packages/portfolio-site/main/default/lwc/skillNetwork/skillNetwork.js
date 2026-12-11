@@ -1519,6 +1519,11 @@ export default class SkillNetwork extends LightningElement {
     this.setAllSections(false);
   }
 
+  // The column labels and the line about opening a row show whenever the matrix has a row.
+  get showMatrixHead() {
+    return !this.matrixIsEmpty && this.matrixRows.length > 0;
+  }
+
   get matrixIsEmpty() {
     return (
       this.filterActive &&
@@ -1729,6 +1734,7 @@ export default class SkillNetwork extends LightningElement {
       // The years drawn as a short bar against the longest any skill has, beside the figure.
       trackStyle: years ? `--s: ${this.yearsShare(skill.years)}` : null,
       evidence: evidenceParts(skill),
+      hasEvidence: evidenceParts(skill).length > 0,
       pressed: String(selected),
       // No aria-label, so the name is computed from the content: the shown skill name, then this
       // wording in visually hidden text. The shown abbreviations are hidden from readers.

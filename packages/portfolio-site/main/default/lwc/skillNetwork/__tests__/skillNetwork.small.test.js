@@ -118,7 +118,9 @@ describe("c-skill-network (Small form factor)", () => {
   it("keeps each chip detail as one element so a value is never split", async () => {
     const element = await mountWithData();
 
-    const parts = element.shadowRoot.querySelectorAll(".chip-meta > span");
+    const parts = element.shadowRoot.querySelectorAll(
+      ".chip-years, .chip-years-source, .chip-evidence"
+    );
     expect(parts.length).toBeGreaterThan(0);
     parts.forEach((part) => {
       expect(part.children).toHaveLength(0);

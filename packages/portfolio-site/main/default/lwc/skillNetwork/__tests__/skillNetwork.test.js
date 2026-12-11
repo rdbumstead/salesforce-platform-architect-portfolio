@@ -572,6 +572,64 @@ describe("c-skill-network (Large form factor)", () => {
     expect(element.shadowRoot.querySelector(".selection-roles")).toBeNull();
   });
 
+  describe("the matrix column labels", () => {
+    it("shows one label row and one line about opening a row, above the sections", async () => {
+      const element = await mountWithData();
+      const head = element.shadowRoot.querySelector(".matrix-head");
+      const hint = element.shadowRoot.querySelector(".matrix-hint");
+
+      expect(
+        [...head.children].map((node) =>
+          node.textContent.replace(/\s+/g, " ").trim()
+        )
+      ).toEqual([
+        "Skill",
+        "Rating",
+        "Years used (roles or projects)",
+        "Backed by"
+      ]);
+      expect(hint.textContent.replace(/\s+/g, " ").trim()).toBe(
+        "Select a row to see the roles, projects and certifications where I used that skill."
+      );
+      // One of each, ahead of the matrix.
+      expect(element.shadowRoot.querySelectorAll(".matrix-head")).toHaveLength(
+        1
+      );
+      expect(
+        head.compareDocumentPosition(
+          element.shadowRoot.querySelector(".matrix")
+        ) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("hides the labels from a screen reader because every row says rating, years and evidence in words", async () => {
+      const element = await mountWithData();
+      getCertificationLinks.emit(JSON.parse(JSON.stringify(CERTIFICATIONS)));
+      await flushPromises();
+
+      expect(
+        element.shadowRoot
+          .querySelector(".matrix-head")
+          .getAttribute("aria-hidden")
+      ).toBe("true");
+      const spoken = chipByName(element, "Apex").querySelector(
+        ".chip-spoken"
+      ).textContent;
+      expect(spoken).toMatch(
+        /^proficiency \d of 5, used for [\d.]+ years, certified in 2021, used on 2 projects$/
+      );
+    });
+
+    it("shows no labels when the matrix has no rows", async () => {
+      const element = mount();
+      graphql.emit({ data: buildPayload({ empty: true }), errors: undefined });
+      await flushPromises();
+
+      expect(element.shadowRoot.querySelector(".matrix-head")).toBeNull();
+      expect(element.shadowRoot.querySelector(".matrix-hint")).toBeNull();
+    });
+  });
+
   describe("project time in a skill's years", () => {
     // Portfolio (a0AP1) backs Apex, LWC and Agentforce. Employer Hub (a0AP2) backs Apex.
     // Today is 2026-01-01. Apex has roles 2018 to 2026, LWC has the Architect role 2020 to

@@ -149,6 +149,22 @@
           <template lwc:if={matrixIsEmpty}>
             <p class="persona-empty">{emptyText}</p>
           </template>
+          <template lwc:if={showMatrixHead}>
+            <p class="matrix-hint">
+              Select a row to see the roles, projects and certifications where I
+              used that skill.
+            </p>
+            <div class="matrix-head" aria-hidden="true">
+              <span class="head-skill">Skill</span>
+              <span class="head-rating">Rating</span>
+              <span class="head-years"
+                >Years used<span class="head-note"
+                  >&#32;(roles or projects)</span
+                ></span
+              >
+              <span class="head-backed">Backed by</span>
+            </div>
+          </template>
           <div class="matrix">
             <template for:each={matrixRows} for:item="row">
               <details
@@ -203,25 +219,31 @@
                             </span>
                             <span class="chip-meta" aria-hidden="true">
                               <template lwc:if={chip.hasYears}>
-                                <span class="chip-years">{chip.years}</span>
-                                <template lwc:if={chip.projectYears}>
-                                  <span
-                                    class="chip-years-source"
-                                    data-evidence="project-years"
-                                    >project</span
-                                  >
-                                </template>
+                                <span class="chip-meta-years">
+                                  <span class="chip-years">{chip.years}</span>
+                                  <template lwc:if={chip.projectYears}>
+                                    <span
+                                      class="chip-years-source"
+                                      data-evidence="project-years"
+                                      >project</span
+                                    >
+                                  </template>
+                                </span>
                               </template>
-                              <template
-                                for:each={chip.evidence}
-                                for:item="part"
-                              >
-                                <span
-                                  key={part.key}
-                                  class="chip-evidence"
-                                  data-evidence={part.key}
-                                  >{part.text}</span
-                                >
+                              <template lwc:if={chip.hasEvidence}>
+                                <span class="chip-meta-evidence">
+                                  <template
+                                    for:each={chip.evidence}
+                                    for:item="part"
+                                  >
+                                    <span
+                                      key={part.key}
+                                      class="chip-evidence"
+                                      data-evidence={part.key}
+                                      >{part.text}</span
+                                    >
+                                  </template>
+                                </span>
                               </template>
                             </span>
                             <span class="slds-assistive-text chip-spoken"
