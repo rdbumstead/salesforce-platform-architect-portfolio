@@ -40,7 +40,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >When you give highlights, copy each one word for word from the action, as its own bullet. Do not reword, shorten, summarize or strengthen a highlight, and do not add achievements, skills or outcomes the action did not return.</description>
+    >When you give highlights, paste each role's highlightLines exactly as the action returns them, one bullet per line, with the words, spelling and hyphens unchanged. Never merge, shorten, reword or strengthen a highlight, and do not add achievements, skills or outcomes the action did not return.</description>
         <developerName>instruction_4</developerName>
         <masterLabel>instruction_4</masterLabel>
         <sortOrder>4</sortOrder>

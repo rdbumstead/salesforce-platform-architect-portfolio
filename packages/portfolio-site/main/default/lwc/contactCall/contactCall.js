@@ -1,7 +1,7 @@
 /**
  * @description       : The home page's "Get in touch" line, the last section before the
  *                      footer, drawn as a rounded call to action with a soft glow. A heading, one sentence, an optional short note under it
- *                      ("References available on request." by default, blank hides it) and a
+ *                      (blank by default, so nothing shows unless the editor sets one) and a
  *                      link styled as a button that opens the /contact page, where the contact
  *                      form lives.
  *                      Older links pointed at the form on the home page with #contact, so when
@@ -33,7 +33,7 @@ export default class ContactCall extends LightningElement {
   @api heading = "Get in touch";
   @api text = "Questions about a project, a role or this site?";
   @api linkLabel = "Contact Ryan";
-  @api note = "References available on request.";
+  @api note = "";
 
   get hasNote() {
     return typeof this.note === "string" && this.note.trim().length > 0;

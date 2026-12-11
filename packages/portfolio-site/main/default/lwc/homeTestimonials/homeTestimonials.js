@@ -10,8 +10,7 @@
  *                      The width follows --portfolio-content-width, with 1024px as the fallback.
  *                      While there are no quotes to show (before the read, when it is empty or
  *                      when it fails) nothing renders. The certifications and their verify button
- *                      live in the credentials band, and "References available on request" in
- *                      the contact call.
+ *                      live in the credentials band.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com

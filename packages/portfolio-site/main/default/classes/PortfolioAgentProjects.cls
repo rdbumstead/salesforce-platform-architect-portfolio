@@ -1,8 +1,13 @@
 /**
  * @description       : Agent action "Get Portfolio Projects" for the Portfolio Guide Agent.
  *                      Returns the featured projects and the home page case studies, each with
- *                      its name, the problem, the solution, the business value, its headline
- *                      metric, status and year, as JSON the agent reads. An optional keyword
+ *                      its name, the problem, the solution, the business value (also as a ready
+ *                      made display line the agent pastes as it is), its headline
+ *                      metric, status and year, as JSON the agent reads. The headline metric is
+ *                      the line the site's project card shows, read through
+ *                      ProjectCardController.HeadlineReader, so a computed number is current
+ *                      and a label never reaches the agent with an unfilled token. A project
+ *                      whose card would show no headline has none here. An optional keyword
  *                      phrase keeps the projects whose text holds one of its words, and returns
  *                      all of them when none does. Reads only through QueryDefinitions (record
  *                      PortfolioAgentProjects_Projects, shipped equal to the code default).
@@ -54,6 +59,8 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
     public String problem;
     public String solution;
     public String businessValue;
+    /** The business value as a display line, exactly as the record says it, or null. */
+    public String businessValueLine;
     public String headlineMetric;
     public String status;
     public String year;
@@ -76,6 +83,7 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
       return responses;
     }
     List<ProjectView> all = new List<ProjectView>();
+    ProjectCardController.HeadlineReader headlines = new ProjectCardController.HeadlineReader();
     for (
       Project__c project : (List<Project__c>) QueryDefinitions.run(
         PROJECTS_QUERY,
@@ -83,7 +91,7 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
         projectsDefault()
       )
     ) {
-      all.add(toView(project));
+      all.add(toView(project, headlines));
     }
     for (Request request : safeRequests) {
       Response response = new Response();
@@ -138,18 +146,21 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
     );
   }
 
-  private static ProjectView toView(Project__c project) {
+  private static ProjectView toView(
+    Project__c project,
+    ProjectCardController.HeadlineReader headlines
+  ) {
     ProjectView view = new ProjectView();
     view.name = PortfolioAgentText.clean(project.Name);
     view.area = PortfolioAgentText.clean(project.Pillar_Label__c);
     view.problem = PortfolioAgentText.clean(project.Challenge__c);
     view.solution = PortfolioAgentText.clean(project.Solution__c);
     view.businessValue = PortfolioAgentText.clean(project.Business_Value__c);
-    String metric = PortfolioAgentText.clean(project.Headline_Metric__c);
-    String label = PortfolioAgentText.clean(project.Headline_Metric_Label__c);
-    view.headlineMetric = metric == null
+    view.businessValueLine = view.businessValue == null
       ? null
-      : (label == null ? metric : metric + ' ' + label);
+      : 'Business value: ' + view.businessValue;
+    // The same line the project card shows, so no token and no stale count reaches the agent.
+    view.headlineMetric = PortfolioAgentText.clean(headlines.lineFor(project));
     view.status = PortfolioAgentText.clean(project.Status__c);
     String year = PortfolioAgentText.clean(project.Year_Completed__c);
     // The formula reads a missing completion date as 0.
@@ -171,7 +182,7 @@ public with sharing class PortfolioAgentProjects implements QueryDefinitions.Pro
   private static QueryDefinitions.QueryDefault projectsDefault() {
     return new QueryDefinitions.QueryDefault(
         'Project__c',
-        'Name, Pillar_Label__c, Challenge__c, Solution__c, Business_Value__c, Headline_Metric__c, Headline_Metric_Label__c, Status__c, Year_Completed__c'
+        'Name, Pillar_Label__c, Challenge__c, Solution__c, Business_Value__c, Headline_Metric__c, Headline_Metric_Label__c, Headline_Metric_Source__c, Status__c, Year_Completed__c'
       )
       .filter(
         'Is_Verified__c = TRUE AND (Is_Featured__c = TRUE OR Home_Sort__c != NULL)'

@@ -188,13 +188,19 @@ jest.mock(
 );
 
 // Every href the header links off the home page, in order: the brand, Home (the home
-// page here), Resume, Skills, the tour row (to the first stop), the five pillars, GlassOps,
+// page here), Resume, Skills, the Work menu (the home case studies, then the four case
+// pages), the tour row (to the first stop), the five pillars, GlassOps,
 // the API reference, then Docs, Testimonials and Contact.
 const EXPECTED_HREFS = [
   "/portfolio/",
   "/portfolio/",
   "/portfolio/resume",
   "/portfolio/skills",
+  "/portfolio/#case-studies",
+  "/portfolio/nonprofit-solutions",
+  "/portfolio/business-architecture",
+  "/portfolio/delivery",
+  "/portfolio/glassops",
   "/portfolio/business-architecture",
   "/portfolio/business-architecture",
   "/portfolio/nonprofit-solutions",
@@ -212,6 +218,7 @@ const NAV_LABELS = [
   "Home",
   "Resume",
   "Skills",
+  "Work",
   "How it's built",
   "Docs",
   "Testimonials",
@@ -1114,13 +1121,19 @@ describe("c-portfolio-theme-layout", () => {
       expect(swipe(main, 200, 540, 520).defaultPrevented).toBe(false);
     });
 
-    it("stays open on a resize at phone width and closes on a resize to 768 px and up", async () => {
+    it("stays open on a resize at phone width and closes on a resize to 960 px and up", async () => {
       const element = render();
       await openMenu(element);
       const main = element.shadowRoot.querySelector(".region-content");
       const button = element.shadowRoot.querySelector(".menu-toggle");
 
       setWidth(375);
+      window.dispatchEvent(new CustomEvent("resize"));
+      await flush();
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(swipe(main, 200, 540, 520).defaultPrevented).toBe(true);
+
+      setWidth(820);
       window.dispatchEvent(new CustomEvent("resize"));
       await flush();
       expect(button.getAttribute("aria-expanded")).toBe("true");
@@ -1168,7 +1181,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(wheel(main, 200, 540, 100).defaultPrevented).toBe(true);
     });
 
-    it("does not hold the page at 768 px and up, even with the menu state open", async () => {
+    it("does not hold the page at 960 px and up, even with the menu state open", async () => {
       const element = render();
       await openMenu(element);
       setWidth(1024);
@@ -1314,6 +1327,111 @@ describe("c-portfolio-theme-layout", () => {
       ).toBe("true");
     });
   });
+  describe("Work menu", () => {
+    function parts(element) {
+      return {
+        button: element.shadowRoot.querySelector(".work-toggle"),
+        menu: element.shadowRoot.querySelector(".work-menu"),
+        built: element.shadowRoot.querySelector(".pillars-toggle"),
+        builtMenu: element.shadowRoot.querySelector(".pillar-menu")
+      };
+    }
+
+    it("sits beside the How it's built menu, named Work, and starts closed", () => {
+      const element = render();
+      const { button, menu } = parts(element);
+      expect(button.textContent.trim()).toBe("Work");
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.getAttribute("aria-controls")).toBe(menu.id);
+      expect(menu.id).toContain("work-menu");
+      expect(menu.getAttribute("aria-label")).toBe("Work");
+      expect(menu.hidden).toBe(true);
+    });
+
+    it("lists the home case studies and the four case pages", () => {
+      const element = render();
+      const links = Array.from(
+        element.shadowRoot.querySelectorAll(".work-menu .work-link")
+      ).map((a) => [
+        a.querySelector(".pillar-label").textContent,
+        a.getAttribute("href")
+      ]);
+      expect(links).toEqual([
+        ["Case studies", "/portfolio/#case-studies"],
+        ["Solution Architecture", "/portfolio/nonprofit-solutions"],
+        ["Business Architecture", "/portfolio/business-architecture"],
+        ["Delivery", "/portfolio/delivery"],
+        ["GlassOps", "/portfolio/glassops"]
+      ]);
+    });
+
+    it("describes the home case studies without a count, so it never disagrees with the home page", () => {
+      const element = render();
+      const first = element.shadowRoot.querySelector(
+        ".work-menu .work-link .pillar-sas"
+      );
+      expect(first.textContent).toBe("The case studies on the home page");
+      expect(first.textContent).not.toMatch(/\d|four|six/i);
+    });
+
+    it("opens from its button and closes on Escape with focus back on the button", async () => {
+      const element = render();
+      const { button, menu } = parts(element);
+      button.click();
+      await flush();
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(menu.hidden).toBe(false);
+      pressEscape(element);
+      await flush();
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(menu.hidden).toBe(true);
+      expect(element.shadowRoot.activeElement).toBe(button);
+    });
+
+    it("closes the How it's built menu when it opens, and the other way round", async () => {
+      const element = render();
+      const { button, built, menu, builtMenu } = parts(element);
+      built.click();
+      await flush();
+      expect(builtMenu.hidden).toBe(false);
+      button.click();
+      await flush();
+      expect(menu.hidden).toBe(false);
+      expect(builtMenu.hidden).toBe(true);
+      built.click();
+      await flush();
+      expect(builtMenu.hidden).toBe(false);
+      expect(menu.hidden).toBe(true);
+    });
+
+    it("closes when the visitor clicks outside it and after a case is chosen", async () => {
+      const element = render();
+      const { button, menu } = parts(element);
+      button.click();
+      await flush();
+      document.body.click();
+      await flush();
+      expect(menu.hidden).toBe(true);
+      button.click();
+      await flush();
+      const link = element.shadowRoot.querySelector(".work-link");
+      link.addEventListener("click", (event) => event.preventDefault());
+      link.click();
+      await flush();
+      expect(menu.hidden).toBe(true);
+    });
+
+    it("marks the case page on screen as the current page", () => {
+      goTo("/portfolio/delivery");
+      const element = render();
+      const current = element.shadowRoot.querySelectorAll(
+        '.work-menu [aria-current="page"]'
+      );
+      expect(current).toHaveLength(1);
+      expect(current[0].dataset.key).toBe("work-delivery");
+    });
+  });
+
   describe("GlassOps in the Pillars menu", () => {
     it("puts the GlassOps story right after the five pillars, linking /glassops", () => {
       const element = render();
@@ -1338,7 +1456,7 @@ describe("c-portfolio-theme-layout", () => {
       goTo("/portfolio/glassops");
       const element = render();
       const current = element.shadowRoot.querySelectorAll(
-        '[aria-current="page"]'
+        '.pillar-menu [aria-current="page"]'
       );
       expect(current).toHaveLength(1);
       expect(current[0].dataset.key).toBe("glassops");
@@ -2316,7 +2434,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(tourBar.routeUrl).toBe("api-lab");
     });
 
-    it("pads the page by the height the pinned bar reports, and drops it at 0", async () => {
+    it("passes the height the pinned bar reports to the stylesheet, and drops it at 0", async () => {
       const element = render();
       const wrapper = element.shadowRoot.querySelector(
         ".portfolio-layout-wrapper"
@@ -2325,12 +2443,45 @@ describe("c-portfolio-theme-layout", () => {
         new CustomEvent("tourspace", { detail: { height: 120 } })
       );
       await flush();
-      expect(wrapper.style.paddingBottom).toBe("120px");
+      expect(wrapper.style.getPropertyValue("--pf-tour-space")).toBe("120px");
       bar(element).dispatchEvent(
         new CustomEvent("tourspace", { detail: { height: 0 } })
       );
       await flush();
-      expect(wrapper.style.paddingBottom).toBe("");
+      expect(wrapper.style.getPropertyValue("--pf-tour-space")).toBe("");
+    });
+
+    it("publishes the open bar's height under the header on a wide screen, for the scroll padding", async () => {
+      const element = render();
+      bar(element).dispatchEvent(
+        new CustomEvent("tourspace", {
+          detail: { height: 0, bar: 74, phone: false }
+        })
+      );
+      await flush();
+      const root = document.documentElement.style;
+      expect(root.getPropertyValue("--pf-tour-top")).toBe("74px");
+      expect(root.getPropertyValue("--pf-tour-bottom")).toBe("0px");
+    });
+
+    it("publishes the open bar's height at the bottom on a phone, and clears both when it closes", async () => {
+      const element = render();
+      bar(element).dispatchEvent(
+        new CustomEvent("tourspace", {
+          detail: { height: 96, bar: 96, phone: true }
+        })
+      );
+      await flush();
+      const root = document.documentElement.style;
+      expect(root.getPropertyValue("--pf-tour-top")).toBe("0px");
+      expect(root.getPropertyValue("--pf-tour-bottom")).toBe("96px");
+      bar(element).dispatchEvent(
+        new CustomEvent("tourspace", {
+          detail: { height: 0, bar: 0, phone: true }
+        })
+      );
+      await flush();
+      expect(root.getPropertyValue("--pf-tour-bottom")).toBe("0px");
     });
 
     it("sticks the bar under the header on a wide screen, at the header's height", async () => {

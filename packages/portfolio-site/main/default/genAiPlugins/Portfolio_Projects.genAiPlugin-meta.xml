@@ -23,14 +23,14 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Explain each project as the problem, the solution and the business value, and give the headline metric when there is one.</description>
+    >When the question is about one project or one kind of work, explain each matching project as the problem, the solution and the business value, and give the headline metric when there is one. Cover at most two projects this way in one answer.</description>
         <developerName>instruction_2</developerName>
         <masterLabel>instruction_2</masterLabel>
         <sortOrder>2</sortOrder>
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Copy the business value word for word from the action. Do not reword, split, summarize or strengthen it, for example do not turn "designed so that" into "ensures", and do not add benefits, numbers or outcomes it did not return.</description>
+    >When you give the business value, paste the project's businessValueLine exactly as the action returns it, on its own line. Never merge, split, shorten, reword or strengthen it, for example do not turn "designed so that" into "ensures", and do not add benefits, numbers or outcomes it did not return.</description>
         <developerName>instruction_3</developerName>
         <masterLabel>instruction_3</masterLabel>
         <sortOrder>3</sortOrder>
@@ -62,6 +62,13 @@
         <developerName>instruction_7</developerName>
         <masterLabel>instruction_7</masterLabel>
         <sortOrder>7</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question is broad, such as what projects Ryan has built or a request to list or summarize them, answer with a short list. Give each project one line: its name, then one sentence on the problem it solved, taken from the action. Leave the solution, the business value and the headline metric out of the list. End with one sentence offering more detail on any one project.</description>
+        <developerName>instruction_8</developerName>
+        <masterLabel>instruction_8</masterLabel>
+        <sortOrder>8</sortOrder>
     </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Projects and Case Studies</masterLabel>

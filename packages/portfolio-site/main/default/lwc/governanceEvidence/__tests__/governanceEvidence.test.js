@@ -331,6 +331,9 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, '[data-id="validate-note"]'))).toContain(
       "from the validation I ran in production before that deploy"
     );
+    expect(text(q(element, '[data-id="validate-note"]'))).toContain(
+      "which counts the latest deploy"
+    );
     const checks = Array.from(row.querySelectorAll('[data-id="check"]')).map(
       text
     );

@@ -21,9 +21,8 @@
 // Details starts closed, pressing it shows every group in the panel and pressing it again
 // hides them.
 // It runs only when SMOKE_FOOTER_CHECK is "1", which the live smoke workflow sets. The deploy
-// workflow runs this script against the live site right after the Salesforce deploy, before the
-// site build, so at that moment it checks the footer that is already live. A change to what
-// this check looks for has to reach the live site before the check asks for it. With the
+// workflow calls that workflow after its site job has built and published the site, so a deploy
+// checks the footer it just published. With the
 // variable unset no footer rows exist and the row count is unchanged.
 //
 // The accessibility check, per engine, for nine routes (AXE_ROUTES below, the eight the

@@ -818,7 +818,7 @@ describe("c-resume-builder", () => {
     expect(jsPdfInstance.save).toHaveBeenCalledTimes(1);
   });
 
-  it("copies plain ATS text with no tables", async () => {
+  it("copies plain text with no tables, under a button named Copy plain text", async () => {
     const writeText = jest.fn().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", {
       value: { writeText },
@@ -829,6 +829,10 @@ describe("c-resume-builder", () => {
     getResume.emit(RESUME);
     await flushPromises();
 
+    expect(button(element, "copy-ats").textContent.trim()).toBe(
+      "Copy plain text"
+    );
+    expect(button(element, "copy-ats").hasAttribute("aria-label")).toBe(false);
     button(element, "copy-ats").click();
     await flushPromises();
 
@@ -870,7 +874,7 @@ describe("c-resume-builder", () => {
     expect(text).not.toContain("|  ");
     expect(loadScript).not.toHaveBeenCalled();
     expect(query(element, ".export-message").textContent).toContain(
-      "ATS text copied"
+      "Plain text copied"
     );
     expect(trackEvent).toHaveBeenCalledWith("resume_downloaded", {
       persona: "Architect",

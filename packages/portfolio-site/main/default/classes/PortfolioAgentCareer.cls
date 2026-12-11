@@ -3,6 +3,8 @@
  *                      my roles, newest first, each with its title, employer, years and
  *                      up to MAX_HIGHLIGHTS highlights, as JSON the agent reads. A persona
  *                      (Architect, Engineer, Consultant or Admin) puts the highlights tagged with it first.
+ *                      Each role also carries highlightLines, the same highlights as ready made
+ *                      bullet lines the agent pastes as they are, so it does not reword them.
  *                      Reads only through QueryDefinitions (records PortfolioAgentCareer_Roles and
  *                      PortfolioAgentCareer_Highlights, shipped equal to the code defaults).
  *                      Read only. No Contact is read, and email and phone shapes are removed
@@ -55,6 +57,8 @@ public with sharing class PortfolioAgentCareer implements QueryDefinitions.Provi
     public String endYear;
     public Boolean isCurrent;
     public List<String> highlights = new List<String>();
+    /** The highlights as display lines, one bullet each, exactly as the records say them. */
+    public String highlightLines;
   }
 
   /**
@@ -137,6 +141,7 @@ public with sharing class PortfolioAgentCareer implements QueryDefinitions.Provi
         : PortfolioAgentText.yearOf(role.End_Date__c);
       view.isCurrent = role.Is_Current_Role__c == true;
       view.highlights = pickHighlights(highlightsByRole.get(role.Id), persona);
+      view.highlightLines = toLines(view.highlights);
       views.add(view);
     }
     return views;
@@ -180,6 +185,21 @@ public with sharing class PortfolioAgentCareer implements QueryDefinitions.Provi
       picked.add(text);
     }
     return picked;
+  }
+
+  /**
+   * @description The highlight texts as display lines the agent pastes as they are: one
+   *              bullet per text, joined by line breaks, with no change to the words.
+   * @param texts The highlight texts in order, or null.
+   * @return String The lines, or null when there is no text.
+   */
+  @TestVisible
+  private static String toLines(List<String> texts) {
+    List<String> lines = new List<String>();
+    for (String text : texts ?? new List<String>()) {
+      lines.add('- ' + text);
+    }
+    return lines.isEmpty() ? null : String.join(lines, '\n');
   }
 
   /**

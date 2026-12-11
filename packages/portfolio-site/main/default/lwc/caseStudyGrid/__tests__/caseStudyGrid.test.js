@@ -916,6 +916,20 @@ describe("c-case-study-grid view source", () => {
     expect(css).toMatch(/\.tools\s*\{[^}]*order:\s*99/);
     expect(element.shadowRoot.querySelector(".tools")).not.toBeNull();
   });
+
+  it("keeps the card toggle and link 44px tall on a touch screen", () => {
+    const css = require("fs").readFileSync(
+      require("path").join(__dirname, "..", "caseStudyGrid.css"),
+      "utf8"
+    );
+    const block = css.match(/@media \(pointer: coarse\)\s*\{([\s\S]*?\})\s*\}/);
+    expect(block).not.toBeNull();
+    expect(block[1]).toMatch(/\.detail-summary/);
+    expect(block[1]).toMatch(/\.card-link/);
+    expect(block[1]).toMatch(
+      /min-height:\s*var\(--pf-control-height,\s*44px\)/
+    );
+  });
 });
 
 describe("c-case-study-grid contents pills", () => {

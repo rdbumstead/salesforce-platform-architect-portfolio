@@ -109,12 +109,12 @@ describe("c-glassops-story", () => {
     }
   });
 
-  it("draws the chain, then Context, Decision and Outcome, in order", () => {
+  it("draws the chain, then Context, Approach and Outcome, in order", () => {
     const element = create();
     expect(qa(element, "h2.section-heading").map(text)).toEqual([
       "How a change reaches production",
       "Context",
-      "Decision",
+      "Approach",
       "Outcome"
     ]);
     qa(element, "section").forEach((section) => {
@@ -335,7 +335,7 @@ describe("c-glassops-story", () => {
       }
     ]);
     expect(text(q(element, '[data-id="stats-note"]'))).toBe(
-      "The validation behind the last governed deploy ran 1737 tests with 0 failed, at 99.1% org coverage."
+      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ."
     );
   });
 
@@ -379,7 +379,7 @@ describe("c-glassops-story", () => {
 
   it("says on the static site that the figures are as of the last build", () => {
     expect(liveNoteText(EVIDENCE, true)).toBe(
-      "The validation behind the last governed deploy ran 1737 tests with 0 failed, at 99.1% org coverage. Read from my governance record when this site was last built."
+      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ. Read from my governance record when this site was last built."
     );
     expect(liveNoteText({}, true)).toBeNull();
     expect(
@@ -388,7 +388,7 @@ describe("c-glassops-story", () => {
         false
       )
     ).toBe(
-      "The validation behind the last governed deploy ran 1737 tests with 0 failed."
+      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed. The Apex total on the home page counts the latest deploy, so the two numbers differ."
     );
   });
 

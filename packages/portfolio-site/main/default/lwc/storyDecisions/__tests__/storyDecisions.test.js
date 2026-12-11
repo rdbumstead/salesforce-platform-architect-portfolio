@@ -98,24 +98,21 @@ describe("c-story-decisions", () => {
     }
   );
 
-  it("draws an Outcome first only for a story that has one", () => {
-    const hub = create("business-architecture");
-    const outcome = hub.shadowRoot.querySelector('[data-id="outcome"]');
-    expect(outcome).not.toBeNull();
-    expect(text(outcome.querySelector('[data-id="part-label"]'))).toBe(
-      "Outcome"
-    );
-    expect(text(outcome.querySelector('[data-id="outcome-text"]'))).toBe(
-      STORIES["business-architecture"].outcome
-    );
-    expect(qa(hub, "h2.section-heading").map(text)[0]).toBe("Where it stands");
-    ["nonprofit-solutions", "delivery", "glassops", "governance"].forEach(
-      (key) => {
-        const element = create(key);
-        expect(
-          element.shadowRoot.querySelector('[data-id="outcome"]')
-        ).toBeNull();
-      }
+  it("draws no Outcome section for any story, so the case header meta line is the only place the proposal is stated", () => {
+    [
+      "business-architecture",
+      "nonprofit-solutions",
+      "delivery",
+      "glassops",
+      "governance"
+    ].forEach((key) => {
+      const element = create(key);
+      expect(
+        element.shadowRoot.querySelector('[data-id="outcome"]')
+      ).toBeNull();
+    });
+    expect(JSON.stringify(STORIES)).not.toContain(
+      "I proposed this design to the client"
     );
   });
 
@@ -228,20 +225,19 @@ describe("c-story-decisions", () => {
     );
   });
 
-  it("marks the alternatives and decisions headings, and Where it stands for the hub", () => {
+  it("marks the alternatives and decisions headings, and no story has Where it stands", () => {
     const hub = create("business-architecture");
-    ["where-it-stands", "alternatives", "decisions"].forEach((slug) => {
+    ["alternatives", "decisions"].forEach((slug) => {
       expect(
         hub.shadowRoot.querySelectorAll(`h2[data-section="${slug}"]`)
       ).toHaveLength(1);
     });
-    const delivery = create("delivery");
     expect(
-      delivery.shadowRoot.querySelector('[data-section="where-it-stands"]')
+      hub.shadowRoot.querySelector('[data-section="where-it-stands"]')
     ).toBeNull();
   });
 
-  it.each(["alternatives", "decisions", "where-it-stands"])(
+  it.each(["alternatives", "decisions"])(
     "scrolls to and focuses %s when the contents list asks",
     (slug) => {
       const element = create("business-architecture");
