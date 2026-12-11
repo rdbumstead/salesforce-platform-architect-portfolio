@@ -1390,7 +1390,7 @@ export default class PortfolioThemeLayout extends LightningElement {
         key: "work-home",
         number: "All",
         label: "Case studies",
-        description: "The four cases on the home page",
+        description: "The case studies on the home page",
         href: homeHref,
         current: null
       }

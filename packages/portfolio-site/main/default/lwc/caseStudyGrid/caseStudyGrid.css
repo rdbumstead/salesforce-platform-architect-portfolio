@@ -349,8 +349,9 @@
   color: var(--pf-muted);
 }
 
-/* Context and Decision share one native details. The summary is a row of its own, 36px tall,
-   and the link below it is another row, so the two never share a line at any width. */
+/* Context and Decision share one native details. The summary is a row of its own, 36px tall
+   with a mouse and 44px on a touch screen, and the link below it is another row, so the two
+   never share a line at any width. */
 .detail {
   margin: 0;
 }
@@ -413,7 +414,7 @@
   margin-top: auto;
 }
 
-/* A plain text link, 36px tall so it is easy to hit. The colour is the accent. */
+/* A plain text link, 36px tall with a mouse. The colour is the accent. */
 .card-link {
   display: inline-flex;
   align-items: center;
@@ -423,6 +424,15 @@
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* Where the main pointer is a finger, the toggle and the link take the site's 44px control
+   height, so they stay easy to tap on a compact card. */
+@media (pointer: coarse) {
+  .detail-summary,
+  .card-link {
+    min-height: var(--pf-control-height, 44px);
+  }
 }
 
 .card-link:hover {

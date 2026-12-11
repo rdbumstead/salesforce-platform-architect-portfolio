@@ -1365,6 +1365,15 @@ describe("c-portfolio-theme-layout", () => {
       ]);
     });
 
+    it("describes the home case studies without a count, so it never disagrees with the home page", () => {
+      const element = render();
+      const first = element.shadowRoot.querySelector(
+        ".work-menu .work-link .pillar-sas"
+      );
+      expect(first.textContent).toBe("The case studies on the home page");
+      expect(first.textContent).not.toMatch(/\d|four|six/i);
+    });
+
     it("opens from its button and closes on Escape with focus back on the button", async () => {
       const element = render();
       const { button, menu } = parts(element);
