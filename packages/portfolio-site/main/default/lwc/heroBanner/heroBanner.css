@@ -166,6 +166,14 @@
   margin-inline-start: 3ch;
 }
 
+/* The Apex part is longer than a narrow phone is wide, so there a part may wrap inside
+   itself instead of running past the panel edge. */
+@media screen and (max-width: 419.98px) {
+  .proof-part {
+    white-space: normal;
+  }
+}
+
 .proof-sep {
   display: inline-block;
   width: 3ch;
