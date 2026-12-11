@@ -97,6 +97,33 @@ private class PortfolioAgentProjectsTest {
     Assert.areEqual('Pillar A: Business Architecture', hub.get('area'), 'Area');
   }
 
+  @IsTest
+  static void theBusinessValueComesAsOneReadyLine() {
+    insertProjects();
+
+    Map<String, Map<String, Object>> byName = new Map<String, Map<String, Object>>();
+    for (Object project : projects(null)) {
+      Map<String, Object> view = (Map<String, Object>) project;
+      byName.put((String) view.get('name'), view);
+    }
+    Map<String, Object> hub = byName.get('Employer hub');
+
+    Assert.areEqual(
+      'Business value: ' + (String) hub.get('businessValue'),
+      (String) hub.get('businessValueLine'),
+      'The line is the label and the unchanged business value'
+    );
+    Assert.isFalse(
+      ((String) hub.get('businessValueLine')).contains('555'),
+      'The line keeps the redaction'
+    );
+    Map<String, Object> literacy = byName.get('Literacy platform choice');
+    Assert.isNull(
+      literacy.get('businessValueLine'),
+      'No business value, no line'
+    );
+  }
+
   private static void insertTestsProject() {
     insert new Project__c(
       Is_Verified__c = true,
