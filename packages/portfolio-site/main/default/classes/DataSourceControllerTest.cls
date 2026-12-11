@@ -270,6 +270,53 @@ private class DataSourceControllerTest {
     );
   }
 
+  @isTest
+  static void objectSourcesCountOnlyVerifiedSkills() {
+    insertSkills(2, 'Backend');
+    insert new List<Skill__c>{
+      new Skill__c(
+        Is_Verified__c = false,
+        Name = 'Hidden 1',
+        Category__c = 'Cloud',
+        Category_Order__c = 2,
+        Proficiency__c = 2
+      ),
+      new Skill__c(
+        Is_Verified__c = false,
+        Name = 'Hidden 2',
+        Category__c = 'Cloud',
+        Category_Order__c = 2,
+        Proficiency__c = 2
+      ),
+      new Skill__c(
+        Is_Verified__c = false,
+        Name = 'Hidden 3',
+        Category__c = 'Cloud',
+        Category_Order__c = 2,
+        Proficiency__c = 2
+      )
+    };
+
+    // The site build user reads Is_Verified__c, so the count leaves the unverified rows out.
+    User build = SiteExportTestSupport.createBuildUser();
+    List<DataSourceController.DataSource> sources;
+    Test.startTest();
+    System.runAs(build) {
+      sources = DataSourceController.getObjectSources(
+        new List<String>{ 'Skill__c' }
+      );
+    }
+    Test.stopTest();
+
+    Assert.areEqual(1, sources.size());
+    Assert.isTrue(sources[0].hasCount);
+    Assert.areEqual(
+      2,
+      sources[0].count,
+      'Unverified skills are left out, as the site leaves them out.'
+    );
+  }
+
   private static User readerWithNoAccessToSkills() {
     String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', 'n');
     User user = new User(
