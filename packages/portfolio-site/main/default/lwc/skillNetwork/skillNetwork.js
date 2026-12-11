@@ -441,6 +441,29 @@ function evidenceParts(skill) {
 }
 
 // The years in words for a screen reader. Years that come only from projects say so.
+// The evidence parts with a class each. The project item of a skill whose years come only from
+// projects carries chip-evidence-dup, which the phone layout hides because the marker says it.
+function evidenceWithClasses(skill) {
+  return evidenceParts(skill).map((part) => ({
+    ...part,
+    className:
+      part.key === "projects" && skill.yearsFromProjectsOnly === true
+        ? "chip-evidence chip-evidence-dup"
+        : "chip-evidence"
+  }));
+}
+
+// True when the project item is the only evidence and the marker already says it.
+function lonePhoneDuplicate(skill) {
+  const parts = evidenceParts(skill);
+  return (
+    skill.years !== null &&
+    skill.yearsFromProjectsOnly === true &&
+    parts.length === 1 &&
+    parts[0].key === "projects"
+  );
+}
+
 function yearsSpoken(years, projectsOnly) {
   if (years === null) {
     return "";
@@ -1733,8 +1756,13 @@ export default class SkillNetwork extends LightningElement {
       projectYears: Boolean(years) && skill.yearsFromProjectsOnly === true,
       // The years drawn as a short bar against the longest any skill has, beside the figure.
       trackStyle: years ? `--s: ${this.yearsShare(skill.years)}` : null,
-      evidence: evidenceParts(skill),
+      evidence: evidenceWithClasses(skill),
       hasEvidence: evidenceParts(skill).length > 0,
+      // On a phone the years and the evidence share one line, so a project item that only
+      // repeats the "project" marker is dropped there. A lone one also drops the marker's dot.
+      metaClass: lonePhoneDuplicate(skill)
+        ? "chip-meta chip-meta-lone"
+        : "chip-meta",
       pressed: String(selected),
       // No aria-label, so the name is computed from the content: the shown skill name, then this
       // wording in visually hidden text. The shown abbreviations are hidden from readers.

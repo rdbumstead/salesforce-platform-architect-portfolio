@@ -217,7 +217,7 @@
                                 ></span>
                               </template>
                             </span>
-                            <span class="chip-meta" aria-hidden="true">
+                            <span class={chip.metaClass} aria-hidden="true">
                               <template lwc:if={chip.hasYears}>
                                 <span class="chip-meta-years">
                                   <span class="chip-years">{chip.years}</span>
@@ -238,7 +238,7 @@
                                   >
                                     <span
                                       key={part.key}
-                                      class="chip-evidence"
+                                      class={part.className}
                                       data-evidence={part.key}
                                       >{part.text}</span
                                     >

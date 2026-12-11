@@ -289,6 +289,19 @@
   content: none;
 }
 
+/* On a phone the years and the evidence share a line. A project item that only repeats the
+   "project" marker is left off it, and a lone one takes the marker's trailing dot with it. The
+   desktop columns keep both, since their headers explain them. */
+@media (max-width: 699px) {
+  .chip-evidence-dup {
+    display: none;
+  }
+
+  .chip-meta-lone .chip-years-source::after {
+    content: none;
+  }
+}
+
 /* Above the matrix: one line saying a row opens its detail, then the column labels. The labels
    use the row's own columns and padding, so each sits over its column. They are hidden from a
    screen reader, because every row already says its rating, years and evidence in words. On a
