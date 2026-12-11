@@ -12,6 +12,7 @@ import {
   cleanQuestion,
   cleanText,
   REMOVED,
+  CUT_NOTE,
   MAX_QUESTION_CHARS,
   MAX_RAW_REPLY_CHARS,
   MAX_REPLY_CHARS
@@ -1260,6 +1261,48 @@ test("a huge reply is cut before cleaning and the work stays linear", () => {
   // A number broken by the cut does not slip through as a short part.
   const hidden = `${ZW.repeat(7990)}5558675309 and then ${"x".repeat(3000)}`;
   assert.ok(!/\d{3}/.test(scrubReply(hidden).text));
+});
+
+test("an over long answer ends at a whole line and says there was more", () => {
+  const line =
+    "- One project, told as a single whole thought from start to finish.";
+  const tail = "\n\n" + CUT_NOTE;
+  const body = (text) => {
+    assert.ok(text.length <= MAX_REPLY_CHARS, "fits the limit");
+    assert.ok(text.endsWith(tail), "ends with the note");
+    assert.ok(!text.includes("…"), "no ellipsis");
+    return text.slice(0, -tail.length);
+  };
+
+  // Lines: every line kept is a whole one. The longer answer is cut raw first.
+  for (const count of [100, 200]) {
+    const text = Array(count).fill(line).join("\n");
+    assert.equal(text.length > MAX_RAW_REPLY_CHARS, count === 200);
+    const kept = body(scrubReply(text).text).split("\n");
+    assert.ok(kept.length > 30, count + " lines keep most of the room");
+    for (const one of kept) assert.equal(one, line);
+  }
+
+  // One long paragraph ends at a whole sentence, and one long sentence at a whole word.
+  const sentence = "This sentence is whole.";
+  const paragraph = body(scrubReply(Array(300).fill(sentence).join(" ")).text);
+  assert.ok(paragraph.endsWith(sentence));
+  assert.equal(paragraph.length % (sentence.length + 1), sentence.length);
+  const words = body(scrubReply(Array(1500).fill("word").join(" ")).text);
+  assert.ok(words.endsWith(" word"));
+  assert.ok(words.length > MAX_REPLY_CHARS / 2);
+
+  // Nothing to break on still fits, and a short first line is never all that is left.
+  body(scrubReply("x".repeat(5000)).text);
+  const lead = body(
+    scrubReply("Short lead in.\n" + "word ".repeat(1500)).text
+  );
+  assert.ok(lead.length > MAX_REPLY_CHARS / 2);
+
+  // An answer that fits is sent as written, and the note keeps the agent's voice.
+  const fits = Array(50).fill(line).join("\n");
+  assert.deepEqual(scrubReply(fits), { text: fits, removed: 0 });
+  assert.doesNotMatch(CUT_NOTE, /\b(me|my)\b/i);
 });
 
 test("the reply guard leaves counts, years, Ids, versions and plain prose alone", () => {

@@ -17,6 +17,9 @@
  * before anything else, every pattern has bounded repeats, and numbers are found by one pass
  * over the words rather than by a pattern that can backtrack over the whole text.
  *
+ * An answer longer than MAX_REPLY_CHARS is shortened last. It ends at a whole line where one
+ * fits, never mid sentence, and CUT_NOTE tells the visitor there was more.
+ *
  * Before matching, the text is cleaned: HTML character references are decoded, zero width and
  * direction control characters are dropped, full width and other compatibility forms are
  * folded to plain ones, every decimal digit of any script becomes its ASCII digit, every dash
@@ -44,6 +47,11 @@ export const MAX_RAW_REPLY_CHARS = 2 * MAX_REPLY_CHARS;
  */
 export const CUT_TAIL_CHARS = 300;
 export const REMOVED = "[see Ryan's contact page]";
+/** Closes an answer that was too long to send whole, in the agent's voice. */
+export const CUT_NOTE =
+  "That's all that fits in one answer. Ask about any one part for more.";
+/** A whole line, sentence or word ends the answer only when it keeps this share of the room. */
+const CUT_KEEP_SHARE = 0.5;
 
 const NAMED_ENTITIES = {
   commat: "@",
@@ -360,9 +368,34 @@ export function scrubReply(text) {
     "g"
   );
   out = out.replace(doubled, REMOVED);
-  if (cut || out.length > MAX_REPLY_CHARS)
-    out = `${out.slice(0, MAX_REPLY_CHARS - 1).trimEnd()}\u2026`;
+  if (cut || out.length > MAX_REPLY_CHARS) out = endCleanly(out);
   return { text: out, removed };
+}
+
+/**
+ * Shortens an answer that is too long to send whole, so it never stops mid sentence. It ends
+ * at the last whole line that fits, or the last whole sentence when the lines run long, or the
+ * last whole word, and CUT_NOTE follows. One pass from the end, so the cost stays linear.
+ * @param {string} text the cleaned answer
+ * @returns {string} at most MAX_REPLY_CHARS characters
+ */
+function endCleanly(text) {
+  const room = MAX_REPLY_CHARS - CUT_NOTE.length - 2;
+  // One character past the room, so a break that sits right at the limit still counts.
+  const head = text.slice(0, room + 1);
+  const least = Math.floor(Math.min(room, text.length) * CUT_KEEP_SHARE);
+  let end = head.lastIndexOf("\n");
+  if (end < least) end = lastSentenceEnd(head, least);
+  if (end < least) end = head.lastIndexOf(" ");
+  if (end < least) end = room;
+  const kept = head.slice(0, end).trimEnd();
+  return kept ? `${kept}\n\n${CUT_NOTE}` : CUT_NOTE;
+}
+
+function lastSentenceEnd(text, least) {
+  for (let at = text.length - 2; at >= least; at -= 1)
+    if (".!?".includes(text[at]) && /\s/.test(text[at + 1])) return at + 1;
+  return -1;
 }
 
 function escape(value) {

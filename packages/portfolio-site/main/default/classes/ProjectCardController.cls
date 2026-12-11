@@ -35,7 +35,10 @@
  *                      headline, so a broken number never reaches the page. When the AI
  *                      providers are read and none is on, the headline is hidden rather than
  *                      falling back to a stored count that is no longer true.
- * @author            : Ryan Bumstead
+ *                      HeadlineReader gives a pillar headline as one line, under the same
+ *                      rule, to a caller outside this class. The agent's projects action
+ *                      uses it, so the agent and the card never disagree.
+ * @author           : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
@@ -197,6 +200,42 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     private String metric;
     private String label;
     private String source;
+  }
+
+  /**
+   * @description Reads a project's headline the way the pillar cards show it, for a caller
+   *              outside this class such as the agent's projects action. One reader computes
+   *              each source once, however many projects it is asked about.
+   */
+  public class HeadlineReader {
+    private Map<String, Computed> computedBySource = new Map<String, Computed>();
+
+    /**
+     * @description The number and its label as one line, the number computed from the
+     *              project's source and every token in the label filled.
+     * @param project A project read with Headline_Metric__c, Headline_Metric_Label__c and
+     *                Headline_Metric_Source__c.
+     * @return String The line, or null when the card would show no headline.
+     * @example
+     * String line = new ProjectCardController.HeadlineReader().lineFor(project);
+     */
+    public String lineFor(Project__c project) {
+      if (project == null) {
+        return null;
+      }
+      Headline headline = headlineOf(
+        project.Headline_Metric__c,
+        project.Headline_Metric_Label__c,
+        project.Headline_Metric_Source__c,
+        computedBySource
+      );
+      if (headline.metric == null) {
+        return null;
+      }
+      return headline.label == null
+        ? headline.metric
+        : headline.metric + ' ' + headline.label;
+    }
   }
 
   /**

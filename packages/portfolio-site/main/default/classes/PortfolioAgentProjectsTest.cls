@@ -1,7 +1,8 @@
 /**
  * @description       : Unit tests for PortfolioAgentProjects: featured projects and case
  *                      studies only, the keyword pick, no client line or contact detail in the
- *                      output, the empty cases and the shipped query record.
+ *                      output, the headline read the way the project card shows it, the empty
+ *                      cases and the shipped query record.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -11,6 +12,7 @@
 @IsTest
 private class PortfolioAgentProjectsTest {
   private static final String CLIENT = 'Sentinel Client Inc';
+  private static final String TESTS_LABEL = 'passing at the last successful deploy, with {coverage}% org-wide coverage';
 
   private static void insertProjects() {
     insert new List<Project__c>{
@@ -93,6 +95,58 @@ private class PortfolioAgentProjectsTest {
     Assert.areEqual('12 objects', hub.get('headlineMetric'), 'Metric');
     Assert.areEqual('2025', hub.get('year'), 'Year');
     Assert.areEqual('Pillar A: Business Architecture', hub.get('area'), 'Area');
+  }
+
+  private static void insertTestsProject() {
+    insert new Project__c(
+      Is_Verified__c = true,
+      Name = 'Portfolio platform',
+      Is_Featured__c = true,
+      Sort_Order__c = 1,
+      Headline_Metric__c = '646 Apex tests',
+      Headline_Metric_Label__c = TESTS_LABEL,
+      Headline_Metric_Source__c = ProjectCardController.SOURCE_APEX_TESTS
+    );
+  }
+
+  @IsTest
+  static void aComputedHeadlineReadsAsTheCardShowsIt() {
+    insertTestsProject();
+    insert new Pipeline_Run__c(
+      Run_Key__c = 'deploy:1',
+      Workflow__c = 'deploy',
+      Status__c = 'Success',
+      Run_Id__c = '1',
+      Completed_At__c = Datetime.newInstanceGmt(2026, 12, 1, 12, 0, 0),
+      Tests_Run__c = 700,
+      Tests_Passed__c = 700,
+      Org_Coverage__c = 91.6
+    );
+
+    Map<String, Object> platform = (Map<String, Object>) projects(null)[0];
+
+    Assert.areEqual(
+      '700 Apex tests passing at the last successful deploy, with 91% org-wide coverage',
+      platform.get('headlineMetric'),
+      'The live count and the coverage, as on the card'
+    );
+  }
+
+  @IsTest
+  static void anUnfilledTokenNeverReachesTheAgent() {
+    insertTestsProject();
+
+    Map<String, Object> platform = (Map<String, Object>) projects(null)[0];
+
+    Assert.areEqual('Portfolio platform', platform.get('name'), 'The project');
+    Assert.isNull(
+      platform.get('headlineMetric'),
+      'No run to fill the label from, so no headline'
+    );
+    Assert.isFalse(
+      JSON.serialize(platform).contains('coverage'),
+      'No token in anything the agent reads: ' + JSON.serialize(platform)
+    );
   }
 
   @IsTest
