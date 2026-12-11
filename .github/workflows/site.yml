@@ -58,8 +58,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its older run. Every other run gets a group of its own
+# here, and the build job below queues production builds in order instead.
 concurrency:
-  group: site-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  group: site-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -107,10 +109,17 @@ jobs:
           fi
           echo "defer=$defer" >> "$GITHUB_OUTPUT"
 
+  # Production builds from a push, the schedule, a run by hand and Deploy to Production share one
+  # queue and run one at a time in order. With the default single slot, a third arrival cancelled
+  # the waiting build, so a deploy's own build was dropped when the schedule fired during it. A
+  # pull request build gets a group per run, so it never waits here.
   build:
     name: Build and deploy
     needs: [order]
     if: needs.order.outputs.defer != 'true'
+    concurrency:
+      group: ${{ github.event_name == 'pull_request' && format('site-build-pr-{0}', github.run_id) || 'site-production' }}
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
