@@ -44,6 +44,14 @@
                       "definition": "c:coverLetterGenerator",
                       "id": "e96518b8-43b1-433d-8052-0d8a27e65f1d",
                       "type": "component"
+                    },
+                    {
+                      "attributes": {
+                        "lab": "ai"
+                      },
+                      "definition": "c:labDecisions",
+                      "id": "9b4e1a7c-3d52-4f6a-8e10-6c2d7a9b5e21",
+                      "type": "component"
                     }
                   ],
                   "id": "dcfbaa40-c1b1-4cfd-8d14-08875784ce43",

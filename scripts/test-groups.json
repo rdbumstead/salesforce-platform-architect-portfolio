@@ -205,7 +205,12 @@
     },
     {
       "name": "API Lab, API reference and AI Lab",
-      "suites": ["apiTester/*", "apiReference/*", "coverLetterGenerator/*"]
+      "suites": [
+        "apiTester/*",
+        "apiReference/*",
+        "coverLetterGenerator/*",
+        "labDecisions/*"
+      ]
     },
     {
       "name": "Contact and testimonial forms",

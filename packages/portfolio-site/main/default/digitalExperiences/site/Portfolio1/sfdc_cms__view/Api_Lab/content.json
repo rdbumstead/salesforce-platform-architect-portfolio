@@ -47,6 +47,14 @@
                     },
                     {
                       "attributes": {
+                        "lab": "api"
+                      },
+                      "definition": "c:labDecisions",
+                      "id": "5d2f6c1e-7a40-4b8e-9c3d-1e8a2b6f4a10",
+                      "type": "component"
+                    },
+                    {
+                      "attributes": {
                         "imageInfos": "",
                         "richTextValue": "<p><a href=\"api-lab/reference\">Open the API reference</a></p>"
                       },
