@@ -17,6 +17,14 @@ Utilize a Master-Detail relationship (Experience**c → Experience_Highlight**c)
 
 Enables persona-based filtering of granular bullet points rather than static text blocks.
 
+## Alternatives considered
+
+The decision: how experience and its bullet points are stored so the resume can tailor itself to a persona. I chose a master detail relationship from `Experience__c` to `Experience_Highlight__c`.
+
+| Option                           | Why not                                                                                                                            |
+| :------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------- |
+| Static text blocks for each role | They cannot be filtered by persona. Granular bullet points can, so the resume shows the points that fit the focus a visitor picks. |
+
 ## Implications
 
 Requires parent-child query logic to assemble the final resume payload.

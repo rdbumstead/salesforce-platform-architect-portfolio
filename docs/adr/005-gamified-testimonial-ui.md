@@ -19,6 +19,15 @@ Implement a "Vibe-Gated" Sentence Builder (Mad-Libs style) UI.
 
 Ensures structured data entry while providing a unique, engaging experience for visitors.
 
+## Alternatives considered
+
+The decision: how a visitor writes a testimonial. I chose the "Vibe-Gated" sentence builder as the default, with a "Write my own" option beside it since 2026-10-28.
+
+| Option                | Why not                                                                                                                                                                                                                         |
+| :-------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Plain labelled fields | An earlier version replaced the sentence with plain labelled fields, and the vibe toggle chose nothing. The sentence builder gives structured entry and a more engaging experience, so I brought it back in an accessible form. |
+| Free text only        | A quote someone wrote reads as more convincing, which is why "Write my own" now sits beside the builder. The builder stays the default because it gives structured data and engagement.                                         |
+
 ## Implications
 
 Requires custom LWC logic to handle dynamic sentence fragments and "Vibe" toggles.

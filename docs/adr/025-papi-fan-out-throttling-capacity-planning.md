@@ -19,6 +19,15 @@ Enforce a strict rate limit of **15 requests/minute** on the PAPI layer.
 
 Implementing "Backpressure" at the edge prevents the "Fan-Out Effect" (1 request becoming 8) from cascading and exhausting downstream SAPI quotas (15 \* 8 = 120).
 
+## Alternatives considered
+
+The decision: how to keep one caller's PAPI load from exhausting SAPI's quota. I chose a limit of 15 requests a minute on PAPI, counted in Apex by a custom object counter, with PAPI composing its data reads in one transaction.
+
+| Option                                                                                         | Why not                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| :--------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PAPI calling SAPI over HTTP through the `Portfolio_API` Named Credential (rejected 2026-10-28) | The site's API Lab reaches PAPI through a callout into this same org, and a request that arrived that way may not call out again. Callouts in one transaction run one after another inside 120 seconds, so each loopback call would add its round trip to every PAPI response. Each would also count against the org's 15,000 daily API requests and spend about eight of the 120 a minute that every evaluator shares. |
+| A Platform Cache counter (option a, 2026-10-01)                                                | The Developer Edition org has no Platform Cache allocation, and the project decided against Platform Cache. I chose option b, a custom object counter, on 2026-10-02.                                                                                                                                                                                                                                                   |
+
 ## Implications
 
 Clients requesting full profile hydration faster than every 4 seconds will receive HTTP 429; this is acceptable for a Portfolio use case.

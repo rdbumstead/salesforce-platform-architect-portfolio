@@ -19,6 +19,14 @@ Implement Restriction Rules on the Testimonial\_\_c object.
 
 Enforces a "Block First" policy for unapproved content at the kernel level, adhering to Zero Trust principles.
 
+## Alternatives considered
+
+The decision: how unapproved testimonials are kept from the guest user. I chose a restriction rule on `Testimonial__c`.
+
+| Option                 | Why not                                                                                                                                                 |
+| :--------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Standard sharing rules | They are additive and prone to accidental over-exposure. A restriction rule enforces a "Block First" policy for unapproved content at the kernel level. |
+
 ## Implications
 
 Operates as a hard filter on record visibility specifically for the Guest User profile.
