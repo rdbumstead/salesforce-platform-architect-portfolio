@@ -284,7 +284,7 @@ describe("c/pillarData", () => {
 
   it("holds the one Testimonials rule and the one definition of a pillar", () => {
     expect(TESTIMONIALS_MENU_MIN).toBe(3);
-    expect(PILLAR_DEFINITION).toMatch(/pillar/);
+    expect(PILLAR_DEFINITION).toMatch(/^A pillar is/);
     expect(PILLAR_DEFINITION).not.toMatch(/[\u2014;]/);
   });
 });

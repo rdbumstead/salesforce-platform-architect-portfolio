@@ -2,8 +2,7 @@
  * @description       : The home page's "Six pillars, one tour" list, between the case studies and
  *                      the career line. One row for each stop of the tour from c/pillarData, in
  *                      tour order: the six live pillars, then GlassOps. A row has its page name,
- *                      its one line summary and the minutes its tour stop asks for, and no letter,
- *                      because the letters show only in the header menu. Each row is one link to that pillar's page. A
+ *                      its one line summary and the minutes its tour stop asks for, and no letter. Each row is one link to that pillar's page. A
  *                      pillar marked in progress is left out, so every link goes to a page that
  *                      is live. Under the list a secondary button starts the tour (c/tourBar
  *                      startTour) and goes to its first stop as a plain link, the same as the
@@ -24,7 +23,7 @@ export const HEADING = "Six pillars, one tour";
 export default class PillarList extends LightningElement {
   heading = HEADING;
   intro =
-    "Each pillar is a page that shows one part of the job working in my org, from the data model to the release gate. The tour visits all six, then GlassOps, the release tool this site deploys with, with one small task at each stop.";
+    "The tour visits all six pillars, then GlassOps, the release tool this site deploys with, with one small task at each stop.";
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
 

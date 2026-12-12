@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for portfolioThemeLayout LWC: header navigation (Home, Resume,
- *                      the one "Work and how it's built" menu with its two groups, Docs, Contact), the
+ *                      the one "Work" menu with its two groups, Docs, Contact), the
  *                      phone menu and how it holds the page still, the theme toggle and its crossfade, motion following the
  *                      system setting with no motion button, the header shadow, and Back to top
  *                      in the header, and the tour: the menu row that starts it, the bar under the
@@ -172,7 +172,7 @@ jest.mock(
             .reduce((total, pillar) => total + pillar.tourMinutes, 0) + 2
         );
       },
-      PILLAR_DEFINITION: "A letter marks a pillar, in the test.",
+      PILLAR_DEFINITION: "A pillar is a page, in the test.",
       TESTIMONIALS_MENU_MIN: 3,
       pillarByLetter: (letter) => build().find((p) => p.letter === letter),
       setComingLetters: (letters) => {
@@ -234,7 +234,7 @@ const NAV_LABELS = [
   "Home",
   "Resume",
   "Skills",
-  "Work and how it's built",
+  "Work",
   "Docs",
   "Testimonials",
   "Contact"
@@ -630,43 +630,27 @@ describe("c-portfolio-theme-layout", () => {
       ]);
     });
 
-    it("shows the pillar letters A to E in the menu only, each pillar by its name", () => {
+    it("shows no letter and no number on any row, each page by its name", () => {
       const element = render();
-      const letters = Array.from(
-        element.shadowRoot.querySelectorAll(".pillar-menu .pillar-link")
-      ).map((link) => [
-        link.querySelector(".pillar-label").textContent,
-        link.querySelector(".pillar-letter").textContent.trim()
+      const rows = Array.from(
+        element.shadowRoot.querySelectorAll(".menu-group .pillar-link")
+      ).map((link) => link.querySelector(".pillar-label").textContent);
+      expect(rows).toEqual([
+        "All case studies",
+        "Solution Architecture",
+        "Business Architecture",
+        "Delivery",
+        "GlassOps",
+        "API Lab",
+        "API reference",
+        "AI Lab"
       ]);
-      expect(letters).toEqual([
-        ["All case studies", ""],
-        ["Solution Architecture", "B"],
-        ["Business Architecture", "A"],
-        ["Delivery", "E"],
-        ["GlassOps", ""],
-        ["API Lab", "C"],
-        ["API reference", ""],
-        ["AI Lab", "D"]
-      ]);
-    });
-
-    it("gives the case studies no numbers and GlassOps no letter", () => {
-      const element = render();
-      const cases = element.shadowRoot.querySelectorAll(
-        '[data-group="cases"] .pillar-link'
-      );
-      cases.forEach((link) => {
-        expect(link.querySelector(".pillar-label").textContent).not.toMatch(
-          /\d/
-        );
-      });
-      const glassops = element.shadowRoot.querySelector(
-        '.pillar-menu a[data-key="glassops"]'
-      );
-      expect(glassops.querySelector(".pillar-letter").textContent.trim()).toBe(
-        ""
-      );
-      expect(glassops.querySelector("svg")).not.toBeNull();
+      expect(
+        element.shadowRoot.querySelectorAll(".menu-group .pillar-letter")
+      ).toHaveLength(0);
+      expect(
+        element.shadowRoot.querySelector(".pillar-menu").textContent
+      ).not.toMatch(/\b[A-F]\b(?! Lab)/);
     });
 
     it("defines a pillar once, ahead of the groups", () => {
@@ -674,7 +658,7 @@ describe("c-portfolio-theme-layout", () => {
       const notes = element.shadowRoot.querySelectorAll(".menu-note");
       expect(notes).toHaveLength(1);
       expect(notes[0].textContent.trim()).toBe(
-        "A letter marks a pillar, in the test."
+        "A pillar is a page, in the test."
       );
       const menu = element.shadowRoot.querySelector(".pillar-menu");
       const kind = (li) => {
@@ -733,12 +717,12 @@ describe("c-portfolio-theme-layout", () => {
       const element = render();
       const toggle = element.shadowRoot.querySelector(".pillars-toggle");
       expect(toggle.textContent.trim()).toBe(BUILT_MENU_LABEL);
-      expect(BUILT_MENU_LABEL).toBe("Work and how it's built");
+      expect(BUILT_MENU_LABEL).toBe("Work");
       expect(
         element.shadowRoot
           .querySelector(".pillar-menu")
           .getAttribute("aria-label")
-      ).toBe("Work and how it's built");
+      ).toBe("Work");
     });
 
     it("counts the tour stops in the line under the tour row, GlassOps included", () => {

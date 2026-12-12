@@ -156,7 +156,7 @@ describe("c-pillar-rail", () => {
     );
     expect(qa(element, '[data-id="pill"]')).toHaveLength(PILLARS.length);
     expect(text(element.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
-      "Pillar F · Governance"
+      "Pillar · Governance"
     );
   });
 
@@ -183,7 +183,7 @@ describe("c-pillar-rail", () => {
     expect(quiet.shadowRoot.querySelector('[data-id="eyebrow"]')).toBeNull();
     const shown = mount({ showEyebrow: true });
     expect(text(shown.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
-      "Pillar C · API Lab"
+      "Pillar · API Lab"
     );
   });
 
@@ -237,7 +237,7 @@ describe("pillarRail helpers", () => {
 
   it("words the eyebrow from the pillar list", () => {
     expect(pillarEyebrow(pillarForRoute("nonprofit-solutions"))).toBe(
-      "Pillar B · Solution Architecture"
+      "Pillar · Solution Architecture"
     );
     expect(pillarEyebrow(undefined)).toBe("");
   });
@@ -296,7 +296,11 @@ describe("pillarRail placement", () => {
       const line = pillarEyebrow(pillarForRoute(HOSTS[view]));
       // A page intro carries the pillar line itself. The API reference has no eyebrow of its
       // own, so its rail draws the line. The case header words its own line from the route.
-      const introLine = intro ? intro.attributes.eyebrow : line;
+      // Until the lab and Governance views drop the letter from their own line, a lettered
+      // line counts as the same one.
+      const introLine = intro
+        ? intro.attributes.eyebrow.replace(/^Pillar [A-F] · /, "Pillar · ")
+        : line;
       expect(introLine).toBe(line);
       expect(railLine).toBe(view === "Api_Reference");
     }

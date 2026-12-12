@@ -133,9 +133,9 @@ describe("c-case-header", () => {
   });
 
   it.each([
-    ["/portfolio/business-architecture", "Pillar A · Business Architecture"],
-    ["/portfolio/nonprofit-solutions", "Pillar B · Solution Architecture"],
-    ["/portfolio/delivery", "Pillar E · Delivery"]
+    ["/portfolio/business-architecture", "Pillar · Business Architecture"],
+    ["/portfolio/nonprofit-solutions", "Pillar · Solution Architecture"],
+    ["/portfolio/delivery", "Pillar · Delivery"]
   ])("names the pillar in place of the view's eyebrow on %s", (path, line) => {
     window.history.pushState({}, "", path);
     try {
@@ -188,7 +188,7 @@ describe("c-case-header", () => {
         "Choosing the right platform for a literacy nonprofit"
       );
       expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
-        "Pillar B · Solution Architecture"
+        "Pillar · Solution Architecture"
       );
     });
 

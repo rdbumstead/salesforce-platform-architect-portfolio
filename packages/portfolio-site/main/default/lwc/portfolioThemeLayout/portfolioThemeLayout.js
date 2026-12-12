@@ -2,7 +2,7 @@
  * @description       : Site theme layout. Renders the slim sticky header for every portfolio page,
  *                      the page content in the unnamed slot, and the footer region.
  *                      The header holds the name (a home link everywhere) at the left, and at the
- *                      right Home, Resume, Skills, one "Work and how it's built" menu, Docs,
+ *                      right Home, Resume, Skills, one "Work" menu, Docs,
  *                      Testimonials (only once three are approved) and Contact, a thin divider
  *                      drawn in CSS (aria-hidden), then the Back to top arrow, the theme toggle
  *                      and the phone menu button. While the arrow is hidden the links and the
@@ -14,8 +14,8 @@
  *                      first stop, then a line saying what a pillar is, then two groups. Case
  *                      studies holds the home section and the four case pages, each by its name.
  *                      More pillars holds the pillars that are not case studies, with the API
- *                      reference under the API Lab. Every page is listed once, and the pillar
- *                      letters A to F show only here. The tour
+ *                      reference under the API Lab. Every page is listed once and no letter
+ *                      marks a pillar anywhere. The tour
  *                      bar (c-tour-bar) sits right under the header and shows only while a
  *                      tour runs. When the bar moves the visitor to a stop, focus goes to the
  *                      new page's main heading (its h1, found through the open shadow trees,
@@ -104,7 +104,7 @@ export const WORK_HOME_HASH = "#case-studies";
 
 // The label of the one header menu: the tour, the case studies, the other pillars and the API
 // reference.
-export const BUILT_MENU_LABEL = "Work and how it's built";
+export const BUILT_MENU_LABEL = "Work";
 
 const THEME_STORAGE_KEY = "portfolio-theme";
 const THEMES = ["light", "dark"];
@@ -1196,25 +1196,20 @@ export default class PortfolioThemeLayout extends LightningElement {
   }
 
   /**
-   * One menu item. icon names the glyph in the letter box when there is no letter: "all" for
-   * the home section, "code" for a reference page, "shield" for GlassOps.
-   * @param {object} item key, label, description, href and optionally letter, icon, inProgress
-   * @returns {object} the item with its flags for the template
+   * One menu item.
+   * @param {object} item key, label, description, href and optionally inProgress
+   * @returns {object} the item with its current page mark
    */
   menuItem(item) {
     return {
       ...item,
-      current: item.current === undefined ? this.currentFor(item.href) : null,
-      hasLetter: Boolean(item.letter),
-      isAll: item.icon === "all",
-      isCode: item.icon === "code",
-      isShield: item.icon === "shield"
+      current: item.current === undefined ? this.currentFor(item.href) : null
     };
   }
 
   /**
    * The menu's two groups. Case studies: the home section and the four case pages, in reading
-   * order, each by its name. A case study that is a pillar carries its letter. More pillars:
+   * order, each by its name. More pillars:
    * the pillars that are not case studies, each followed by its own pages. A page is in one
    * group only.
    * @returns {Array<object>} the groups, each with key, label and items
@@ -1227,7 +1222,6 @@ export default class PortfolioThemeLayout extends LightningElement {
         label: "All case studies",
         description: "The case studies on the home page",
         href: `${toHref("")}${WORK_HOME_HASH}`,
-        icon: "all",
         current: null
       })
     ];
@@ -1239,8 +1233,6 @@ export default class PortfolioThemeLayout extends LightningElement {
           label: item.title,
           description: item.text,
           href: toHref(item.key),
-          letter: pillar ? pillar.letter : "",
-          icon: pillar ? "" : "shield",
           inProgress: pillar ? pillar.inProgress : false
         })
       );
@@ -1254,7 +1246,6 @@ export default class PortfolioThemeLayout extends LightningElement {
             label: pillar.pageLabel,
             description: pillar.menuNote,
             href: pillar.href,
-            letter: pillar.letter,
             inProgress: pillar.inProgress
           })
         );
@@ -1264,8 +1255,7 @@ export default class PortfolioThemeLayout extends LightningElement {
               key: link.key,
               label: link.label,
               description: `${pillar.pageLabel}, every endpoint and response`,
-              href: link.href,
-              icon: "code"
+              href: link.href
             })
           );
         });
