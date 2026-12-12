@@ -151,6 +151,14 @@
 }
 
 /* The meta line, set off by a rule above and below. */
+.stats-note {
+  max-width: 75ch;
+  margin: var(--pf-space-3) 0 0;
+  color: var(--pf-muted);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

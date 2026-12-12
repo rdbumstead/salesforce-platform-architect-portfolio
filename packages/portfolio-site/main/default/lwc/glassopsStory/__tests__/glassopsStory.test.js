@@ -124,6 +124,23 @@ describe("c-glassops-story", () => {
     });
   });
 
+  it("defines permit and quick deploy under the chain heading, and names TypeScript in the Go reasons", () => {
+    const element = create();
+    const sub = element.shadowRoot
+      .querySelector(".chain-sub")
+      .textContent.replace(/\s+/g, " ");
+    expect(sub).toContain(
+      "A permit is the signed file that says a change may ship."
+    );
+    expect(sub).toContain(
+      "A quick deploy ships a change that has already passed its tests in production"
+    );
+    const go = element.shadowRoot
+      .querySelector('[data-id="go-reasons"]')
+      .textContent.replace(/\s+/g, " ");
+    expect(go).toContain("I chose Go over TypeScript");
+  });
+
   it("draws the six steps in order, with the gate as the one marked step", () => {
     const element = create();
     const steps = qa(element, '[data-id="steps"] li');
@@ -173,7 +190,7 @@ describe("c-glassops-story", () => {
     const element = create();
     expect(qa(element, '[data-id="call-outcome"]').map(text)).toEqual([
       "Why it matters: Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.",
-      "Why it matters: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away."
+      "What it prevents: In a governed deploy, a wrong login stops the run before it changes an org, so a deploy to the wrong org is no longer one bad variable away."
     ]);
     const perCall = qa(element, '[data-id="calls"] .call').map(
       (call) => call.querySelectorAll('[data-id="call-outcome"]').length
@@ -181,7 +198,7 @@ describe("c-glassops-story", () => {
     expect(perCall).toEqual([1, 1, 0]);
     const go = q(element, '[data-id="go-fold"] [data-id="go-outcome"]');
     expect(text(go)).toBe(
-      "Why it matters: The tool is not tied to one CI system, as my earlier pipeline was, even though this site runs it on GitHub Actions."
+      "What it keeps open: The tool is not tied to one CI system, as my earlier pipeline was, even though this site runs it on GitHub Actions."
     );
   });
 
@@ -224,7 +241,7 @@ describe("c-glassops-story", () => {
     const element = create();
     const fact = q(element, '[data-id="permit-check"]');
     expect(text(fact)).toBe(
-      "This site's permits are signed with Sigstore, and since it moved to v1.5.0 anyone can check one with cosign. The Governance page shows how to check a permit yourself."
+      "This site's permits are signed with Sigstore, a public signing service that keeps a public log, and since it moved to v1.5.0 anyone can check one with cosign, the tool that verifies a signature. The Governance page shows how to check a permit yourself."
     );
     // Sigstore signing came before v1.5.0. What v1.5.0 added is the published files that make a
     // check possible, so the version dates only the check.
@@ -303,7 +320,8 @@ describe("c-glassops-story", () => {
     expect(tiles(element)[0]).toEqual({
       key: "shadow",
       value: "0",
-      label: "disagreements in 23 shadow runs beside the old pipeline"
+      label:
+        "disagreements in 23 shadow runs, where GlassOps checked the same pull requests beside the old pipeline without deploying"
     });
     expect(q(element, '[data-id="stats-note"]')).toBeNull();
   });
@@ -316,17 +334,20 @@ describe("c-glassops-story", () => {
       {
         key: "governed",
         value: "26",
-        label: "governed deploys, each with my approval"
+        label:
+          "governed deploys through GlassOps since November 18, 2026, each with my approval"
       },
       {
         key: "drills",
         value: "3",
-        label: "drills denied on purpose, each a signed deny"
+        label:
+          "drills denied on purpose, test changes made to fail, each a signed deny"
       },
       {
         key: "shadow",
         value: "0",
-        label: "disagreements in 23 shadow runs beside the old pipeline"
+        label:
+          "disagreements in 23 shadow runs, where GlassOps checked the same pull requests beside the old pipeline without deploying"
       },
       {
         key: "days",
@@ -335,7 +356,7 @@ describe("c-glassops-story", () => {
       }
     ]);
     expect(text(q(element, '[data-id="stats-note"]'))).toBe(
-      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ."
     );
   });
 
@@ -354,7 +375,8 @@ describe("c-glassops-story", () => {
       {
         key: "governed",
         value: "4",
-        label: "governed deploys, each with my approval"
+        label:
+          "governed deploys through GlassOps since November 18, 2026, each with my approval"
       }
     ]);
     expect(liveStats(null)).toEqual([]);
@@ -379,7 +401,7 @@ describe("c-glassops-story", () => {
 
   it("says on the static site that the figures are as of the last build", () => {
     expect(liveNoteText(EVIDENCE, true)).toBe(
-      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ. Read from my governance record when this site was last built."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ. Read from my governance record when this site was last built."
     );
     expect(liveNoteText({}, true)).toBeNull();
     expect(
@@ -388,7 +410,7 @@ describe("c-glassops-story", () => {
         false
       )
     ).toBe(
-      "The one validation I ran before the last governed deploy counted 1737 tests with 0 failed. The Apex total on the home page counts the latest deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed. The Apex total on the home page counts the latest deploy, so the two numbers differ."
     );
   });
 

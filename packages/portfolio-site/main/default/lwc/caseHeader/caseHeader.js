@@ -238,13 +238,22 @@ export function deliveryFigures(stats) {
   const jest = countText(stats.latestJestPassed);
   const deploys = countText(stats.deployRuns);
   if (apex !== null) {
-    figures[1] = { value: apex, label: "Apex tests passed" };
+    figures[1] = {
+      value: apex,
+      label: "Apex tests passed in the latest deploy's validation run"
+    };
   }
   if (jest !== null) {
-    figures[2] = { value: jest, label: "Jest tests passed" };
+    figures[2] = {
+      value: jest,
+      label: "Jest tests passed in the latest deploy's run"
+    };
   }
   if (deploys !== null) {
-    figures[3] = { value: deploys, label: "Production deploys recorded" };
+    figures[3] = {
+      value: deploys,
+      label: "production deploys recorded in all, GlassOps and earlier"
+    };
   }
   return figures;
 }
@@ -264,7 +273,8 @@ export function glassopsFigures(evidence) {
   if (total !== null) {
     figures[1] = {
       value: total,
-      label: "governed deploys, each with my approval"
+      label:
+        "governed deploys through GlassOps since November 18, 2026, each with my approval"
     };
   }
   if (Array.isArray(evidence.runs)) {
@@ -274,7 +284,8 @@ export function glassopsFigures(evidence) {
     if (drills > 0) {
       figures[2] = {
         value: countText(drills),
-        label: "drills denied on purpose, each a signed deny"
+        label:
+          "drills denied on purpose, test changes made to fail, each a signed deny"
       };
     }
   }
@@ -297,6 +308,22 @@ export function schemaFigures(graph) {
           label: "objects in the data model, read from the org"
         }
       };
+}
+
+/**
+ * The one sentence where the production deploy count and the governed deploy count meet, so the
+ * two never stand apart. It draws only when both counts are read.
+ * @param {object} stats the getStats payload
+ * @param {object} evidence the getGovernanceEvidence payload
+ * @returns {string} the sentence, or an empty string
+ */
+export function deployReconciliation(stats, evidence) {
+  const all = countText(stats && stats.deployRuns);
+  const governed = countText(evidence && evidence.governedTotal);
+  if (all === null || governed === null) {
+    return "";
+  }
+  return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before that date or in one of the two manual modes that skip GlassOps.`;
 }
 
 const SOURCES = {
@@ -328,6 +355,8 @@ export default class CaseHeader extends LightningElement {
   @api contents;
 
   live = {};
+  statsData;
+  evidenceData;
   card;
   // The count up of the figures: progress from 0 to 1 and whether it is running.
   countProgress = 1;
@@ -346,6 +375,7 @@ export default class CaseHeader extends LightningElement {
     this.route = currentRouteUrl();
     this.readCard();
     this.readLive();
+    this.readCompanion();
   }
 
   disconnectedCallback() {
@@ -396,6 +426,11 @@ export default class CaseHeader extends LightningElement {
         if (this.connected) {
           this.live = source.figures(data);
           this.settled = true;
+          if (clean(this.statSource) === "delivery") {
+            this.statsData = data;
+          } else if (clean(this.statSource) === "glassops") {
+            this.evidenceData = data;
+          }
         }
       })
       .catch(() => {
@@ -404,6 +439,43 @@ export default class CaseHeader extends LightningElement {
           this.settled = true;
         }
       });
+  }
+
+  /** Reads the count the other page shows, so both counts can sit in one sentence. */
+  readCompanion() {
+    const key = clean(this.statSource);
+    if (key !== "delivery" && key !== "glassops") {
+      return;
+    }
+    let pending;
+    try {
+      pending = Promise.resolve(
+        key === "delivery" ? getGovernanceEvidence() : getStats()
+      );
+    } catch (error) {
+      pending = Promise.reject(error);
+    }
+    pending
+      .then((data) => {
+        if (this.connected) {
+          if (key === "delivery") {
+            this.evidenceData = data;
+          } else {
+            this.statsData = data;
+          }
+        }
+      })
+      .catch(() => {
+        // Without the companion count the sentence is left out, and the figures stand.
+      });
+  }
+
+  get statsNote() {
+    return deployReconciliation(this.statsData, this.evidenceData);
+  }
+
+  get hasStatsNote() {
+    return this.hasStats && this.statsNote !== "";
   }
 
   get liveSlots() {

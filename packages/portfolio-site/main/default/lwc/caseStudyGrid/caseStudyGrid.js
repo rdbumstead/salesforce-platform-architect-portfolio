@@ -6,10 +6,10 @@
  *                      drawing in caseArt.js opens with an art strip across its top: an inline
  *                      SVG drawn from the real case on the site tokens, hidden from assistive
  *                      technology, shorter on a phone. Under the strip comes one line naming
- *                      the pillar the case belongs to, such as "Pillar B · Solution
+ *                      the pillar the case belongs to, such as "Solution
  *                      Architecture · client work" (from c/pillarData), or "built and run
- *                      myself" for my own projects. A case that belongs to no pillar gets no
- *                      "Pillar" prefix. Then the title and the client line (ending in "private"
+ *                      myself" for my own projects. A case that belongs to no pillar shows the name of its own page
+ *                      or none. Then the title and the client line (ending in "private"
  *                      when c/caseStudyFigure marks the work as private client work), the
  *                      number with its label, my part, one "Context and decision" control that
  *                      opens a native details holding a line each labelled "Context" and
@@ -167,9 +167,8 @@ export function pillarOf(value) {
 }
 
 /**
- * The line under a featured card's art strip: "Pillar B · Solution Architecture · client work",
- * or "built and run myself" for my own project. A case with no pillar has no "Pillar" prefix and
- * keeps the name of its own page when it has one.
+ * The line under a featured card's art strip: "Solution Architecture · client work",
+ * or "built and run myself" for my own project. A case with no pillar keeps the name of its own page when it has one.
  * @param {object} row a ProjectCardController.CaseStudy
  * @returns {string} the line
  */
@@ -179,7 +178,7 @@ export function pillarLineOf(row) {
     : "client work";
   const pillar = pillarOf(row.liveUrl);
   if (pillar) {
-    return `Pillar ${pillar.letter} · ${pillar.pageLabel} · ${origin}`;
+    return `${pillar.pageLabel} · ${origin}`;
   }
   const own = OWN_PAGE_NAMES[pathOf(row.liveUrl)];
   return own ? `${own} · ${origin}` : origin;

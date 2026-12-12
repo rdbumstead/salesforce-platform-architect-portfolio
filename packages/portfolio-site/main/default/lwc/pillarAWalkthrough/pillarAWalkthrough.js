@@ -41,6 +41,18 @@ export const STEP_OUTCOMES = [
   null
 ];
 
+/** The opening words of each step's outcome, in step order. */
+export const STEP_OUTCOME_LEADS = [
+  "Why it matters:",
+  "Why it matters:",
+  "Why it matters:",
+  "Why it matters:",
+  "Why it matters:",
+  "What leadership gets:",
+  "Why it matters:",
+  "Why it matters:"
+];
+
 export default class PillarAWalkthrough extends LightningElement {
   _offSectionJump;
 
@@ -61,7 +73,8 @@ export default class PillarAWalkthrough extends LightningElement {
     return WALKTHROUGH_STEPS.map((text, index) => ({
       key: `step-${index + 1}`,
       text,
-      outcome: STEP_OUTCOMES[index] || null
+      outcome: STEP_OUTCOMES[index] || null,
+      lead: STEP_OUTCOME_LEADS[index]
     }));
   }
 }

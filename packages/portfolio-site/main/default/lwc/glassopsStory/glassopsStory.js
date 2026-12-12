@@ -126,7 +126,8 @@ export const FIXED_STATS = Object.freeze([
   {
     key: "shadow",
     value: "0",
-    label: "disagreements in 23 shadow runs beside the old pipeline"
+    label:
+      "disagreements in 23 shadow runs, where GlassOps checked the same pull requests beside the old pipeline without deploying"
   },
   {
     key: "days",
@@ -283,7 +284,8 @@ export function liveStats(evidence) {
     tiles.push({
       key: "governed",
       value: total,
-      label: "governed deploys, each with my approval"
+      label:
+        "governed deploys through GlassOps since November 18, 2026, each with my approval"
     });
   }
   if (Array.isArray(evidence.runs)) {
@@ -294,11 +296,32 @@ export function liveStats(evidence) {
       tiles.push({
         key: "drills",
         value: countText(drills),
-        label: "drills denied on purpose, each a signed deny"
+        label:
+          "drills denied on purpose, test changes made to fail, each a signed deny"
       });
     }
   }
   return tiles;
+}
+
+/**
+ * A clause naming the day a run completed, such as ", on December 11, 2026,", or nothing when
+ * the date cannot be read.
+ * @param {string} value the completed timestamp
+ * @returns {string} the clause
+ */
+function dateClause(value) {
+  const when = new Date(value);
+  if (!value || Number.isNaN(when.getTime())) {
+    return "";
+  }
+  const day = when.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC"
+  });
+  return `, on ${day},`;
 }
 
 /**
@@ -318,7 +341,7 @@ export function liveNoteText(evidence, isStatic) {
     Array.isArray(evidence.runs) ? evidence.runs : []
   );
   if (last) {
-    let line = `The one validation I ran before the last governed deploy counted ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
+    let line = `The one validation I ran before the last governed deploy${dateClause(last.completedAt)} counted ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
     const coverage = last.validateCoverage;
     if (
       typeof coverage === "number" &&

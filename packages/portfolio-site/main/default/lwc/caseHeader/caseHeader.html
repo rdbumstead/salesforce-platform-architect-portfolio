@@ -44,6 +44,10 @@
       </ul>
     </template>
 
+    <template lwc:if={hasStatsNote}>
+      <p class="stats-note" data-id="stats-note">{statsNote}</p>
+    </template>
+
     <template lwc:if={hasMeta}>
       <ul class="meta" data-id="meta">
         <template for:each={metaItems} for:item="item">
