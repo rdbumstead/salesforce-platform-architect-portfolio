@@ -10,8 +10,10 @@
               aria-current={pill.ariaCurrent}
               data-id="pill"
               data-key={pill.key}
-              ><span class="pill-letter">{pill.letter}</span
-              ><span class="pill-name">&#32;{pill.label}</span></a
+              ><span class="pill-name">{pill.label}</span
+              ><span class="pill-short" aria-hidden="true"
+                >{pill.short}</span
+              ></a
             ><template lwc:if={pill.sub}
               ><a
                 class={pill.sub.className}

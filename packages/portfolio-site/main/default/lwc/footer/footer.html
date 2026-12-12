@@ -12,6 +12,7 @@
       <div class="health" data-id="health" onkeydown={handleKeydown}>
         <div class="health__head">
           <p class="health__title">System health</p>
+          <p class="health__what" data-id="health-what">{healthWhat}</p>
           <button
             type="button"
             class="details-toggle"
@@ -65,26 +66,28 @@
               </li>
             </template>
           </ul>
-          <template lwc:if={hasHeadline}>
-            <ul
-              class="group-list headline"
-              data-id="headline"
-              aria-label="Headline readings"
-            >
-              <template for:each={headlineItems} for:item="item">
-                <li key={item.key} class="metric" data-id={item.dataId}>
-                  {item.label}
-                </li>
-              </template>
-            </ul>
-          </template>
-
           <div
             class="panel"
             data-id="panel"
             id="footer-panel"
             hidden={panelHidden}
           >
+            <template lwc:if={hasHeadline}>
+              <div class="metric-group" data-group="glance">
+                <p class="group-title" id="footer-title-glance">At a glance</p>
+                <ul
+                  class="group-list headline"
+                  data-id="headline"
+                  aria-labelledby="footer-title-glance"
+                >
+                  <template for:each={headlineItems} for:item="item">
+                    <li key={item.key} class="metric" data-id={item.dataId}>
+                      {item.label}
+                    </li>
+                  </template>
+                </ul>
+              </div>
+            </template>
             <template lwc:if={showPlatform}>
               <div class="metric-group" data-group="platform">
                 <p class="group-title" id="footer-title-platform">Platform</p>
@@ -238,9 +241,11 @@
       <span class="links">
         <a class="target" data-id="contact" href={contactUrl}>Contact</a>
         <a class="target" data-id="docs" href={docsUrl}>Docs</a>
-        <a class="target" data-id="testimonials" href={testimonialsUrl}
-          >Testimonials</a
-        >
+        <template lwc:if={showTestimonials}>
+          <a class="target" data-id="testimonials" href={testimonialsUrl}
+            >Testimonials</a
+          >
+        </template>
         <template lwc:if={gitHubUrl}>
           <a
             class="target"

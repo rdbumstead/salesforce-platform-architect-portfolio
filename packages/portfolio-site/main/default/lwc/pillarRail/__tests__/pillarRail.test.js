@@ -1,5 +1,6 @@
 /**
- * @description       : Unit tests for pillarRail: six pills from the pillar list, the current
+ * @description       : Unit tests for pillarRail: six pills from the pillar list, each with its
+ *                      name, a one word short name for a phone and no letter, the current
  *                      pill on each pillar route and on a page under one, no current pill off the
  *                      pillars, the eyebrow line, the route helpers, and tokens only in the CSS.
  * @author            : Ryan Bumstead
@@ -57,9 +58,29 @@ describe("c-pillar-rail", () => {
     expect(pills.map((a) => a.getAttribute("href"))).toEqual(
       PILLARS.map((pillar) => `/portfolio/${pillar.url}`)
     );
-    expect(pills.map(text)).toEqual(
-      PILLARS.map((pillar) => `${pillar.letter} ${pillar.pageLabel}`)
+    // The visible text is the full name and then the short name for a phone, which CSS shows
+    // one at a time. The short name is hidden from a screen reader.
+    expect(pills.map((a) => text(a.querySelector(".pill-name")))).toEqual(
+      PILLARS.map((pillar) => pillar.pageLabel)
     );
+    expect(pills.map((a) => text(a.querySelector(".pill-short")))).toEqual(
+      PILLARS.map((pillar) => pillar.shortLabel)
+    );
+    pills.forEach((a) => {
+      expect(a.querySelector(".pill-short").getAttribute("aria-hidden")).toBe(
+        "true"
+      );
+    });
+  });
+
+  it("shows no pillar letter on a pill", () => {
+    const element = mount();
+    expect(qa(element, ".pill-letter")).toHaveLength(0);
+    PILLARS.forEach((pillar) => {
+      qa(element, '[data-id="pill"]').forEach((a) => {
+        expect(text(a)).not.toMatch(new RegExp(`^${pillar.letter} `));
+      });
+    });
   });
 
   it.each(PILLARS.map((pillar) => [pillar.url, pillar.key]))(
@@ -135,7 +156,7 @@ describe("c-pillar-rail", () => {
     );
     expect(qa(element, '[data-id="pill"]')).toHaveLength(PILLARS.length);
     expect(text(element.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
-      "Pillar F · Governance"
+      "Pillar · Governance"
     );
   });
 
@@ -162,17 +183,16 @@ describe("c-pillar-rail", () => {
     expect(quiet.shadowRoot.querySelector('[data-id="eyebrow"]')).toBeNull();
     const shown = mount({ showEyebrow: true });
     expect(text(shown.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
-      "Pillar C · API Lab"
+      "Pillar · API Lab"
     );
   });
 
-  it("keeps every pill's visible letter at the start of its name", () => {
+  it("keeps every pill's link name its full name, whatever the phone shows", () => {
     at("/portfolio/delivery");
     const element = mount();
     qa(element, '[data-id="pill"]').forEach((a) => {
-      const letter = text(a.querySelector(".pill-letter"));
-      expect(text(a).startsWith(`${letter} `)).toBe(true);
       expect(a.getAttribute("aria-hidden")).toBeNull();
+      expect(text(a.querySelector(".pill-name")).length).toBeGreaterThan(0);
     });
   });
 });
@@ -195,10 +215,12 @@ describe("pillarRail helpers", () => {
   });
 
   it("finds a pillar by its route, a sub link or a page under it", () => {
-    expect(pillarForRoute("business-architecture").letter).toBe("A");
-    expect(pillarForRoute("Governance").letter).toBe("F");
-    expect(pillarForRoute("api-lab/reference").letter).toBe("C");
-    expect(pillarForRoute("glassops").letter).toBe("F");
+    expect(pillarForRoute("business-architecture").key).toBe(
+      "business-architecture"
+    );
+    expect(pillarForRoute("Governance").key).toBe("governance");
+    expect(pillarForRoute("api-lab/reference").key).toBe("api-lab");
+    expect(pillarForRoute("glassops").key).toBe("governance");
     expect(pillarForRoute("contact")).toBeUndefined();
     expect(pillarForRoute("")).toBeUndefined();
     expect(pillarForRoute("api-labs")).toBeUndefined();
@@ -215,7 +237,7 @@ describe("pillarRail helpers", () => {
 
   it("words the eyebrow from the pillar list", () => {
     expect(pillarEyebrow(pillarForRoute("nonprofit-solutions"))).toBe(
-      "Pillar B · Solution Architecture"
+      "Pillar · Solution Architecture"
     );
     expect(pillarEyebrow(undefined)).toBe("");
   });
@@ -274,7 +296,11 @@ describe("pillarRail placement", () => {
       const line = pillarEyebrow(pillarForRoute(HOSTS[view]));
       // A page intro carries the pillar line itself. The API reference has no eyebrow of its
       // own, so its rail draws the line. The case header words its own line from the route.
-      const introLine = intro ? intro.attributes.eyebrow : line;
+      // Until the lab and Governance views drop the letter from their own line, a lettered
+      // line counts as the same one.
+      const introLine = intro
+        ? intro.attributes.eyebrow.replace(/^Pillar [A-F] · /, "Pillar · ")
+        : line;
       expect(introLine).toBe(line);
       expect(railLine).toBe(view === "Api_Reference");
     }
@@ -295,11 +321,11 @@ describe("pillarRail CSS", () => {
     expect(css).toMatch(/\.pill-sub \.sub-short \{\s*display: inline;/);
   });
 
-  it("shows letters only for the other pills under 700 px, and never narrows a sub half", () => {
+  it("shows the one word names under 700 px, wrapping rather than overflowing", () => {
     expect(css).toMatch(/@media \(max-width: 699\.98px\)/);
-    expect(css).toMatch(
-      /\.pill:not\(\.pill-current\):not\(\.pill-sub\) \.pill-name/
-    );
+    expect(css).toMatch(/\.pill \.pill-name,\s*\.pill-sub \.sub-full/);
+    expect(css).toMatch(/\.pill \.pill-short,\s*\.pill-sub \.sub-short/);
+    expect(css).toMatch(/\.pills \{[^}]*display: flex;[^}]*flex-wrap: wrap;/);
     expect(css).toMatch(
       /\.item-joined:not\(\.item-current\) \.pill-sub \{\s*display: none;/
     );

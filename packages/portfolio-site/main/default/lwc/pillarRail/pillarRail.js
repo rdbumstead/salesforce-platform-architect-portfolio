@@ -6,7 +6,7 @@
  *                      under a pillar (the API reference under the API Lab) marks its pillar too.
  *                      A page that belongs to no pillar draws the rail with no current pill. Hosts
  *                      whose intro has no eyebrow of its own can ask the rail to draw the
- *                      "Pillar C · API Lab" line under it. The case header draws the same line
+ *                      "Pillar · API Lab" line under it. The case header draws the same line
  *                      from the same helpers, so the two always agree.
  *                      API Reference joins the API Lab and GlassOps joins Governance as a sub pill
  *                      from c/pillarData, a second half attached to its parent pill. Each half is
@@ -85,12 +85,13 @@ export function subPillForRoute(route) {
 }
 
 /**
- * The eyebrow line for a pillar: "Pillar C · API Lab".
+ * The eyebrow line for a pillar: "Pillar · API Lab". It carries the word pillar, which the header
+ * menu defines, and the page's name, and no letter. "Case study" would be wrong on the labs.
  * @param {object} pillar a pillar from c/pillarData
  * @returns {string} the line, or "" with no pillar
  */
 export function pillarEyebrow(pillar) {
-  return pillar ? `Pillar ${pillar.letter} · ${pillar.pageLabel}` : "";
+  return pillar ? `Pillar · ${pillar.pageLabel}` : "";
 }
 
 export default class PillarRail extends LightningElement {
@@ -136,7 +137,7 @@ export default class PillarRail extends LightningElement {
       return {
         key: pillar.key,
         href: pillar.href,
-        letter: pillar.letter,
+        short: pillar.shortLabel,
         label: pillar.pageLabel,
         ariaCurrent: on ? "page" : undefined,
         className: on

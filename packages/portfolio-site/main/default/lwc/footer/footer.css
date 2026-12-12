@@ -4,8 +4,8 @@
  * 900 px they stack in that order, which is also the tab order. The footer sits straight in the layout's footer region, so the rule spans the page, and
  * the content takes the page column and the header brand's 16 px gutter.
  * The links column is only as wide as its longest link, and system health takes most of what is
- * left, so at the full page column the four headline readings sit on one line, with a five
- * digit request count too. On a narrower wide screen the line wraps between whole readings.
+ * left. Closed, system health is a title, one sentence and the CI badges. Every reading is under
+ * Details.
  */
 .footer {
   margin-top: var(--pf-space-6);
@@ -64,6 +64,17 @@
   color: var(--pf-text);
   font-size: 15px;
   font-weight: 700;
+}
+
+/* The one sentence that says what this block is. It takes its own row under the title and the
+   button, so the closed block is a title, a sentence, a button and the badges. */
+.health__what {
+  order: 3;
+  flex: 1 0 100%;
+  margin: 0 0 var(--pf-space-2);
+  color: var(--pf-muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 /* Details reads as a link, with the 44 px target of every control in the footer. */
@@ -128,9 +139,8 @@
   display: flex;
 }
 
-/* The headline line: one reading from each group, in the same bar split list as the groups. */
+/* At a glance: one reading from each group, in the same bar split list as the groups. */
 .headline {
-  margin-top: var(--pf-space-2);
   color: var(--pf-body);
   font-family: var(--pf-font-sans);
   font-size: 13px;
