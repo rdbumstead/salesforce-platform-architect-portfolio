@@ -49,7 +49,12 @@ describe("c-build-approach", () => {
       "I design the systems, make the decisions and review"
     );
     expect(note).toContain("AI tools write much of the code");
-    expect(note).toContain("held to the checks shown on the Governance page");
+    expect(note).toContain(
+      "Every change passes tests and static analysis on its pull request"
+    );
+    expect(note).toContain(
+      "each production deploy needs my approval and a signed permit, shown on the Governance page"
+    );
     expect(note).toContain("I am accountable for every change");
   });
 

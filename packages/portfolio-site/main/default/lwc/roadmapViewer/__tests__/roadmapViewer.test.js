@@ -668,6 +668,9 @@ describe("c-roadmap-viewer", () => {
     expect(intro).toContain("the backlog for this site, kept in Jira");
     expect(intro).toContain("SPAP is the key of my Jira project");
     expect(intro).toContain("an epic groups stories");
+    expect(intro).toContain(
+      "Launch is the epic for the last checks and the announcement of the first public version. The site is live while they stay open."
+    );
     expect(
       element.shadowRoot.querySelectorAll('[data-id="roadmap-intro"]')
     ).toHaveLength(1);

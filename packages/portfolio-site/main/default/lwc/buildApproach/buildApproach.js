@@ -16,7 +16,7 @@ import basePath from "@salesforce/community/basePath";
 export const HEADING = "How I build";
 
 export const NOTE =
-  "I design the systems, make the decisions and review every change before it ships. AI tools write much of the code, working to my designs and held to the checks shown on the Governance page: tests, static analysis, my approval and a signed permit for each production deploy. I am accountable for every change that goes to production.";
+  "I design the systems, make the decisions and review every change before it ships. AI tools write much of the code, working to my designs. Every change passes tests and static analysis on its pull request, and each production deploy needs my approval and a signed permit, shown on the Governance page. I am accountable for every change that goes to production.";
 
 export const LINK_LABEL = "See the checks on Governance";
 

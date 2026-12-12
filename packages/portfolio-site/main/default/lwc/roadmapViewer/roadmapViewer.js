@@ -53,7 +53,7 @@ export const DEFAULT_TAB = "indeterminate";
 export const TOUR_STOP = "E";
 // Says what the board is, once, ahead of the cards, for a reader who has never seen the tracker.
 export const ROADMAP_INTRO =
-  "This is the backlog for this site, kept in Jira. SPAP is the key of my Jira project, so every card here, such as SPAP-152, is one item in it. A story is one change to the site, and an epic groups stories.";
+  "This is the backlog for this site, kept in Jira. SPAP is the key of my Jira project, so every card here, such as SPAP-152, is one item in it. A story is one change to the site, and an epic groups stories. Launch is the epic for the last checks and the announcement of the first public version. The site is live while they stay open.";
 export const SIMULATE_HINT =
   "See how the roadmap and the latest updates behave if Jira or GitHub is down.";
 
