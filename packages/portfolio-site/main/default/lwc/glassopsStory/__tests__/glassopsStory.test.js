@@ -13,6 +13,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
+import { showMe } from "c/tourShowMe";
 import GlassopsStory, {
   REPO_URL,
   DOCS_URL,
@@ -139,6 +140,21 @@ describe("c-glassops-story", () => {
       .querySelector('[data-id="go-reasons"]')
       .textContent.replace(/\s+/g, " ");
     expect(go).toContain("I chose Go over TypeScript");
+  });
+
+  it("marks the first step as the tour anchor and shows it when the tour asks for GlassOps", () => {
+    const element = create();
+    const anchors = qa(element, "[data-tour-anchor]");
+    expect(anchors).toHaveLength(1);
+    expect(anchors[0].dataset.key).toBe("plan");
+    anchors[0].scrollIntoView = jest.fn();
+    anchors[0].focus = jest.fn();
+    showMe("glassops");
+    expect(anchors[0].scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(anchors[0].focus).toHaveBeenCalledWith({ preventScroll: true });
+    document.body.removeChild(element);
+    showMe("glassops");
+    expect(anchors[0].scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it("draws the six steps in order, with the gate as the one marked step", () => {

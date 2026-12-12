@@ -33,6 +33,7 @@ import basePath from "@salesforce/community/basePath";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { IS_STATIC } from "c/siteHost";
 import { onSectionJump, revealSection } from "c/sectionJump";
+import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { shortSha } from "c/smartChecklist";
 import {
   EVIDENCE_RELEASE_URL,
@@ -365,14 +366,20 @@ export default class GlassopsStory extends LightningElement {
   evidence;
   openKey = "";
   _offSectionJump;
+  _offShowMe;
 
   connectedCallback() {
     this._offSectionJump = onSectionJump((section) =>
       revealSection(this.template, section)
     );
+    this._offShowMe = onShowMe("glassops", () => revealAnchor(this.template));
   }
 
   disconnectedCallback() {
+    if (this._offShowMe) {
+      this._offShowMe();
+      this._offShowMe = undefined;
+    }
     if (this._offSectionJump) {
       this._offSectionJump();
       this._offSectionJump = undefined;
@@ -444,6 +451,7 @@ export default class GlassopsStory extends LightningElement {
             ? `${index + 1} · the decision`
             : `${index + 1}`,
         className: step.key === GATE_KEY ? "step step-gate" : "step",
+        tourAnchor: index === 0 ? "step" : null,
         expanded: open ? "true" : "false",
         panelClass: open ? "step-panel step-panel-open" : "step-panel",
         latest: latestValue(step.key, run)
