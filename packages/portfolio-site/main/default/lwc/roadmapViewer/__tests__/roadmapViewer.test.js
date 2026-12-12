@@ -660,6 +660,19 @@ describe("c-roadmap-viewer", () => {
     ).toHaveLength(1);
   });
 
+  it("says what the board is and what SPAP means, once, under the title", async () => {
+    const element = createComponent();
+    getRoadmap.emit(feed("FRESH"));
+    await flushPromises();
+    const intro = q(element, '[data-id="roadmap-intro"]').textContent.trim();
+    expect(intro).toContain("the backlog for this site, kept in Jira");
+    expect(intro).toContain("SPAP is the key of my Jira project");
+    expect(intro).toContain("an epic groups stories");
+    expect(
+      element.shadowRoot.querySelectorAll('[data-id="roadmap-intro"]')
+    ).toHaveLength(1);
+  });
+
   it("puts the one outage switch beside the age label with its sentence", async () => {
     const element = createComponent();
     getRoadmap.emit(feed("FRESH"));

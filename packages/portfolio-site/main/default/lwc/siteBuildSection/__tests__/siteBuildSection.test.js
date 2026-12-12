@@ -283,15 +283,8 @@ describe("c-site-build-section", () => {
       const letters = element.shadowRoot.querySelectorAll(
         ".card-title > .letter"
       );
-      expect(letters).toHaveLength(6);
-      expect(Array.from(letters).map(text)).toEqual([
-        "A",
-        "B",
-        "C",
-        "D",
-        "E",
-        "G"
-      ]);
+      expect(letters).toHaveLength(5);
+      expect(Array.from(letters).map(text)).toEqual(["A", "B", "C", "D", "E"]);
       expect(
         element.shadowRoot.querySelectorAll(".card-body > .letter")
       ).toHaveLength(0);
@@ -310,6 +303,9 @@ describe("c-site-build-section", () => {
       const element = render();
       element.shadowRoot.querySelectorAll(".card-title").forEach((title) => {
         const letter = title.querySelector(".letter");
+        if (!letter) {
+          return;
+        }
         expect(letter.getAttribute("aria-hidden")).toBe("true");
         // The accessible name is the title's text without anything aria-hidden.
         const name = Array.from(

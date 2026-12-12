@@ -51,6 +51,9 @@ export const PHONE_QUERY = "(max-width: 767px)";
 export const DEFAULT_TAB = "indeterminate";
 // The tour's stop E points at the In Progress column, or its tab on a phone.
 export const TOUR_STOP = "E";
+// Says what the board is, once, ahead of the cards, for a reader who has never seen the tracker.
+export const ROADMAP_INTRO =
+  "This is the backlog for this site, kept in Jira. SPAP is the key of my Jira project, so every card here, such as SPAP-152, is one item in it. A story is one change to the site, and an epic groups stories.";
 export const SIMULATE_HINT =
   "See how the roadmap and the latest updates behave if Jira or GitHub is down.";
 
@@ -180,6 +183,7 @@ export default class RoadmapViewer extends LightningElement {
   isPhone = false;
   activeCategory = DEFAULT_TAB;
   simulateHint = SIMULATE_HINT;
+  introText = ROADMAP_INTRO;
   phoneQuery;
   stopListening;
   stopShowMe;
