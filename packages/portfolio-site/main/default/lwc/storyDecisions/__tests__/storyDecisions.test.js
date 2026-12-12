@@ -61,6 +61,7 @@ function create(storyKey) {
 
 const qa = (element, selector) =>
   Array.from(element.shadowRoot.querySelectorAll(selector));
+const within = (node, selector) => Array.from(node.querySelectorAll(selector));
 const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
 
 describe("c-story-decisions", () => {
@@ -85,18 +86,108 @@ describe("c-story-decisions", () => {
   });
 
   it.each(KEYS)(
-    "gives %s two to five alternatives, each an option and a reason",
+    "gives %s a decision as a question, what I chose and what I weighed, each option with a reason",
     (key) => {
       const element = create(key);
-      const items = qa(element, '[data-id="alternative"]');
-      expect(items.length).toBeGreaterThanOrEqual(2);
-      expect(items.length).toBeLessThanOrEqual(5);
-      items.forEach((item) => {
-        expect(text(item.querySelector(".option")).length).toBeGreaterThan(0);
-        expect(text(item.querySelector(".why")).length).toBeGreaterThan(0);
+      const decisions = qa(element, '[data-id="decision"]');
+      expect(decisions).toHaveLength(STORIES[key].decisions.length);
+      expect(decisions.length).toBeGreaterThanOrEqual(1);
+      decisions.forEach((decision) => {
+        const question = text(
+          decision.querySelector('[data-id="decision-question"]')
+        );
+        expect(question.endsWith("?")).toBe(true);
+        expect(
+          decision.querySelector('[data-id="decision-question"]').tagName
+        ).toBe("H3");
+        const chose = text(
+          decision.querySelector('[data-id="decision-chose"]')
+        );
+        expect(chose.startsWith("What I chose: ")).toBe(true);
+        expect(chose.length).toBeGreaterThan("What I chose: ".length);
+        const items = within(decision, '[data-id="alternative"]');
+        expect(items.length).toBeGreaterThanOrEqual(1);
+        items.forEach((item) => {
+          expect(text(item.querySelector(".option")).length).toBeGreaterThan(0);
+          expect(text(item.querySelector(".why")).length).toBeGreaterThan(0);
+        });
       });
+      expect(qa(element, '[data-id="alternative"]').length).toBeLessThanOrEqual(
+        8
+      );
     }
   );
+
+  it("keeps each alternative under the decision it answers, with the question before the options", () => {
+    const element = create("delivery");
+    const questions = qa(element, '[data-id="decision-question"]').map(text);
+    expect(questions).toEqual([
+      "Where should the roadmap on this site come from?",
+      "How should the checklist on this page stay current?",
+      "Where should the public front end run?",
+      "Should the static pages be prerendered at build time?"
+    ]);
+    const prerender = qa(element, '[data-id="decision"]')[3];
+    expect(
+      within(prerender, '[data-id="alternative"] .option').map(text)
+    ).toEqual(["Prerender every page at build time."]);
+    const frontEnd = qa(element, '[data-id="decision"]')[2];
+    expect(within(frontEnd, '[data-id="alternative"] .option')).toHaveLength(3);
+  });
+
+  it("says plainly on Delivery which decisions are about the front end", () => {
+    const element = create("delivery");
+    expect(
+      text(element.shadowRoot.querySelector('[data-id="lead"]'))
+    ).toContain("The last two are about the front end");
+    expect(
+      element.shadowRoot.querySelector('[data-id="lead"]')
+        .previousElementSibling.tagName
+    ).toBe("H2");
+    [
+      "business-architecture",
+      "nonprofit-solutions",
+      "glassops",
+      "governance"
+    ].forEach((key) => {
+      expect(
+        create(key).shadowRoot.querySelector('[data-id="lead"]')
+      ).toBeNull();
+    });
+  });
+
+  it("puts the Go choice and what it was chosen over in one decision on GlassOps", () => {
+    const element = create("glassops");
+    const decision = qa(element, '[data-id="decision"]').find((node) =>
+      text(node.querySelector('[data-id="decision-question"]')).includes(
+        "written in"
+      )
+    );
+    expect(decision).toBeDefined();
+    expect(
+      text(decision.querySelector('[data-id="decision-chose"]'))
+    ).toContain("Go");
+    expect(text(decision.querySelector(".option"))).toContain("TypeScript");
+  });
+
+  it("names the nonprofit's platform decision and its other architecture decisions", () => {
+    const element = create("nonprofit-solutions");
+    expect(qa(element, '[data-id="decision-question"]').map(text)).toEqual([
+      "Which platform should the nonprofit run on?",
+      "How should each learner be stored?",
+      "How should outreach follow ups be recorded?",
+      "How should assessment and employment outcomes be recorded?"
+    ]);
+  });
+
+  it("says what a decision record is above the related decisions", () => {
+    const element = create("delivery");
+    const line = element.shadowRoot.querySelector('[data-id="adr-explainer"]');
+    expect(text(line)).toContain("architecture decision record");
+    expect(line.previousElementSibling.getAttribute("data-section")).toBe(
+      "decisions"
+    );
+  });
 
   it("draws no Outcome section for any story, so the case header meta line is the only place the proposal is stated", () => {
     [
@@ -126,13 +217,15 @@ describe("c-story-decisions", () => {
     });
     expect(byAdr).toEqual({
       "008": null,
-      "007": `Why it matters: ${STORIES.delivery.outcomes["007"]}`,
-      "019": `Why it matters: ${STORIES.delivery.outcomes["019"]}`,
+      "007": `What it prevents: ${STORIES.delivery.outcomes["007"]}`,
+      "019": `What it prevents: ${STORIES.delivery.outcomes["019"]}`,
       "006": null,
       "044": null,
-      "041": `Why it matters: ${STORIES.delivery.outcomes["041"]}`
+      "041": `What it bought: ${STORIES.delivery.outcomes["041"]}`
     });
-    expect(byAdr["041"]).toContain("mobile LCP route medians");
+    expect(byAdr["041"]).toContain("mobile LCP (largest contentful paint");
+    expect(byAdr["041"]).toContain("about three times faster on a phone");
+    expect(byAdr["041"]).toContain("route medians");
     expect(byAdr["041"]).toContain("lab runs");
     expect(byAdr["041"]).toContain("of the same kind and not exact");
     // Each range names its own run, so two runs never read as one.
@@ -144,7 +237,7 @@ describe("c-story-decisions", () => {
     );
     const nonprofit = create("nonprofit-solutions");
     expect(qa(nonprofit, '[data-id="related-outcome"]').map(text)).toEqual([
-      `Why it matters: ${STORIES["nonprofit-solutions"].outcomes["030"]}`
+      `What it means: ${STORIES["nonprofit-solutions"].outcomes["030"]}`
     ]);
     ["business-architecture", "glassops", "governance"].forEach((key) => {
       expect(qa(create(key), '[data-id="related-outcome"]')).toHaveLength(0);
@@ -191,15 +284,16 @@ describe("c-story-decisions", () => {
     (key) => {
       const element = create(key);
       const folds = qa(element, 'details[data-id="alternative"]');
-      expect(folds).toHaveLength(STORIES[key].alternatives.length);
+      const expected = STORIES[key].decisions.flatMap(
+        (decision) => decision.alternatives
+      );
+      expect(folds).toHaveLength(expected.length);
       folds.forEach((fold, index) => {
         expect(fold.open).toBe(false);
         expect(text(fold.querySelector("summary"))).toBe(
-          STORIES[key].alternatives[index].option
+          expected[index].option
         );
-        expect(text(fold.querySelector(".why"))).toBe(
-          STORIES[key].alternatives[index].why
-        );
+        expect(text(fold.querySelector(".why"))).toBe(expected[index].why);
       });
     }
   );
@@ -282,6 +376,17 @@ describe("the story data", () => {
     expect(Object.keys(STORIES).sort()).toEqual([...KEYS].sort());
   });
 
+  it("gives every story at least one decision with a question that ends in a question mark", () => {
+    KEYS.forEach((key) => {
+      expect(STORIES[key].decisions.length).toBeGreaterThanOrEqual(1);
+      STORIES[key].decisions.forEach((decision) => {
+        expect(decision.question.endsWith("?")).toBe(true);
+        expect(decision.chose.trim().length).toBeGreaterThan(0);
+        expect(decision.alternatives.length).toBeGreaterThanOrEqual(1);
+      });
+    });
+  });
+
   it("gives an outcome only to a decision the same story lists", () => {
     KEYS.forEach((key) => {
       const listed = STORIES[key].related.map((entry) => entry.adr);
@@ -316,8 +421,15 @@ describe("the story data", () => {
   it("follows the writing rules: no dash, no semicolon, no hyphen as punctuation", () => {
     const all = [];
     KEYS.forEach((key) => {
-      STORIES[key].alternatives.forEach((item) =>
-        all.push(item.option, item.why)
+      if (STORIES[key].lead) all.push(STORIES[key].lead);
+      STORIES[key].decisions.forEach((decision) => {
+        all.push(decision.question, decision.chose);
+        decision.alternatives.forEach((item) =>
+          all.push(item.option, item.why)
+        );
+      });
+      Object.values(STORIES[key].outcomeLeads || {}).forEach((line) =>
+        all.push(line)
       );
       STORIES[key].related.forEach((entry) => all.push(entry.note));
       if (STORIES[key].outcome) all.push(STORIES[key].outcome);

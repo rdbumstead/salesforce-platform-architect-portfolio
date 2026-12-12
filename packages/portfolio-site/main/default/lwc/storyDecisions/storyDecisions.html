@@ -33,18 +33,35 @@
         <template lwc:if={introText}>
           <p class="intro" data-id="intro">{introText}</p>
         </template>
-        <ul class="alternatives">
-          <template for:each={alternatives} for:item="item">
-            <li key={item.key} class="alternative">
-              <details class="fold" data-id="alternative">
-                <summary class="fold-summary">
-                  <span class="option">{item.option}</span>
-                </summary>
-                <p class="why">{item.why}</p>
-              </details>
-            </li>
-          </template>
-        </ul>
+        <template lwc:if={leadText}>
+          <p class="intro" data-id="lead">{leadText}</p>
+        </template>
+        <template for:each={decisions} for:item="decision">
+          <div key={decision.key} class="decision" data-id="decision">
+            <h3 class="decision-question" data-id="decision-question">
+              {decision.question}
+            </h3>
+            <p class="decision-chose" data-id="decision-chose">
+              <span class="chose-label">What I chose:</span
+              >&#32;{decision.chose}
+            </p>
+            <p class="weighed-label" data-id="weighed-label">
+              What I weighed it against
+            </p>
+            <ul class="alternatives">
+              <template for:each={decision.alternatives} for:item="item">
+                <li key={item.key} class="alternative">
+                  <details class="fold" data-id="alternative">
+                    <summary class="fold-summary">
+                      <span class="option">{item.option}</span>
+                    </summary>
+                    <p class="why">{item.why}</p>
+                  </details>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
       </section>
     </template>
     <template lwc:if={hasRelated}>
@@ -60,6 +77,11 @@
         >
           Related decisions
         </h2>
+        <p class="intro" data-id="adr-explainer">
+          Each link is a decision record, called an ADR for architecture
+          decision record. It is a short document that states one decision, why
+          I made it and what it costs.
+        </p>
         <ul class="related">
           <template for:each={related} for:item="item">
             <li key={item.key} class="related-item" data-id="related-item">
@@ -82,7 +104,7 @@
                 class="business-outcome"
                 data-id="related-outcome"
               >
-                <span class="business-outcome-label">Why it matters:</span
+                <span class="business-outcome-label">{item.outcomeLead}</span
                 >&#32;{item.outcome}
               </p>
             </li>
