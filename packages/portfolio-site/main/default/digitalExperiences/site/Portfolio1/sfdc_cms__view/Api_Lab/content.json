@@ -34,7 +34,7 @@
                         "designUrl": "/docs?doc=sas#5-3-pillar-c-work-experience-verification-api-twin-api-pattern",
                         "eyebrow": "Pillar C · API Lab",
                         "heading": "API Lab",
-                        "lead": "Work Experience Verification API. Send a request to the portfolio REST API and read what comes back."
+                        "lead": "This is the Work Experience Verification API, the REST API behind the data on this site, which an employer could call to check my work history. Pick an endpoint, press Execute and read the status, headers and JSON that come back. You see how it names its fields, limits requests and reports errors, so the design is working in front of you and not only drawn. The console sends each call for you with no sign in. To call the API from your own tools, request an evaluator token further down."
                       },
                       "definition": "c:pageIntro",
                       "id": "de389c1b-f666-40cc-b967-689496f263b5",

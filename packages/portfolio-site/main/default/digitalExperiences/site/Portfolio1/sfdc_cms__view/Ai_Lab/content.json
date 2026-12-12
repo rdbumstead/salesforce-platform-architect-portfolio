@@ -34,7 +34,7 @@
                         "designUrl": "/docs?doc=sas#5-4-pillar-d-ai-innovation-agentforce",
                         "eyebrow": "Pillar D · AI Lab",
                         "heading": "AI Lab",
-                        "lead": "Paste a job description and get a cover letter grounded in my real experience, with the prompt shown so you can see how it was made."
+                        "lead": "This page writes a cover letter for a job posting, grounded in the records in my Salesforce org. You first see a saved sample letter. Then you can pick an example posting or paste your own, and generate a new letter. Each result says which model wrote it, whether a fallback ran, and shows the prompt it was given. It matters because an AI feature is easier to trust when nothing about how it works is hidden."
                       },
                       "definition": "c:pageIntro",
                       "id": "83d7a9b3-59ed-4147-8d69-bbc21c38483a",
