@@ -1,0 +1,22 @@
+<template>
+  <template lwc:if={hasDecisions}>
+    <section class="lab-decisions" aria-labelledby="lab-decisions-heading">
+      <h2 id="lab-decisions-heading" class="lab-heading">{heading}</h2>
+      <template for:each={decisions} for:item="decision">
+        <div key={decision.key} class="decision" data-id="decision">
+          <h3 class="decision-question">{decision.question}</h3>
+          <p class="decision-chose" data-id="chose">{decision.chose}</p>
+          <ul class="options">
+            <template for:each={decision.options} for:item="option">
+              <li key={option.key} class="option" data-id="option">
+                <span class="option-name">{option.name}.</span>
+                <span class="option-why">{option.why}</span>
+              </li>
+            </template>
+          </ul>
+          <p class="decision-source">{decision.sourceLabel}</p>
+        </div>
+      </template>
+    </section>
+  </template>
+</template>

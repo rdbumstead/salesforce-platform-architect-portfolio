@@ -27,7 +27,8 @@ import ApiReference, {
   hookCss,
   makeScrollersFocusable,
   markServerUrls,
-  readTokens
+  readTokens,
+  unlinkExampleValues
 } from "c/apiReference";
 import { V1_NOTICE as TESTER_V1_NOTICE } from "c/apiTester";
 import { loadScript } from "lightning/platformResourceLoader";
@@ -407,6 +408,31 @@ describe("helpers for the markup Redoc draws", () => {
     expect(address.querySelectorAll("wbr")).toHaveLength(5);
     expect(breaks.every((last) => last === "/")).toBe(true);
     expect(address.querySelector("span").firstChild.nodeValue).toBe("https://");
+  });
+
+  it("draws the addresses in JSON examples as text, and leaves other links alone", () => {
+    const root = document.createElement("div");
+    fill(
+      root,
+      '<div class="redoc-json"><a href="https://ryanbumstead.com/source">https://ryanbumstead.com/source</a></div><p><a id="doc" href="https://example.com/docs">docs</a></p>'
+    );
+    const other = document.createElement("a");
+    other.id = "other";
+    other.setAttribute("href", "https://linkedin.com/in/example");
+    root.querySelector(".redoc-json").appendChild(other);
+    unlinkExampleValues(root);
+    unlinkExampleValues(root);
+    expect(root.querySelector("#other").getAttribute("href")).toBe(
+      "https://linkedin.com/in/example"
+    );
+    const example = root.querySelector(".redoc-json a");
+    expect(example.hasAttribute("href")).toBe(false);
+    expect(example.hasAttribute("data-pf-example")).toBe(true);
+    expect(example.textContent).toBe("https://ryanbumstead.com/source");
+    expect(root.querySelector("#doc").getAttribute("href")).toBe(
+      "https://example.com/docs"
+    );
+    unlinkExampleValues(null);
   });
 
   it("keeps the side menu badge readable and the authorization chevron beside its label", () => {

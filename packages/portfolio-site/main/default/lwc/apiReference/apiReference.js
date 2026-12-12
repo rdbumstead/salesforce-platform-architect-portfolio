@@ -904,6 +904,36 @@ export function fitCodePills(root) {
     });
 }
 
+/** The site's own host, with or without www. */
+const OWN_HOST = /^(www\.)?ryanbumstead\.com$/i;
+
+/**
+ * Draws this site's own addresses inside Redoc's JSON examples as plain text. An example value
+ * such as https://ryanbumstead.com/source is sample data in a response body, not a page to
+ * visit, and the site has no page at several of them. Addresses on other sites keep their
+ * link. Only the href is removed, an attribute change that
+ * Redoc's own render leaves alone, and the address stays readable and copyable. A redraw that
+ * brings the link back is handled the next time this runs.
+ * @param {Element} root the Redoc target
+ */
+export function unlinkExampleValues(root) {
+  if (!root) {
+    return;
+  }
+  root.querySelectorAll(".redoc-json a[href]").forEach((link) => {
+    let host = "";
+    try {
+      host = new URL(link.getAttribute("href"), window.location.href).hostname;
+    } catch {
+      return;
+    }
+    if (OWN_HOST.test(host) || host === window.location.hostname) {
+      link.removeAttribute("href");
+      link.setAttribute("data-pf-example", "");
+    }
+  });
+}
+
 /** An id as the inside of a double quoted CSS attribute value. */
 function cssString(value) {
   return String(value).replace(/["\\]/g, "\\$&");
@@ -1545,6 +1575,7 @@ export default class ApiReference extends LightningElement {
       nameSectionLinks(target);
       fitCodePills(target);
       markServerUrls(target);
+      unlinkExampleValues(target);
       makeScrollersFocusable(target);
       this.syncMenuState();
       // Redoc adds style rules as new states first draw (a row opens, the phone menu

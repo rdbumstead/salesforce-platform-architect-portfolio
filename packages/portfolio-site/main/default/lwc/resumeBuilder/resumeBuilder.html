@@ -10,7 +10,43 @@
           <div class="config-panel pf-panel">
             <h2 class="config-title">Configuration</h2>
 
-            <div class="nc-field persona-field slds-m-bottom_medium">
+            <div class="actions">
+              <button
+                type="button"
+                class="nc-button download-pdf"
+                onclick={handleDownload}
+                disabled={exportDisabled}
+              >
+                {downloadLabel}
+              </button>
+              <button
+                type="button"
+                class="nc-button nc-button_secondary copy-ats"
+                onclick={handleCopyText}
+                disabled={exportDisabled}
+              >
+                Copy plain text
+              </button>
+              <a
+                class="nc-button nc-button_secondary text-version"
+                href={textVersionUrl}
+                aria-label={textVersionLabel}
+                >Text version</a
+              >
+            </div>
+
+            <div aria-live="polite" class="slds-m-top_small">
+              <p lwc:if={exportMessage} class="export-message text-success">
+                {exportMessage}
+              </p>
+              <p lwc:if={exportError} class="export-error text-error">
+                {exportError}
+              </p>
+            </div>
+
+            <div
+              class="nc-field persona-field slds-m-top_medium slds-m-bottom_medium"
+            >
               <label class="nc-label" for="persona-picker">Tailor for</label>
               <select
                 id="persona-picker"
@@ -53,41 +89,7 @@
               </label>
             </div>
 
-            <div class="actions">
-              <button
-                type="button"
-                class="nc-button download-pdf"
-                onclick={handleDownload}
-                disabled={exportDisabled}
-              >
-                {downloadLabel}
-              </button>
-              <button
-                type="button"
-                class="nc-button nc-button_secondary copy-ats"
-                onclick={handleCopyText}
-                disabled={exportDisabled}
-              >
-                Copy plain text
-              </button>
-              <a
-                class="nc-button nc-button_secondary text-version"
-                href={textVersionUrl}
-                aria-label={textVersionLabel}
-                >Text version</a
-              >
-            </div>
-
             <p lwc:if={printSummary} class="print-summary">{printSummary}</p>
-
-            <div aria-live="polite" class="slds-m-top_small">
-              <p lwc:if={exportMessage} class="export-message text-success">
-                {exportMessage}
-              </p>
-              <p lwc:if={exportError} class="export-error text-error">
-                {exportError}
-              </p>
-            </div>
 
             <div class="rail-tools">
               <c-view-source source-key="resumeBuilder"></c-view-source>

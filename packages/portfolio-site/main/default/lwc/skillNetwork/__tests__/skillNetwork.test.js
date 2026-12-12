@@ -11,6 +11,9 @@
  **/
 import { createElement } from "@lwc/engine-dom";
 import SkillNetwork, {
+  RATING_SCALE,
+  READING_HEADING,
+  YEARS_DEFINITION,
   evidenceSentence,
   labelLines,
   placeLabels,
@@ -313,6 +316,35 @@ describe("c-skill-network (Large form factor)", () => {
       rows.map((row) => row.querySelector(".row-title").textContent)
     ).toEqual(["Frontend", "Backend", "Data"]);
     expect(element.shadowRoot.querySelector(".graph-view")).toBeNull();
+  });
+
+  it("says what years used means and lists the whole 1 to 5 scale, open on load", async () => {
+    const element = await mountWithData();
+
+    const note = element.shadowRoot.querySelector('[data-id="reading"]');
+    expect(note.tagName).toBe("DETAILS");
+    expect(note.hasAttribute("open")).toBe(true);
+    expect(note.querySelector("summary").textContent).toBe(READING_HEADING);
+    const years = note.querySelector('[data-id="reading-years"]').textContent;
+    expect(years).toBe(YEARS_DEFINITION);
+    expect(years).toMatch(/roles and projects/);
+    expect(years).toMatch(/overlapping time counted once/);
+    const steps = [...note.querySelectorAll(".reading-step")].map((step) => ({
+      value: step.querySelector(".reading-value").textContent,
+      text: step.querySelector(".reading-text").textContent
+    }));
+    expect(steps.map((step) => step.value)).toEqual([
+      "1 of 5",
+      "2 of 5",
+      "3 of 5",
+      "4 of 5",
+      "5 of 5"
+    ]);
+    expect(steps[4].text).toBe(
+      "I have led design and delivery with it in production."
+    );
+    expect(RATING_SCALE).toHaveLength(5);
+    steps.forEach((step) => expect(step.text.length).toBeGreaterThan(10));
   });
 
   it("orders chips by proficiency, then name, and shows the display name and proficiency", async () => {

@@ -1,5 +1,5 @@
 /**
- * @description       : Cover letter page (Pillar D). Calls ApiLabController.generateCoverLetter,
+ * @description       : Cover letter page on the AI Lab. Calls ApiLabController.generateCoverLetter,
  *                      which writes the letter in process. The provider
  *                      badge and the show-your-work panel are filled only from the response,
  *                      never from a literal, so the page cannot claim a provider on its own.
@@ -25,6 +25,11 @@
  *                      as buttons above that field, and one click fills the company, the job
  *                      title and the posting. They only fill the fields, so Generate works as
  *                      it does for text a visitor typed. A failed read leaves the buttons out.
+ *                      Above the form, a "A sample letter" note shows the saved letter the
+ *                      generator returns when it is paused (recorded/cover-letter.json, written
+ *                      to the site at build time), so a visitor sees the result before pasting a
+ *                      posting. It is read with one fetch when the page opens. When the file is
+ *                      not there, as on a host that does not carry it, the note is left out.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -43,15 +48,24 @@ import { limitState } from "c/fieldLimit";
 import {
   LETTER_LAYOUT,
   letterFileName,
+  letterParagraphs,
   letterTitle,
   writeLetterPdf
 } from "./letterFormat";
 import { watchMedia } from "c/mediaWatch";
+import basePath from "@salesforce/community/basePath";
 
 const ACTIONS_IN_BODY_QUERY = "(max-width: 767px)";
 
 /** The sheet's paper, ink and type, from the layout the PDF reads. */
 const SHEET_STYLE = previewStyle(LETTER_LAYOUT);
+
+/** Where the build writes the saved sample letter. */
+export const SAMPLE_LETTER_PATH = "/recorded/cover-letter.json";
+
+/** What the sample letter note says about the letter above it. */
+export const SAMPLE_LETTER_NOTE =
+  "A saved example for an invented posting, so you can see the shape of the result before you paste anything. A letter you generate is written new from your company, job title and job description, and the panel under it names the model that wrote it and shows the prompt it was given.";
 
 export const MAX_COMPANY_LENGTH = 120;
 export const MAX_TITLE_LENGTH = 120;
@@ -162,6 +176,8 @@ export default class CoverLetterGenerator extends LightningElement {
   elapsedSeconds = 0;
   timerId;
   header = null;
+  /** The saved sample letter's text, or empty until it has been read. */
+  sampleLetterText = "";
   samples = [];
   /** What the polite status line says after an example is chosen. */
   sampleStatus = "";
@@ -187,6 +203,48 @@ export default class CoverLetterGenerator extends LightningElement {
 
   get hasSamples() {
     return this.samples.length > 0;
+  }
+
+  get hasSampleLetter() {
+    return this.sampleLetterText !== "";
+  }
+
+  /** The saved letter as paragraphs, one entry for each, with stable keys. */
+  get samplePieces() {
+    return letterParagraphs(this.sampleLetterText).map((lines, index) => ({
+      key: `sample-${index}`,
+      text: lines.join(" ")
+    }));
+  }
+
+  get sampleNote() {
+    return SAMPLE_LETTER_NOTE;
+  }
+
+  /** Reads the saved sample letter. A missing file or a failed read leaves the note out. */
+  loadSampleLetter() {
+    if (typeof fetch !== "function") {
+      return;
+    }
+    Promise.resolve()
+      .then(() =>
+        fetch(`${basePath || ""}${SAMPLE_LETTER_PATH}`, {
+          credentials: "same-origin"
+        })
+      )
+      .then((response) => (response && response.ok ? response.json() : null))
+      .then((saved) => {
+        if (
+          saved &&
+          typeof saved.content === "string" &&
+          saved.content.trim()
+        ) {
+          this.sampleLetterText = saved.content;
+        }
+      })
+      .catch(() => {
+        // The note is a courtesy. The generator works without it.
+      });
   }
 
   /** The example buttons, in the order the records give. */
@@ -337,6 +395,7 @@ export default class CoverLetterGenerator extends LightningElement {
 
   connectedCallback() {
     this.watchActionsPlacement();
+    this.loadSampleLetter();
     // The tour's stop D points at the job description field.
     this.stopShowMe = onShowMe(TOUR_STOP, () => revealAnchor(this.template));
   }

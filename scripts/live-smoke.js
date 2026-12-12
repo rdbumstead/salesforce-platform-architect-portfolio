@@ -141,10 +141,7 @@ const ROUTES = [
   },
   {
     path: "/testimonials",
-    components: [
-      "c-testimonial-submit",
-      { tag: "c-testimonial-wall", mayBeEmpty: true }
-    ]
+    components: [{ tag: "c-testimonial-wall", mayBeEmpty: true }]
   },
   {
     path: "/business-architecture",
@@ -180,8 +177,7 @@ const ROUTES = [
 // with every control disabled and a note inside it, so the smoke expects that note in the form.
 // The Salesforce site has no /api/features, so there the list is used exactly as written.
 const FORM_SWAPS = {
-  "/contact": { feature: "contact", form: "c-contact-form" },
-  "/testimonials": { feature: "testimonial", form: "c-testimonial-submit" }
+  "/contact": { feature: "contact", form: "c-contact-form" }
 };
 
 /**

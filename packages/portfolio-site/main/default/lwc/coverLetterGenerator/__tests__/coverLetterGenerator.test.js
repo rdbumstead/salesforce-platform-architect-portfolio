@@ -11,6 +11,8 @@ import { readFileSync } from "fs";
 import { join } from "path";
 import { createElement } from "@lwc/engine-dom";
 import CoverLetterGenerator, {
+  SAMPLE_LETTER_NOTE,
+  SAMPLE_LETTER_PATH,
   STATUS_STEPS,
   TOUR_STOP,
   statusLineFor
@@ -63,6 +65,12 @@ jest.mock("lightning/platformResourceLoader", () => {
     loadStyle: jest.fn()
   };
 });
+
+jest.mock(
+  "@salesforce/community/basePath",
+  () => ({ __esModule: true, default: "" }),
+  { virtual: true }
+);
 
 const HEADER = {
   name: "Ryan Bumstead",
@@ -210,6 +218,71 @@ describe("c-cover-letter-generator", () => {
         "*"
       );
     }
+  });
+
+  describe("the sample letter", () => {
+    const SAVED = JSON.parse(
+      readFileSync(
+        join(
+          __dirname,
+          "../../../../../../../web/fixtures/recorded/cover-letter.json"
+        ),
+        "utf8"
+      )
+    );
+
+    afterEach(() => {
+      delete global.fetch;
+    });
+
+    it("shows the saved letter the generator returns, read from the recorded file, before the form", async () => {
+      global.fetch = jest.fn(() =>
+        Promise.resolve({ ok: true, json: () => Promise.resolve(SAVED) })
+      );
+      const element = createComponent();
+      await flushPromises();
+      await flushPromises();
+
+      expect(global.fetch).toHaveBeenCalledWith(SAMPLE_LETTER_PATH, {
+        credentials: "same-origin"
+      });
+      const note = query(element, '[data-id="sample-letter"]');
+      expect(note.tagName).toBe("DETAILS");
+      expect(note.hasAttribute("open")).toBe(true);
+      expect(note.querySelector("summary").textContent).toBe("A sample letter");
+      expect(
+        query(element, '[data-id="sample-letter-note"]').textContent.trim()
+      ).toBe(SAMPLE_LETTER_NOTE);
+      const paragraphs = [
+        ...query(element, '[data-id="sample-letter-body"]').querySelectorAll(
+          "p"
+        )
+      ].map((p) => p.textContent);
+      expect(paragraphs[0]).toMatch(/^SAMPLE LETTER\./);
+      expect(paragraphs.join(" ")).toContain("Dear Hiring Team");
+      expect(paragraphs.length).toBeGreaterThan(4);
+      const form = query(element, ".generator-split");
+      expect(
+        note.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("leaves the note out when the file is missing, and the generator still works", async () => {
+      global.fetch = jest.fn(() => Promise.resolve({ ok: false, status: 404 }));
+      const element = createComponent();
+      await flushPromises();
+      await flushPromises();
+      expect(query(element, '[data-id="sample-letter"]')).toBeNull();
+      expect(query(element, "button.generate-button")).not.toBeNull();
+    });
+
+    it("leaves the note out when the read fails", async () => {
+      global.fetch = jest.fn(() => Promise.reject(new Error("offline")));
+      const element = createComponent();
+      await flushPromises();
+      await flushPromises();
+      expect(query(element, '[data-id="sample-letter"]')).toBeNull();
+    });
   });
 
   it("tells the visitor about the wait before they click", async () => {

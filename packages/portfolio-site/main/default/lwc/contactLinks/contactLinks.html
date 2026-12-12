@@ -1,7 +1,34 @@
 <template>
-  <section class="contact-links" aria-labelledby="contact-links-heading">
-    <h2 id="contact-links-heading" class="links-heading">{heading}</h2>
-    <ul class="rows">
+  <section class="contact-links" aria-labelledby="looking-heading">
+    <h2 id="looking-heading" class="links-heading" data-id="looking-heading">
+      {lookingHeading}
+    </h2>
+    <p class="looking" data-id="looking">{lookingText}</p>
+    <p class="reply" data-id="reply">{replyText}</p>
+    <ul class="rows direct-rows" data-id="direct">
+      <template for:each={directRows} for:item="direct">
+        <li key={direct.key} class="row-item">
+          <a class="row" href={direct.href} data-id={direct.key}>
+            <span class="row-text">
+              <span class="row-label">{direct.label}</span
+              ><span class="assistive">: </span>
+              <span class="row-note">{direct.note}</span>
+            </span>
+            <span class="row-arrow" aria-hidden="true">→</span>
+          </a>
+        </li>
+      </template>
+    </ul>
+    <p class="references" data-id="references">{referencesText}</p>
+
+    <h2
+      id="contact-links-heading"
+      class="links-heading other-heading"
+      data-id="other-heading"
+    >
+      {heading}
+    </h2>
+    <ul class="rows other-rows" aria-labelledby="contact-links-heading">
       <template for:each={links} for:item="link">
         <li key={link.key} class="row-item">
           <a
