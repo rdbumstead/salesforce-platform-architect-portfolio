@@ -378,6 +378,28 @@ private class ProjectCardControllerHomeTest {
   }
 
   @IsTest
+  static void shouldReturnTheGovernedDeployTotalWithTheBuildCounts() {
+    insertGlassopsDay(0, 8);
+    insertGlassopsDay(1, 3);
+
+    Test.startTest();
+    ProjectCardController.BuildCounts counts = ProjectCardController.getBuildCounts();
+    Test.stopTest();
+
+    Assert.areEqual(11, counts.governedDeploys, 'Both GlassOps days');
+    Assert.isNull(counts.apexPassed, 'No run, so no Apex count');
+  }
+
+  @IsTest
+  static void shouldLeaveTheGovernedDeployTotalNullWhenNoneIsCounted() {
+    Test.startTest();
+    ProjectCardController.BuildCounts counts = ProjectCardController.getBuildCounts();
+    Test.stopTest();
+
+    Assert.isNull(counts.governedDeploys, 'No deploy counted, so no total');
+  }
+
+  @IsTest
   static void shouldLeaveJestOutWhenTheRunHasNoJestCount() {
     insert run('7', 1000, 98, null);
 
@@ -984,6 +1006,78 @@ private class ProjectCardControllerHomeTest {
       ProjectCardController.SOURCE_GLASSOPS_DEPLOYS,
       card.headlineSource,
       'Named source'
+    );
+  }
+
+  private static void insertRecordedDay(Integer dayOffset, Integer count) {
+    Date day = Date.newInstance(2026, 11, 1).addDays(dayOffset);
+    insert new Usage_Counter__c(
+      Kind__c = UsageCounterWriter.KIND_PRODUCTION_DEPLOY,
+      Day__c = day,
+      Key__c = 'Production_Deploy:' + String.valueOf(day),
+      Count__c = count
+    );
+  }
+
+  @IsTest
+  static void shouldFillTheTotalTokenWithEveryRecordedDeployOnAGlassopsCard() {
+    insertGlassopsDay(0, 8);
+    insertGlassopsDay(1, 3);
+    insertRecordedDay(0, 60);
+    insertRecordedDay(1, 40);
+    Project__c row = homeProject('GlassOps', 1, false);
+    row.Case_Metric__c = '8';
+    row.Case_Metric_Label__c = 'signed and verified, out of {total} deploys recorded';
+    row.Case_Metric_Source__c = ProjectCardController.SOURCE_GLASSOPS_DEPLOYS;
+    insert row;
+
+    Test.startTest();
+    ProjectCardController.CaseStudy card = ProjectCardController.getHomeCaseStudies()[0];
+    Test.stopTest();
+
+    Assert.areEqual('11', card.headlineMetric, 'The governed total');
+    Assert.areEqual(
+      'signed and verified, out of 100 deploys recorded',
+      card.headlineLabel,
+      'The total token is filled with every recorded deploy'
+    );
+  }
+
+  @IsTest
+  static void shouldHideAGlassopsLabelWhoseTotalTokenCannotBeFilled() {
+    insertGlassopsDay(0, 8);
+    Project__c row = homeProject('GlassOps', 1, false);
+    row.Case_Metric__c = '8';
+    row.Case_Metric_Label__c = 'signed and verified, out of {total} deploys recorded';
+    row.Case_Metric_Source__c = ProjectCardController.SOURCE_GLASSOPS_DEPLOYS;
+    insert row;
+
+    Test.startTest();
+    ProjectCardController.CaseStudy card = ProjectCardController.getHomeCaseStudies()[0];
+    Test.stopTest();
+
+    Assert.isNull(card.headlineMetric, 'No recorded total, so no number shows');
+    Assert.isNull(card.headlineLabel, 'A raw token is never shown');
+  }
+
+  @IsTest
+  static void shouldNeverShowARecordedTotalBelowTheGovernedTotal() {
+    insertGlassopsDay(0, 8);
+    insertRecordedDay(0, 5);
+    Project__c row = homeProject('GlassOps', 1, false);
+    row.Case_Metric__c = '8';
+    row.Case_Metric_Label__c = 'out of {total}';
+    row.Case_Metric_Source__c = ProjectCardController.SOURCE_GLASSOPS_DEPLOYS;
+    insert row;
+
+    Test.startTest();
+    ProjectCardController.CaseStudy card = ProjectCardController.getHomeCaseStudies()[0];
+    Test.stopTest();
+
+    Assert.areEqual(
+      'out of 8',
+      card.headlineLabel,
+      'Never fewer than governed'
     );
   }
 

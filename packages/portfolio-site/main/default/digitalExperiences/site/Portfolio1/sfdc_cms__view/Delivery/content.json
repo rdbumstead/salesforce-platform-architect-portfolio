@@ -44,6 +44,11 @@
                       "type": "component"
                     },
                     {
+                      "definition": "c:buildApproach",
+                      "id": "9872b23e-7dfe-40af-a031-38c91a19fe79",
+                      "type": "component"
+                    },
+                    {
                       "definition": "c:byTheNumbers",
                       "id": "65e2f0d7-5e1b-4010-adc2-de5b0d7120c6",
                       "type": "component"

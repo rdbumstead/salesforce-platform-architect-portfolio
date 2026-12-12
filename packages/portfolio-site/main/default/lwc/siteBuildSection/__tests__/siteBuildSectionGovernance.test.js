@@ -61,9 +61,11 @@ function text(node) {
   return node.textContent.replace(/\s+/g, " ").trim();
 }
 
-function card(element, letter) {
+const NAMES = { E: "Delivery", F: "Governance", GlassOps: "GlassOps" };
+
+function card(element, key) {
   return Array.from(element.shadowRoot.querySelectorAll(".card")).find(
-    (node) => text(node.querySelector(".letter")) === letter
+    (node) => text(node.querySelector(".card-name")) === NAMES[key]
   );
 }
 
@@ -84,11 +86,13 @@ describe("c-site-build-section with the real pillars", () => {
 
   it("draws six pillar cards, then the GlassOps card and a link to /glassops", () => {
     const element = render();
-    const letters = Array.from(
-      element.shadowRoot.querySelectorAll(".card-title > .letter")
+    const names = Array.from(
+      element.shadowRoot.querySelectorAll(".card-title .card-name")
     ).map(text);
-    expect(letters).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
-    const glassops = card(element, "G");
+    expect(names).toHaveLength(7);
+    expect(names[6]).toBe("GlassOps");
+    expect(element.shadowRoot.querySelectorAll(".letter")).toHaveLength(0);
+    const glassops = card(element, "GlassOps");
     expect(text(glassops.querySelector(".card-name"))).toBe("GlassOps");
     expect(
       glassops.querySelector('[data-id="pillar-link"]').getAttribute("href")
@@ -105,7 +109,7 @@ describe("c-site-build-section with the real pillars", () => {
     const element = render();
     getPillarCards.emit([ROW_E, ROW_F]);
     await Promise.resolve();
-    const glassops = card(element, "G");
+    const glassops = card(element, "GlassOps");
     expect(text(glassops.querySelector(".metric-number"))).toBe(
       "10 policy checks"
     );
@@ -120,7 +124,7 @@ describe("c-site-build-section with the real pillars", () => {
     const element = render();
     expect(
       text(element.shadowRoot.querySelector('[data-id="intro"]'))
-    ).toContain("Six pillars and the GlassOps case study");
+    ).toContain("The six pillars and the GlassOps case study");
   });
 
   it("draws the Governance number and label like the other cards once its row has them", async () => {

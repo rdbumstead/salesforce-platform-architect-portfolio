@@ -95,7 +95,29 @@
    height they take once filled (measured at 1400 and 390 wide), so the profile
    links and the sections below do not move when the text lands. A floor, never a cap. */
 .hero-line-slot {
-  min-height: 27px;
+  min-height: 80px;
+}
+
+@media (min-width: 900px) {
+  .hero-line-slot {
+    min-height: 60px;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .hero-line-slot {
+    min-height: 100px;
+  }
+}
+
+/* What the title line rests on, right under it, in the muted caption look. */
+.hero-basis {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 72ch;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pf-muted);
+  text-wrap: pretty;
 }
 
 .hero-value-slot {
@@ -106,7 +128,7 @@
    full text colour, so it reads before the proof box does. */
 .hero-value {
   margin: 0;
-  max-width: 52ch;
+  max-width: 62ch;
   font-size: 22px;
   line-height: 1.35;
   font-weight: 500;
@@ -139,6 +161,27 @@
   margin: 0;
   font-size: 14px;
   color: var(--pf-muted);
+}
+
+/* Whose figures the test counts are. It sits right under them, in the same muted look as the
+   line below the buttons. */
+.proof-note {
+  margin: calc(var(--pf-space-2) * -1) 0 0;
+  font-size: 14px;
+  color: var(--pf-muted);
+}
+
+.proof-link,
+.proof-link:link,
+.proof-link:visited {
+  color: var(--pf-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.proof-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
 }
 
 /* Each count stays whole. The line starts 3ch left of the block's edge, and the clip hides
@@ -300,7 +343,7 @@
    the hero. The art fades softly at its edges and stays whole in the middle. */
 @media (min-width: 900px) {
   .hero {
-    grid-template-columns: 132px minmax(0, 1fr) minmax(14rem, 34%);
+    grid-template-columns: 132px minmax(0, 1fr) minmax(12rem, 26%);
     align-items: stretch;
   }
 
@@ -401,10 +444,11 @@
   }
 }
 
-/* Phones: the proof panel's opening line is hidden, because on a phone it takes about five
-   rows of text and pushes the first project down. The test line and both buttons stay. */
+/* Phones: how the site works is hidden, because on a phone it takes about four rows of text and
+   pushes the first project down. The line on why it is built from my org, the test line, its note
+   and both buttons stay. */
 @media (max-width: 559.98px) {
-  .proof-intro {
+  .proof-how {
     display: none;
   }
 }
@@ -412,7 +456,7 @@
 /* A phone: the line runs to two rows, the sentence to three and the links to two rows. */
 @media (max-width: 420px) {
   .hero-line-slot {
-    min-height: 49px;
+    min-height: 115px;
   }
 
   .hero-value-slot {

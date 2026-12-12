@@ -93,11 +93,10 @@ function toStat(row) {
 
 /**
  * The GlassOps card, drawn after the pillar cards. GlassOps is a case study page and not a
- * pillar, so it is not in c/pillarData, the tour, the header menu or the Home list. Its stat is the policy checks the GlassOps page names, and its title and summary are the wording the GlassOps page uses for itself.
+ * pillar, so it is not in c/pillarData or the Home list. No card shows a pillar letter. Its stat is the policy checks the GlassOps page names, and its title and summary are the wording the GlassOps page uses for itself.
  */
 export const GLASSOPS_CARD = Object.freeze({
   key: "glassops",
-  letter: "G",
   name: "GlassOps",
   headlineMetric: "10 policy checks",
   headlineLabel: "feed every deploy permit, and nine of them can deny it",
@@ -125,7 +124,6 @@ export default class SiteBuildSection extends LightningElement {
     const cards = LIVE_PILLARS.map((pillar) => ({
       ...toStat(rowsByLetter.get(pillar.letter)),
       key: pillar.key,
-      letter: pillar.letter,
       name: pillar.pageLabel,
       summary: pillar.summary,
       href: pillar.href,
@@ -134,7 +132,6 @@ export default class SiteBuildSection extends LightningElement {
     cards.push({
       ...toStat(GLASSOPS_CARD),
       key: GLASSOPS_CARD.key,
-      letter: GLASSOPS_CARD.letter,
       name: GLASSOPS_CARD.name,
       summary: GLASSOPS_CARD.summary,
       href: toHref(GLASSOPS_CARD.url),
@@ -186,10 +183,9 @@ export default class SiteBuildSection extends LightningElement {
   }
 
   get comingText() {
-    const letters = joinNames(COMING_PILLARS.map((p) => p.letter));
     const names = joinNames(COMING_PILLARS.map((p) => p.pageLabel));
     const noun = COMING_PILLARS.length === 1 ? "Pillar" : "Pillars";
     const verb = COMING_PILLARS.length === 1 ? "is" : "are";
-    return `${noun} ${letters}, ${names}, ${verb} coming.`;
+    return `${noun} ${names} ${verb} coming.`;
   }
 }

@@ -21,8 +21,10 @@
  *                      constant when it is blank or missing. Under it sit the proof facts with no
  *                      box around them: one monospace line of live test counts from
  *                      ProjectCardController.getBuildCounts (each part left out when its count
- *                      is missing, the whole line left out with no Apex count), then the hero's
- *                      buttons, then one sentence saying the site runs on Salesforce (hidden on
+ *                      is missing, the whole line left out with no Apex count), then one note
+ *                      saying these are this site's own tests and linking Delivery, where each
+ *                      run is shown, then the hero's buttons, then the line on why the site is
+ *                      built from my org (always shown) followed by how it works (hidden on
  *                      a phone). "Take the 12 minute tour" (the
  *                      minutes from c/pillarData) is the one primary button, on its own row. It
  *                      starts the tour (c/tourBar startTour) and goes straight to its first stop
@@ -52,6 +54,7 @@ import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
@@ -85,13 +88,25 @@ export function homeContents(hasTestimonials) {
     .join("|");
 }
 
-/** The proof facts' opening line on the Salesforce site, where every section reads live. */
-export const PROOF_LIVE =
-  "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API.";
+/** What the title line rests on. Shown with the title line and only while it shows. */
+export const TITLE_BASIS =
+  "It rests on my freelance Application Architect work since 2021, the designs in the case studies below and the certifications further down. I do not hold an Architect level certification.";
 
-/** The same line on the static site, whose sections were read when it was built. */
+/** Why the site is built from my org, ahead of how it works. Shown at every width. */
+export const PROOF_WHY =
+  "I built this site from my own Salesforce org so you can check every claim.";
+
+/** How it works on the Salesforce site, where every section reads live. */
+export const PROOF_LIVE =
+  "Each case study, stat and timeline entry is a record in it, served through my own API.";
+
+/** How it works on the static site, whose sections were read when it was built. */
 export const PROOF_STATIC =
-  "Every case study, stat and timeline entry here is a record in my Salesforce org. Each build reads them through an allowlisted API and publishes static pages.";
+  "Each case study, stat and timeline entry is a record in it, read through an allowlisted API into static pages.";
+
+/** Under the test counts: whose figures they are, and where each run is shown. */
+export const STATS_NOTE_LEAD =
+  "These are this site's own tests, not client results.";
 
 /** The outcome line shown when my Contact's value sentence is blank or not yet read. */
 export const WHY_FALLBACK =
@@ -117,6 +132,35 @@ function countText(value) {
     : null;
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+
+/**
+ * The UTC day of a timestamp such as "2026-12-11T15:16:01.000Z", written "Dec 11, 2026", or null
+ * when the value is missing or not a date.
+ * @param {*} value the timestamp from the wire
+ * @returns {string|null} the day
+ */
+function dayOrNull(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(
+    typeof value === "string" ? value : ""
+  );
+  const month = match ? MONTHS[Number(match[2]) - 1] : null;
+  return month ? `${month} ${Number(match[3])}, ${match[1]}` : null;
+}
+
 /**
  * Builds a site relative href from the community base path and a route URL.
  * @param {string} url route URL
@@ -133,7 +177,10 @@ export default class HeroBanner extends LightningElement {
   location = "Greater Toledo, Ohio";
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
-  proofIntro = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
+  titleBasis = TITLE_BASIS;
+  proofWhy = PROOF_WHY;
+  proofHow = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
+  statsNoteLead = STATS_NOTE_LEAD;
   hasTestimonials = false;
   art = heroArt();
   artViewBox = HERO_ART_VIEWBOX;
@@ -171,6 +218,13 @@ export default class HeroBanner extends LightningElement {
   wiredHeader({ data }) {
     // An error or an empty header renders nothing extra: never a placeholder sentence.
     this.header = data || undefined;
+  }
+
+  // The day the newest deploy with a test result completed, from the numbers panel's own read.
+  testsDay = null;
+  @wire(getStats)
+  wiredStats({ data }) {
+    this.testsDay = data ? dayOrNull(data.latestTestsAt) : null;
   }
 
   // The same cacheable read c-site-build-section makes, so the counts come from one source.
@@ -226,15 +280,20 @@ export default class HeroBanner extends LightningElement {
     }
     const coverage = countText(this.counts.coverage);
     const jest = countText(this.counts.jestPassed);
+    const day = this.testsDay;
     return [
-      `${apex} Apex tests passing at the latest deploy`,
-      coverage ? `${coverage}% coverage` : null,
-      jest ? `${jest} Jest tests passing` : null
+      `${apex} Apex tests passing at the latest deploy${day ? `, ${day}` : ""}`,
+      coverage ? `${coverage}% of Apex lines covered` : null,
+      jest ? `${jest} Jest tests passing${day ? " at that deploy" : ""}` : null
     ].filter(Boolean);
   }
 
   get docsHref() {
     return toHref("docs");
+  }
+
+  get deliveryHref() {
+    return toHref("delivery");
   }
 
   get resumeHref() {

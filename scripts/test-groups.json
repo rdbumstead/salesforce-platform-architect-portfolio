@@ -172,6 +172,7 @@
       "name": "Delivery, docs and pillar pages",
       "suites": [
         "byTheNumbers/*",
+        "buildApproach/*",
         "changelog/*",
         "roadmapViewer/*",
         "docsViewer/*",

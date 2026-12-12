@@ -183,13 +183,6 @@
   color: var(--pf-text);
 }
 
-.card-title > .letter {
-  font-family: var(--pf-font-mono);
-  font-weight: 500;
-  color: var(--pf-accent);
-  margin-inline-end: 6px;
-}
-
 .card-text {
   margin: 0;
   font-size: var(--pf-font-caption, 14px);

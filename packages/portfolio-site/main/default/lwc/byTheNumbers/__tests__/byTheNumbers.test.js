@@ -11,7 +11,10 @@ import ByTheNumbers, {
   APEX_LINE,
   COUNT_UP_MS,
   JEST_LINE,
+  NUMBERS_INTRO,
   apexDetail,
+  deployDetail,
+  repositoryNote,
   formatCount,
   formatDay,
   formatMonth,
@@ -20,9 +23,19 @@ import ByTheNumbers, {
 } from "c/byTheNumbers";
 import { APEX_GROUPS, JEST_GROUPS } from "../testGroups";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 
 jest.mock(
   "@salesforce/apex/PortfolioStatsController.getStats",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/ProjectCardController.getBuildCounts",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -170,6 +183,75 @@ describe("c-by-the-numbers", () => {
       "of 748 run in the newest deploy, 81.5% of lines covered."
     );
     expect(text(element, "[data-stat='jest'] .plain-line")).toBe(JEST_LINE);
+  });
+
+  it("says once, under the heading, that these are the site's figures and what the newest deploy is", async () => {
+    const element = mount();
+    expect(text(element, "[data-id='numbers-intro']")).toBe(NUMBERS_INTRO);
+    expect(NUMBERS_INTRO).toContain("not from client work");
+    expect(NUMBERS_INTRO).toContain("checklist below");
+  });
+
+  it("puts the day of the newest deploy beside the Apex and Jest counts, in UTC", async () => {
+    const element = mount();
+    getStats.emit(stats({ latestTestsAt: "2026-12-11T23:30:00.000Z" }));
+    await flush();
+    expect(text(element, "[data-stat='apex'] .detail")).toBe(
+      "of 965 run in the newest deploy on Dec 11, 2026, 98% of lines covered."
+    );
+    expect(text(element, "[data-stat='jest'] .detail")).toBe(
+      "of 748 run in the newest deploy on Dec 11, 2026, 81.5% of lines covered."
+    );
+  });
+
+  it("leaves the day out when the newest deploy has no completion time", async () => {
+    const element = mount();
+    getStats.emit(stats({ latestTestsAt: null }));
+    await flush();
+    expect(text(element, "[data-stat='apex'] .detail")).toBe(
+      "of 965 run in the newest deploy, 98% of lines covered."
+    );
+    expect(text(element, "[data-stat='jest'] .detail")).not.toContain(" on ");
+  });
+
+  it("puts the governed share beside the deploy total when both are read", async () => {
+    const element = mount();
+    getStats.emit(stats({ deployRuns: 116 }));
+    getBuildCounts.emit({ governedDeploys: 48 });
+    await flush();
+    const detail = text(element, "[data-stat='deploys'] .detail");
+    expect(detail).toContain("Every production deploy run recorded");
+    expect(detail).toContain("48 of them went through GlassOps");
+    expect(detail).toContain("The rest ran before GlassOps took over");
+    expect(detail).toContain("November 18, 2026");
+    expect(detail).toContain(
+      "apart from one run on December 11 that failed at the gate before a permit was signed."
+    );
+    expect(detail).not.toContain("manual");
+  });
+
+  it("leaves the governed share out when the governed total is not read", async () => {
+    const element = mount();
+    getStats.emit(stats({ deployRuns: 116 }));
+    getBuildCounts.error();
+    await flush();
+    expect(text(element, "[data-stat='deploys'] .detail")).toBe(
+      "Every production deploy run recorded, passed or failed."
+    );
+  });
+
+  it("puts the repository count beside the Apex and Jest counts", async () => {
+    const element = mount();
+    getStats.emit(stats());
+    await flush();
+    const apexNote = text(element, "[data-stat='apex'] [data-id='tile-note']");
+    expect(apexNote).toContain(
+      `The repository files hold ${formatCount(totalOf(APEX_GROUPS))} Apex tests, counted on`
+    );
+    const jestNote = text(element, "[data-stat='jest'] [data-id='tile-note']");
+    expect(jestNote).toContain(
+      `The repository files hold ${formatCount(totalOf(JEST_GROUPS))} Jest tests, counted on`
+    );
   });
 
   it("has six tiles and no tile of its own for coverage", async () => {
@@ -439,6 +521,7 @@ describe("c-by-the-numbers", () => {
         "counted from the test files in the repository on"
       );
       expect(intro).toContain("so the two can differ");
+      expect(intro).toContain("Each tile above says how far they differ");
     });
   });
 
@@ -642,6 +725,43 @@ describe("formatting helpers", () => {
     expect(formatDay("2026-10-26")).toBe("Oct 26, 2026");
     expect(formatDay("2026-13-26")).toBe("");
     expect(formatDay("")).toBe("");
+  });
+
+  it("words the deploy detail by what is known", () => {
+    expect(deployDetail(116, 48)).toBe(
+      "Every production deploy run recorded, passed or failed. 48 of them went through GlassOps, with a signed permit and a check of the result. The rest ran before GlassOps took over on November 18, 2026, apart from one run on December 11 that failed at the gate before a permit was signed."
+    );
+    expect(deployDetail(10, 10)).toBe(
+      "Every production deploy run recorded, passed or failed. 10 of them went through GlassOps, with a signed permit and a check of the result."
+    );
+    expect(deployDetail(10, 12)).toBe(
+      "Every production deploy run recorded, passed or failed."
+    );
+    expect(deployDetail(10, undefined)).toBe(
+      "Every production deploy run recorded, passed or failed."
+    );
+    expect(deployDetail(10, 0)).toBe(
+      "Every production deploy run recorded, passed or failed."
+    );
+    expect(deployDetail(undefined, 4)).toBe("");
+    expect(deployDetail(0, 0)).toBe("");
+  });
+
+  it("words the repository note by whether the counts match", () => {
+    expect(repositoryNote("Apex", 1800, 1750, "Dec 10, 2026")).toBe(
+      "The repository files hold 1,750 Apex tests, counted on Dec 10, 2026. The run count includes test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it is higher than the repository count."
+    );
+    expect(repositoryNote("Apex", 1800, 1750, "Dec 10, 2026", 41)).toBe(
+      "The repository files hold 1,750 Apex tests, counted on Dec 10, 2026. The latest run reports 1,800 results. 41 of them are test setup methods, so 1,759 are tests. That is the 1,750 in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site."
+    );
+    expect(repositoryNote("Jest", 2320, 2318, "Dec 10, 2026")).toContain(
+      "what Jest reported"
+    );
+    expect(repositoryNote("Jest", 2318, 2318, "Dec 10, 2026")).toBe(
+      "The repository files hold 2,318 Jest tests, counted on Dec 10, 2026. The two figures match."
+    );
+    expect(repositoryNote("Jest", undefined, 2318, "Dec 10, 2026")).toBe("");
+    expect(repositoryNote("Jest", 2318, 2318, "")).toBe("");
   });
 
   it("adds up the groups", () => {

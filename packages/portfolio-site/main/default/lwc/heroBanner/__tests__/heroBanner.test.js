@@ -12,9 +12,15 @@
  * @Created           : 12/19/2025
  **/
 import { createElement } from "@lwc/engine-dom";
-import HeroBanner, { HOME_CONTENTS, homeContents } from "c/heroBanner";
+import HeroBanner, {
+  HOME_CONTENTS,
+  PROOF_WHY,
+  TITLE_BASIS,
+  homeContents
+} from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import { trackEvent } from "c/analyticsService";
 
@@ -26,6 +32,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ResumeController.getHeader",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/PortfolioStatsController.getStats",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -497,22 +512,57 @@ describe("c-hero-banner", () => {
 
     it("says the site runs on Salesforce, with no stats line until counts return", () => {
       const element = render();
-      expect(text(byId(element, "proof-intro"))).toBe(
-        "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API."
+      expect(text(byId(element, "proof-why"))).toBe(PROOF_WHY);
+      expect(text(byId(element, "proof-how"))).toBe(
+        "Each case study, stat and timeline entry is a record in it, served through my own API."
       );
       expect(byId(element, "proof-stats")).toBeNull();
+      expect(byId(element, "proof-note")).toBeNull();
     });
 
-    it("hides the proof panel's opening line on a phone only, and keeps the buttons", () => {
+    it("says what the title line rests on, right under it, and only while the title line shows", async () => {
+      const element = render();
+      expect(byId(element, "hero-basis")).toBeNull();
+      getHeader.emit(HEADER);
+      await flush();
+      const basis = text(byId(element, "hero-basis"));
+      expect(basis).toBe(TITLE_BASIS);
+      expect(basis).toContain("Application Architect work since 2021");
+      expect(basis).toContain("do not hold an Architect level certification");
+      const slot = byId(element, "hero-line").parentElement;
+      expect(Array.from(slot.children).map((el) => el.dataset.id)).toEqual([
+        "hero-line",
+        "hero-basis"
+      ]);
+      getHeader.emit({ ...HEADER, heroLine: "" });
+      await flush();
+      expect(byId(element, "hero-basis")).toBeNull();
+    });
+
+    it("says why the site is built from my org, ahead of how it works", () => {
+      const element = render();
+      expect(text(byId(element, "proof-why"))).toBe(
+        "I built this site from my own Salesforce org so you can check every claim."
+      );
+      const intro = byId(element, "proof-intro");
+      expect(Array.from(intro.children).map((el) => el.dataset.id)).toEqual([
+        "proof-why",
+        "proof-how"
+      ]);
+    });
+
+    it("hides how the site works on a phone only, and keeps the why line and the buttons", () => {
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "..", "heroBanner.css"),
         "utf8"
       );
       expect(css).toMatch(
-        /@media \(max-width: 559\.98px\) \{\s*\.proof-intro \{\s*display: none;/
+        /@media \(max-width: 559\.98px\) \{\s*\.proof-how \{\s*display: none;/
       );
+      expect(css).not.toMatch(/\.proof-intro \{\s*display: none/);
       const element = render();
       expect(byId(element, "proof-intro")).not.toBeNull();
+      expect(byId(element, "proof-why")).not.toBeNull();
       expect(byId(element, "tour-link")).not.toBeNull();
       expect(byId(element, "docs-link")).not.toBeNull();
     });
@@ -530,11 +580,34 @@ describe("c-hero-banner", () => {
       );
       expect(parts.map((part) => part.textContent)).toEqual([
         "1,234 Apex tests passing at the latest deploy",
-        " · 91% coverage",
+        " · 91% of Apex lines covered",
         " · 567 Jest tests passing"
       ]);
       expect(parts[0].querySelector(".proof-sep")).toBeNull();
       expect(parts[1].querySelector(".proof-sep").textContent).toBe(" · ");
+    });
+
+    it("puts the day of the latest deploy beside the counts, in UTC", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      getStats.emit({ latestTestsAt: "2026-12-11T23:30:00.000Z" });
+      await flush();
+      expect(text(byId(element, "proof-stats"))).toBe(
+        "1,234 Apex tests passing at the latest deploy, Dec 11, 2026 · 91% of Apex lines covered · 567 Jest tests passing at that deploy"
+      );
+    });
+
+    it("leaves the day out when the stats have no completion time or fail", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      getStats.emit({ latestTestsAt: null });
+      await flush();
+      expect(text(byId(element, "proof-stats"))).toBe(
+        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+      );
+      getStats.error();
+      await flush();
+      expect(text(byId(element, "proof-stats"))).not.toContain("Dec");
     });
 
     it("joins the live counts in one line", async () => {
@@ -546,7 +619,19 @@ describe("c-hero-banner", () => {
       });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the latest deploy · 91% coverage · 567 Jest tests passing"
+        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+      );
+    });
+
+    it("says under the counts that they are this site's own tests and links Delivery", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      await flush();
+      expect(text(byId(element, "proof-note"))).toBe(
+        "These are this site's own tests, not client results. Delivery shows each run."
+      );
+      expect(byId(element, "proof-link").getAttribute("href")).toBe(
+        "/portfolio/delivery"
       );
     });
 
@@ -573,7 +658,7 @@ describe("c-hero-banner", () => {
       expect(proof.classList.contains("hero-proof")).toBe(true);
       expect(
         Array.from(proof.children).map((el) => el.dataset.id || el.className)
-      ).toEqual(["proof-stats", "proof-actions", "proof-intro"]);
+      ).toEqual(["proof-stats", "proof-note", "proof-actions", "proof-intro"]);
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "..", "heroBanner.css"),
         "utf8"
@@ -586,14 +671,14 @@ describe("c-hero-banner", () => {
     it("keeps every word of the proof sentence in the hero", () => {
       const element = render();
       expect(text(element.shadowRoot.querySelector(".hero"))).toContain(
-        "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API."
+        "Each case study, stat and timeline entry is a record in it, served through my own API."
       );
     });
 
     it("holds the architecture button as the one secondary button", () => {
       const element = render();
       const docs = byId(element, "docs-link");
-      expect(text(docs)).toBe("Architecture and decisions →");
+      expect(text(docs)).toBe("Read the architecture docs →");
       expect(docs.getAttribute("href")).toBe("/portfolio/docs");
       expect(docs.classList.contains("nc-button_secondary")).toBe(true);
     });
@@ -770,7 +855,7 @@ describe("c-hero-banner art", () => {
     );
     const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
     expect(wide).toMatch(
-      /\.hero \{[^}]*grid-template-columns: 132px minmax\(0, 1fr\) minmax\(14rem, 34%\)/
+      /\.hero \{[^}]*grid-template-columns: 132px minmax\(0, 1fr\) minmax\(12rem, 26%\)/
     );
     expect(wide).toMatch(/\.hero-art \{[^}]*grid-column: 3/);
     expect(css).not.toMatch(/\.hero-art \{[^}]*position: absolute/);

@@ -12,6 +12,15 @@
   font-family: var(--pf-font-sans);
 }
 
+/* What kind of figures these are, once, above the tiles. */
+.numbers-intro {
+  margin: 0 0 var(--pf-space-4);
+  font-size: var(--pf-font-body, 16px);
+  line-height: var(--pf-line-body, 1.6);
+  color: var(--pf-body);
+  max-width: 70ch;
+}
+
 /* Holds the loaded tiles' space while the counts load, unseen and unread. */
 .stats-pending {
   visibility: hidden;
