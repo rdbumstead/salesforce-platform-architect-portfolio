@@ -2,8 +2,11 @@
   <template lwc:if={showEmptyNotice}>
     <section class="wall wall-empty" aria-label="Reviews">
       <p class="no-reviews" data-id="no-reviews">
-        There are no reviews yet. Yours can be the first, and the form is just
-        below.
+        There are no reviews to show yet. I can put you in touch with people I
+        have worked with.
+        <a class="references-link" href={contactHref} data-id="references-link"
+          >Ask me for references</a
+        >.
       </p>
     </section>
   </template>

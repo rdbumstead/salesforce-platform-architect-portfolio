@@ -286,14 +286,10 @@ test("recorded switches expect the paused note inside the form and keep the rest
   assert.deepStrictEqual(find(routes, "/contact").components, [
     'c-contact-form [data-id="paused-note"]'
   ]);
-  const testimonials = find(routes, "/testimonials").components;
-  assert.strictEqual(
-    testimonials[0],
-    'c-testimonial-submit [data-id="paused-note"]'
-  );
+  // The testimonials page places no form, so a recorded switch leaves it as written.
   assert.deepStrictEqual(
-    testimonials[1],
-    find(ROUTES, "/testimonials").components[1]
+    find(routes, "/testimonials"),
+    find(ROUTES, "/testimonials")
   );
   assert.deepStrictEqual(find(routes, "/docs"), find(ROUTES, "/docs"));
   assert.strictEqual(find(ROUTES, "/contact").components[0], "c-contact-form");
