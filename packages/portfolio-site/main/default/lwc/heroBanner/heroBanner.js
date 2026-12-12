@@ -87,6 +87,10 @@ export function homeContents(hasTestimonials) {
     .join("|");
 }
 
+/** What the title line rests on. Shown with the title line and only while it shows. */
+export const TITLE_BASIS =
+  "The title rests on my freelance Application Architect work since 2021, the designs in the case studies below, and the certifications listed further down. I do not hold a Salesforce Architect certification.";
+
 /** Why the site is built from my org, ahead of how it works. Shown at every width. */
 export const PROOF_WHY =
   "I built this site from my own Salesforce org so you can check every claim I make.";
@@ -143,6 +147,7 @@ export default class HeroBanner extends LightningElement {
   location = "Greater Toledo, Ohio";
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
+  titleBasis = TITLE_BASIS;
   proofWhy = PROOF_WHY;
   proofHow = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
   statsNoteLead = STATS_NOTE_LEAD;

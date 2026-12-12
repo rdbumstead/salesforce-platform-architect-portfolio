@@ -95,7 +95,29 @@
    height they take once filled (measured at 1400 and 390 wide), so the profile
    links and the sections below do not move when the text lands. A floor, never a cap. */
 .hero-line-slot {
-  min-height: 27px;
+  min-height: 100px;
+}
+
+@media (min-width: 900px) {
+  .hero-line-slot {
+    min-height: 119px;
+  }
+}
+
+@media (max-width: 559.98px) {
+  .hero-line-slot {
+    min-height: 115px;
+  }
+}
+
+/* What the title line rests on, right under it, in the muted caption look. */
+.hero-basis {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 58ch;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--pf-muted);
+  text-wrap: pretty;
 }
 
 .hero-value-slot {
@@ -434,7 +456,7 @@
 /* A phone: the line runs to two rows, the sentence to three and the links to two rows. */
 @media (max-width: 420px) {
   .hero-line-slot {
-    min-height: 49px;
+    min-height: 135px;
   }
 
   .hero-value-slot {

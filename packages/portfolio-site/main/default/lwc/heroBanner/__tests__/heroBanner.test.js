@@ -15,6 +15,7 @@ import { createElement } from "@lwc/engine-dom";
 import HeroBanner, {
   HOME_CONTENTS,
   PROOF_WHY,
+  TITLE_BASIS,
   homeContents
 } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
@@ -507,6 +508,27 @@ describe("c-hero-banner", () => {
       );
       expect(byId(element, "proof-stats")).toBeNull();
       expect(byId(element, "proof-note")).toBeNull();
+    });
+
+    it("says what the title line rests on, right under it, and only while the title line shows", async () => {
+      const element = render();
+      expect(byId(element, "hero-basis")).toBeNull();
+      getHeader.emit(HEADER);
+      await flush();
+      const basis = text(byId(element, "hero-basis"));
+      expect(basis).toBe(TITLE_BASIS);
+      expect(basis).toContain("Application Architect work since 2021");
+      expect(basis).toContain(
+        "do not hold a Salesforce Architect certification"
+      );
+      const slot = byId(element, "hero-line").parentElement;
+      expect(Array.from(slot.children).map((el) => el.dataset.id)).toEqual([
+        "hero-line",
+        "hero-basis"
+      ]);
+      getHeader.emit({ ...HEADER, heroLine: "" });
+      await flush();
+      expect(byId(element, "hero-basis")).toBeNull();
     });
 
     it("says why the site is built from my org, ahead of how it works", () => {
