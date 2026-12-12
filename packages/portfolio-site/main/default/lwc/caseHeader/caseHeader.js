@@ -224,6 +224,35 @@ export function matrixFigures(matrix) {
   return figures;
 }
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+
+/**
+ * The day a test run finished, such as "Dec 11, 2026", read from the date part of the time the
+ * server sends in UTC. Empty when there is no such time.
+ * @param {string} isoTime the time the run finished
+ * @returns {string} the day
+ */
+export function testsDay(isoTime) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(
+    typeof isoTime === "string" ? isoTime : ""
+  );
+  const month = match ? SHORT_MONTHS[Number(match[2]) - 1] : null;
+  return month ? `${month} ${Number(match[3])}, ${match[1]}` : "";
+}
+
 /**
  * The Delivery figures, worded as the By the numbers panel words them.
  * @param {object} stats the getStats payload
@@ -238,9 +267,12 @@ export function deliveryFigures(stats) {
   const jest = countText(stats.latestJestPassed);
   const deploys = countText(stats.deployRuns);
   if (apex !== null) {
+    const day = testsDay(stats.latestTestsAt);
     figures[1] = {
       value: apex,
-      label: "Apex tests passed in the latest deploy's validation run"
+      label: day
+        ? `Apex tests passed in the run after the latest deploy, ${day}`
+        : "Apex tests passed in the run after the latest deploy"
     };
   }
   if (jest !== null) {
@@ -323,7 +355,7 @@ export function deployReconciliation(stats, evidence) {
   if (all === null || governed === null) {
     return "";
   }
-  return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before that date or in one of the two manual modes that skip GlassOps.`;
+  return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate before a permit was signed.`;
 }
 
 const SOURCES = {
@@ -527,7 +559,7 @@ export default class CaseHeader extends LightningElement {
   }
 
   /**
-   * On a pillar's page the eyebrow names the pillar, "Pillar A · Business Architecture", from
+   * On a pillar's page the eyebrow names the pillar, "Pillar · Business Architecture", from
    * the same helpers the pillar rail uses. A page in no pillar shows the view's own eyebrow.
    */
   get eyebrowText() {

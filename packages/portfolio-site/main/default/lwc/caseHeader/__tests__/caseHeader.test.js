@@ -16,6 +16,7 @@ import CaseHeader, {
   matrixFigures,
   deliveryFigures,
   deployReconciliation,
+  testsDay,
   glassopsFigures,
   schemaFigures,
   cardForRoute,
@@ -409,10 +410,24 @@ describe("c-case-header", () => {
       const element = mount({ heading: "Page", statSource: "delivery" });
       await flush();
       expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
-        "1,001 Apex tests passed in the latest deploy's validation run",
+        "1,001 Apex tests passed in the run after the latest deploy",
         "1,916 Jest tests passed in the latest deploy's run",
         "47 production deploys recorded in all, GlassOps and earlier"
       ]);
+    });
+
+    it("names the day the Apex run finished when the server sends it", () => {
+      expect(
+        deliveryFigures({
+          latestTestsPassed: 1759,
+          latestTestsAt: "2026-12-11T23:30:00.000Z"
+        })[1].label
+      ).toBe(
+        "Apex tests passed in the run after the latest deploy, Dec 11, 2026"
+      );
+      expect(testsDay("2026-01-05T00:00:00.000Z")).toBe("Jan 5, 2026");
+      expect(testsDay(null)).toBe("");
+      expect(testsDay("not a date")).toBe("");
     });
 
     it("draws no figure for a count that cannot be read", () => {
@@ -445,7 +460,7 @@ describe("c-case-header", () => {
       getStats.mockResolvedValue({ deployRuns: 116 });
       getGovernanceEvidence.mockResolvedValue({ governedTotal: 48, runs: [] });
       const expected =
-        "116 production deploys are recorded in all, and 48 of them went through GlassOps from November 18, 2026. The rest ran before that date or in one of the two manual modes that skip GlassOps.";
+        "116 production deploys are recorded in all, and 48 of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate before a permit was signed.";
       expect(
         deployReconciliation({ deployRuns: 116 }, { governedTotal: 48 })
       ).toBe(expected);
