@@ -161,14 +161,30 @@ export function deployDetail(total, governed) {
 }
 
 /**
+ * Says why the Apex run reports more than the repository holds. With a live setup count it
+ * gives the sums, and without one it gives the reasons and no numbers.
+ * @param {number} run the results the latest run reports
+ * @param {number} repository the tests counted in the repository files
+ * @param {number} setup how many results are test setup methods, when known
+ * @returns {string} the explanation
+ */
+function apexGap(run, repository, setup) {
+  if (Number.isFinite(setup) && setup >= 0 && setup < run) {
+    return `The latest run reports ${formatCount(run)} results. ${formatCount(setup)} of them are test setup methods, so ${formatCount(run - setup)} are tests. That is the ${formatCount(repository)} in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site.`;
+  }
+  return "The run count includes test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it is higher than the repository count.";
+}
+
+/**
  * Sets the run's count beside the repository's count, so a reader sees why two figures exist.
  * @param {string} kind what the tests are, for example "Apex" or "Jest"
  * @param {number} run the tests that passed in the newest deploy
  * @param {number} repository the tests counted in the repository files
  * @param {string} day the day the repository was counted, as text
+ * @param {number} setup how many results in the run are test setup methods, when the run reports it
  * @returns {string} the text, empty when either count or the day is missing
  */
-export function repositoryNote(kind, run, repository, day) {
+export function repositoryNote(kind, run, repository, day, setup) {
   if (!Number.isFinite(run) || !Number.isFinite(repository) || !day) {
     return "";
   }
@@ -176,7 +192,10 @@ export function repositoryNote(kind, run, repository, day) {
   if (run === repository) {
     return `${base} The two figures match.`;
   }
-  return `${base} The run counts what Salesforce or Jest reported and the files count what is written, so the two can differ.`;
+  if (kind === "Apex") {
+    return `${base} ${apexGap(run, repository, setup)}`;
+  }
+  return `${base} The run counts what Jest reported and the files count what is written, so the two can differ.`;
 }
 
 /**
@@ -390,7 +409,8 @@ export default class ByTheNumbers extends LightningElement {
           "Apex",
           stats.latestTestsPassed,
           totalOf(APEX_GROUPS),
-          formatDay(COUNTED_ON)
+          formatDay(COUNTED_ON),
+          stats.latestTestsSetup
         )
       ),
       this.testTile(
