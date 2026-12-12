@@ -12,7 +12,11 @@
  * @Created           : 12/19/2025
  **/
 import { createElement } from "@lwc/engine-dom";
-import HeroBanner, { HOME_CONTENTS, homeContents } from "c/heroBanner";
+import HeroBanner, {
+  HOME_CONTENTS,
+  PROOF_WHY,
+  homeContents
+} from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
@@ -497,22 +501,38 @@ describe("c-hero-banner", () => {
 
     it("says the site runs on Salesforce, with no stats line until counts return", () => {
       const element = render();
-      expect(text(byId(element, "proof-intro"))).toBe(
-        "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API."
+      expect(text(byId(element, "proof-why"))).toBe(PROOF_WHY);
+      expect(text(byId(element, "proof-how"))).toBe(
+        "It runs on Salesforce, and every case study, stat and timeline entry on it is a record served through my own API."
       );
       expect(byId(element, "proof-stats")).toBeNull();
+      expect(byId(element, "proof-note")).toBeNull();
     });
 
-    it("hides the proof panel's opening line on a phone only, and keeps the buttons", () => {
+    it("says why the site is built from my org, ahead of how it works", () => {
+      const element = render();
+      expect(text(byId(element, "proof-why"))).toBe(
+        "I built this site from my own Salesforce org so you can check every claim I make."
+      );
+      const intro = byId(element, "proof-intro");
+      expect(Array.from(intro.children).map((el) => el.dataset.id)).toEqual([
+        "proof-why",
+        "proof-how"
+      ]);
+    });
+
+    it("hides how the site works on a phone only, and keeps the why line and the buttons", () => {
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "..", "heroBanner.css"),
         "utf8"
       );
       expect(css).toMatch(
-        /@media \(max-width: 559\.98px\) \{\s*\.proof-intro \{\s*display: none;/
+        /@media \(max-width: 559\.98px\) \{\s*\.proof-how \{\s*display: none;/
       );
+      expect(css).not.toMatch(/\.proof-intro \{\s*display: none/);
       const element = render();
       expect(byId(element, "proof-intro")).not.toBeNull();
+      expect(byId(element, "proof-why")).not.toBeNull();
       expect(byId(element, "tour-link")).not.toBeNull();
       expect(byId(element, "docs-link")).not.toBeNull();
     });
@@ -530,7 +550,7 @@ describe("c-hero-banner", () => {
       );
       expect(parts.map((part) => part.textContent)).toEqual([
         "1,234 Apex tests passing at the latest deploy",
-        " · 91% coverage",
+        " · 91% of Apex lines covered",
         " · 567 Jest tests passing"
       ]);
       expect(parts[0].querySelector(".proof-sep")).toBeNull();
@@ -546,7 +566,19 @@ describe("c-hero-banner", () => {
       });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the latest deploy · 91% coverage · 567 Jest tests passing"
+        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+      );
+    });
+
+    it("says under the counts that they are this site's own tests and links Delivery", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      await flush();
+      expect(text(byId(element, "proof-note"))).toBe(
+        "These are this site's own tests, not client results. Delivery shows each run."
+      );
+      expect(byId(element, "proof-link").getAttribute("href")).toBe(
+        "/portfolio/delivery"
       );
     });
 
@@ -573,7 +605,7 @@ describe("c-hero-banner", () => {
       expect(proof.classList.contains("hero-proof")).toBe(true);
       expect(
         Array.from(proof.children).map((el) => el.dataset.id || el.className)
-      ).toEqual(["proof-stats", "proof-actions", "proof-intro"]);
+      ).toEqual(["proof-stats", "proof-note", "proof-actions", "proof-intro"]);
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "..", "heroBanner.css"),
         "utf8"
@@ -586,7 +618,7 @@ describe("c-hero-banner", () => {
     it("keeps every word of the proof sentence in the hero", () => {
       const element = render();
       expect(text(element.shadowRoot.querySelector(".hero"))).toContain(
-        "This site runs on Salesforce. Every case study, stat and timeline entry on it is a record served through my own API."
+        "It runs on Salesforce, and every case study, stat and timeline entry on it is a record served through my own API."
       );
     });
 

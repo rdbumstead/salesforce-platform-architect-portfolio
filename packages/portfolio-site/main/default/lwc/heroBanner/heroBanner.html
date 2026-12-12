@@ -62,6 +62,12 @@
                 ></span
               >
             </p>
+            <p class="proof-note" data-id="proof-note">
+              {statsNoteLead}&#32;
+              <a class="proof-link" href={deliveryHref} data-id="proof-link"
+                >Delivery shows each run.</a
+              >
+            </p>
           </template>
           <div class="proof-actions">
             <a
@@ -78,7 +84,10 @@
               >Architecture and decisions <span aria-hidden="true">→</span></a
             >
           </div>
-          <p class="proof-intro" data-id="proof-intro">{proofIntro}</p>
+          <p class="proof-intro" data-id="proof-intro">
+            <span data-id="proof-why">{proofWhy}</span>&#32;
+            <span class="proof-how" data-id="proof-how">{proofHow}</span>
+          </p>
         </div>
         <div class="hero-links" data-id="hero-links">
           <nav class="profile-links" aria-label="Profiles">

@@ -141,6 +141,27 @@
   color: var(--pf-muted);
 }
 
+/* Whose figures the test counts are. It sits right under them, in the same muted look as the
+   line below the buttons. */
+.proof-note {
+  margin: calc(var(--pf-space-2) * -1) 0 0;
+  font-size: 14px;
+  color: var(--pf-muted);
+}
+
+.proof-link,
+.proof-link:link,
+.proof-link:visited {
+  color: var(--pf-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.proof-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
 /* Each count stays whole. The line starts 3ch left of the block's edge, and the clip hides
    that strip, so a separator that wraps to the start of a line is never seen and a line
    never ends on one. The first count is pushed back to the edge. */
@@ -401,10 +422,11 @@
   }
 }
 
-/* Phones: the proof panel's opening line is hidden, because on a phone it takes about five
-   rows of text and pushes the first project down. The test line and both buttons stay. */
+/* Phones: how the site works is hidden, because on a phone it takes about four rows of text and
+   pushes the first project down. The line on why it is built from my org, the test line, its note
+   and both buttons stay. */
 @media (max-width: 559.98px) {
-  .proof-intro {
+  .proof-how {
     display: none;
   }
 }
