@@ -409,6 +409,40 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, "section"))).not.toMatch(/120 passed|86.4|122 run/);
   });
 
+  it("says up front that I approve my own changes and what that proves", async () => {
+    const element = await render({
+      governedTotal: 1,
+      runs: [deploy({ runId: "1" })]
+    });
+    const line = text(q(element, '[data-id="sole-approver"]'));
+    expect(line).toContain("I am the only person on this project");
+    expect(line).toContain("does not prove that a second person reviewed");
+    expect(q(element, "h2").nextElementSibling.dataset.id).toBe(
+      "sole-approver"
+    );
+  });
+
+  it("defines Skipped with the reason the gate gives for each skipped rule", async () => {
+    const element = await render({
+      governedTotal: 1,
+      runs: [deploy({ runId: "1" })]
+    });
+    const note = text(q(element, '[data-id="skipped-note"]'));
+    expect(note).toContain(
+      "Skipped means the gate looked at the rule and found nothing to check"
+    );
+    [
+      "window.prod",
+      "blackout",
+      "coverage_min",
+      "destructive_needs_label",
+      "analyzer_max_severity"
+    ].forEach((rule) => expect(note).toContain(rule));
+    expect(note).toContain("no deploy windows are configured");
+    expect(note).toContain("operations permit");
+    expect(note).not.toMatch(/[\u2013\u2014;]| - /);
+  });
+
   it("shows a missing commit and permit as not recorded", async () => {
     const element = await render({
       governedTotal: 1,
