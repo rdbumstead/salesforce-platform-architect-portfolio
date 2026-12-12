@@ -41,6 +41,27 @@ export function publicRoutes(routes) {
   return routes.filter((route) => route.path);
 }
 
+/**
+ * The fewest approved testimonials before the Testimonials page is listed. It is the number the
+ * header and footer use, TESTIMONIALS_MENU_MIN in lwc/pillarData, and a test keeps them equal.
+ */
+export const TESTIMONIALS_LIST_MIN = 3;
+const APPROVED_TESTIMONIALS_READ = "TestimonialController.getApprovedTestimonials";
+
+/**
+ * The routes the sitemap and llms.txt list. The Testimonials page stays out until enough
+ * reviews are approved, as the header and footer leave it out, so crawlers see what visitors see.
+ * @param {object[]} routes every route
+ * @param {object} reads the build's reads, keyed as the pages read them
+ */
+export function listedRoutes(routes, reads) {
+  const approved = reads && reads[APPROVED_TESTIMONIALS_READ];
+  const count = Array.isArray(approved) ? approved.length : 0;
+  return count >= TESTIMONIALS_LIST_MIN
+    ? routes
+    : routes.filter((route) => route.path !== "/testimonials");
+}
+
 /** Fails the build when a public route has no description, instead of printing an empty line. */
 export function assertDescriptions(routes) {
   const missing = publicRoutes(routes).filter(
