@@ -124,8 +124,8 @@ const EARLIER = [
     id: "a01000000000003AAA",
     title: "Support Analyst",
     employer: "Initech",
-    startDate: "2017-07-03",
-    endDate: "2019-12-31",
+    startDate: "2014-07-03",
+    endDate: "2015-12-31",
     isCurrent: false,
     isRemote: false,
     highlights: []
@@ -439,6 +439,20 @@ describe("c-resume-builder", () => {
     expect(query(element, ".config-panel")).not.toBeNull();
     expect(query(element, '[class*="slds-theme_"]')).toBeNull();
     expect(query(element, '[class*="slds-text-color_"]')).toBeNull();
+  });
+
+  it("puts Download PDF first in the settings, ahead of the focus picker and the toggles", async () => {
+    const element = createComponent();
+    getResume.emit(RESUME);
+    await flushPromises();
+
+    const first = query(element, ".config-panel button, .config-panel select");
+    expect(first.classList.contains("download-pdf")).toBe(true);
+    const picker = query(element, ".persona-picker");
+    expect(
+      button(element, "download-pdf").compareDocumentPosition(picker) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it("puts the layout spec on the paper, so it stays white in both themes", async () => {
@@ -896,7 +910,7 @@ describe("c-resume-builder", () => {
         "Earlier roles:"
       );
       expect(line.textContent.replace(/\s+/g, " ").trim()).toBe(
-        "Earlier roles: Support Analyst, Initech (2017 to 2019) · Technician, Fiserv, Inc (2016)"
+        "Earlier roles: Technician, Fiserv, Inc (2016) · Support Analyst, Initech (2014 to 2015)"
       );
       const lastRole = queryAll(element, ".resume-role")[1];
       expect(
@@ -934,7 +948,7 @@ describe("c-resume-builder", () => {
       await flushPromises();
       const text = writeText.mock.calls[0][0];
       expect(text).toContain(
-        "- Shipped Lightning components.\n\nEarlier roles: Support Analyst, Initech (2017 to 2019) · Technician, Fiserv, Inc (2016)\n\nSKILLS"
+        "- Shipped Lightning components.\n\nEarlier roles: Technician, Fiserv, Inc (2016) · Support Analyst, Initech (2014 to 2015)\n\nSKILLS"
       );
       delete navigator.clipboard;
 
@@ -1043,7 +1057,7 @@ describe("c-resume-builder", () => {
         certifications: CERTS
       });
       expect(query(element, ".print-summary").textContent).toBe(
-        "This focus prints 2 roles, 2 earlier roles, 2 skills, 3 certifications."
+        "This resume shows 2 roles, 2 earlier roles on one line, 2 skills, 2 certifications and 1 retired."
       );
     });
 
@@ -1793,8 +1807,8 @@ describe("grouping by employer and issuer", () => {
 
   it("orders unrelated employers by end year first, and a missing flag counts as full time", () => {
     const model = build([
-      role("f1", "Older", "A", "2010-01-01", "2012-01-01"),
-      role("f2", "Newer", "B", "2013-01-01", "2015-01-01", {
+      role("f1", "Older", "A", "2017-01-01", "2018-01-01"),
+      role("f2", "Newer", "B", "2019-01-01", "2020-01-01", {
         isPartTime: undefined
       })
     ]);
@@ -1887,24 +1901,72 @@ describe("grouping by employer and issuer", () => {
     expect(model.employers).toHaveLength(1);
   });
 
-  it("folds a past role with no highlights into Earlier roles even when its employer has another role", () => {
+  it("keeps two roles at one employer together, even when one has no highlights", () => {
+    const model = build([
+      role("k1", "CRM Developer", "Creighton", "2025-08-01", "2026-04-10"),
+      role(
+        "k2",
+        "Application Administrator",
+        "Creighton",
+        "2021-06-14",
+        "2025-08-01",
+        {
+          highlights: []
+        }
+      )
+    ]);
+    expect(model.earlierRoles).toBeNull();
+    expect(model.employers).toHaveLength(1);
+    const [group] = model.employers;
+    expect(group.isStacked).toBe(true);
+    expect(group.roles.map((entry) => entry.title)).toEqual([
+      "CRM Developer",
+      "Application Administrator"
+    ]);
+    expect(group.spanText).toBe("Jun 2021 - Apr 2026");
+    expect(model.roleCount).toBe(2);
+  });
+
+  it("folds every role that ended before 2017, with highlights or without, and keeps the rest", () => {
     const model = build([
       role("k1", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
-      role("k2", "CAET Specialist", "MCC", "2017-07-01", "2021-06-01", {
-        highlights: []
-      }),
-      role("k3", "Project Assistant", "MCC", "2016-01-01", "2017-07-01", {
+      role("k3", "Project Assistant", "MCC", "2017-01-02", "2017-07-02"),
+      role("k4", "GIS Analyst", "Mapworks", "2015-03-02", "2015-08-31"),
+      role("k5", "Technician", "Fiserv", "2016-01-01", "2016-10-03", {
         highlights: []
       })
     ]);
-    const [group] = model.employers;
-    expect(model.employers).toHaveLength(1);
-    expect(group.isSingle).toBe(true);
-    expect(group.roles.map((entry) => entry.title)).toEqual(["Instructor"]);
+    expect(model.roles.map((entry) => entry.title)).toEqual([
+      "Instructor",
+      "Project Assistant"
+    ]);
     expect(model.earlierRoles.count).toBe(2);
     expect(model.earlierRoles.text).toBe(
-      "CAET Specialist, MCC (2017 to 2021) · Project Assistant, MCC (2016 to 2017)"
+      "Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
     );
+    expect(model.roleCount).toBe(2);
+    expect(model.earlierRoleCount).toBe(2);
+  });
+
+  it("does not add a second part time tag when the title already says it", () => {
+    const model = build([
+      role(
+        "p1",
+        "Salesforce Application Architect (freelance, part time)",
+        "Freelance",
+        "2021-10-01",
+        null,
+        { isCurrent: true, isPartTime: true }
+      )
+    ]);
+    const [entry] = model.roles;
+    expect(entry.title).toBe(
+      "Salesforce Application Architect (freelance, part time)"
+    );
+    expect(entry.employerText).toBe("Freelance");
+    const text = toAtsText(buildLines(model));
+    expect(text).toContain("\nFreelance\n");
+    expect(text).not.toContain("part time)\nFreelance (part time)");
   });
 
   it("still folds a no highlight role whose employer has no other role", () => {
@@ -1921,18 +1983,14 @@ describe("grouping by employer and issuer", () => {
   it("writes a folded role into the Earlier roles line of the ATS text and never as a role", () => {
     const model = build([
       role("n1", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
-      role("n2", "CAET Specialist", "MCC", "2017-07-01", "2021-06-01", {
-        highlights: []
-      }),
-      role("n3", "Technician", "Fiserv", "2016-01-01", "2016-10-03", {
-        highlights: []
-      })
+      role("n2", "Technician", "Fiserv", "2016-01-01", "2016-10-03"),
+      role("n3", "GIS Analyst", "Mapworks", "2015-03-02", "2015-08-31")
     ]);
     const text = toAtsText(buildLines(model));
     expect(text).toContain(
-      "Instructor | Dec 2017 - Jun 2021\nMCC\n- Instructor highlight.\n\nEarlier roles: CAET Specialist, MCC (2017 to 2021) · Technician, Fiserv (2016)"
+      "Instructor | Dec 2017 - Jun 2021\nMCC\n- Instructor highlight.\n\nEarlier roles: Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
     );
-    expect(text).not.toContain("CAET Specialist | ");
+    expect(text).not.toContain("Technician | ");
   });
 
   it("renders every role as a title with dates and the employer under it, with no employer heading", async () => {

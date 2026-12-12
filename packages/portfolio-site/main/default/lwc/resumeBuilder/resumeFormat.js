@@ -16,10 +16,14 @@
  *                      issuer, newest first, as one line per issuer: the issuer label, then the
  *                      short names with their years, comma separated. The ATS text does not stack:
  *                      one line per role with the employer repeated ("Title | Employer | dates")
- *                      and certifications by their full names. A past role with no highlights for
- *                      the persona folds into one "Earlier roles" line at the end of Experience,
- *                      whatever its employer. A current role with no highlights prints as it is,
- *                      and the model names it in bareCurrentRoles. Skills print the first four
+ *                      and certifications by their full names. A role that ended before 2017
+ *                      folds into one "Earlier roles" line at the end of Experience, whatever
+ *                      its employer and whether it has highlights, the same cut the home
+ *                      timeline makes at the year I started on Salesforce. Every other role
+ *                      prints, so the two roles at one employer sit together on the page. A
+ *                      role with no highlights for the persona prints its title, dates and
+ *                      employer only. A current role with no highlights is named in
+ *                      bareCurrentRoles. Skills print the first four
  *                      skills of the first six categories (RESUME_LAYOUT.skills), the same in
  *                      the preview, the PDF and the ATS text, so each focus fits on two pages.
  *                      The download is tagged for PDF/UA through the writer's tagged option.
@@ -31,7 +35,8 @@
  *                      above it, on the page, in the PDF and in the ATS text. The part time
  *                      flag is isPartTime on each role from getResume, false when missing.
  *                      A part time role's line and ATS line add "(part time)" after the
- *                      employer, unless the employer name already says part time.
+ *                      employer, unless the employer name or the role title already says part
+ *                      time.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -228,6 +233,9 @@ function certificationGroupsByIssuer(list) {
   return groups;
 }
 
+/** Roles that ended before this year fold into the Earlier roles line. */
+export const EARLIER_BEFORE_YEAR = 2017;
+
 /**
  * The employer as a role line shows it. A part time role adds "(part time)" after the name,
  * unless the name already says part time, so the resume page, the PDF and the ATS text keep
@@ -251,7 +259,12 @@ function toRole(role, roleIndex) {
     ? `${dateRange} | ${RESUME_LAYOUT.labels.remote}`
     : dateRange;
   const employer = clean(role.employer);
-  const employerText = employerLabel(employer, isPartTime);
+  // A title that already says part time, such as "(freelance, part time)", needs no second tag.
+  const titleSaysPartTime = /part[\s-]?time/i.test(clean(role.title));
+  const employerText = employerLabel(
+    employer,
+    isPartTime && !titleSaysPartTime
+  );
   return {
     key: role.id || `role-${roleIndex}`,
     title: clean(role.title),
@@ -442,13 +455,14 @@ export function buildViewModel(resume, options) {
 
   // Sorted once here, so the page, the PDF and the ATS text all read the same order.
   const allRoles = (resume.roles || []).map(toRole).sort(byNewestRole);
-  // A role that is not current and has no highlight for the focus folds into Earlier roles.
-  const roles = allRoles.filter(
-    (role) => role.isCurrent || role.highlights.length > 0
-  );
-  const earlier = allRoles.filter(
-    (role) => !role.isCurrent && role.highlights.length === 0
-  );
+  // A role that ended before EARLIER_BEFORE_YEAR folds into Earlier roles, with or without
+  // highlights. Every other role prints.
+  const isEarlier = (role) =>
+    !role.isCurrent &&
+    Number(yearOf(role.endDate) || yearOf(role.startDate) || "9999") <
+      EARLIER_BEFORE_YEAR;
+  const roles = allRoles.filter((role) => !isEarlier(role));
+  const earlier = allRoles.filter(isEarlier);
   // A current role with no highlight still prints, so I can tag it.
   const bareCurrentRoles = roles
     .filter((role) => role.isCurrent && role.highlights.length === 0)
@@ -509,6 +523,8 @@ export function buildViewModel(resume, options) {
     earlierRoleCount: earlier.length,
     skillCount: skillGroups.reduce((sum, group) => sum + group.count, 0),
     certificationCount,
+    currentCertificationCount: certificationGroups.current.length,
+    retiredCertificationCount: certificationGroups.retired.length,
     hasRoles: allRoles.length > 0,
     hasEarlierRoles: earlier.length > 0,
     hasSkills: skillGroups.length > 0,
@@ -738,7 +754,7 @@ export function writePdf(doc, model, options = {}) {
           );
           // The employer sits alone on the next line, so every role reads title with its
           // dates, then employer, with no employer heading over several roles.
-          const employerText = employerLabel(role.employer, role.isPartTime);
+          const employerText = role.employerText;
           if (employerText) {
             rows.push(
               textRow(
