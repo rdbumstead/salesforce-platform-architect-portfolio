@@ -166,8 +166,8 @@ export const PILLAR_DEFINITION =
 
 /**
  * The GlassOps story as a tour stop. It is a case study with its own page, not a pillar, so it
- * has no letter. anchored is false until the page marks the control its task line names, so the
- * tour bar shows the line as text and not as a Show me button.
+ * has no letter. anchored is true because the GlassOps page marks the first step of its chain,
+ * the control its task line names, so the tour bar shows the line as a Show me button.
  */
 export const GLASSOPS_STOP = Object.freeze({
   key: "glassops",
@@ -178,7 +178,7 @@ export const GLASSOPS_STOP = Object.freeze({
   summary: "The open source release pipeline behind every production deploy.",
   tour: "Open a step in the chain and read the record it hands on.",
   tourMinutes: 2,
-  anchored: false
+  anchored: true
 });
 
 /**

@@ -223,18 +223,23 @@ describe("c-tour-bar", () => {
       expect(byId(element, "tour-finish")).toBeNull();
     });
 
-    it("shows the GlassOps task as plain text with no Show me button, and counts the stop by its key", async () => {
+    it("shows the GlassOps task as a Show me button that names the stop by its key", async () => {
       startTour();
+      const heard = jest.fn();
+      document.addEventListener(SHOW_ME_EVENT, heard);
       const element = render("glassops");
       expect(text(byId(element, "tour-progress"))).toBe(
         "Stop 7 of 7, GlassOps, 2 minutes"
       );
       const task = byId(element, "tour-task");
-      expect(task.tagName).toBe("P");
-      expect(text(task)).toBe(
+      expect(task.tagName).toBe("BUTTON");
+      expect(text(task)).toContain(
         "Open a step in the chain and read the record it hands on."
       );
-      expect(text(task)).not.toContain("Show me");
+      task.click();
+      document.removeEventListener(SHOW_ME_EVENT, heard);
+      expect(heard).toHaveBeenCalledTimes(1);
+      expect(heard.mock.calls[0][0].detail).toEqual({ stop: "GLASSOPS" });
       expect(trackEvent).toHaveBeenCalledWith("tour_step_viewed", {
         stop: "glassops",
         pillar: "glassops"

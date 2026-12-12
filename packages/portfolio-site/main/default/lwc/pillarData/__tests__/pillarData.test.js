@@ -268,7 +268,7 @@ describe("c/pillarData", () => {
     expect(GLASSOPS_STOP.letter).toBe("");
     expect(PILLARS.map((pillar) => pillar.key)).not.toContain("glassops");
     expect(GLASSOPS_STOP.tour.length).toBeLessThanOrEqual(TOUR_TASK_MAX);
-    expect(GLASSOPS_STOP.anchored).toBe(false);
+    expect(GLASSOPS_STOP.anchored).toBe(true);
   });
 
   it("gives every pillar a one word short name for the rail", () => {
