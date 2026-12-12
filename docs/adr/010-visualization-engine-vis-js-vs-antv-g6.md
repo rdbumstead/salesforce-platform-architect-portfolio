@@ -19,6 +19,15 @@ Select the AntV graph library over Vis.js as the visualization engine. (Supersed
 
 The AntV library supports native "running line" animations that would require complex canvas hacks in Vis.js.
 
+## Alternatives considered
+
+The decision: which library draws the skills graph. I chose d3-force on 2026-10-22. This record first chose the AntV graph library over Vis.js.
+
+| Option                                                                  | Why not                                                                                                                                                                                                                                                                                       |
+| :---------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vis.js                                                                  | The AntV library supports animated "running line" flows natively, and Vis.js would need complex canvas hacks to match them.                                                                                                                                                                   |
+| The AntV graph library (this record's first choice, removed 2026-10-22) | It was 1.57 MB against about 18.5 KB for the four d3 modules. Its force layout packed the 59 skills held in October 2026 into one tangle. I also wanted one engine for two diagrams, the skills graph and the Pillar A ERD. The animated running line that motivated it stopped being a goal. |
+
 ## Implications
 
 Requires Lightning Web Security (LWS) to be enabled in the org.

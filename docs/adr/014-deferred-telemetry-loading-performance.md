@@ -17,6 +17,15 @@ Implement Deferred Telemetry Loading for the system health dashboard.
 
 Decouples non-essential limit checks from the critical rendering path.
 
+## Alternatives considered
+
+The decision: when the system health dashboard loads its data. I chose to load it after the first paint, with `requestIdleCallback()`.
+
+| Option                                    | Why not                                                                                                                                                          |
+| :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fetch the telemetry during initialization | Real time fetching risks breaking the LCP budget of 2.5 s, because it sits on the critical rendering path.                                                       |
+| Render the deferred child behind `lwc:if` | It is not enough, because the bundler still preloads the child. A literal `import()` rendered through `lwc:component` defers the load (amendment of 2026-10-30). |
+
 ## Implications
 
 Employs requestIdleCallback() to fetch data only after the primary UI has painted.

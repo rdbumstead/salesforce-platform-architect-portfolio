@@ -19,6 +19,15 @@ Implement a "Resilience Simulation" toggle (formerly Chaos Mode) within the Glas
 
 Allows evaluators to manually force integrations into failure states to observe the "Indefinite Degraded Mode" and circuit breakers in real-time.
 
+## Alternatives considered
+
+The decision: how a visitor can watch the site cope with a failed integration. I chose a visible "Simulate an outage" switch in the roadmap card that shows the last saved data marked `SIMULATED`, with the breaker state held in the list custom setting `Circuit_Breaker_State__c`.
+
+| Option                                                                                   | Why not                                                                                                                                                        |
+| :--------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session Cache for the simulation and breaker state (this record's original Implications) | The org has no Platform Cache partition, and the project decided against Platform Cache.                                                                       |
+| Service classes that mock 500 errors (this record's original Implications)               | The switch makes no callout and returns the cached data marked `SIMULATED`, so no service class mocks a 500 and nothing the visitor does changes stored state. |
+
 ## Implications
 
 Requires state management (Session Cache) to track simulation status and mock 500 errors in service classes.

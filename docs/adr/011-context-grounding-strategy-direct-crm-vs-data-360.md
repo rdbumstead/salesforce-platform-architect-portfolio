@@ -19,6 +19,14 @@ Utilize Data 360 as the Trusted Context Layer.
 
 Establishes separation of concerns and supports hybrid search (Vector + Semantic) across structured and unstructured data.
 
+## Alternatives considered
+
+The decision: where the grounding for generated letters comes from. I deferred Data 360 as the trusted context layer. What is built reads the CRM directly in Apex.
+
+| Option                                                                         | Why not                                                                                                                                                                                                                                                                                                                                                    |
+| :----------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data 360 as the trusted context layer (the target design, deferred 2026-10-22) | Two reasons hold. The data set is small, so keyword ranking in Apex finds the same records an index would. Index builds and queries are metered, and a Developer Edition caps Data 360 at 1,000 queries a day. The third reason, that Agentforce was deferred, no longer holds. A reason to search text that keyword ranking cannot reach would reopen it. |
+
 ## Implications
 
 Requires a provisioned Data 360 instance and manual configuration of data streams.

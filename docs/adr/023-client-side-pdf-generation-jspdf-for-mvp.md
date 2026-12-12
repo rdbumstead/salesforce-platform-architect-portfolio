@@ -19,6 +19,17 @@ Utilize jsPDF (Client-Side) via Static Resource for the MVP.
 
 Enables functional PDF generation without middleware costs or early Lambda complexity.
 
+## Alternatives considered
+
+The decision: how the Resume Builder makes its PDF. I chose jsPDF in the browser for the MVP, drawn from the same layout spec as the preview.
+
+| Option                                              | Why not                                                                                                                                                                              |
+| :-------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A server side render                                | It needs the serverless work, which is Designed only for Phase 8, and would add middleware cost and early Lambda complexity. Moving to a serverless renderer remains the later plan. |
+| Printing the preview                                | It opens a print dialog.                                                                                                                                                             |
+| Showing the PDF itself as the preview               | It needs a large viewer library, and the preview stops being page content.                                                                                                           |
+| Drawing the page into the PDF with jsPDF's `html()` | It turns the text into an image, which tracking systems cannot read.                                                                                                                 |
+
 ## Implications
 
 Output fidelity may vary across browsers; must migrate to serverless Node.js in Phase 8.

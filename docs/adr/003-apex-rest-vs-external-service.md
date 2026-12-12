@@ -17,6 +17,14 @@ Implement Native Apex REST endpoints.
 
 Simulates enterprise middleware patterns while operating entirely within the Salesforce Developer Edition budget.
 
+## Alternatives considered
+
+The decision: where the System API layer runs. I chose native Apex REST endpoints.
+
+| Option                                                     | Why not                                                                                                                                                     |
+| :--------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An external service, hosted or licensed outside Salesforce | It brings external hosting or middleware licensing costs. Apex REST simulates enterprise middleware patterns and stays inside the Developer Edition budget. |
+
 ## Implications
 
 Integration logic is handled on-platform, consuming Apex CPU and Governor limits.

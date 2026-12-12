@@ -19,6 +19,15 @@ Utilize native Salesforce GraphQL (lightning/uiGraphQLApi) for core frontend orc
 
 Provides automatic caching via Lightning Data Service (LDS) and reduces payload size by fetching only essential fields.
 
+## Alternatives considered
+
+The decision: how components read data. I chose native GraphQL (`lightning/uiGraphQLApi`) as the default where a component reads plain records the guest may see, and Apex controllers for the rest. The scope was narrowed on 2026-10-23.
+
+| Option                   | Why not                                                                                                                                                                                                                                 |
+| :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Apex REST for every read | Multi object reads would need several round trips. GraphQL gives automatic caching through Lightning Data Service and smaller payloads, so it stays the default for plain records.                                                      |
+| GraphQL for every read   | GraphQL reads only what the guest has object and field permission for. Much of what the site shows sits on records the guest cannot read, or is computed rather than stored, so those reads go through Apex controllers in system mode. |
+
 ## Implications
 
 Requires components to be built with wire adapters.
