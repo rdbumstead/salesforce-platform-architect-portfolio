@@ -64,6 +64,7 @@ jobs:
         run: |
           node --test scripts/api-reserve.test.js
           node --test scripts/export-needs-production.test.js
+          node --test scripts/preview-new-fields.test.js
 
       # The site publish, the reserve check and the drawings deploy run in production as GlassOps
       # exec steps under the deploy's PERMIT, which binds their run texts, and the governance
