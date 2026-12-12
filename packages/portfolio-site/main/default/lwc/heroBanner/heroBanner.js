@@ -89,19 +89,19 @@ export function homeContents(hasTestimonials) {
 
 /** What the title line rests on. Shown with the title line and only while it shows. */
 export const TITLE_BASIS =
-  "The title rests on my freelance Application Architect work since 2021, the designs in the case studies below, and the certifications listed further down. I do not hold a Salesforce Architect certification.";
+  "It rests on my freelance Application Architect work since 2021, the designs in the case studies below and the certifications further down. I do not hold an Architect level certification.";
 
 /** Why the site is built from my org, ahead of how it works. Shown at every width. */
 export const PROOF_WHY =
-  "I built this site from my own Salesforce org so you can check every claim I make.";
+  "I built this site from my own Salesforce org so you can check every claim.";
 
 /** How it works on the Salesforce site, where every section reads live. */
 export const PROOF_LIVE =
-  "It runs on Salesforce, and every case study, stat and timeline entry on it is a record served through my own API.";
+  "Each case study, stat and timeline entry is a record in it, served through my own API.";
 
 /** How it works on the static site, whose sections were read when it was built. */
 export const PROOF_STATIC =
-  "Every case study, stat and timeline entry here is a record in that org. Each build reads them through an allowlisted API and publishes static pages.";
+  "Each case study, stat and timeline entry is a record in it, read through an allowlisted API into static pages.";
 
 /** Under the test counts: whose figures they are, and where each run is shown. */
 export const STATS_NOTE_LEAD =

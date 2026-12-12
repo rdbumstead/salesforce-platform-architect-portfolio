@@ -14,7 +14,7 @@
           data-id="guest-access-link"
           onclick={handleGuestAccessClick}
           >how a visitor's request reaches the data, and what limits it</a
-        >. Six pillars, A to F, and the GlassOps case study are below.
+        >. The six pillars and the GlassOps case study are below.
       </p>
       <ul class="cards" data-id="pillar-list">
         <template for:each={pillars} for:item="pillar">
@@ -39,11 +39,7 @@
                 ></p>
               </template>
               <h3 class="card-title">
-                <template lwc:if={pillar.hasLetter}
-                  ><span class="letter" aria-hidden="true"
-                    >{pillar.letter}</span
-                  ></template
-                ><span class="card-name">{pillar.name}</span>
+                <span class="card-name">{pillar.name}</span>
               </h3>
               <p class="card-text">{pillar.summary}</p>
               <div class="card-action">

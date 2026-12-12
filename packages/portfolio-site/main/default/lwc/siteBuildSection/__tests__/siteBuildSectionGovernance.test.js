@@ -61,14 +61,11 @@ function text(node) {
   return node.textContent.replace(/\s+/g, " ").trim();
 }
 
-function card(element, letter) {
+const NAMES = { E: "Delivery", F: "Governance", GlassOps: "GlassOps" };
+
+function card(element, key) {
   return Array.from(element.shadowRoot.querySelectorAll(".card")).find(
-    (node) => {
-      if (letter === "GlassOps") {
-        return text(node.querySelector(".card-name")) === "GlassOps";
-      }
-      return text(node.querySelector(".letter") || node) === letter;
-    }
+    (node) => text(node.querySelector(".card-name")) === NAMES[key]
   );
 }
 
@@ -89,12 +86,13 @@ describe("c-site-build-section with the real pillars", () => {
 
   it("draws six pillar cards, then the GlassOps card and a link to /glassops", () => {
     const element = render();
-    const letters = Array.from(
-      element.shadowRoot.querySelectorAll(".card-title > .letter")
+    const names = Array.from(
+      element.shadowRoot.querySelectorAll(".card-title .card-name")
     ).map(text);
-    expect(letters).toEqual(["A", "B", "C", "D", "E", "F"]);
+    expect(names).toHaveLength(7);
+    expect(names[6]).toBe("GlassOps");
+    expect(element.shadowRoot.querySelectorAll(".letter")).toHaveLength(0);
     const glassops = card(element, "GlassOps");
-    expect(glassops.querySelector(".letter")).toBeNull();
     expect(text(glassops.querySelector(".card-name"))).toBe("GlassOps");
     expect(
       glassops.querySelector('[data-id="pillar-link"]').getAttribute("href")
@@ -119,16 +117,14 @@ describe("c-site-build-section with the real pillars", () => {
       "feed every deploy permit, and nine of them can deny it"
     );
     expect(glassops.querySelector('[data-id="metric-spacer"]')).toBeNull();
-    expect(shape(glassops).filter((name) => name !== "letter")).toEqual(
-      shape(card(element, "E")).filter((name) => name !== "letter")
-    );
+    expect(shape(glassops)).toEqual(shape(card(element, "E")));
   });
 
   it("names the count the cards show: six pillars and the GlassOps case study", () => {
     const element = render();
     expect(
       text(element.shadowRoot.querySelector('[data-id="intro"]'))
-    ).toContain("Six pillars, A to F, and the GlassOps case study");
+    ).toContain("The six pillars and the GlassOps case study");
   });
 
   it("draws the Governance number and label like the other cards once its row has them", async () => {

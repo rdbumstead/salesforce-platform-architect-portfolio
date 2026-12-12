@@ -504,7 +504,7 @@ describe("c-hero-banner", () => {
       const element = render();
       expect(text(byId(element, "proof-why"))).toBe(PROOF_WHY);
       expect(text(byId(element, "proof-how"))).toBe(
-        "It runs on Salesforce, and every case study, stat and timeline entry on it is a record served through my own API."
+        "Each case study, stat and timeline entry is a record in it, served through my own API."
       );
       expect(byId(element, "proof-stats")).toBeNull();
       expect(byId(element, "proof-note")).toBeNull();
@@ -518,9 +518,7 @@ describe("c-hero-banner", () => {
       const basis = text(byId(element, "hero-basis"));
       expect(basis).toBe(TITLE_BASIS);
       expect(basis).toContain("Application Architect work since 2021");
-      expect(basis).toContain(
-        "do not hold a Salesforce Architect certification"
-      );
+      expect(basis).toContain("do not hold an Architect level certification");
       const slot = byId(element, "hero-line").parentElement;
       expect(Array.from(slot.children).map((el) => el.dataset.id)).toEqual([
         "hero-line",
@@ -534,7 +532,7 @@ describe("c-hero-banner", () => {
     it("says why the site is built from my org, ahead of how it works", () => {
       const element = render();
       expect(text(byId(element, "proof-why"))).toBe(
-        "I built this site from my own Salesforce org so you can check every claim I make."
+        "I built this site from my own Salesforce org so you can check every claim."
       );
       const intro = byId(element, "proof-intro");
       expect(Array.from(intro.children).map((el) => el.dataset.id)).toEqual([
@@ -640,14 +638,14 @@ describe("c-hero-banner", () => {
     it("keeps every word of the proof sentence in the hero", () => {
       const element = render();
       expect(text(element.shadowRoot.querySelector(".hero"))).toContain(
-        "It runs on Salesforce, and every case study, stat and timeline entry on it is a record served through my own API."
+        "Each case study, stat and timeline entry is a record in it, served through my own API."
       );
     });
 
     it("holds the architecture button as the one secondary button", () => {
       const element = render();
       const docs = byId(element, "docs-link");
-      expect(text(docs)).toBe("Architecture and decisions →");
+      expect(text(docs)).toBe("Read the architecture docs →");
       expect(docs.getAttribute("href")).toBe("/portfolio/docs");
       expect(docs.classList.contains("nc-button_secondary")).toBe(true);
     });
@@ -824,7 +822,7 @@ describe("c-hero-banner art", () => {
     );
     const wide = css.slice(css.indexOf("@media (min-width: 900px)"));
     expect(wide).toMatch(
-      /\.hero \{[^}]*grid-template-columns: 132px minmax\(0, 1fr\) minmax\(14rem, 34%\)/
+      /\.hero \{[^}]*grid-template-columns: 132px minmax\(0, 1fr\) minmax\(12rem, 26%\)/
     );
     expect(wide).toMatch(/\.hero-art \{[^}]*grid-column: 3/);
     expect(css).not.toMatch(/\.hero-art \{[^}]*position: absolute/);
