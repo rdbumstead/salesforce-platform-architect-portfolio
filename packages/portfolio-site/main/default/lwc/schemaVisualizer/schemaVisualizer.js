@@ -672,15 +672,15 @@ export default class SchemaVisualizer extends LightningElement {
           linked > 0
             ? `, with the ${linked === 1 ? "one object" : `${linked} objects`} it links to directly`
             : "";
-        return `${subject} this section reads ${verb} listed first${also}, described in ${this.graph.cpuMs} ms of server CPU.`;
+        return `${subject} this section reads ${verb} listed first${also}, with fields and relationships read from the org at each build.`;
       }
-      return `${subject} this section reads, highlighted among the ${count} in the data model, described in ${this.graph.cpuMs} ms of server CPU.`;
+      return `${subject} this section reads, highlighted among the ${count} in the data model, with fields and relationships read from the org at each build.`;
     }
     if (this.hasObjects) {
       const subject = count === 1 ? "The one object" : `The ${count} objects`;
-      return `${subject} this section reads, described in ${this.graph.cpuMs} ms of server CPU.`;
+      return `${subject} this section reads, with fields and relationships read from the org at each build.`;
     }
-    return `${count} ${objectWord}, described in ${this.graph.cpuMs} ms of server CPU`;
+    return `${count} ${objectWord}, with fields and relationships read from the org at each build`;
   }
 
   // The drawn boxes plus a margin, so the diagram fills its canvas, grown to the reserved

@@ -442,7 +442,7 @@ describe("c-pillar-b-story", () => {
       return line ? text(line) : null;
     });
     expect(over).toEqual([
-      null,
+      "Chosen over: a fuller model that uses every object the packages offer.",
       "Chosen over: Person Accounts. The reasons are under Alternatives considered.",
       "Chosen over: the native outcome features of Nonprofit Cloud.",
       "Chosen over: custom volunteer objects, which Education Cloud would have needed.",
