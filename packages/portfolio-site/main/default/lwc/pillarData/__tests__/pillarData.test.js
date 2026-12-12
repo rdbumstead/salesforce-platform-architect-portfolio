@@ -16,7 +16,11 @@ import {
   SALESFORCE_START_YEAR,
   salesforceSince,
   TOUR_MINUTES,
-  TOUR_TASK_MAX
+  TOUR_STOPS,
+  TOUR_TASK_MAX,
+  GLASSOPS_STOP,
+  PILLAR_DEFINITION,
+  TESTIMONIALS_MENU_MIN
 } from "c/pillarData";
 
 jest.mock(
@@ -250,9 +254,37 @@ describe("c/pillarData", () => {
     expect(PILLARS.map((pillar) => pillar.tourMinutes)).toEqual([
       2, 3, 1, 3, 1, 2
     ]);
-    expect(TOUR_MINUTES).toBe(12);
+    expect(TOUR_MINUTES).toBe(14);
     expect(TOUR_MINUTES).toBe(
-      LIVE_PILLARS.reduce((total, pillar) => total + pillar.tourMinutes, 0)
+      TOUR_STOPS.reduce((total, stop) => total + stop.tourMinutes, 0)
     );
+  });
+
+  it("ends the tour at GlassOps, a stop with no letter that is not a pillar", () => {
+    expect(TOUR_STOPS.map((stop) => stop.key)).toEqual([
+      ...LIVE_PILLARS.map((pillar) => pillar.key),
+      "glassops"
+    ]);
+    expect(GLASSOPS_STOP.letter).toBe("");
+    expect(PILLARS.map((pillar) => pillar.key)).not.toContain("glassops");
+    expect(GLASSOPS_STOP.tour.length).toBeLessThanOrEqual(TOUR_TASK_MAX);
+    expect(GLASSOPS_STOP.anchored).toBe(false);
+  });
+
+  it("gives every pillar a one word short name for the rail", () => {
+    expect(PILLARS.map((pillar) => pillar.shortLabel)).toEqual([
+      "Business",
+      "Solution",
+      "API Lab",
+      "AI Lab",
+      "Delivery",
+      "Governance"
+    ]);
+  });
+
+  it("holds the one Testimonials rule and the one definition of a pillar", () => {
+    expect(TESTIMONIALS_MENU_MIN).toBe(3);
+    expect(PILLAR_DEFINITION).toMatch(/pillar/);
+    expect(PILLAR_DEFINITION).not.toMatch(/[\u2014;]/);
   });
 });

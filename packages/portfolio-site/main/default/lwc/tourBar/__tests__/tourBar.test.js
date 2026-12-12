@@ -94,7 +94,7 @@ describe("c-tour-bar", () => {
 
   describe("the helpers", () => {
     it("names the tour from the stops' minutes and links its first stop", () => {
-      expect(TOUR_LABEL).toBe("Take the 12 minute tour");
+      expect(TOUR_LABEL).toBe("Take the 14 minute tour");
       expect(firstStopHref()).toBe("/portfolio/business-architecture");
       expect(minutesText(1)).toBe("1 minute");
       expect(minutesText(3)).toBe("3 minutes");
@@ -169,10 +169,10 @@ describe("c-tour-bar", () => {
       const element = render("api-lab");
       const barEl = byId(element, "tour-bar");
       expect(barEl.getAttribute("role")).toBe("region");
-      expect(barEl.getAttribute("aria-label")).toBe("The 12 minute tour");
+      expect(barEl.getAttribute("aria-label")).toBe("The 14 minute tour");
       const progress = byId(element, "tour-progress");
       expect(progress.getAttribute("aria-live")).toBe("polite");
-      expect(text(progress)).toBe("Stop 3 of 6, API Lab, 1 minute");
+      expect(text(progress)).toBe("Stop 3 of 7, API Lab, 1 minute");
       expect(text(byId(element, "tour-minutes"))).toBe("1 minute");
       const task = byId(element, "tour-task");
       expect(task.tagName).toBe("BUTTON");
@@ -205,13 +205,45 @@ describe("c-tour-bar", () => {
       const element = render("business-architecture");
       expect(byId(element, "tour-back")).toBeNull();
       expect(text(byId(element, "tour-progress"))).toContain(
-        "Stop 1 of 6, Business Architecture"
+        "Stop 1 of 7, Business Architecture"
       );
       expect(text(byId(element, "tour-minutes"))).toBe("2 minutes");
-      element.routeUrl = "governance";
+      element.routeUrl = "glassops";
       await flush();
       expect(byId(element, "tour-next")).toBeNull();
       expect(byId(element, "tour-finish").tagName).toBe("BUTTON");
+    });
+
+    it("sends the visitor from Governance on to GlassOps", async () => {
+      startTour();
+      const element = render("governance");
+      const next = byId(element, "tour-next");
+      expect(next.getAttribute("href")).toBe("/portfolio/glassops");
+      expect(next.getAttribute("aria-label")).toBe("Next, GlassOps");
+      expect(byId(element, "tour-finish")).toBeNull();
+    });
+
+    it("shows the GlassOps task as plain text with no Show me button, and counts the stop by its key", async () => {
+      startTour();
+      const element = render("glassops");
+      expect(text(byId(element, "tour-progress"))).toBe(
+        "Stop 7 of 7, GlassOps, 2 minutes"
+      );
+      const task = byId(element, "tour-task");
+      expect(task.tagName).toBe("P");
+      expect(text(task)).toBe(
+        "Open a step in the chain and read the record it hands on."
+      );
+      expect(text(task)).not.toContain("Show me");
+      expect(trackEvent).toHaveBeenCalledWith("tour_step_viewed", {
+        stop: "glassops",
+        pillar: "glassops"
+      });
+      byId(element, "tour-end").click();
+      await flush();
+      expect(trackEvent).toHaveBeenLastCalledWith("tour_exited", {
+        stop: "glassops"
+      });
     });
 
     it("asks the page to show the stop's control from the task line", () => {
@@ -320,7 +352,7 @@ describe("c-tour-bar", () => {
 
     it("shows That's the tour and only Close after Finish", async () => {
       startTour();
-      const element = render("governance");
+      const element = render("glassops");
       byId(element, "tour-finish").click();
       await flush();
       expect(trackEvent).toHaveBeenLastCalledWith("tour_finished");
@@ -339,7 +371,7 @@ describe("c-tour-bar", () => {
     it("closes the ending from Close, and on the next page", async () => {
       startTour();
       const tourleave = jest.fn();
-      const element = render("governance", { tourleave });
+      const element = render("glassops", { tourleave });
       byId(element, "tour-finish").click();
       await flush();
       byId(element, "tour-close").click();
@@ -348,8 +380,8 @@ describe("c-tour-bar", () => {
       expect(tourleave).toHaveBeenCalledTimes(1);
 
       startTour();
-      element.routeUrl = "governance";
-      const again = render("governance");
+      element.routeUrl = "glassops";
+      const again = render("glassops");
       byId(again, "tour-finish").click();
       await flush();
       again.routeUrl = "resume";

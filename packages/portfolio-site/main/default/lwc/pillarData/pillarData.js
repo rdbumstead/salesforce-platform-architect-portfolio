@@ -4,6 +4,13 @@
  *                      portfolioThemeLayout, heroBanner, homeTestimonials and tourBar import it.
  *                      Nobody else edits it. Text follows the agreed home mockup, route URLs follow
  *                      the urlPrefix of each route in the Portfolio1 site bundle.
+ *                      The naming scheme lives here. A pillar is one of six areas of the job, and its
+ *                      letter, A to F, is shown only in the header menu, where PILLAR_DEFINITION says
+ *                      what a pillar is. Everywhere else a pillar goes by its name. The case studies
+ *                      go by their names with no numbers. GlassOps is a case study and a tour stop
+ *                      and is not a pillar, so it has no letter. The tour visits the six pillars and
+ *                      then GlassOps (TOUR_STOPS). The rule for showing the Testimonials link
+ *                      (TESTIMONIALS_MENU_MIN) is here so the header and the footer read one number.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -25,6 +32,7 @@ function toHref(url) {
 const SOURCE = [
   {
     key: "business-architecture",
+    shortLabel: "Business",
     letter: "A",
     pageLabel: "Business Architecture",
     sasName: "Business Architecture",
@@ -41,6 +49,7 @@ const SOURCE = [
   },
   {
     key: "nonprofit-solutions",
+    shortLabel: "Solution",
     letter: "B",
     pageLabel: "Solution Architecture",
     sasName: "Solution Architecture",
@@ -57,6 +66,7 @@ const SOURCE = [
   },
   {
     key: "api-lab",
+    shortLabel: "API Lab",
     letter: "C",
     pageLabel: "API Lab",
     sasName: "Work Experience Verification API",
@@ -74,6 +84,7 @@ const SOURCE = [
   },
   {
     key: "ai-lab",
+    shortLabel: "AI Lab",
     letter: "D",
     pageLabel: "AI Lab",
     sasName: "AI & Innovation",
@@ -87,6 +98,7 @@ const SOURCE = [
   },
   {
     key: "delivery",
+    shortLabel: "Delivery",
     letter: "E",
     pageLabel: "Delivery",
     sasName: "Agile Delivery & DevOps",
@@ -102,6 +114,7 @@ const SOURCE = [
   },
   {
     key: "governance",
+    shortLabel: "Governance",
     letter: "F",
     pageLabel: "Governance",
     sasName: "Governance & Change Control",
@@ -120,8 +133,10 @@ const SOURCE = [
 
 /**
  * The six pillars, A to F, in tour order. Each entry is frozen, tags and sub links included.
- * Fields: key, letter, pageLabel, sasName, menuNote, url, href, summary, tour, tourMinutes, tags,
- * inProgress, subLinks, and code where a pillar has a code line to show.
+ * Fields: key, letter, shortLabel, pageLabel, sasName, menuNote, url, href, summary, tour,
+ * tourMinutes, tags, inProgress, subLinks, and code where a pillar has a code line to show.
+ * shortLabel is the one word name the pillar rail shows on a phone. The letter is shown only in
+ * the header menu.
  * sasName is the name the solution architecture document uses and the Project pillar label
  * formula repeats, so a test pins it. menuNote is the line under the name in the header menu.
  * tour is the stop's task line in the tour bar, at most TOUR_TASK_MAX characters, and doubles as
@@ -144,6 +159,30 @@ export const PILLARS = Object.freeze(
     })
   )
 );
+
+/**
+ * What a pillar is, said once, in the header menu where the letters first show. The letters are
+ * not shown anywhere else on the site.
+ */
+export const PILLAR_DEFINITION =
+  "A letter marks a pillar, one of the six areas of an architect's job that this site shows working in my org.";
+
+/**
+ * The GlassOps story as a tour stop. It is a case study with its own page, not a pillar, so it
+ * has no letter. anchored is false until the page marks the control its task line names, so the
+ * tour bar shows the line as text and not as a Show me button.
+ */
+export const GLASSOPS_STOP = Object.freeze({
+  key: "glassops",
+  letter: "",
+  pageLabel: "GlassOps",
+  url: "glassops",
+  href: toHref("glassops"),
+  summary: "The open source release pipeline behind every production deploy.",
+  tour: "Open a step in the chain and read the record it hands on.",
+  tourMinutes: 2,
+  anchored: false
+});
 
 /**
  * The sub pills of the pillar rail: a second half joined to the pill of its parent pillar, each
@@ -219,14 +258,23 @@ export const LIVE_PILLARS = Object.freeze(
   PILLARS.filter((pillar) => !pillar.inProgress)
 );
 
+/** The stops of the tour in order: the live pillars, then the GlassOps story. */
+export const TOUR_STOPS = Object.freeze([...LIVE_PILLARS, GLASSOPS_STOP]);
+
 /**
- * How long the tour takes: the sum of the live pillars' own minutes, so a pillar going live or
- * coming out changes the total by itself. Every place that names the tour reads this.
+ * How long the tour takes: the sum of the stops' own minutes, so a stop going live or coming
+ * out changes the total by itself. Every place that names the tour reads this.
  */
-export const TOUR_MINUTES = LIVE_PILLARS.reduce(
-  (total, pillar) => total + pillar.tourMinutes,
+export const TOUR_MINUTES = TOUR_STOPS.reduce(
+  (total, stop) => total + stop.tourMinutes,
   0
 );
+
+/**
+ * The Testimonials page and its links stay out of the header and the footer until this many
+ * are approved. Both read this one number.
+ */
+export const TESTIMONIALS_MENU_MIN = 3;
 
 /** The pillars that are coming. */
 export const COMING_PILLARS = Object.freeze(

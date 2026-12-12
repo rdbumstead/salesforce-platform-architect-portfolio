@@ -66,7 +66,7 @@
 /* One row is one link, so the whole row is the target, 44px tall at least. */
 .pillar-link {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--pf-space-3);
   align-items: start;
   box-sizing: border-box;
@@ -87,20 +87,6 @@
 .pillar-link:focus-visible {
   outline: 2px solid var(--pf-focus);
   outline-offset: 2px;
-}
-
-.letter {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--pf-radius-sm, 8px);
-  border: 1px solid var(--pf-border);
-  background-color: var(--pf-bg);
-  color: var(--pf-accent);
-  font-family: var(--pf-font-mono);
-  font-size: 14px;
-  font-weight: 700;
 }
 
 .body {
