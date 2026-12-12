@@ -20,6 +20,7 @@ import HeroBanner, {
 } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import { trackEvent } from "c/analyticsService";
 
@@ -31,6 +32,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ResumeController.getHeader",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/PortfolioStatsController.getStats",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -575,6 +585,29 @@ describe("c-hero-banner", () => {
       ]);
       expect(parts[0].querySelector(".proof-sep")).toBeNull();
       expect(parts[1].querySelector(".proof-sep").textContent).toBe(" · ");
+    });
+
+    it("puts the day of the latest deploy beside the counts, in UTC", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      getStats.emit({ latestTestsAt: "2026-12-11T23:30:00.000Z" });
+      await flush();
+      expect(text(byId(element, "proof-stats"))).toBe(
+        "1,234 Apex tests passing at the latest deploy, Dec 11, 2026 · 91% of Apex lines covered · 567 Jest tests passing at that deploy"
+      );
+    });
+
+    it("leaves the day out when the stats have no completion time or fail", async () => {
+      const element = render();
+      getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
+      getStats.emit({ latestTestsAt: null });
+      await flush();
+      expect(text(byId(element, "proof-stats"))).toBe(
+        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+      );
+      getStats.error();
+      await flush();
+      expect(text(byId(element, "proof-stats"))).not.toContain("Dec");
     });
 
     it("joins the live counts in one line", async () => {

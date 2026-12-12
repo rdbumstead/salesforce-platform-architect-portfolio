@@ -192,6 +192,28 @@ describe("c-by-the-numbers", () => {
     expect(NUMBERS_INTRO).toContain("checklist below");
   });
 
+  it("puts the day of the newest deploy beside the Apex and Jest counts, in UTC", async () => {
+    const element = mount();
+    getStats.emit(stats({ latestTestsAt: "2026-12-11T23:30:00.000Z" }));
+    await flush();
+    expect(text(element, "[data-stat='apex'] .detail")).toBe(
+      "of 965 run in the newest deploy on Dec 11, 2026, 98% of lines covered."
+    );
+    expect(text(element, "[data-stat='jest'] .detail")).toBe(
+      "of 748 run in the newest deploy on Dec 11, 2026, 81.5% of lines covered."
+    );
+  });
+
+  it("leaves the day out when the newest deploy has no completion time", async () => {
+    const element = mount();
+    getStats.emit(stats({ latestTestsAt: null }));
+    await flush();
+    expect(text(element, "[data-stat='apex'] .detail")).toBe(
+      "of 965 run in the newest deploy, 98% of lines covered."
+    );
+    expect(text(element, "[data-stat='jest'] .detail")).not.toContain(" on ");
+  });
+
   it("puts the governed share beside the deploy total when both are read", async () => {
     const element = mount();
     getStats.emit(stats({ deployRuns: 116 }));
@@ -200,8 +222,12 @@ describe("c-by-the-numbers", () => {
     const detail = text(element, "[data-stat='deploys'] .detail");
     expect(detail).toContain("Every production deploy run recorded");
     expect(detail).toContain("48 of them went through GlassOps");
-    expect(detail).toContain("The other 68 ran before GlassOps took over");
+    expect(detail).toContain("The rest ran before GlassOps took over");
     expect(detail).toContain("November 18, 2026");
+    expect(detail).toContain(
+      "apart from one run on December 11 that failed at the gate before a permit was signed."
+    );
+    expect(detail).not.toContain("manual");
   });
 
   it("leaves the governed share out when the governed total is not read", async () => {
@@ -703,7 +729,7 @@ describe("formatting helpers", () => {
 
   it("words the deploy detail by what is known", () => {
     expect(deployDetail(116, 48)).toBe(
-      "Every production deploy run recorded, passed or failed. 48 of them went through GlassOps, with a signed permit and a check of the result. The other 68 ran before GlassOps took over on November 18, 2026, or carry no permit because the run failed or was a manual run outside GlassOps."
+      "Every production deploy run recorded, passed or failed. 48 of them went through GlassOps, with a signed permit and a check of the result. The rest ran before GlassOps took over on November 18, 2026, apart from one run on December 11 that failed at the gate before a permit was signed."
     );
     expect(deployDetail(10, 10)).toBe(
       "Every production deploy run recorded, passed or failed. 10 of them went through GlassOps, with a signed permit and a check of the result."

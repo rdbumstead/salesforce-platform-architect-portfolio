@@ -157,7 +157,7 @@ export function deployDetail(total, governed) {
   if (governed === total) {
     return `${base} ${governedPart}`;
   }
-  return `${base} ${governedPart} The other ${formatCount(total - governed)} ran before GlassOps took over on ${GLASSOPS_LIVE}, or carry no permit because the run failed or was a manual run outside GlassOps.`;
+  return `${base} ${governedPart} The rest ran before GlassOps took over on ${GLASSOPS_LIVE}, apart from one run on December 11 that failed at the gate before a permit was signed.`;
 }
 
 /**
@@ -184,13 +184,14 @@ export function repositoryNote(kind, run, repository, day) {
  * covered when that figure exists. A missing or zero figure leaves its part out, never 0%.
  * @param {number} run how many tests ran
  * @param {number} coverage the line coverage from 0 to 100
+ * @param {string} [day] the day that deploy completed, as text, left out when empty
  * @returns {string} the text, empty when there is no result
  */
-export function testDetail(run, coverage) {
+export function testDetail(run, coverage, day = "") {
   if (!Number.isFinite(run)) {
     return "";
   }
-  const base = `of ${formatCount(run)} run in the newest deploy`;
+  const base = `of ${formatCount(run)} run in the newest deploy${day ? ` on ${day}` : ""}`;
   if (!Number.isFinite(coverage) || coverage <= 0) {
     return `${base}.`;
   }
@@ -203,7 +204,13 @@ export function testDetail(run, coverage) {
  * @returns {string} the text, empty when there is no result
  */
 export function apexDetail(stats) {
-  return stats ? testDetail(stats.latestTestsRun, stats.latestCoverage) : "";
+  return stats
+    ? testDetail(
+        stats.latestTestsRun,
+        stats.latestCoverage,
+        formatDay(stats.latestTestsAt)
+      )
+    : "";
 }
 
 /**
@@ -391,7 +398,11 @@ export default class ByTheNumbers extends LightningElement {
         stats.latestJestRun,
         stats.latestJestPassed,
         "Jest tests passed",
-        testDetail(stats.latestJestRun, stats.latestJestCoverage),
+        testDetail(
+          stats.latestJestRun,
+          stats.latestJestCoverage,
+          formatDay(stats.latestTestsAt)
+        ),
         "No deploy has a Jest result yet.",
         JEST_LINE,
         repositoryNote(

@@ -54,6 +54,7 @@ import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
@@ -131,6 +132,35 @@ function countText(value) {
     : null;
 }
 
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+
+/**
+ * The UTC day of a timestamp such as "2026-12-11T15:16:01.000Z", written "Dec 11, 2026", or null
+ * when the value is missing or not a date.
+ * @param {*} value the timestamp from the wire
+ * @returns {string|null} the day
+ */
+function dayOrNull(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(
+    typeof value === "string" ? value : ""
+  );
+  const month = match ? MONTHS[Number(match[2]) - 1] : null;
+  return month ? `${month} ${Number(match[3])}, ${match[1]}` : null;
+}
+
 /**
  * Builds a site relative href from the community base path and a route URL.
  * @param {string} url route URL
@@ -190,6 +220,13 @@ export default class HeroBanner extends LightningElement {
     this.header = data || undefined;
   }
 
+  // The day the newest deploy with a test result completed, from the numbers panel's own read.
+  testsDay = null;
+  @wire(getStats)
+  wiredStats({ data }) {
+    this.testsDay = data ? dayOrNull(data.latestTestsAt) : null;
+  }
+
   // The same cacheable read c-site-build-section makes, so the counts come from one source.
   @wire(getBuildCounts)
   wiredBuildCounts({ data }) {
@@ -243,10 +280,11 @@ export default class HeroBanner extends LightningElement {
     }
     const coverage = countText(this.counts.coverage);
     const jest = countText(this.counts.jestPassed);
+    const day = this.testsDay;
     return [
-      `${apex} Apex tests passing at the latest deploy`,
+      `${apex} Apex tests passing at the latest deploy${day ? `, ${day}` : ""}`,
       coverage ? `${coverage}% of Apex lines covered` : null,
-      jest ? `${jest} Jest tests passing` : null
+      jest ? `${jest} Jest tests passing${day ? " at that deploy" : ""}` : null
     ].filter(Boolean);
   }
 
