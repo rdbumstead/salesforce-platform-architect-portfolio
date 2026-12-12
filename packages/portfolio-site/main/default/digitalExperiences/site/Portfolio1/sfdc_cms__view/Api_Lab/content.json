@@ -32,7 +32,7 @@
                       "attributes": {
                         "designLabel": "Read the design",
                         "designUrl": "/docs?doc=sas#5-3-pillar-c-work-experience-verification-api-twin-api-pattern",
-                        "eyebrow": "Pillar C · API Lab",
+                        "eyebrow": "Work Experience Verification API",
                         "heading": "API Lab",
                         "lead": "This is the Work Experience Verification API, the REST API behind the data on this site, which an employer could call to check my work history. Pick an endpoint, press Execute and read the status, headers and JSON that come back. You see how it names its fields, limits requests and reports errors, so the design is working in front of you and not only drawn. The console sends each call for you with no sign in. To call the API from your own tools, request an evaluator token further down."
                       },
