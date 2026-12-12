@@ -28,7 +28,10 @@
  *                      latest is not fixed yet. GlassOps deploys is the running total of
  *                      production deploys that went through GlassOps, summed from the
  *                      Usage_Counter__c rows the deploy handler writes, so run retention never
- *                      lowers it. The computed number
+ *                      lowers it. It also fills {total} with the running total of every
+ *                      production deploy run recorded, so a label can say "out of {total}".
+ *                      getBuildCounts carries the governed total as governedDeploys too, for
+ *                      the Delivery page's numbers. The computed number
  *                      replaces the first number in the stored metric and fills the label's
  *                      {n} token ({coverage} too for Apex tests). When a source fails, the
  *                      stored text is shown, and a label whose token cannot be filled hides the
@@ -174,6 +177,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     public Integer coverage;
     @AuraEnabled
     public Integer jestPassed;
+    @AuraEnabled
+    public Integer governedDeploys;
   }
 
   /**
@@ -286,9 +291,22 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   public static BuildCounts getBuildCounts() {
     try {
       throwWhenFailing();
-      return toBuildCounts(latestTestRun());
+      BuildCounts counts = toBuildCounts(latestTestRun());
+      counts.governedDeploys = governedDeploysOrNull();
+      return counts;
     } catch (QueryException e) {
       throw new AuraHandledException('The test counts could not be loaded.');
+    }
+  }
+
+  // The running total of deploys that went through GlassOps, or null when it cannot be read or
+  // is 0, so the Delivery page leaves its reconciliation sentence out instead of showing a guess.
+  private static Integer governedDeploysOrNull() {
+    try {
+      Integer governed = glassopsDeploys();
+      return governed > 0 ? governed : null;
+    } catch (Exception e) {
+      return null;
     }
   }
 
@@ -484,6 +502,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         computed = productionDeploys();
       } else if (source == SOURCE_GLASSOPS_DEPLOYS) {
         computed.n = glassopsDeploys();
+        computed.total = recordedDeploys(computed.n);
       } else {
         return null;
       }
@@ -506,6 +525,19 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
       total += row.Count__c ?? 0;
     }
     return total.intValue();
+  }
+
+  // The running total of every production deploy run recorded, passed or failed, GlassOps or
+  // not. It fills {total} on the GlassOps card, so the card can say how many deploys the governed
+  // ones are out of. Never below the governed total, and null when no total was ever counted.
+  private static Integer recordedDeploys(Integer governed) {
+    Decimal total = 0;
+    for (
+      Usage_Counter__c row : new ProjectCardSelector().selectRecordedDeploys()
+    ) {
+      total += row.Count__c ?? 0;
+    }
+    return total > 0 ? Math.max(total.intValue(), governed) : null;
   }
 
   private static Integer countSpecPaths() {
@@ -773,6 +805,16 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
         SELECT Count__c
         FROM Usage_Counter__c
         WHERE Kind__c = :UsageCounterWriter.KIND_GLASSOPS_DEPLOY
+        WITH SYSTEM_MODE
+        LIMIT 10000
+      ];
+    }
+
+    private List<Usage_Counter__c> selectRecordedDeploys() {
+      return [
+        SELECT Count__c
+        FROM Usage_Counter__c
+        WHERE Kind__c = :UsageCounterWriter.KIND_PRODUCTION_DEPLOY
         WITH SYSTEM_MODE
         LIMIT 10000
       ];

@@ -17,6 +17,7 @@
         class="card-source"
       ></c-data-source>
     </div>
+    <p class="numbers-intro" data-id="numbers-intro">{numbersIntro}</p>
 
     <template lwc:if={isLoading}>
       <p class="note" role="status">Loading the counts.</p>
@@ -28,6 +29,9 @@
             <p class="detail">{tile.detail}</p>
             <template lwc:if={tile.hasLine}>
               <p class="plain-line">{tile.line}</p>
+            </template>
+            <template lwc:if={tile.hasNote}>
+              <p class="plain-line">{tile.note}</p>
             </template>
           </li>
         </template>
@@ -62,6 +66,9 @@
             <template lwc:if={tile.hasLine}>
               <p class="plain-line">{tile.line}</p>
             </template>
+            <template lwc:if={tile.hasNote}>
+              <p class="plain-line" data-id="tile-note">{tile.note}</p>
+            </template>
           </li>
         </template>
       </ul>
@@ -72,7 +79,8 @@
           <p class="covers-intro">
             These groups are counted from the test files in the repository on
             {countedOn}. The Apex total above is what Salesforce reported after
-            the newest deploy, so the two can differ.
+            the newest deploy, so the two can differ. Each tile above says how
+            far they differ.
           </p>
           <h3 class="covers-heading">
             Apex tests, {apexGroupsTotal} in the repository
