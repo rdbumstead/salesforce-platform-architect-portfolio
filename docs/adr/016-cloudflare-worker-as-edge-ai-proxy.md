@@ -19,11 +19,11 @@ Shields Salesforce from external API rate limits and decreases total latency whi
 
 ## Alternatives considered
 
-The decision: whether to put an edge proxy in front of the AI calls. I deferred it and kept the calls in Apex. The Pages Functions layer in [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md) is a different edge layer.
+The decision: whether to put an edge proxy in front of the AI calls. I deferred it and kept the calls in Apex, with the fallback chain in [ADR-015](015-strategy-pattern-for-generative-ai.md). The Pages Functions layer in [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md) is a different edge layer.
 
-| Option                                                                                                                                      | Why not                                                             |
-| :------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------------------ |
-| Keep calling the providers from Apex, with the fallback chain in [ADR-015](015-strategy-pattern-for-generative-ai.md) (the option in force) | The proxy would add a second system to run before traffic needs it. |
+| Option                                               | Why not                                                                                                                     |
+| :--------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| Build the Worker proxy now, in front of the AI calls | It would add a second system to run before traffic needs it. The Apex fallback chain already answers when a provider fails. |
 
 ## Implications
 
