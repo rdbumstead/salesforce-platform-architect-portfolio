@@ -416,8 +416,15 @@ describe("helpers for the markup Redoc draws", () => {
       root,
       '<div class="redoc-json"><a href="https://ryanbumstead.com/source">https://ryanbumstead.com/source</a></div><p><a id="doc" href="https://example.com/docs">docs</a></p>'
     );
+    const other = document.createElement("a");
+    other.id = "other";
+    other.setAttribute("href", "https://linkedin.com/in/example");
+    root.querySelector(".redoc-json").appendChild(other);
     unlinkExampleValues(root);
     unlinkExampleValues(root);
+    expect(root.querySelector("#other").getAttribute("href")).toBe(
+      "https://linkedin.com/in/example"
+    );
     const example = root.querySelector(".redoc-json a");
     expect(example.hasAttribute("href")).toBe(false);
     expect(example.hasAttribute("data-pf-example")).toBe(true);

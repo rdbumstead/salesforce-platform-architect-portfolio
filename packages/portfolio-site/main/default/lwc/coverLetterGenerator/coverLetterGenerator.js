@@ -1,5 +1,5 @@
 /**
- * @description       : Cover letter page (Pillar D). Calls ApiLabController.generateCoverLetter,
+ * @description       : Cover letter page on the AI Lab. Calls ApiLabController.generateCoverLetter,
  *                      which writes the letter in process. The provider
  *                      badge and the show-your-work panel are filled only from the response,
  *                      never from a literal, so the page cannot claim a provider on its own.
