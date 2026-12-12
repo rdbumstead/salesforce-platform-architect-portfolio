@@ -1,12 +1,12 @@
 /*
  * Built on the --pf- site tokens only, so the rail follows the light and dark themes. One row of
- * pills that wraps rather than scrolls, so no pill is ever out of sight. The current pill takes
- * the accent border and a filled letter. Under 700 px the other pills show their letter only, and
- * the name stays in the link for a screen reader, so every link keeps a name that starts with
- * what it shows. On a phone the row stays on one line and the current pill's name wraps inside
- * the pill instead, so a narrow screen never leaves one pill alone on a second row. Between 700
- * and 1000 px the six full pills cannot share one line, so they sit in two even rows of three. The link rule outside this component sets no underline and outranks a plain
- * class rule, so link rules repeat on :link and :visited.
+ * pills that wraps rather than scrolls, so no pill is ever out of sight. A pill shows the
+ * pillar's name and no letter. The current pill takes the accent border. Under 700 px every pill
+ * shows its one word name, and the full name stays in the link for a screen reader, so every link
+ * keeps a name that starts with what it shows. The six pills wrap onto as many rows as they need
+ * on a phone. Between 700 and 1000 px the six full pills cannot share one line, so they sit in
+ * two even rows of three. The link rule outside this component sets no underline and outranks a
+ * plain class rule, so link rules repeat on :link and :visited.
  */
 :host {
   display: block;
@@ -40,7 +40,7 @@
   align-items: center;
   gap: var(--pf-space-2);
   min-height: 44px;
-  padding: 0 var(--pf-space-4) 0 var(--pf-space-2);
+  padding: 0 var(--pf-space-4);
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius-pill, 999px);
   color: var(--pf-muted);
@@ -106,23 +106,12 @@
   display: none;
 }
 
-.pill-letter {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 28px;
-  border-radius: 50%;
-  background-color: var(--pf-chip);
-  color: var(--pf-text);
-  font-size: 12px;
-  font-weight: 700;
+.pill-short {
+  display: none;
 }
 
-.pill-current .pill-letter {
-  background-color: var(--pf-btn);
-  color: var(--pf-btn-text);
+.pill-current .pill-name {
+  color: var(--pf-text);
 }
 
 .eyebrow {
@@ -141,7 +130,6 @@
 
 @media (max-width: 699.98px) {
   .pills {
-    flex-wrap: nowrap;
     gap: var(--pf-space-1, 4px);
   }
 
@@ -149,26 +137,12 @@
     flex: none;
   }
 
-  .pills li.item-current {
-    flex: 0 1 auto;
-    min-width: 0;
+  .pill:link,
+  .pill:visited {
+    padding: 0 var(--pf-space-3);
   }
 
-  .pill-current:link,
-  .pill-current:visited {
-    padding-right: var(--pf-space-3);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .pill:not(.pill-current):not(.pill-sub):link,
-  .pill:not(.pill-current):not(.pill-sub):visited {
-    justify-content: center;
-    width: 36px;
-    min-width: 36px;
-    padding: 0;
-  }
-
+  .pill .pill-name,
   .pill-sub .sub-full {
     position: absolute;
     width: 1px;
@@ -181,6 +155,7 @@
     border: 0;
   }
 
+  .pill .pill-short,
   .pill-sub .sub-short {
     display: inline;
   }
@@ -190,29 +165,8 @@
     padding: 0 var(--pf-space-3) 0 var(--pf-space-2);
   }
 
-  /* Six letters, a half pill and the sub half share one phone row, so a pillar with a sub half
-     keeps its letter only (the pillar line under the rail names it) and the sub half shows in
-     the current group only. The other groups' sub pages stay in the How it's built menu. */
-  .item-joined .pill:not(.pill-sub):link,
-  .item-joined .pill:not(.pill-sub):visited {
-    justify-content: center;
-    width: 36px;
-    min-width: 36px;
-    padding: 0;
-  }
-
-  .item-joined .pill:not(.pill-sub) .pill-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-
+  /* The sub half of a pillar that is not the page on screen stays out of the phone row. Its
+     page is still in the header menu. */
   .item-joined:not(.item-current) .pill-sub {
     display: none;
   }
@@ -220,17 +174,5 @@
   .item-joined:not(.item-current) .pill:not(.pill-sub):link,
   .item-joined:not(.item-current) .pill:not(.pill-sub):visited {
     border-radius: var(--pf-radius-pill, 999px);
-  }
-
-  .pill:not(.pill-current):not(.pill-sub) .pill-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
   }
 }

@@ -85,7 +85,9 @@ export function subPillForRoute(route) {
 }
 
 /**
- * The eyebrow line for a pillar: "Pillar C · API Lab".
+ * The eyebrow line for a pillar: "Pillar C · API Lab". The case header, the case study cards and the
+ * page intros of the labs and Governance read the same line, so the letter leaves all of them in
+ * one change. Until then this line is the one place outside the header menu that shows a letter.
  * @param {object} pillar a pillar from c/pillarData
  * @returns {string} the line, or "" with no pillar
  */
@@ -136,7 +138,7 @@ export default class PillarRail extends LightningElement {
       return {
         key: pillar.key,
         href: pillar.href,
-        letter: pillar.letter,
+        short: pillar.shortLabel,
         label: pillar.pageLabel,
         ariaCurrent: on ? "page" : undefined,
         className: on
