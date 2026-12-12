@@ -36,7 +36,7 @@
                         "heading": "Shipping Salesforce changes through a gated pipeline",
                         "lead": "How I built GlassOps, an open source release pipeline for Salesforce. It checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
                         "stat3Value": "0",
-                        "stat3Label": "disagreements in 23 shadow runs beside the old pipeline",
+                        "stat3Label": "disagreements in 23 shadow runs, where GlassOps checked the same pull requests beside the old pipeline without deploying",
                         "statSource": "glassops",
                         "meta": "Written in=Go|Listed on=GitHub Marketplace",
                         "actions": "View the code=https://github.com/glassops-platform/glassops|Read the docs=https://glassops-platform.github.io/glassops/|Get it on GitHub Marketplace=https://github.com/marketplace/actions/glassops-cli|See every governed deploy=/governance#governed-deploys",

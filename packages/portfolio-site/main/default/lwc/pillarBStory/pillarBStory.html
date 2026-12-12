@@ -15,7 +15,8 @@
       </p>
       <ul class="facts">
         <li data-id="client-licences">
-          A small staff, on ten free licences under Power of Us (<a
+          A small staff, on ten free licences under Power of Us, the Salesforce
+          program that donates licences to nonprofits (<a
             href="https://help.salesforce.com/s/articleView?id=000385150&amp;language=en_US&amp;type=1"
             target="_blank"
             rel="noopener noreferrer"
@@ -44,6 +45,12 @@
         I ran this in two parts. First a pre-sales cycle: discovery, a demo and
         the decision matrix below, before the nonprofit chose a platform. Then a
         paid engagement, in which I led the build.
+      </p>
+      <p data-id="terms">
+        The three options are NPSP (Nonprofit Success Pack) with PMM (Program
+        Management Module), Education Cloud and Nonprofit Cloud. V4S, Volunteers
+        for Salesforce, is the package that tracks volunteer tutors on the first
+        option.
       </p>
       <p>
         Discovery followed a learner through the lifecycle the nonprofit runs:
@@ -215,6 +222,17 @@
         Move any weight to see the ranking change, and read the sensitivity line
         to see which single weight would change the answer. Reset puts the
         starting weights back.
+      </p>
+      <p data-id="what-decided">
+        <strong>What decided it.</strong> No criterion was a knock out. All ten
+        are scored, and the matrix is the supporting detail. Two criteria carry
+        the top weight of 10. Licence cost at ten users is why Education Cloud
+        trails, because it needs a paid licence and the nonprofit has ten
+        donated ones. Maintenance with no technical resource is why NPSP with
+        PMM leads Nonprofit Cloud, because the client has no one assigned to
+        look after Salesforce. The weights and the maintenance scores are my
+        judgement from the engagement, and each score says where it has no
+        public source.
       </p>
     </section>
 
@@ -426,8 +444,12 @@
             <li>
               Household Accounts: each learner is a Contact in a Household
               Account, the NPSP default.
+              <p class="chosen-over" data-id="chosen-over">
+                <span class="chosen-over-label">Chosen over:</span>&#32;Person
+                Accounts. The reasons are under Alternatives considered.
+              </p>
               <p class="business-outcome" data-id="decision-outcome">
-                <span class="business-outcome-label">Why it matters:</span
+                <span class="business-outcome-label">What staff keep:</span
                 >&#32;Staff keep the household model they know, where Person
                 Accounts would be a change from it.
               </p>
@@ -436,8 +458,12 @@
               Custom assessment and employment objects: Assessment, Employment
               and Partner Referral are small custom objects on Contact, because
               the program packages have no outcome objects.
+              <p class="chosen-over" data-id="chosen-over">
+                <span class="chosen-over-label">Chosen over:</span>&#32;the
+                native outcome features of Nonprofit Cloud.
+              </p>
               <p class="business-outcome" data-id="decision-outcome">
-                <span class="business-outcome-label">Why it matters:</span
+                <span class="business-outcome-label">Where outcomes sit:</span
                 >&#32;Assessment, employment and referral outcomes sit on the
                 learner's record, ready for the state report.
               </p>
@@ -446,8 +472,12 @@
               Volunteers on Volunteers for Salesforce: a volunteer enters as a
               Lead, becomes a Contact once confirmed, and jobs, shifts and hours
               live in the package.
+              <p class="chosen-over" data-id="chosen-over">
+                <span class="chosen-over-label">Chosen over:</span>&#32;custom
+                volunteer objects, which Education Cloud would have needed.
+              </p>
               <p class="business-outcome" data-id="decision-outcome">
-                <span class="business-outcome-label">Why it matters:</span
+                <span class="business-outcome-label">What it gives them:</span
                 >&#32;Volunteer tutors, their shifts and hours can be managed on
                 the platform, with a free package.
               </p>
@@ -455,12 +485,20 @@
             <li>
               Outreach as Tasks: follow-ups and operational actions are standard
               Tasks on the activity timeline, not a custom object.
+              <p class="chosen-over" data-id="chosen-over">
+                <span class="chosen-over-label">Chosen over:</span>&#32;a custom
+                outreach object.
+              </p>
             </li>
             <li>
               Observations as Service Deliveries: a classroom observation is one
               more service delivered, so it needs no object of its own.
+              <p class="chosen-over" data-id="chosen-over">
+                <span class="chosen-over-label">Chosen over:</span>&#32;an
+                object of its own for observations.
+              </p>
               <p class="business-outcome" data-id="decision-outcome">
-                <span class="business-outcome-label">Why it matters:</span
+                <span class="business-outcome-label">How staff work:</span
                 >&#32;Attendance is a service delivery too, so staff record an
                 observation the way they record attendance.
               </p>

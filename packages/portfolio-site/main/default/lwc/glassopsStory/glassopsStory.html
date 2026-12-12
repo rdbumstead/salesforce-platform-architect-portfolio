@@ -8,7 +8,11 @@
         >
           How a change reaches production
         </h2>
-        <p class="chain-sub">Every step hands the next one a record.</p>
+        <p class="chain-sub">
+          Every step hands the next one a record. A permit is the signed file
+          that says a change may ship. A quick deploy ships a change that has
+          already passed its tests in production, without running them again.
+        </p>
       </div>
       <ol class="steps" data-id="steps">
         <template for:each={steps} for:item="step">
@@ -19,6 +23,7 @@
               aria-expanded={step.expanded}
               data-key={step.key}
               data-id="step-button"
+              data-tour-anchor={step.tourAnchor}
               onclick={handleStep}
             >
               <span class="step-number">{step.label}</span>
@@ -201,8 +206,8 @@
             anything.
           </p>
           <p class="business-outcome" data-id="call-outcome">
-            <span class="business-outcome-label">Why it matters:</span>&#32;In a
-            governed deploy, a wrong login stops the run before it changes an
+            <span class="business-outcome-label">What it prevents:</span>&#32;In
+            a governed deploy, a wrong login stops the run before it changes an
             org, so a deploy to the wrong org is no longer one bad variable
             away.
           </p>
@@ -233,17 +238,18 @@
           Why I wrote it in Go
         </summary>
         <p class="go-reasons" data-id="go-reasons">
-          I wrote it in Go. It is the language most cloud tooling is written in,
-          and the tools GlassOps works with for policy and signing are Go
+          I chose Go over TypeScript, the language of the first version, which
+          was a GitHub Action. Go is the language most cloud tooling is written
+          in, and the tools GlassOps works with for policy and signing are Go
           projects too. It is type safe, and its standard library is strong. It
           also compiles to one binary for any platform with no runtime to
           install, which keeps the tool independent of any one CI system and
           leaves room to add providers beyond Salesforce.
         </p>
         <p class="business-outcome" data-id="go-outcome">
-          <span class="business-outcome-label">Why it matters:</span>&#32;The
-          tool is not tied to one CI system, as my earlier pipeline was, even
-          though this site runs it on GitHub Actions.
+          <span class="business-outcome-label">What it keeps open:</span
+          >&#32;The tool is not tied to one CI system, as my earlier pipeline
+          was, even though this site runs it on GitHub Actions.
         </p>
       </details>
     </section>
@@ -325,9 +331,10 @@
           data-id="outcome-facts-more"
         >
           <li data-id="permit-check">
-            This site's permits are signed with Sigstore, and since it moved to
-            v1.5.0 anyone can check one with cosign. The Governance page
-            shows&#32;<a
+            This site's permits are signed with Sigstore, a public signing
+            service that keeps a public log, and since it moved to v1.5.0 anyone
+            can check one with cosign, the tool that verifies a signature. The
+            Governance page shows&#32;<a
               class="story-link"
               href={permitCheckUrl}
               data-id="permit-check-link"

@@ -8,6 +8,7 @@
 import { createElement } from "@lwc/engine-dom";
 import PillarAWalkthrough, {
   STEP_OUTCOMES,
+  STEP_OUTCOME_LEADS,
   WALKTHROUGH_STEPS
 } from "c/pillarAWalkthrough";
 import { jumpTo } from "c/sectionJump";
@@ -65,9 +66,10 @@ describe("c-pillar-a-walkthrough", () => {
       const outcome = li.querySelector('[data-id="step-outcome"]');
       return outcome ? outcome.textContent.replace(/\s+/g, " ").trim() : null;
     });
-    expect(drawn).toEqual(
-      STEP_OUTCOMES.map((line) => (line ? `Why it matters: ${line}` : null))
-    );
+    const expected = STEP_OUTCOMES.map((line, i) => {
+      return line ? `${STEP_OUTCOME_LEADS[i]} ${line}` : null;
+    });
+    expect(drawn).toEqual(expected);
     expect(STEP_OUTCOMES).toEqual([
       null,
       "Designed so each partner has one home, where departments see each other's work with that partner.",

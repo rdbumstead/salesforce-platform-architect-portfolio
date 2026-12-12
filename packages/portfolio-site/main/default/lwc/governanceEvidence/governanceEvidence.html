@@ -13,6 +13,13 @@
     >
       The record from production
     </h2>
+    <p class="lead caveat" data-id="sole-approver">
+      <strong>Read this first.</strong> I am the only person on this project,
+      and I approve my own changes. The gate's separation_of_duties check shows
+      Approved when my approval in the protected environment is on record. That
+      proves a deliberate approval step happened and was recorded. It does not
+      prove that a second person reviewed the change.
+    </p>
 
     <template lwc:if={isLoading}>
       <p class="note" role="status" data-id="loading">
@@ -45,7 +52,7 @@
           </div>
           <div lwc:if={drillCount} class="stat pf-panel" data-id="drill-tile">
             <dt class="stat-label" data-id="drill-tile-label">
-              drills the gate denied, never counted in the total
+              drills the gate denied on purpose, never counted in the total
             </dt>
             <dd class="stat-value" data-id="drill-tile-value">
               <span class={drillCountUp.cellClass}
@@ -67,6 +74,13 @@
           >
         </p>
       </template>
+      <p class="note" data-id="total-scope">
+        The total counts the deploys that went through GlassOps, from November
+        18, 2026. It is not every production deploy. The Delivery page counts
+        all production deploys recorded, and that count also includes earlier
+        deploys and the two manual modes that skip GlassOps, so it is the larger
+        number.
+      </p>
       <p lwc:if={isStatic} class="note" data-id="static-note">
         This list is read when the site is built, so it is as of the last build
         and can trail the newest deploy.
@@ -75,8 +89,25 @@
       <h3 class="group-heading" id="deploys-heading">Governed deploys</h3>
       <p class="lead" data-id="chain-lead">
         Each deploy below is drawn as its own chain, from my approval to the
-        read back. Every step shows its record and links to its proof, and a
-        step with no proof says so.
+        read back. A permit is the signed file the gate writes to say a change
+        may ship. Every step shows its record and links to its proof, and a step
+        with no proof says so.
+      </p>
+      <p class="note" data-id="skipped-note">
+        <strong>What the check labels mean.</strong> Passed means the check ran
+        and held. Approved means my approval satisfied it. Skipped means the
+        gate looked at the rule and found nothing to check, and it gives its
+        reason in its own log. window.prod is skipped because no deploy windows
+        are configured for production. blackout is skipped because no blackouts
+        are configured. coverage_min is skipped when the change set has no Apex
+        class to measure against the 75 percent line, and it shows Passed on a
+        deploy that does. destructive_needs_label is skipped because my policy
+        does not set that rule. analyzer_max_severity is skipped because no
+        analyzer severity limit is set. So four of the ten checks are switched
+        off in my policy, and a skipped check never means a silent pass. On a
+        cache refresh, an event or a site publish, which run under an operations
+        permit with no deployment plan, the plan based checks are skipped for
+        that reason.
       </p>
       <p lwc:if={hasValidateFigures} class="note" data-id="validate-note">
         The tests and coverage on a deploy are from the validation I ran in

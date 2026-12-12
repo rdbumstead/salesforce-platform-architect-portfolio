@@ -437,15 +437,9 @@ describe("c-case-study-grid", () => {
         }
       ]);
       await flush();
-      expect(line(element, 0)).toBe(
-        "Pillar B · Solution Architecture · client work"
-      );
-      expect(line(element, 1)).toBe(
-        "Pillar A · Business Architecture · client work"
-      );
-      expect(line(element, 2)).toBe(
-        "Pillar E · Delivery · built and run myself"
-      );
+      expect(line(element, 0)).toBe("Solution Architecture · client work");
+      expect(line(element, 1)).toBe("Business Architecture · client work");
+      expect(line(element, 2)).toBe("Delivery · built and run myself");
       expect(line(element, 3)).toBe(
         "The GlassOps story · built and run myself"
       );
@@ -475,9 +469,7 @@ describe("c-case-study-grid", () => {
       ).toBe("E");
       expect(pillarOf("/glassops")).toBeUndefined();
       expect(pillarOf(null)).toBeUndefined();
-      expect(pillarLineOf({ liveUrl: "/ai-lab" })).toBe(
-        "Pillar D · AI Lab · client work"
-      );
+      expect(pillarLineOf({ liveUrl: "/ai-lab" })).toBe("AI Lab · client work");
     });
 
     it("leaves the line off a More work row, and keeps the title then the client line below it", async () => {

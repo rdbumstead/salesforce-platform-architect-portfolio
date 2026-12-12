@@ -33,6 +33,7 @@ import basePath from "@salesforce/community/basePath";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { IS_STATIC } from "c/siteHost";
 import { onSectionJump, revealSection } from "c/sectionJump";
+import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { shortSha } from "c/smartChecklist";
 import {
   EVIDENCE_RELEASE_URL,
@@ -126,7 +127,8 @@ export const FIXED_STATS = Object.freeze([
   {
     key: "shadow",
     value: "0",
-    label: "disagreements in 23 shadow runs beside the old pipeline"
+    label:
+      "disagreements in 23 shadow runs, where GlassOps checked the same pull requests beside the old pipeline without deploying"
   },
   {
     key: "days",
@@ -283,7 +285,8 @@ export function liveStats(evidence) {
     tiles.push({
       key: "governed",
       value: total,
-      label: "governed deploys, each with my approval"
+      label:
+        "governed deploys through GlassOps since November 18, 2026, each with my approval"
     });
   }
   if (Array.isArray(evidence.runs)) {
@@ -294,11 +297,32 @@ export function liveStats(evidence) {
       tiles.push({
         key: "drills",
         value: countText(drills),
-        label: "drills denied on purpose, each a signed deny"
+        label:
+          "drills denied on purpose, test changes made to fail, each a signed deny"
       });
     }
   }
   return tiles;
+}
+
+/**
+ * A clause naming the day a run completed, such as ", on December 11, 2026,", or nothing when
+ * the date cannot be read.
+ * @param {string} value the completed timestamp
+ * @returns {string} the clause
+ */
+function dateClause(value) {
+  const when = new Date(value);
+  if (!value || Number.isNaN(when.getTime())) {
+    return "";
+  }
+  const day = when.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC"
+  });
+  return `, on ${day},`;
 }
 
 /**
@@ -318,7 +342,7 @@ export function liveNoteText(evidence, isStatic) {
     Array.isArray(evidence.runs) ? evidence.runs : []
   );
   if (last) {
-    let line = `The one validation I ran before the last governed deploy counted ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
+    let line = `The one validation I ran before the last governed deploy${dateClause(last.completedAt)} counted ${countText(last.validateTestsRun)} tests with ${countText(last.validateTestsFailed)} failed`;
     const coverage = last.validateCoverage;
     if (
       typeof coverage === "number" &&
@@ -342,14 +366,20 @@ export default class GlassopsStory extends LightningElement {
   evidence;
   openKey = "";
   _offSectionJump;
+  _offShowMe;
 
   connectedCallback() {
     this._offSectionJump = onSectionJump((section) =>
       revealSection(this.template, section)
     );
+    this._offShowMe = onShowMe("glassops", () => revealAnchor(this.template));
   }
 
   disconnectedCallback() {
+    if (this._offShowMe) {
+      this._offShowMe();
+      this._offShowMe = undefined;
+    }
     if (this._offSectionJump) {
       this._offSectionJump();
       this._offSectionJump = undefined;
@@ -421,6 +451,7 @@ export default class GlassopsStory extends LightningElement {
             ? `${index + 1} · the decision`
             : `${index + 1}`,
         className: step.key === GATE_KEY ? "step step-gate" : "step",
+        tourAnchor: index === 0 ? "step" : null,
         expanded: open ? "true" : "false",
         panelClass: open ? "step-panel step-panel-open" : "step-panel",
         latest: latestValue(step.key, run)
