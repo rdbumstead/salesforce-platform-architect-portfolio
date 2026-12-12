@@ -19,6 +19,16 @@ Implement Apex-based caching via Scheduled Jobs and Custom Metadata.
 
 Prevents site failure by serving a GitHub_Cache\_\_c record when API limits are exhausted.
 
+## Alternatives considered
+
+The decision: how the public site shows GitHub and Jira data without hitting rate limits. I chose a scheduled Apex refresh into custom object cache rows that guests read.
+
+| Option                                | Why not                                                                                                             |
+| :------------------------------------ | :------------------------------------------------------------------------------------------------------------------ |
+| Calling GitHub live on each page view | The unauthenticated limit of 60 requests an hour fails under traffic, and every guest view would trigger a callout. |
+| Custom metadata for the cache         | Apex cannot insert its records with plain DML, so each refresh would be a metadata deploy.                          |
+| A custom setting for the cache        | It has no long text field, so the JSON payload does not fit.                                                        |
+
 ## Implications
 
 Commits may appear with a "Last Updated" delay of up to 15 minutes.

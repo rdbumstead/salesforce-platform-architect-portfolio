@@ -21,9 +21,9 @@ Simulates enterprise middleware patterns while operating entirely within the Sal
 
 The decision: where the System API layer runs. I chose native Apex REST endpoints.
 
-| Option                                                     | Why not                                                                                                                                                     |
-| :--------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An external service, hosted or licensed outside Salesforce | It brings external hosting or middleware licensing costs. Apex REST simulates enterprise middleware patterns and stays inside the Developer Edition budget. |
+| Option                                                                | Why not                                                                                                                                                                                                                                                     |
+| :-------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A middleware or hosted API layer outside Salesforce, such as MuleSoft | It brings external hosting or middleware licensing costs. Apex REST simulates enterprise middleware patterns and stays inside the Developer Edition budget. Salesforce's External Services feature makes outbound calls, so it could not host a System API. |
 
 ## Implications
 
