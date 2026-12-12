@@ -1,0 +1,20 @@
+<template>
+  <section
+    class="approach pf-panel pf-panel_open"
+    aria-labelledby="approach-heading"
+  >
+    <h2
+      class="heading section-heading"
+      id="approach-heading"
+      data-section="approach"
+    >
+      {heading}
+    </h2>
+    <p class="approach-text" data-id="approach-text">{text}</p>
+    <p class="approach-more">
+      <a class="approach-link" href={checksHref} data-id="approach-link"
+        >{linkLabel}</a
+      >
+    </p>
+  </section>
+</template>
