@@ -19,7 +19,8 @@ jobs:
   heartbeat:
     name: Salesforce Org Heartbeat
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The signing wait adds up to 30 minutes to the 10 this job needed.
+    timeout-minutes: 45
     # contents reads the checkout. actions reads this run's approvals, which the operations
     # PERMIT records as evidence on a run by hand. id-token signs the PERMIT.
     permissions:
@@ -73,7 +74,7 @@ jobs:
           C=(--results-dir ".glassops/results/$OPERATION")
 
           set +e
-          "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+          node scripts/sign-retry.js --label "$OPERATION" --total 1800 --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
@@ -90,6 +91,16 @@ jobs:
              echo "::error::The heartbeat did not finish (gate exit $GATE_EXIT, op exit $OP_EXIT)."
              exit 1
           fi
+
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-heartbeat-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
 
   heartbeat-status:
     if: always()

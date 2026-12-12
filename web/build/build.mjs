@@ -25,6 +25,7 @@ import {
   keyOf,
   readData,
   readFixtureSnapshot,
+  parseNewFields,
   runReads,
   snapshotCounts,
   writeData,
@@ -119,7 +120,8 @@ async function loadData(args, routes, reachable) {
     const usedFallback = [];
     const reads = await runReads(connection, [...plans.values()].flatMap((plan) => plan.reads), {
       fallback: fixtures ? fixtures.reads : undefined,
-      usedFallback
+      usedFallback,
+      newFields: fixtures ? parseNewFields(process.env.PREVIEW_NEW_FIELDS) : []
     });
     // The governance rows take their test figures from each run's public validation file. A file
     // that cannot be read leaves the figures out and the build goes on.
@@ -252,6 +254,7 @@ export async function build(args = new Set()) {
     textPages,
     skippedRoutes: skipped.map((route) => route.path),
     reads: Object.keys(reads).length,
+    sampleReads: manifest.sampleReads || [],
     resources: [...wanted].sort(),
     apexCalls: [...bundled.apexCalls].sort(),
     ms: Date.now() - started
