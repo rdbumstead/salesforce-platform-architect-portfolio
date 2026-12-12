@@ -164,8 +164,8 @@ jobs:
     # full deploy that runs every local test again and also waits up to 60. The agent release
     # after them can take about 35 more, its 30 minute deploy wait, a margin and the watch of
     # the agent. A job stopped in the middle of the agent step can leave the agent off, so the
-    # cap leaves room for all of it.
-    timeout-minutes: 180
+    # cap leaves room for all of it. The signing wait before the deploy adds up to 60 more.
+    timeout-minutes: 240
     environment: glassops-deploy
     # contents pushes the deployed tag. actions reads this run's environment approval.
     # pull-requests and issues find the pull request the commit was merged from and its labels.
@@ -251,12 +251,15 @@ jobs:
           fi
           # Exit 1 is a validate that ran and failed, which the gate still records as a deny.
           # Exit 2 is a tool, login, guard or check only error, and leaves nothing to gate.
+          # The gate runs inside scripts/sign-retry.js. When only the signing fails, because the
+          # Sigstore log does not answer, it waits and tries again for about an hour, saves what
+          # each failed try saw, and then fails with exit 2, so nothing deploys without a PERMIT.
           # Each --exec-command binds one exec step's run text to the PERMIT, so the reserve
           # check, the drawings deploy, the site publish and the agent release can log in to
           # prod under it and nothing else can. The agent's text is bound on every run, and its
           # step runs only when the agent files changed.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN"
+             node scripts/sign-retry.js --label gate --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN"
              GATE_EXIT=$?
           fi
           # The deploy may run every local test in production again when it cannot quick deploy,
@@ -511,6 +514,16 @@ jobs:
           # The folder name starts with a dot, which upload-artifact can treat as hidden.
           include-hidden-files: true
           if-no-files-found: warn
+
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-gate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
 
       # The artifact above needs a GitHub login and expires, so the permit, gate, validate and
       # verify files are also copied to the public governance-evidence release as
@@ -841,7 +854,8 @@ jobs:
     needs: [glassops, deploy]
     if: always() && !cancelled() && (needs.deploy.result == 'failure' || (needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The signing wait adds up to 60 minutes to the 15 this job needed.
+    timeout-minutes: 90
     # contents reads the checkout. actions reads this run's approvals, which the operations
     # PERMIT records as evidence when it finds one. id-token signs the PERMIT.
     permissions:
@@ -906,7 +920,7 @@ jobs:
           C=(--results-dir .glassops/results/events)
 
           set +e
-          "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+          node scripts/sign-retry.js --label events --gate-json .glassops/results/events/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
@@ -923,6 +937,16 @@ jobs:
              echo "::warning::The $EVENT_STATUS event for this run was not recorded (gate exit $GATE_EXIT, op exit $OP_EXIT). Production is unchanged by this."
              exit 1
           fi
+
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-events-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
 
   # Checks the live site read only after a deploy that changed production. It waits for the
   # site job, so on a push it reads the static site built from this deploy, and a new route is
@@ -958,7 +982,8 @@ jobs:
     needs: [deploy]
     if: always() && !cancelled() && github.event_name == 'push' && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The signing wait adds up to 60 minutes to the 15 this job needed.
+    timeout-minutes: 90
     # contents reads the checkout. actions reads this run's approvals, which the operations
     # PERMIT records as evidence when it finds one. id-token signs the PERMIT.
     permissions:
@@ -1020,7 +1045,7 @@ jobs:
           C=(--results-dir ".glassops/results/$OPERATION")
 
           set +e
-          "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+          node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
@@ -1038,6 +1063,16 @@ jobs:
              exit 1
           fi
 
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-docs-cache-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
+
   # View source shows code read from GitHub and kept in Source_Cache__c. The nightly refresh
   # can leave it up to a day behind a merge, so a push that changes packages/ forces a fresh
   # read of every configured code path, the same way docs-cache does for the docs. Several
@@ -1048,7 +1083,8 @@ jobs:
     needs: [deploy]
     if: always() && !cancelled() && github.event_name == 'push' && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The signing wait adds up to 60 minutes to the 15 this job needed.
+    timeout-minutes: 90
     # contents reads the checkout. actions reads this run's approvals, which the operations
     # PERMIT records as evidence when it finds one. id-token signs the PERMIT.
     permissions:
@@ -1108,7 +1144,7 @@ jobs:
           C=(--results-dir ".glassops/results/$OPERATION")
 
           set +e
-          "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+          node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
@@ -1125,6 +1161,16 @@ jobs:
              echo "::error::The code cache was not refreshed (gate exit $GATE_EXIT, op exit $OP_EXIT). The cache keeps its last good content."
              exit 1
           fi
+
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-code-cache-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
 
   # The static site reads the org after the deploy and both cache refreshes, so its export runs
   # against the Apex, documents and code that just went live. It also waits for the events job,

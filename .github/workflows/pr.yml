@@ -75,6 +75,7 @@ jobs:
           node --test scripts/publish-site.test.js
           node --test scripts/publish-event.test.js
           node --test scripts/refresh-cache.test.js
+          node --test scripts/sign-retry.test.js
 
       # The agent reaches production only through scripts/release-agent.js, as an exec step under
       # the deploy's PERMIT. The first file tests the script with a fake sf. The second checks the
