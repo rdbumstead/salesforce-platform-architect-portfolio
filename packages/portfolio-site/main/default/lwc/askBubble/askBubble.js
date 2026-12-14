@@ -18,7 +18,11 @@
  *                      The button floats at every screen size: a round button fixed to the
  *                      bottom right corner, above the phone tour bar. It takes no space in the
  *                      page, so the page is the same height with the switch on as with it off.
- *                      At the very end of a page it sits over the corner of the footer.
+ *                      At the very end of a page it sits over the corner of the footer. On a
+ *                      phone it stays out of sight until the page has scrolled a little, so it
+ *                      never sits over the first screen's text. It is gone from the tab order
+ *                      and from assistive technology while hidden, and it stays while it has
+ *                      focus or the chat is open, so focus always has a place to come back to.
  *
  *                      An empty chat offers a few common questions as pills. A click on one
  *                      sends it, the same as typing it and pressing Send.
@@ -53,6 +57,11 @@ export const STATE_TTL_MS = 10 * 60 * 1000;
 export const MAX_CHARS = 500;
 export const GAP = 16;
 export const START_DELAY_MS = 400;
+/**
+ * On a phone the closed button waits until the page has scrolled this far, so the first screen
+ * is clear of it. The Back to top arrow also waits for a scroll, and both listen the same way.
+ */
+export const SHOW_AFTER_SCROLL = 24;
 /** Below this much visible height the form takes its compact shape. */
 export const SHORT_HEIGHT = 480;
 /** Room kept above a question when the conversation scrolls to it. */
@@ -180,6 +189,10 @@ export default class AskBubble extends LightningElement {
   viewportStyle = "";
   short = false;
   copy = COPY;
+  /** True once the page has scrolled past the first screen's worth of quiet. */
+  scrolled = false;
+  /** True while the button has focus or the chat is open, so it is never hidden from focus. */
+  held = false;
 
   /**
    * The switch is read once the page has had a moment to settle, so the request never competes
@@ -197,11 +210,13 @@ export default class AskBubble extends LightningElement {
     };
     this._connected = true;
     this._startTimer = setTimeout(begin, START_DELAY_MS);
+    this.watchScroll(true);
   }
 
   disconnectedCallback() {
     this._connected = false;
     this.watchViewport(false);
+    this.watchScroll(false);
     if (this._startTimer) {
       clearTimeout(this._startTimer);
       this._startTimer = null;
@@ -209,6 +224,48 @@ export default class AskBubble extends LightningElement {
   }
 
   // ---- position -------------------------------------------------------------------------
+
+  /** Listens to the page scrolling, one frame at a time, the way the Back to top arrow does. */
+  watchScroll(on) {
+    if (typeof window === "undefined") return;
+    if (!this._onScroll) {
+      this._onScroll = () => {
+        if (this._scrollFrame) return;
+        const schedule =
+          typeof window.requestAnimationFrame === "function"
+            ? window.requestAnimationFrame.bind(window)
+            : (run) => setTimeout(run, 16);
+        this._scrollFrame = schedule(() => {
+          this._scrollFrame = null;
+          this.updateScroll();
+        });
+      };
+    }
+    const verb = on ? "addEventListener" : "removeEventListener";
+    window[verb]("scroll", this._onScroll, { passive: true });
+    if (on) this.updateScroll();
+  }
+
+  updateScroll() {
+    const y = window.scrollY || window.pageYOffset || 0;
+    const scrolled = y >= SHOW_AFTER_SCROLL;
+    if (scrolled !== this.scrolled) this.scrolled = scrolled;
+  }
+
+  /** The class that lets the stylesheet hide the closed button on a phone's first screen. */
+  get buttonClass() {
+    return this.scrolled || this.held || this.isOpen
+      ? "ask-button"
+      : "ask-button ask-button_top";
+  }
+
+  handleButtonFocus() {
+    this.held = true;
+  }
+
+  handleButtonBlur() {
+    this.held = false;
+  }
 
   /** The phone tour bar's height, from the layout. */
   get tourSpace() {
@@ -368,11 +425,16 @@ export default class AskBubble extends LightningElement {
   handleClose() {
     // isOpen goes false first, so the focusout that close() fires is not pulled back.
     this.isOpen = false;
+    this.held = true;
     this.watchViewport(false);
     const dialog = this.template.querySelector("dialog");
     if (dialog && dialog.open && typeof dialog.close === "function")
       dialog.close();
     this.focusNow(".ask-button");
+    // A button still hidden cannot take focus yet, so it is given focus once it shows.
+    const button = this.template.querySelector(".ask-button");
+    if (button && this.template.activeElement !== button)
+      this.focusOnRender = ".ask-button";
   }
 
   focusNow(selector) {

@@ -2,11 +2,13 @@
   <template lwc:if={enabled}>
     <button
       type="button"
-      class="ask-button"
+      class={buttonClass}
       style={buttonStyle}
       aria-haspopup="dialog"
       aria-label={copy.buttonName}
       onclick={handleOpen}
+      onfocus={handleButtonFocus}
+      onblur={handleButtonBlur}
     >
       <svg
         class="ask-icon"
