@@ -389,6 +389,45 @@ private class SchemaServiceTest {
       findField(opportunity, 'ForecastCategory').isRequired,
       'The forecast category follows the stage'
     );
+    Assert.isFalse(
+      findField(opportunity, 'ForecastCategoryName').isRequired,
+      'The forecast category name follows the stage'
+    );
+    Assert.isFalse(
+      findField(opportunity, 'Probability').isRequired,
+      'The probability follows the stage'
+    );
+    assertPlatformFilled(
+      SchemaService.SCOPE_EMPLOYER_HUB,
+      'Contract',
+      'Status',
+      'A contract starts as Draft'
+    );
+    assertPlatformFilled(
+      SchemaService.SCOPE_EMPLOYER_HUB,
+      'Case',
+      'BusinessHoursId',
+      'A case gets the default business hours'
+    );
+  }
+
+  // Checks a field the platform fills is not marked required, when the scope shows it.
+  private static void assertPlatformFilled(
+    String scope,
+    String objectName,
+    String fieldName,
+    String message
+  ) {
+    for (SchemaService.SchemaNode node : graphFor(scope).nodes) {
+      if (node.apiName != objectName || node.fields == null) {
+        continue;
+      }
+      for (SchemaService.SchemaField field : node.fields) {
+        if (field.apiName == fieldName) {
+          Assert.isFalse(field.isRequired, message);
+        }
+      }
+    }
   }
 
   @isTest

@@ -1116,7 +1116,7 @@ components:
           type: string
           format: uri
           description: Link to the rendered API documentation.
-          example: "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi"
+          example: "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2"
 
 paths:
   /health:

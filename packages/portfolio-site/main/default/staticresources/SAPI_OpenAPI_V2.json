@@ -978,7 +978,7 @@
           "repositoryUrl": {
             "type": "string",
             "format": "uri",
-            "example": "https://github.com/rdbumstead/project",
+            "example": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
             "nullable": true,
             "description": "Code Repository URL"
           },

@@ -57,13 +57,18 @@ public with sharing class SchemaService {
   };
 
   // Standard fields the platform fills in for a person, so a person never supplies them even
-  // though they cannot be empty and carry no default: a contact's name is built from its first
-  // and last name, and a contract's status code and an opportunity's forecast category follow
-  // the status and stage that are chosen. Lower case object and field name.
+  // though they cannot be empty and carry no default. A contact's name is built from its first
+  // and last name. A contract starts as Draft, and its status code follows its status. An
+  // opportunity's forecast category and probability follow the stage that is chosen. A case
+  // gets the org's default business hours. Lower case object and field name.
   private static final Set<String> PLATFORM_FILLED_FIELDS = new Set<String>{
+    'case.businesshoursid',
     'contact.name',
+    'contract.status',
     'contract.statuscode',
-    'opportunity.forecastcategory'
+    'opportunity.forecastcategory',
+    'opportunity.forecastcategoryname',
+    'opportunity.probability'
   };
 
   // The same, for a field the platform fills on every object it appears on. OwnerId is set to
