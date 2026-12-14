@@ -748,6 +748,7 @@ jobs:
       deployed: ${{ steps.execute.outputs.deployed }}
       tests_run: ${{ steps.tests.outputs.tests_run }}
       tests_passed: ${{ steps.tests.outputs.tests_passed }}
+      tests_run_id: ${{ steps.tests.outputs.tests_run_id }}
       coverage: ${{ steps.tests.outputs.coverage }}
       jest_run: ${{ steps.jest.outputs.jest_run }}
       jest_passed: ${{ steps.jest.outputs.jest_passed }}
@@ -813,7 +814,10 @@ jobs:
       # glassops test. It never deploys, so it needs no PERMIT. It logs in with the prod target
       # in prod.yaml and checks the org Id before it runs anything. A failed test is reported
       # here and on the run record, and does not undo the deploy. Exit 1 is a failed test or a
-      # run that did not finish in time, 2 a login, guard or tool error.
+      # run that did not finish in time, 2 a login, guard or tool error. test.ran counts test
+      # setup methods as tests, so this step passes the run's Id on and the events job makes one
+      # read only query for the setup methods, which this job has no login to make, and takes
+      # them out before the count is published.
       - name: Run Apex Tests
         id: tests
         if: steps.execute.outputs.deployed == 'true'
@@ -846,6 +850,12 @@ jobs:
 
           echo "Tests run: $RAN, passed: $PASSED, org wide coverage: $COVERAGE%"
           echo "tests_run=$RAN" >> "$GITHUB_OUTPUT"
+          RUN_ID=$(jq -r '.facts["test.run_id"] // empty' "$RESULT" 2>/dev/null || true)
+          if [[ "$RUN_ID" =~ ^707[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$ ]]; then
+             echo "tests_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          else
+             echo "::warning::The test run reported no usable run Id, so the count keeps its test setup methods."
+          fi
           echo "tests_passed=$PASSED" >> "$GITHUB_OUTPUT"
           echo "coverage=$COVERAGE" >> "$GITHUB_OUTPUT"
 
@@ -942,6 +952,7 @@ jobs:
           EVENT_SHA: ${{ github.sha }}
           EVENT_TESTS_RUN: ${{ needs.deploy.outputs.tests_run }}
           EVENT_TESTS_PASSED: ${{ needs.deploy.outputs.tests_passed }}
+          EVENT_TESTS_RUN_ID: ${{ needs.deploy.outputs.tests_run_id }}
           EVENT_COVERAGE: ${{ needs.deploy.outputs.coverage }}
           EVENT_JEST_RUN: ${{ needs.deploy.outputs.jest_run }}
           EVENT_JEST_PASSED: ${{ needs.deploy.outputs.jest_passed }}
@@ -972,7 +983,7 @@ jobs:
           GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
           OP=("${G[@]:0:3}"
               -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA
-              -e EVENT_TESTS_RUN -e EVENT_TESTS_PASSED -e EVENT_COVERAGE
+              -e EVENT_TESTS_RUN -e EVENT_TESTS_PASSED -e EVENT_COVERAGE -e EVENT_TESTS_RUN_ID
               -e EVENT_JEST_RUN -e EVENT_JEST_PASSED -e EVENT_JEST_COVERAGE
               -e EVENT_PERMIT_ID -e EVENT_APPROVER -e EVENT_GATE_CHECKS
               "${G[@]:3}")

@@ -21,6 +21,12 @@
 //   EVENT_TESTS_RUN       Apex tests run, passed and the org wide coverage, all three or none
 //   EVENT_TESTS_PASSED
 //   EVENT_COVERAGE
+//   EVENT_TESTS_RUN_ID    the Id of the Apex test run (an AsyncApexJob Id). Optional. With it, the
+//                         script makes one read only query for that run's test setup methods
+//                         and takes them out of the run and passed counts, because a test
+//                         setup method is a result row and not a test. If the query fails or
+//                         its answer is not usable, it prints one line and publishes the
+//                         counts as they came. It never stops the event.
 //   EVENT_JEST_RUN        Jest tests run and passed, both or neither, and the line coverage
 //   EVENT_JEST_PASSED
 //   EVENT_JEST_COVERAGE
@@ -52,6 +58,8 @@ const PATTERNS = Object.freeze({
   sha: /^[0-9a-f]{40}$/,
   workflow: /^[a-z][a-z0-9-]{0,39}$/,
   count: /^\d{1,7}$/,
+  // An AsyncApexJob Id, 15 or 18 characters, which starts with the 707 key prefix.
+  testRunId: /^707[A-Za-z0-9]{12}(?:[A-Za-z0-9]{3})?$/,
   // Any number of decimals, because a coverage figure can come back unrounded.
   percent: /^\d{1,3}(\.\d+)?$/,
   permitId: /^[A-Za-z0-9_.:-]{1,100}$/,
@@ -227,6 +235,79 @@ function jsonFrom(text, what) {
   }
 }
 
+/**
+ * Counts the test setup methods in one Apex test run, with one read only query, grouped by
+ * outcome. Returns { total, passed }. Throws ReadError when the query fails or the answer is
+ * not a list of counts. The run Id is checked against its pattern before it goes into the query.
+ */
+function countSetupMethods(options, runId, { run = runSf } = {}) {
+  if (!PATTERNS.testRunId.test(runId))
+    throw new ReadError("the test run Id has the wrong shape.");
+  const result = run([
+    "data",
+    "query",
+    "--query",
+    `SELECT Outcome, COUNT(Id) n FROM ApexTestResult WHERE AsyncApexJobId = '${runId}' AND IsTestSetup = true GROUP BY Outcome`,
+    "--json",
+    "--target-org",
+    options.targetOrg
+  ]);
+  const body = jsonFrom(result.stdout, "The setup count query");
+  const records = body && body.result && body.result.records;
+  if (body.status !== 0 || !Array.isArray(records))
+    throw new ReadError(
+      "the setup count query did not return a list of counts."
+    );
+  let total = 0;
+  let passed = 0;
+  for (const record of records) {
+    const count = Number(record && record.n);
+    if (!Number.isInteger(count) || count < 0)
+      throw new ReadError(
+        "the setup count query returned a count that is not a number."
+      );
+    total += count;
+    if (record.Outcome === "Pass") passed += count;
+  }
+  return { total, passed };
+}
+
+/**
+ * Takes the test setup methods out of the Apex counts, when the run's Id is known. The query
+ * stays read only and is never allowed to stop the event: any failure or answer that does not
+ * add up leaves the counts as they came and logs one line saying so. Returns the fields.
+ */
+function withoutSetupMethods(fields, env, options, deps = {}) {
+  const log = deps.log || (() => {});
+  const raw = (env.EVENT_TESTS_RUN_ID || "").trim();
+  if (raw === "" || fields.Tests_Run__c === undefined) return fields;
+  try {
+    const runId = read(env, "EVENT_TESTS_RUN_ID", PATTERNS.testRunId);
+    const setup = countSetupMethods(options, runId, deps);
+    if (
+      setup.total >= fields.Tests_Run__c ||
+      setup.passed > fields.Tests_Passed__c
+    )
+      throw new ReadError(
+        `${setup.total} setup methods do not fit in a run of ${fields.Tests_Run__c}.`
+      );
+    log(
+      `publish-event: ${setup.total} of the ${fields.Tests_Run__c} results are test setup methods, so the run counts ${fields.Tests_Run__c - setup.total} tests.`
+    );
+    return {
+      ...fields,
+      Tests_Run__c: fields.Tests_Run__c - setup.total,
+      Tests_Passed__c: fields.Tests_Passed__c - setup.passed
+    };
+  } catch (error) {
+    // Any failure at all, because this query must never stop the event.
+    log(
+      `publish-event: the test setup methods could not be counted (${error.message}) so the event carries the run total, setup methods included.`
+    );
+    return fields;
+  }
+}
+
 /** POSTs the event with its JSON body as the --body value. */
 function publish(options, fields, { run = runSf } = {}) {
   const result = run([
@@ -260,8 +341,11 @@ function main(argv = process.argv.slice(2), deps = {}) {
   const env = deps.env || process.env;
   try {
     const options = parseArgs(argv, env);
-    const fields = eventFields(env, deps.now, (line) =>
-      log(`publish-event: ${line}`)
+    const fields = withoutSetupMethods(
+      eventFields(env, deps.now, (line) => log(`publish-event: ${line}`)),
+      env,
+      options,
+      { ...deps, log }
     );
     const id = publish(options, fields, deps);
     log(
@@ -283,4 +367,13 @@ function main(argv = process.argv.slice(2), deps = {}) {
 
 if (require.main === module) process.exit(main());
 
-module.exports = { EXIT, parseArgs, eventFields, gateChecks, jsonFrom, main };
+module.exports = {
+  EXIT,
+  parseArgs,
+  eventFields,
+  gateChecks,
+  jsonFrom,
+  countSetupMethods,
+  withoutSetupMethods,
+  main
+};
