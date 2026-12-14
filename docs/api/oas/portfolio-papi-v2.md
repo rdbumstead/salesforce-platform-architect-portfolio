@@ -1847,7 +1847,7 @@ This is the only path served on the Experience Cloud site domain, not on My Doma
   "access_token": "string",
   "token_type": "Bearer",
   "instance_url": "https://ryan-bumstead-dev-ed.develop.my.salesforce.com",
-  "docs": "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi"
+  "docs": "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2"
 }
 ```
 
@@ -2614,7 +2614,7 @@ Educational background
   "access_token": "string",
   "token_type": "Bearer",
   "instance_url": "https://ryan-bumstead-dev-ed.develop.my.salesforce.com",
-  "docs": "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi"
+  "docs": "https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2"
 }
 
 ```

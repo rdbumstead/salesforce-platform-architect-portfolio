@@ -26,7 +26,7 @@ public with sharing class TokenExchangeService {
   /** Integration user profile session timeout (30 minutes); the token endpoint does not return one. */
   public static final String NAMED_CREDENTIAL = 'Portfolio_API_Token';
   public static final String EXTERNAL_CREDENTIAL = 'Portfolio_API_Token_Auth';
-  public static final String DOCS_URL = 'https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi';
+  public static final String DOCS_URL = 'https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2';
   public static final String RATE_KEY_PREFIX = 'papi-token:';
   public static final String CHANNEL_REST = 'REST';
   public static final String CHANNEL_AURA = 'Aura';
