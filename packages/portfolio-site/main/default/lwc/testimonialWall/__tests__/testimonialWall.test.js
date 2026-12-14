@@ -95,8 +95,8 @@ describe("c-testimonial-wall", () => {
     expect(q(element, '[data-id="no-reviews"]').textContent).toContain(
       "no reviews to show yet"
     );
-    expect(q(element, '[data-id="no-reviews"]').textContent).not.toMatch(
-      /first|form/i
+    expect(q(element, '[data-id="no-reviews"]').textContent).toContain(
+      "the form is just below"
     );
     expect(q(element, '[data-id="references-link"]').getAttribute("href")).toBe(
       "/contact"

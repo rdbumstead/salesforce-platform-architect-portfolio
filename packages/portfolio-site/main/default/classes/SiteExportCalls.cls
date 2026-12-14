@@ -45,6 +45,7 @@ public with sharing class SiteExportCalls {
     'ProjectCardController.getPillarCards' => new Set<String>(),
     'TestimonialController.getHomeTestimonials' => new Set<String>(),
     'TestimonialController.getApprovedTestimonials' => new Set<String>(),
+    'TestimonialController.getFragments' => new Set<String>(),
     'DeliveryController.getRecentCommits' => new Set<String>{ 'simulate' },
     'DeliveryController.getRoadmap' => new Set<String>{ 'simulate' },
     'GovernanceController.getPipelineStatus' => new Set<String>(),
@@ -156,6 +157,9 @@ public with sharing class SiteExportCalls {
       }
       when 'TestimonialController.getApprovedTestimonials' {
         return TestimonialController.getApprovedTestimonials();
+      }
+      when 'TestimonialController.getFragments' {
+        return TestimonialController.getFragments();
       }
       when 'DeliveryController.getRecentCommits' {
         return DeliveryController.getRecentCommits(flag(params, 'simulate'));

@@ -4,8 +4,9 @@
  *                      each in its own tone. A "Professional / All" filter uses the API feed's
  *                      rule, worked out on the server: the Professional vibe from a Manager,
  *                      Client or Peer. With no approved testimonial, once the read has
- *                      answered, it says plainly that there are no reviews to show yet and
- *                      links the Contact page, where references are offered on request. Until
+ *                      answered, it says plainly that there are no reviews to show yet, points
+ *                      to the form below it on the page, and links the Contact page, where
+ *                      references are offered on request. Until
  *                      the read answers it renders nothing, so the line never flashes. Switching the filter sends
  *                      testimonials_filtered with the new filter, all or professional.
  * @author            : Ryan Bumstead

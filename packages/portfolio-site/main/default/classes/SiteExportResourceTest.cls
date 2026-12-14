@@ -73,6 +73,7 @@ private class SiteExportResourceTest {
     assertSameAsGuest('ProjectCardController.getHomeCaseStudies', none());
     assertSameAsGuest('ProjectCardController.getBuildCounts', none());
     assertSameAsGuest('ProjectCardController.getPillarCards', none());
+    assertSameAsGuest('TestimonialController.getFragments', none());
     Test.stopTest();
   }
 
@@ -168,6 +169,7 @@ private class SiteExportResourceTest {
       'ProjectCardController.getPillarCards',
       'TestimonialController.getHomeTestimonials',
       'TestimonialController.getApprovedTestimonials',
+      'TestimonialController.getFragments',
       'DeliveryController.getRecentCommits',
       'DeliveryController.getRoadmap',
       'GovernanceController.getPipelineStatus',
