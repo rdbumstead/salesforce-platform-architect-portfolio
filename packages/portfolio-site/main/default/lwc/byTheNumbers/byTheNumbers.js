@@ -161,18 +161,25 @@ export function deployDetail(total, governed) {
 }
 
 /**
- * Says why the Apex run reports more than the repository holds. With a live setup count it
- * gives the sums, and without one it gives the reasons and no numbers.
- * @param {number} run the results the latest run reports
+ * The tests Salesforce adds to every org that has an Experience Cloud site. They live in the
+ * org and not in the repository, so a run that leaves out test setup methods reports exactly
+ * this many more tests than the repository files hold.
+ */
+const EXPERIENCE_CLOUD_TESTS = 9;
+
+/**
+ * Says why the Apex run reports more than the repository holds. When the gap is exactly the
+ * tests Salesforce adds, it gives the sum. Any other gap, such as a run that still counts test
+ * setup methods, gets the reasons and no numbers.
+ * @param {number} run the tests the latest run reports
  * @param {number} repository the tests counted in the repository files
- * @param {number} setup how many results are test setup methods, when known
  * @returns {string} the explanation
  */
-function apexGap(run, repository, setup) {
-  if (Number.isFinite(setup) && setup >= 0 && setup < run) {
-    return `The latest run reports ${formatCount(run)} results. ${formatCount(setup)} of them are test setup methods, so ${formatCount(run - setup)} are tests. That is the ${formatCount(repository)} in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site.`;
+function apexGap(run, repository) {
+  if (run - repository === EXPERIENCE_CLOUD_TESTS) {
+    return `The latest run reports ${formatCount(run)} tests. That is the ${formatCount(repository)} in the repository plus ${EXPERIENCE_CLOUD_TESTS} tests Salesforce adds to every org with an Experience Cloud site.`;
   }
-  return "The run count includes test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it is higher than the repository count.";
+  return `The run count can include test setup methods, which are not tests, and ${EXPERIENCE_CLOUD_TESTS} tests Salesforce adds to every org with an Experience Cloud site, so it can be higher than the repository count.`;
 }
 
 /**
@@ -181,10 +188,9 @@ function apexGap(run, repository, setup) {
  * @param {number} run the tests that passed in the newest deploy
  * @param {number} repository the tests counted in the repository files
  * @param {string} day the day the repository was counted, as text
- * @param {number} setup how many results in the run are test setup methods, when the run reports it
  * @returns {string} the text, empty when either count or the day is missing
  */
-export function repositoryNote(kind, run, repository, day, setup) {
+export function repositoryNote(kind, run, repository, day) {
   if (!Number.isFinite(run) || !Number.isFinite(repository) || !day) {
     return "";
   }
@@ -193,7 +199,7 @@ export function repositoryNote(kind, run, repository, day, setup) {
     return `${base} The two figures match.`;
   }
   if (kind === "Apex") {
-    return `${base} ${apexGap(run, repository, setup)}`;
+    return `${base} ${apexGap(run, repository)}`;
   }
   return `${base} The run counts what Jest reported and the files count what is written, so the two can differ.`;
 }
@@ -409,8 +415,7 @@ export default class ByTheNumbers extends LightningElement {
           "Apex",
           stats.latestTestsPassed,
           totalOf(APEX_GROUPS),
-          formatDay(COUNTED_ON),
-          stats.latestTestsSetup
+          formatDay(COUNTED_ON)
         )
       ),
       this.testTile(
