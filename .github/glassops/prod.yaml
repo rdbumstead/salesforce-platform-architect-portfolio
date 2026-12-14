@@ -28,8 +28,10 @@ policy:
     repository: rdbumstead/salesforce-platform-architect-portfolio
     # When the transparency log does not answer, each gate waits for it inside the run for up
     # to this long before it gives up and writes no PERMIT. scripts/sign-retry.js stays around
-    # each gate as the outer limit.
-    sign_wait: 45m
+    # each gate as the outer limit. It never stops a running gate, it only decides whether to
+    # start another try, so this wait stays under its 30 minutes on the gates before the deploy
+    # and a long outage still gets a second try.
+    sign_wait: 25m
   # The deploy run signs the operations PERMIT for the event and both cache refreshes before
   # the deploy, and the later jobs of the same run use it, so a signing outage stops the run
   # before production changes. It has to outlive the deploy PERMIT, signed after it, and last

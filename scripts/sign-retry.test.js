@@ -462,6 +462,19 @@ test("prod.yaml waits for the log and keeps the operations PERMIT past the deplo
   };
   const wait = hours(prod.policy.permit.sign_wait);
   assert.ok(wait > 0, "sign_wait is set");
+  // The retry never stops a running gate, it only starts another try while its limit lasts,
+  // so the wait inside each gate before the deploy must stay under that limit.
+  const deploy = read(".github/workflows/deploy.yml");
+  for (const label of ["ops", "gate"]) {
+    const call = new RegExp(
+      `sign-retry\\.js --label ${label} --total (\\d+) `
+    ).exec(deploy);
+    assert.ok(call, `the ${label} gate has an outer limit`);
+    assert.ok(
+      wait * 3600 < Number(call[1]),
+      `sign_wait stays under the ${label} retry limit`
+    );
+  }
   assert.ok(
     hours(prod.policy.operations.ttl) >=
       hours(prod.policy.permit_ttl) + wait + 1,

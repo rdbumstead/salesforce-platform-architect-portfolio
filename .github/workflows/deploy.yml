@@ -172,9 +172,10 @@ jobs:
     # after them can take about 35 more, its 30 minute deploy wait, a margin and the watch of
     # the agent. A job stopped in the middle of the agent step can leave the agent off, so the
     # cap leaves room for all of it. Two gates sign before the deploy, the operations gate and
-    # the deploy gate, and in a signing outage each can wait up to about 75 minutes, the
-    # 45 minute wait inside the gate plus the 30 minute retry around it. Both waits come before
-    # production changes, so a run cut off there has changed nothing.
+    # the deploy gate, and in a signing outage each can wait up to about an hour: the gate
+    # waits up to 25 minutes for the log itself, and the retry around it starts it once more
+    # within its 30 minutes. Both waits come before production changes, so a run cut off there
+    # has changed nothing.
     timeout-minutes: 360
     environment: glassops-deploy
     # contents pushes the deployed tag. actions reads this run's environment approval.
