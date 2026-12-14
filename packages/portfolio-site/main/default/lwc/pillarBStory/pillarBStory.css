@@ -337,6 +337,19 @@
   text-wrap: pretty;
 }
 
+.chosen-over {
+  margin: var(--pf-space-1) 0 0;
+  max-width: 75ch;
+  color: var(--pf-body);
+  font-size: var(--pf-font-caption, 14px);
+  text-wrap: pretty;
+}
+
+.chosen-over-label {
+  color: var(--pf-text);
+  font-weight: 600;
+}
+
 .business-outcome-label {
   color: var(--pf-text);
   font-weight: 600;

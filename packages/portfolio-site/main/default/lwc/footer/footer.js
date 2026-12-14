@@ -2,18 +2,20 @@
  * @description       : Glass Box footer, in the same column as the header, in three columns
  *                      since the 2026-12-06 redesign (SPAP-128): who I am with the copyright line,
  *                      System health, and the links (Contact, Docs, Testimonials, the profile links from
- *                      getLinks()). Skills is in the header, not here.
+ *                      getLinks()). Skills is in the header, not here. Testimonials shows only once
+ *                      TESTIMONIALS_MENU_MIN reviews are approved, the rule the header uses.
  *                      System health starts with the CI badges, one list in pipeline order: the production
  *                      deploy, the static site build, the Live Smoke Test and the Postman Sync, each linking
  *                      to its Actions page with a text link fallback when the image fails. They come from
  *                      the CI_BADGES array, so another is one more entry. GitHub issues a badge per
  *                      workflow, which is why the Postman sync is its own workflow.
- *                      Under the badges, once the snapshot has loaded, one headline line holds a reading
- *                      from each group: the first daily quota, the data storage, how many integrations are
- *                      on, and the database queries. A Details button is the only control. It opens one
- *                      panel with every group under its own title (Platform, Integrations, Daily quotas,
+ *                      The block closed is the title, one sentence that says what it is (HEALTH_WHAT), a
+ *                      Details button and the badges, and nothing else. Details opens one panel with every
+ *                      group under its own title (At a glance, Platform, Integrations, Daily quotas,
  *                      Storage, Request limits), two columns on a wide screen and one on a phone, so every
- *                      reading is one press away. Escape closes it and puts focus back on the button.
+ *                      reading is one press away. At a glance holds a reading from each group once the
+ *                      snapshot has loaded: the first daily quota, the data storage, how many integrations
+ *                      are on, and the database queries. Escape closes it and puts focus back on the button.
  *                      Inside a group the metrics are split by thin bars drawn in CSS only, clipped away
  *                      at the start of every line so none dangles when a row wraps, and absent from the
  *                      markup and the text. Platform holds the GraphQL timing, or the snapshot error.
@@ -78,7 +80,9 @@ import {
   recentEvents,
   trackEvent
 } from "c/analyticsService";
+import getApprovedTestimonials from "@salesforce/apex/TestimonialController.getApprovedTestimonials";
 import { IS_STATIC, localLabel, utcLabel } from "c/siteHost";
+import { TESTIMONIALS_MENU_MIN } from "c/pillarData";
 
 /** What the copyright line says the site is built on, true on each host. */
 export const BUILT_ON = IS_STATIC
@@ -143,6 +147,12 @@ export const CI_BADGES = [
     fallbackId: "badge-fallback-postman"
   }
 ];
+/**
+ * The one sentence under the System health title, for a reader who has never seen the footer.
+ * It says what the badges and the readings are, and that Details holds the rest.
+ */
+export const HEALTH_WHAT =
+  "Whether this site's automated checks pass, and how much of its Salesforce org it is using. Details has every figure.";
 export const CACHED_GRAPHQL_LABEL = "GraphQL: cached, no request made";
 export const STORAGE_NOTE =
   "Data is an estimate, counted at about 2 KB a record. Salesforce shows exact figures per object only in Setup.";
@@ -298,6 +308,9 @@ export default class Footer extends LightningElement {
   docsUrl = `${basePath || ""}/docs`;
   testimonialsUrl = `${basePath || ""}/testimonials`;
 
+  /** How many testimonials are approved. The link shows from TESTIMONIALS_MENU_MIN, as in the header. */
+  approvedCount = 0;
+
   /** How many analytics events the page has recorded. The Analytics events link shows from one. */
   analyticsCount = 0;
   _stopAnalytics;
@@ -313,6 +326,11 @@ export default class Footer extends LightningElement {
   storageOpen = false;
   /** True while Details shows every group's readings at once. */
   allOpen = false;
+
+  @wire(getApprovedTestimonials)
+  wiredApproved({ data }) {
+    this.approvedCount = Array.isArray(data) ? data.length : 0;
+  }
 
   @wire(getLinks)
   wiredLinks({ data }) {
@@ -367,6 +385,15 @@ export default class Footer extends LightningElement {
       this._stopAnalytics();
       this._stopAnalytics = undefined;
     }
+  }
+
+  get healthWhat() {
+    return HEALTH_WHAT;
+  }
+
+  /** The Testimonials link shows only once enough reviews are approved, the header's rule. */
+  get showTestimonials() {
+    return this.approvedCount >= TESTIMONIALS_MENU_MIN;
   }
 
   /** A zero count is hidden: the link is drawn only once there is an event to list. */

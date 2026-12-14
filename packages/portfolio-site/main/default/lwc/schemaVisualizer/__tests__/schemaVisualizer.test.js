@@ -158,7 +158,7 @@ describe("c-schema-visualizer", () => {
     expect(qa(element, ".object-item")).toHaveLength(EXPECTED.nodes);
     expect(qa(element, ".relationship")).toHaveLength(EXPECTED.listedEdges);
     expect(q(element, ".caption").textContent).toBe(
-      "3 objects, described in 142 ms of server CPU"
+      "3 objects, with fields and relationships read from the org at each build"
     );
     const texts = Array.from(qa(element, ".relationship")).map(
       (item) => item.textContent

@@ -19,6 +19,24 @@
           ></c-data-source>
         </div>
       </template>
+      <template lwc:if={hasSampleLetter}>
+        <details
+          class="sample-letter slds-m-bottom_medium"
+          open
+          data-id="sample-letter"
+        >
+          <summary class="sample-letter-summary">A sample letter</summary>
+          <p class="sample-letter-note" data-id="sample-letter-note">
+            {sampleNote}
+          </p>
+          <div class="sample-letter-body" data-id="sample-letter-body">
+            <template for:each={samplePieces} for:item="piece">
+              <p key={piece.key}>{piece.text}</p>
+            </template>
+          </div>
+        </details>
+      </template>
+
       <p class="intro">Fill in the company and the job, then press Generate.</p>
 
       <div class="generator-split">

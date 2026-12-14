@@ -276,6 +276,30 @@ test('llms.txt lists the resume first, then every route with its description, an
   assert.ok(text.endsWith('\n') && !text.includes('\r'));
 });
 
+test('the sitemap and llms.txt leave Testimonials out until enough reviews are approved', async () => {
+  const { listedRoutes, TESTIMONIALS_LIST_MIN } = await import('../build/static-summary.mjs');
+  const routes = [{ path: '/' }, { path: '/testimonials' }, { path: '/contact' }];
+  const read = 'TestimonialController.getApprovedTestimonials';
+  const approved = (count) => ({ [read]: Array.from({ length: count }, (_, i) => ({ id: i })) });
+  const paths = (list) => list.map((route) => route.path);
+  assert.deepEqual(paths(listedRoutes(routes, approved(TESTIMONIALS_LIST_MIN - 1))), ['/', '/contact']);
+  assert.deepEqual(paths(listedRoutes(routes, approved(TESTIMONIALS_LIST_MIN))), ['/', '/testimonials', '/contact']);
+  assert.deepEqual(paths(listedRoutes(routes, {})), ['/', '/contact']);
+  assert.deepEqual(paths(listedRoutes(routes, undefined)), ['/', '/contact']);
+});
+
+test('the Testimonials listing threshold matches the one the header and footer use', async () => {
+  const { TESTIMONIALS_LIST_MIN } = await import('../build/static-summary.mjs');
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(
+    new URL('../../packages/portfolio-site/main/default/lwc/pillarData/pillarData.js', import.meta.url),
+    'utf8'
+  );
+  const match = /export const TESTIMONIALS_MENU_MIN = (\d+);/.exec(source);
+  assert.ok(match, 'pillarData exports TESTIMONIALS_MENU_MIN');
+  assert.equal(TESTIMONIALS_LIST_MIN, Number(match[1]));
+});
+
 test('profile labels match the real domain or its subdomains, never a lookalike host', async () => {
   const { profileLabel } = await import('../build/static-summary.mjs');
   assert.equal(profileLabel('https://www.linkedin.com/in/ada'), 'LinkedIn');

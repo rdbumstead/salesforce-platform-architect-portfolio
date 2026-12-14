@@ -15,6 +15,8 @@ import CaseHeader, {
   startingTotals,
   matrixFigures,
   deliveryFigures,
+  deployReconciliation,
+  testsDay,
   glassopsFigures,
   schemaFigures,
   cardForRoute,
@@ -133,9 +135,9 @@ describe("c-case-header", () => {
   });
 
   it.each([
-    ["/portfolio/business-architecture", "Pillar A · Business Architecture"],
-    ["/portfolio/nonprofit-solutions", "Pillar B · Solution Architecture"],
-    ["/portfolio/delivery", "Pillar E · Delivery"]
+    ["/portfolio/business-architecture", "Pillar · Business Architecture"],
+    ["/portfolio/nonprofit-solutions", "Pillar · Solution Architecture"],
+    ["/portfolio/delivery", "Pillar · Delivery"]
   ])("names the pillar in place of the view's eyebrow on %s", (path, line) => {
     window.history.pushState({}, "", path);
     try {
@@ -188,7 +190,7 @@ describe("c-case-header", () => {
         "Choosing the right platform for a literacy nonprofit"
       );
       expect(text(element.shadowRoot.querySelector(".case-eyebrow"))).toBe(
-        "Pillar B · Solution Architecture"
+        "Pillar · Solution Architecture"
       );
     });
 
@@ -408,10 +410,24 @@ describe("c-case-header", () => {
       const element = mount({ heading: "Page", statSource: "delivery" });
       await flush();
       expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
-        "1,001 Apex tests passed",
-        "1,916 Jest tests passed",
-        "47 Production deploys recorded"
+        "1,001 Apex tests passed in the run after the latest deploy",
+        "1,916 Jest tests passed in the latest deploy's run",
+        "47 production deploys recorded in all, GlassOps and earlier"
       ]);
+    });
+
+    it("names the day the Apex run finished when the server sends it", () => {
+      expect(
+        deliveryFigures({
+          latestTestsPassed: 1759,
+          latestTestsAt: "2026-12-11T23:30:00.000Z"
+        })[1].label
+      ).toBe(
+        "Apex tests passed in the run after the latest deploy, Dec 11, 2026"
+      );
+      expect(testsDay("2026-01-05T00:00:00.000Z")).toBe("Jan 5, 2026");
+      expect(testsDay(null)).toBe("");
+      expect(testsDay("not a date")).toBe("");
     });
 
     it("draws no figure for a count that cannot be read", () => {
@@ -434,10 +450,35 @@ describe("c-case-header", () => {
       });
       await flush();
       expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
-        "7 governed deploys, each with my approval",
-        "1 drills denied on purpose, each a signed deny",
+        "7 governed deploys through GlassOps since November 18, 2026, each with my approval",
+        "1 drills denied on purpose, test changes made to fail, each a signed deny",
         "0 disagreements in 23 shadow runs"
       ]);
+    });
+
+    it("puts the production deploy count and the governed count in one sentence on both pages", async () => {
+      getStats.mockResolvedValue({ deployRuns: 116 });
+      getGovernanceEvidence.mockResolvedValue({ governedTotal: 48, runs: [] });
+      const expected =
+        "116 production deploys are recorded in all, and 48 of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate before a permit was signed.";
+      expect(
+        deployReconciliation({ deployRuns: 116 }, { governedTotal: 48 })
+      ).toBe(expected);
+      const delivery = mount({ heading: "Page", statSource: "delivery" });
+      const glassops = mount({ heading: "GlassOps", statSource: "glassops" });
+      await flush();
+      await flush();
+      [delivery, glassops].forEach((element) => {
+        expect(
+          text(element.shadowRoot.querySelector('[data-id="stats-note"]'))
+        ).toBe(expected);
+      });
+    });
+
+    it("leaves the sentence out unless both counts are read", () => {
+      expect(deployReconciliation({ deployRuns: 116 }, {})).toBe("");
+      expect(deployReconciliation({}, { governedTotal: 48 })).toBe("");
+      expect(deployReconciliation(undefined, undefined)).toBe("");
     });
 
     it("draws no drills figure when the gate denied none", () => {

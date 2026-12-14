@@ -19,6 +19,16 @@ Implement the Strategy Pattern via the IAIGenerationService Apex interface.
 
 Decouples the UI from the AI provider, allowing seamless failover between Agentforce, Gemini, and Local Templates to ensure zero user "dead ends".
 
+## Alternatives considered
+
+The decision: how the site writes a cover letter and still answers when a provider fails. I chose one interface, `IAIGenerationService`, with Agentforce first, Gemini second and a local template last. Within that design I weighed these choices.
+
+| Option                                                                                        | Why not                                                                                                                                                                                                                                                                                        |
+| :-------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One AI provider with no fallback                                                              | A provider outage would show the visitor an error instead of a letter.                                                                                                                                                                                                                         |
+| Gemma 4 31B as the Gemini API model (my first choice, 2026-10-20)                             | It always reasons before it answers. I measured 28.7 seconds for a trivial prompt, and it did not answer a full cover letter prompt inside the 60 second callout timeout, so every live letter fell back to the template. `gemini-2.5-flash` answered one grounded letter in about 11 seconds. |
+| The cover letter page calling the API through the `Portfolio_API` Named Credential for Gemini | A request that arrives as a callout from the same org may not call out again, so every live letter failed with `Callout loop not allowed` and came from the Local Template. The page now dispatches in process from Gemini on.                                                                 |
+
 ## Implications
 
 Requires maintaining standardized response wrappers across AgentforceService, GeminiService, and LocalTemplateService.

@@ -416,15 +416,57 @@ describe("c-pillar-b-story", () => {
     });
     expect(outcomes).toEqual([
       "Why it matters: The aim is the least to keep running, because no one is assigned to look after Salesforce.",
-      "Why it matters: Staff keep the household model they know, where Person Accounts would be a change from it.",
-      "Why it matters: Assessment, employment and referral outcomes sit on the learner's record, ready for the state report.",
-      "Why it matters: Volunteer tutors, their shifts and hours can be managed on the platform, with a free package.",
+      "What staff keep: Staff keep the household model they know, where Person Accounts would be a change from it.",
+      "Where outcomes sit: Assessment, employment and referral outcomes sit on the learner's record, ready for the state report.",
+      "What it gives them: Volunteer tutors, their shifts and hours can be managed on the platform, with a free package.",
       null,
-      "Why it matters: Attendance is a service delivery too, so staff record an observation the way they record attendance.",
+      "How staff work: Attendance is a service delivery too, so staff record an observation the way they record attendance.",
       null
     ]);
     outcomes.filter(Boolean).forEach((line) => {
       expect(line).not.toMatch(/[\u2013\u2014;]| - /);
     });
+  });
+
+  it("never opens two outcome lines on the page with the same label", () => {
+    const element = createComponent();
+    const labels = qa(element, ".business-outcome-label").map(text);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("names what each architecture decision was chosen over, from the page", () => {
+    const element = createComponent();
+    const items = qa(element, ".decisions > li");
+    const over = items.map((li) => {
+      const line = li.querySelector('[data-id="chosen-over"]');
+      return line ? text(line) : null;
+    });
+    expect(over).toEqual([
+      "Chosen over: a fuller model that uses every object the packages offer.",
+      "Chosen over: Person Accounts. The reasons are under Alternatives considered.",
+      "Chosen over: the native outcome features of Nonprofit Cloud.",
+      "Chosen over: custom volunteer objects, which Education Cloud would have needed.",
+      "Chosen over: a custom outreach object.",
+      "Chosen over: an object of its own for observations.",
+      null
+    ]);
+  });
+
+  it("says what decided the matrix and that no criterion was a knock out", () => {
+    const element = createComponent();
+    const line = text(q(element, '[data-id="what-decided"]'));
+    expect(line).toContain("What decided it.");
+    expect(line).toContain("No criterion was a knock out. All ten are scored");
+    expect(line).toContain("Licence cost at ten users");
+    expect(line).toContain("Maintenance with no technical resource");
+    expect(line).not.toMatch(/[\u2013\u2014;]| - /);
+  });
+
+  it("expands NPSP, PMM and V4S where the page first uses them", () => {
+    const element = createComponent();
+    const line = text(q(element, '[data-id="terms"]'));
+    expect(line).toContain("NPSP (Nonprofit Success Pack)");
+    expect(line).toContain("PMM (Program Management Module)");
+    expect(line).toContain("V4S, Volunteers for Salesforce");
   });
 });

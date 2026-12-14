@@ -21,6 +21,14 @@ Perform client-side fetches of code stored in Static Resources.
 
 Decouples code visualization from external API availability and prevents 429 errors during high traffic.
 
+## Alternatives considered
+
+The decision: how the code viewer gets its source files without sending GitHub rate limits to a page view. I chose to read each file from GitHub into an org cache, once a day at most. My original plan, in the Decision above, was static resources.
+
+| Option                              | Why not                                                                                                                                                   |
+| :---------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static resources that hold the code | A packaged copy goes stale with every commit and needs a deploy to refresh. The cache always shows `main` as of the last daily read, with its fetch time. |
+
 ## Implications
 
 Code snippets must be packaged and deployed as part of the Salesforce metadata.

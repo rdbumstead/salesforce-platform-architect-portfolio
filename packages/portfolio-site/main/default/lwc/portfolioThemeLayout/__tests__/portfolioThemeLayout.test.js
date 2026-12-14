@@ -1,6 +1,6 @@
 /**
  * @description       : Unit tests for portfolioThemeLayout LWC: header navigation (Home, Resume,
- *                      the "How it's built" menu with the API reference, Docs, Contact), the
+ *                      the one "Work" menu with its two groups, Docs, Contact), the
  *                      phone menu and how it holds the page still, the theme toggle and its crossfade, motion following the
  *                      system setting with no motion button, the header shadow, and Back to top
  *                      in the header, and the tour: the menu row that starts it, the bar under the
@@ -33,7 +33,7 @@ import PortfolioThemeLayout, {
   isPhoneWidth,
   menuPassesScroll
 } from "c/portfolioThemeLayout";
-import { PILLARS, reset, setComingLetters } from "c/pillarData";
+import { reset, setComingLetters } from "c/pillarData";
 import { trackEvent } from "c/analyticsService";
 import { CurrentPageReference } from "lightning/navigation";
 import getApprovedTestimonials from "@salesforce/apex/TestimonialController.getApprovedTestimonials";
@@ -149,11 +149,31 @@ jest.mock(
       get COMING_PILLARS() {
         return build().filter((pillar) => pillar.inProgress);
       },
-      get TOUR_MINUTES() {
-        return build()
-          .filter((pillar) => !pillar.inProgress)
-          .reduce((total, pillar) => total + pillar.tourMinutes, 0);
+      get TOUR_STOPS() {
+        return [
+          ...build().filter((pillar) => !pillar.inProgress),
+          {
+            key: "glassops",
+            letter: "",
+            pageLabel: "GlassOps",
+            url: "glassops",
+            href: "/portfolio/glassops",
+            summary: "GlassOps summary.",
+            tour: "GlassOps tour stop.",
+            tourMinutes: 2,
+            anchored: false
+          }
+        ];
       },
+      get TOUR_MINUTES() {
+        return (
+          build()
+            .filter((pillar) => !pillar.inProgress)
+            .reduce((total, pillar) => total + pillar.tourMinutes, 0) + 2
+        );
+      },
+      PILLAR_DEFINITION: "A pillar is a page, in the test.",
+      TESTIMONIALS_MENU_MIN: 3,
       pillarByLetter: (letter) => build().find((p) => p.letter === letter),
       setComingLetters: (letters) => {
         coming = [...letters];
@@ -188,27 +208,23 @@ jest.mock(
 );
 
 // Every href the header links off the home page, in order: the brand, Home (the home
-// page here), Resume, Skills, the Work menu (the home case studies, then the four case
-// pages), the tour row (to the first stop), the five pillars, GlassOps,
-// the API reference, then Docs, Testimonials and Contact.
+// page here), Resume, Skills, the menu (the tour row to the first stop, then the case studies:
+// the home section and the four case pages, then the other pillars with the API reference
+// under the API Lab), then Docs, Testimonials and Contact. No page is in the menu twice.
 const EXPECTED_HREFS = [
   "/portfolio/",
   "/portfolio/",
   "/portfolio/resume",
   "/portfolio/skills",
+  "/portfolio/business-architecture",
   "/portfolio/#case-studies",
   "/portfolio/nonprofit-solutions",
   "/portfolio/business-architecture",
   "/portfolio/delivery",
   "/portfolio/glassops",
-  "/portfolio/business-architecture",
-  "/portfolio/business-architecture",
-  "/portfolio/nonprofit-solutions",
   "/portfolio/api-lab",
-  "/portfolio/ai-lab",
-  "/portfolio/delivery",
-  "/portfolio/glassops",
   "/portfolio/api-lab/reference",
+  "/portfolio/ai-lab",
   "/portfolio/docs",
   "/portfolio/testimonials",
   "/portfolio/contact"
@@ -219,7 +235,6 @@ const NAV_LABELS = [
   "Resume",
   "Skills",
   "Work",
-  "How it's built",
   "Docs",
   "Testimonials",
   "Contact"
@@ -390,9 +405,12 @@ describe("c-portfolio-theme-layout", () => {
       expect(home.getAttribute("aria-current")).toBeNull();
     });
 
-    it("has no Work link, and links Skills and Testimonials to their pages", async () => {
+    it("has one menu for the work and how it was built, and links Skills and Testimonials to their pages", async () => {
       const element = await renderApproved(3);
-      expect(element.shadowRoot.querySelector('[data-key="work"]')).toBeNull();
+      expect(element.shadowRoot.querySelector(".work-toggle")).toBeNull();
+      expect(
+        element.shadowRoot.querySelectorAll(".nav-item.pillars")
+      ).toHaveLength(1);
       expect(
         element.shadowRoot
           .querySelector('.nav-link[data-key="skills"]')
@@ -497,7 +515,7 @@ describe("c-portfolio-theme-layout", () => {
       );
       expect(current).toHaveLength(1);
       expect(current[0].dataset.key).toBe("api-reference");
-      expect(current[0].classList.contains("docs-link")).toBe(true);
+      expect(current[0].classList.contains("pillar-link")).toBe(true);
     });
 
     it("puts Testimonials then Contact after the How it's built menu, Contact last, linking /contact", async () => {
@@ -580,29 +598,91 @@ describe("c-portfolio-theme-layout", () => {
       remove.mockRestore();
     });
 
-    it("lists pillars A to E from pillarData with their menu notes", () => {
+    it("lists every page once, in two groups, and no page twice", () => {
       const element = render();
-      const links = element.shadowRoot.querySelectorAll(".pillar-link");
-      expect(links).toHaveLength(5);
+      // The tour row is a way in to the first stop, not a page of its own.
+      const keys = Array.from(
+        element.shadowRoot.querySelectorAll(".menu-group a")
+      ).map((a) => a.dataset.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      const hrefs = Array.from(
+        element.shadowRoot.querySelectorAll(".menu-group a")
+      ).map((a) => a.getAttribute("href"));
+      expect(new Set(hrefs).size).toBe(hrefs.length);
+      const groups = Array.from(
+        element.shadowRoot.querySelectorAll(".menu-group")
+      ).map((group) => [
+        group.querySelector(".menu-group-title").textContent,
+        Array.from(group.querySelectorAll("a")).map((a) => a.dataset.key)
+      ]);
+      expect(groups).toEqual([
+        [
+          "Case studies",
+          [
+            "work-home",
+            "nonprofit-solutions",
+            "business-architecture",
+            "delivery",
+            "glassops"
+          ]
+        ],
+        ["More pillars", ["api-lab", "api-reference", "ai-lab"]]
+      ]);
+    });
 
-      links.forEach((link, index) => {
-        const pillar = PILLARS[index];
-        expect(link.querySelector(".pillar-letter").textContent).toBe(
-          pillar.letter
-        );
-        expect(link.querySelector(".pillar-label").textContent).toBe(
-          pillar.pageLabel
-        );
-        expect(link.querySelector(".pillar-sas").textContent).toBe(
-          pillar.menuNote
-        );
-        expect(link.getAttribute("href")).toBe(pillar.href);
-      });
+    it("shows no letter and no number on any row, each page by its name", () => {
+      const element = render();
+      const rows = Array.from(
+        element.shadowRoot.querySelectorAll(".menu-group .pillar-link")
+      ).map((link) => link.querySelector(".pillar-label").textContent);
+      expect(rows).toEqual([
+        "All case studies",
+        "Solution Architecture",
+        "Business Architecture",
+        "Delivery",
+        "GlassOps",
+        "API Lab",
+        "API reference",
+        "AI Lab"
+      ]);
       expect(
-        Array.from(links).map(
-          (l) => l.querySelector(".pillar-letter").textContent
-        )
-      ).toEqual(["A", "B", "C", "D", "E"]);
+        element.shadowRoot.querySelectorAll(".menu-group .pillar-letter")
+      ).toHaveLength(0);
+      expect(
+        element.shadowRoot.querySelector(".pillar-menu").textContent
+      ).not.toMatch(/\b[A-F]\b(?! Lab)/);
+    });
+
+    it("defines a pillar once, ahead of the groups", () => {
+      const element = render();
+      const notes = element.shadowRoot.querySelectorAll(".menu-note");
+      expect(notes).toHaveLength(1);
+      expect(notes[0].textContent.trim()).toBe(
+        "A pillar is a page, in the test."
+      );
+      const menu = element.shadowRoot.querySelector(".pillar-menu");
+      const kind = (li) => {
+        if (li.classList.contains("tour-item")) {
+          return "tour";
+        }
+        return li.classList.contains("menu-note") ? "note" : "group";
+      };
+      const order = Array.from(menu.children).map(kind);
+      expect(order).toEqual(["tour", "note", "group", "group"]);
+    });
+
+    it("marks the coming pillars and no other page", () => {
+      setComingLetters(["A", "C"]);
+      const element = render();
+      const coming = Array.from(
+        element.shadowRoot.querySelectorAll(".pillar-menu .pillar-link")
+      )
+        .filter((link) => link.querySelector(".pillar-coming"))
+        .map((link) => link.dataset.key);
+      expect(coming).toEqual(["business-architecture", "api-lab"]);
+      expect(
+        element.shadowRoot.querySelector(".pillar-coming").textContent
+      ).toBe("Coming");
     });
 
     it("marks no pillar as coming when every pillar is live", () => {
@@ -610,45 +690,46 @@ describe("c-portfolio-theme-layout", () => {
       expect(element.shadowRoot.querySelector(".pillar-coming")).toBeNull();
     });
 
-    it("marks the coming pillars and no other pillar", () => {
-      setComingLetters(["A", "B"]);
+    it("lists the API reference under the API Lab with its own line", () => {
       const element = render();
-      const coming = Array.from(
-        element.shadowRoot.querySelectorAll(".pillar-link")
-      )
-        .filter((link) => link.querySelector(".pillar-coming"))
-        .map((link) => link.querySelector(".pillar-letter").textContent);
-      expect(coming).toEqual(["A", "B"]);
-      expect(
-        element.shadowRoot.querySelector(".pillar-coming").textContent
-      ).toBe("Coming");
-    });
-
-    it("lists the API reference as an item of its own, last in the menu", () => {
-      const element = render();
-      expect(element.shadowRoot.querySelector(".pillar-sub-link")).toBeNull();
-      const items = element.shadowRoot.querySelectorAll(".pillar-menu > li");
-      const last = items[items.length - 1].querySelector("a");
-      expect(last.dataset.key).toBe("api-reference");
-      expect(last.querySelector(".pillar-label").textContent).toBe(
+      const link = element.shadowRoot.querySelector(
+        '.pillar-menu a[data-key="api-reference"]'
+      );
+      expect(link.querySelector(".pillar-label").textContent).toBe(
         "API reference"
       );
-      expect(last.querySelector(".pillar-sas").textContent).toBe(
+      expect(link.querySelector(".pillar-sas").textContent).toBe(
         "API Lab, every endpoint and response"
       );
-      expect(last.getAttribute("href")).toBe("/portfolio/api-lab/reference");
+      expect(link.getAttribute("href")).toBe("/portfolio/api-lab/reference");
     });
 
-    it("names the menu and its button How it's built", () => {
+    it("describes the home case studies without a count, so it never disagrees with the home page", () => {
+      const element = render();
+      const first = element.shadowRoot.querySelector(
+        '.pillar-menu a[data-key="work-home"] .pillar-sas'
+      );
+      expect(first.textContent).toBe("The case studies on the home page");
+      expect(first.textContent).not.toMatch(/\d|four|six/i);
+    });
+
+    it("names the menu and its button for what it holds", () => {
       const element = render();
       const toggle = element.shadowRoot.querySelector(".pillars-toggle");
       expect(toggle.textContent.trim()).toBe(BUILT_MENU_LABEL);
-      expect(BUILT_MENU_LABEL).toBe("How it's built");
+      expect(BUILT_MENU_LABEL).toBe("Work");
       expect(
         element.shadowRoot
           .querySelector(".pillar-menu")
           .getAttribute("aria-label")
-      ).toBe("How it's built");
+      ).toBe("Work");
+    });
+
+    it("counts the tour stops in the line under the tour row, GlassOps included", () => {
+      const element = render();
+      expect(
+        element.shadowRoot.querySelector(".tour-start .pillar-sas").textContent
+      ).toBe("Six stops, with one task on each");
     });
 
     it("exposes an unnamed content slot plus header and footer slots", () => {
@@ -1327,139 +1408,29 @@ describe("c-portfolio-theme-layout", () => {
       ).toBe("true");
     });
   });
-  describe("Work menu", () => {
-    function parts(element) {
-      return {
-        button: element.shadowRoot.querySelector(".work-toggle"),
-        menu: element.shadowRoot.querySelector(".work-menu"),
-        built: element.shadowRoot.querySelector(".pillars-toggle"),
-        builtMenu: element.shadowRoot.querySelector(".pillar-menu")
-      };
-    }
-
-    it("sits beside the How it's built menu, named Work, and starts closed", () => {
-      const element = render();
-      const { button, menu } = parts(element);
-      expect(button.textContent.trim()).toBe("Work");
-      expect(button.getAttribute("aria-expanded")).toBe("false");
-      expect(button.getAttribute("aria-controls")).toBe(menu.id);
-      expect(menu.id).toContain("work-menu");
-      expect(menu.getAttribute("aria-label")).toBe("Work");
-      expect(menu.hidden).toBe(true);
-    });
-
-    it("lists the home case studies and the four case pages", () => {
-      const element = render();
-      const links = Array.from(
-        element.shadowRoot.querySelectorAll(".work-menu .work-link")
-      ).map((a) => [
-        a.querySelector(".pillar-label").textContent,
-        a.getAttribute("href")
-      ]);
-      expect(links).toEqual([
-        ["Case studies", "/portfolio/#case-studies"],
-        ["Solution Architecture", "/portfolio/nonprofit-solutions"],
-        ["Business Architecture", "/portfolio/business-architecture"],
-        ["Delivery", "/portfolio/delivery"],
-        ["GlassOps", "/portfolio/glassops"]
-      ]);
-    });
-
-    it("describes the home case studies without a count, so it never disagrees with the home page", () => {
-      const element = render();
-      const first = element.shadowRoot.querySelector(
-        ".work-menu .work-link .pillar-sas"
-      );
-      expect(first.textContent).toBe("The case studies on the home page");
-      expect(first.textContent).not.toMatch(/\d|four|six/i);
-    });
-
-    it("opens from its button and closes on Escape with focus back on the button", async () => {
-      const element = render();
-      const { button, menu } = parts(element);
-      button.click();
-      await flush();
-      expect(button.getAttribute("aria-expanded")).toBe("true");
-      expect(menu.hidden).toBe(false);
-      pressEscape(element);
-      await flush();
-      expect(button.getAttribute("aria-expanded")).toBe("false");
-      expect(menu.hidden).toBe(true);
-      expect(element.shadowRoot.activeElement).toBe(button);
-    });
-
-    it("closes the How it's built menu when it opens, and the other way round", async () => {
-      const element = render();
-      const { button, built, menu, builtMenu } = parts(element);
-      built.click();
-      await flush();
-      expect(builtMenu.hidden).toBe(false);
-      button.click();
-      await flush();
-      expect(menu.hidden).toBe(false);
-      expect(builtMenu.hidden).toBe(true);
-      built.click();
-      await flush();
-      expect(builtMenu.hidden).toBe(false);
-      expect(menu.hidden).toBe(true);
-    });
-
-    it("closes when the visitor clicks outside it and after a case is chosen", async () => {
-      const element = render();
-      const { button, menu } = parts(element);
-      button.click();
-      await flush();
-      document.body.click();
-      await flush();
-      expect(menu.hidden).toBe(true);
-      button.click();
-      await flush();
-      const link = element.shadowRoot.querySelector(".work-link");
-      link.addEventListener("click", (event) => event.preventDefault());
-      link.click();
-      await flush();
-      expect(menu.hidden).toBe(true);
-    });
-
+  describe("the menu's page on screen", () => {
     it("marks the case page on screen as the current page", () => {
       goTo("/portfolio/delivery");
-      const element = render();
-      const current = element.shadowRoot.querySelectorAll(
-        '.work-menu [aria-current="page"]'
-      );
-      expect(current).toHaveLength(1);
-      expect(current[0].dataset.key).toBe("work-delivery");
-    });
-  });
-
-  describe("GlassOps in the Pillars menu", () => {
-    it("puts the GlassOps story right after the five pillars, linking /glassops", () => {
-      const element = render();
-      expect(GLASSOPS_URL).toBe("glassops");
-      const link = element.shadowRoot.querySelector(
-        '.pillar-menu a[data-key="glassops"]'
-      );
-      expect(link).not.toBeNull();
-      expect(link.querySelector(".pillar-label").textContent).toBe("GlassOps");
-      expect(link.querySelector(".pillar-sas").textContent).toBe(
-        "Delivery, the release tool this site deploys with"
-      );
-      expect(link.getAttribute("href")).toBe("/portfolio/glassops");
-      const items = element.shadowRoot.querySelectorAll(".pillar-menu > li");
-      expect(items).toHaveLength(8);
-      expect(items[6].contains(link)).toBe(true);
-      expect(items[6].classList.contains("built-item")).toBe(true);
-      expect(link.getAttribute("aria-current")).toBeNull();
-    });
-
-    it("marks GlassOps as the current page on /glassops", () => {
-      goTo("/portfolio/glassops");
       const element = render();
       const current = element.shadowRoot.querySelectorAll(
         '.pillar-menu [aria-current="page"]'
       );
       expect(current).toHaveLength(1);
+      expect(current[0].dataset.key).toBe("delivery");
+    });
+
+    it("marks GlassOps as the current page on /glassops, once", () => {
+      goTo("/portfolio/glassops");
+      const element = render();
+      expect(GLASSOPS_URL).toBe("glassops");
+      const current = element.shadowRoot.querySelectorAll(
+        '.pillar-menu [aria-current="page"]'
+      );
+      expect(current).toHaveLength(1);
       expect(current[0].dataset.key).toBe("glassops");
+      expect(current[0].querySelector(".pillar-sas").textContent).toBe(
+        "The open source release pipeline behind every production deploy."
+      );
     });
   });
 
@@ -2377,12 +2348,12 @@ describe("c-portfolio-theme-layout", () => {
       return { page, heading };
     }
 
-    it("opens the How it's built menu with a tour row to the first stop, before the pillars", () => {
+    it("opens the menu with a tour row to the first stop, before the groups", () => {
       const element = render();
       const row = tourRow(element);
       expect(row.getAttribute("href")).toBe("/portfolio/business-architecture");
       expect(row.querySelector(".pillar-label").textContent).toBe(
-        "Take the 10 minute tour"
+        "Take the 12 minute tour"
       );
       expect(row.querySelector(".pillar-sas").textContent).toBe(
         "Six stops, with one task on each"
@@ -2390,9 +2361,7 @@ describe("c-portfolio-theme-layout", () => {
       const items = element.shadowRoot.querySelectorAll(".pillar-menu > li");
       expect(items[0].contains(row)).toBe(true);
       expect(items[0].classList.contains("tour-item")).toBe(true);
-      expect(items[1].querySelector(".pillar-link").dataset.key).toBe(
-        "business-architecture"
-      );
+      expect(items[2].classList.contains("menu-group")).toBe(true);
     });
 
     it("starts the tour from the menu row, closes the menus and lets the link go", async () => {

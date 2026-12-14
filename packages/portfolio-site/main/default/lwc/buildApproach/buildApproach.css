@@ -1,0 +1,38 @@
+@import "c/sectionHeading";
+@import "c/panel";
+
+/* The note is a heading, one paragraph and one link, on the page itself like the other Delivery
+   sections. Colours and spacing come only from the --pf- design tokens. */
+:host {
+  display: block;
+}
+
+.approach {
+  color: var(--pf-body);
+  font-family: var(--pf-font-sans);
+}
+
+.approach-text {
+  margin: var(--pf-space-3) 0 0;
+  max-width: 70ch;
+  font-size: var(--pf-font-body, 16px);
+  line-height: var(--pf-line-body, 1.6);
+  color: var(--pf-body);
+}
+
+.approach-more {
+  margin: var(--pf-space-2) 0 0;
+}
+
+.approach-link,
+.approach-link:link,
+.approach-link:visited {
+  color: var(--pf-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.approach-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}

@@ -156,6 +156,29 @@ test("the tour stops are read from pillarData in order, live ones only", () => {
   ]);
 });
 
+test("a GlassOps stop that TOUR_STOPS adds comes last, and a walk without it fails", () => {
+  const root = withPillars(fixture(), true);
+  const file = path.join(root, LWC, "pillarData", "pillarData.js");
+  fs.appendFileSync(
+    file,
+    [
+      "",
+      'export const GLASSOPS_STOP = Object.freeze({ key: "glassops", letter: "", url: "glassops" });',
+      "export const TOUR_STOPS = Object.freeze([...LIVE_PILLARS, GLASSOPS_STOP]);"
+    ].join("\n")
+  );
+  assert.deepStrictEqual(liveStops(root), [
+    { letter: "A", path: "/about" },
+    { letter: "", path: "/glassops" }
+  ]);
+  const short = { start: "/", stops: [{ letter: "A", path: "/about" }] };
+  assert.ok(
+    checkTour(root, short).some((line) =>
+      /the live pillars are A \/about,  \/glassops/.test(line)
+    )
+  );
+});
+
 test("a tour walk that matches the live pillars and the site's pages passes", () => {
   const root = withPillars(fixture(), true);
   const tour = { start: "/", stops: [{ letter: "A", path: "/about" }] };
@@ -182,7 +205,8 @@ test("a tour walk out of step with the pillars, or on a missing page, fails", ()
 
 test("the smoke's own tour walk matches this repository's pillars and site", () => {
   assert.deepStrictEqual(checkTour(path.join(__dirname, ".."), TOUR), []);
-  assert.strictEqual(TOUR.stops.length, 6);
+  assert.strictEqual(TOUR.stops.length, 7);
+  assert.deepStrictEqual(TOUR.stops[6], { letter: "", path: "/glassops" });
 });
 
 test("a part inside a component the page does not place fails", () => {
@@ -286,14 +310,10 @@ test("recorded switches expect the paused note inside the form and keep the rest
   assert.deepStrictEqual(find(routes, "/contact").components, [
     'c-contact-form [data-id="paused-note"]'
   ]);
-  const testimonials = find(routes, "/testimonials").components;
-  assert.strictEqual(
-    testimonials[0],
-    'c-testimonial-submit [data-id="paused-note"]'
-  );
+  // The testimonials page places no form, so a recorded switch leaves it as written.
   assert.deepStrictEqual(
-    testimonials[1],
-    find(ROUTES, "/testimonials").components[1]
+    find(routes, "/testimonials"),
+    find(ROUTES, "/testimonials")
   );
   assert.deepStrictEqual(find(routes, "/docs"), find(ROUTES, "/docs"));
   assert.strictEqual(find(ROUTES, "/contact").components[0], "c-contact-form");

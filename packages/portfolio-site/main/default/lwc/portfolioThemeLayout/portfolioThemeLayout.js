@@ -2,18 +2,20 @@
  * @description       : Site theme layout. Renders the slim sticky header for every portfolio page,
  *                      the page content in the unnamed slot, and the footer region.
  *                      The header holds the name (a home link everywhere) at the left, and at the
- *                      right Home, Resume, Skills, a "How it's built" menu, Docs, Testimonials
- *                      (only once three are approved) and Contact, a thin divider
+ *                      right Home, Resume, Skills, one "Work" menu, Docs,
+ *                      Testimonials (only once three are approved) and Contact, a thin divider
  *                      drawn in CSS (aria-hidden), then the Back to top arrow, the theme toggle
  *                      and the phone menu button. While the arrow is hidden the links and the
  *                      divider slide over its place, so the divider always sits beside the next
  *                      control, and they slide back as it appears. Home links to the home page from
  *                      every page and, already on the home page, scrolls to the top and moves focus
  *                      to the page content, as the Back to top arrow does. The menu lists
- *                      "Take the 12 minute tour" first, which starts the tour and goes to its
- *                      first stop, then the six pillars from c/pillarData, then the GlassOps
- *                      story and each pillar's own pages (the API reference) as items of their
- *                      own. The tour
+ *                      "Take the 14 minute tour" first, which starts the tour and goes to its
+ *                      first stop, then a line saying what a pillar is, then two groups. Case
+ *                      studies holds the home section and the four case pages, each by its name.
+ *                      More pillars holds the pillars that are not case studies, with the API
+ *                      reference under the API Lab. Every page is listed once and no letter
+ *                      marks a pillar anywhere. The tour
  *                      bar (c-tour-bar) sits right under the header and shows only while a
  *                      tour runs. When the bar moves the visitor to a stop, focus goes to the
  *                      new page's main heading (its h1, found through the open shadow trees,
@@ -21,7 +23,8 @@
  *                      when none shows within TOUR_HEADING_WAIT_MS. Ending the tour moves focus
  *                      to the page content. On a phone the bar is pinned to the bottom and the
  *                      layout pads the page by its height. The link to the page on screen
- *                      carries aria-current="page". Testimonials is in the footer at any count.
+ *                      carries aria-current="page". The footer shows the Testimonials link under
+ *                      the same rule, from c/pillarData.
  *                      Owns the theme: the stylesheet follows the system setting, and the toggle
  *                      writes data-theme and the portfolio-theme storage key, with a 200 ms
  *                      crossfade where the browser supports view transitions.
@@ -52,7 +55,12 @@ import basePath from "@salesforce/community/basePath";
 import getRedirect from "@salesforce/apex/SiteRedirectController.getRedirect";
 import getApprovedTestimonials from "@salesforce/apex/TestimonialController.getApprovedTestimonials";
 import { IS_STATIC } from "c/siteHost";
-import { PILLARS } from "c/pillarData";
+import {
+  PILLARS,
+  PILLAR_DEFINITION,
+  TESTIMONIALS_MENU_MIN,
+  TOUR_STOPS
+} from "c/pillarData";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import {
   forgetStoredMotion,
@@ -87,17 +95,16 @@ const PAGES = [
   { key: "contact", label: "Contact", url: "contact", afterMenu: true }
 ];
 
-// Testimonials stays out of the main menu until this many are approved. The page and
-// the footer link keep it reachable at any count.
-export const TESTIMONIALS_MENU_MIN = 3;
+// Testimonials stays out of the header and the footer until this many are approved. The rule
+// is c/pillarData's, so both read the one number.
+export { TESTIMONIALS_MENU_MIN };
 
-// The label of the Work menu, which lists the home case studies and the four case pages.
-export const WORK_MENU_LABEL = "Work";
 // The home page address that shows the case studies section.
 export const WORK_HOME_HASH = "#case-studies";
 
-// The label of the menu that holds the tour, the pillars, GlassOps and the API reference.
-export const BUILT_MENU_LABEL = "How it's built";
+// The label of the one header menu: the tour, the case studies, the other pillars and the API
+// reference.
+export const BUILT_MENU_LABEL = "Work";
 
 const THEME_STORAGE_KEY = "portfolio-theme";
 const THEMES = ["light", "dark"];
@@ -117,8 +124,26 @@ export const THEME_FADE_MS = 200;
 export const TOUR_HEADING_WAIT_MS = 5000;
 // How often it looks for that heading while it waits.
 export const TOUR_HEADING_POLL_MS = 100;
-// The line under the tour row in the "How it's built" menu.
-export const TOUR_MENU_NOTE = "Six stops, with one task on each";
+const NUMBER_WORDS = [
+  "Zero",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten"
+];
+
+// The line under the tour row in the menu, counted from the stops so it never drifts.
+export const TOUR_MENU_NOTE = `${NUMBER_WORDS[TOUR_STOPS.length] || TOUR_STOPS.length} stops, with one task on each`;
+
+// The menu's group headings.
+export const CASE_GROUP_LABEL = "Case studies";
+export const PILLAR_GROUP_LABEL = "More pillars";
 // Below this window width the navigation folds behind the menu button, as in the CSS.
 export const PHONE_MENU_WIDTH = 960;
 // The static site can build a page out of sight and show it once every component is in place.
@@ -517,7 +542,6 @@ function crossfade(change) {
 export default class PortfolioThemeLayout extends LightningElement {
   menuOpen = false;
   pillarsOpen = false;
-  workOpen = false;
   // "light" or "dark" once the visitor has chosen, null while the system setting decides.
   chosenTheme = null;
   systemDark = false;
@@ -639,9 +663,8 @@ export default class PortfolioThemeLayout extends LightningElement {
   _onDocumentClick = () => {
     const inside = this._clickInPillars;
     this._clickInPillars = false;
-    if ((this.pillarsOpen || this.workOpen) && !inside) {
+    if (this.pillarsOpen && !inside) {
       this.pillarsOpen = false;
-      this.workOpen = false;
     }
   };
 
@@ -649,7 +672,7 @@ export default class PortfolioThemeLayout extends LightningElement {
   // outside the header and its keydown handler never hears Escape. This listener closes the
   // menu from anywhere. The header handler runs first when the focus is inside it.
   _onDocumentKeydown = (event) => {
-    if (event.key === "Escape" && (this.pillarsOpen || this.workOpen)) {
+    if (event.key === "Escape" && this.pillarsOpen) {
       this.closeOpenMenu();
     }
   };
@@ -876,7 +899,6 @@ export default class PortfolioThemeLayout extends LightningElement {
   closePhoneMenu() {
     this.menuOpen = false;
     this.pillarsOpen = false;
-    this.workOpen = false;
   }
 
   /**
@@ -1173,43 +1195,80 @@ export default class PortfolioThemeLayout extends LightningElement {
     });
   }
 
-  get pillars() {
-    return PILLARS.map((pillar) => ({
-      key: pillar.key,
-      letter: pillar.letter,
-      pageLabel: pillar.pageLabel,
-      menuNote: pillar.menuNote,
-      href: pillar.href,
-      current: this.currentFor(pillar.href),
-      inProgress: pillar.inProgress
-    }));
+  /**
+   * One menu item.
+   * @param {object} item key, label, description, href and optionally inProgress
+   * @returns {object} the item with its current page mark
+   */
+  menuItem(item) {
+    return {
+      ...item,
+      current: item.current === undefined ? this.currentFor(item.href) : null
+    };
   }
 
-  // The GlassOps story, then every pillar's own pages, each an item of its own after the
-  // pillars. Docs is a header link of its own.
-  get builtLinks() {
-    const glassopsHref = toHref(GLASSOPS_URL);
-    const links = [
-      {
-        key: "glassops",
-        label: "GlassOps",
-        description: "Delivery, the release tool this site deploys with",
-        href: glassopsHref,
-        current: this.currentFor(glassopsHref)
-      }
+  /**
+   * The menu's two groups. Case studies: the home section and the four case pages, in reading
+   * order, each by its name. More pillars:
+   * the pillars that are not case studies, each followed by its own pages. A page is in one
+   * group only.
+   * @returns {Array<object>} the groups, each with key, label and items
+   */
+  get menuGroups() {
+    const caseKeys = CASES.map((item) => item.key);
+    const cases = [
+      this.menuItem({
+        key: "work-home",
+        label: "All case studies",
+        description: "The case studies on the home page",
+        href: `${toHref("")}${WORK_HOME_HASH}`,
+        current: null
+      })
     ];
-    PILLARS.forEach((pillar) => {
-      (pillar.subLinks || []).forEach((link) => {
-        links.push({
-          key: link.key,
-          label: link.label,
-          description: `${pillar.pageLabel}, every endpoint and response`,
-          href: link.href,
-          current: this.currentFor(link.href)
-        });
-      });
+    CASES.forEach((item) => {
+      const pillar = PILLARS.find((entry) => entry.key === item.key);
+      cases.push(
+        this.menuItem({
+          key: item.key,
+          label: item.title,
+          description: item.text,
+          href: toHref(item.key),
+          inProgress: pillar ? pillar.inProgress : false
+        })
+      );
     });
-    return links;
+    const more = [];
+    PILLARS.filter((pillar) => !caseKeys.includes(pillar.key)).forEach(
+      (pillar) => {
+        more.push(
+          this.menuItem({
+            key: pillar.key,
+            label: pillar.pageLabel,
+            description: pillar.menuNote,
+            href: pillar.href,
+            inProgress: pillar.inProgress
+          })
+        );
+        (pillar.subLinks || []).forEach((link) => {
+          more.push(
+            this.menuItem({
+              key: link.key,
+              label: link.label,
+              description: `${pillar.pageLabel}, every endpoint and response`,
+              href: link.href
+            })
+          );
+        });
+      }
+    );
+    return [
+      { key: "cases", label: CASE_GROUP_LABEL, items: cases },
+      { key: "more", label: PILLAR_GROUP_LABEL, items: more }
+    ];
+  }
+
+  get pillarDefinition() {
+    return PILLAR_DEFINITION;
   }
 
   get builtMenuLabel() {
@@ -1359,45 +1418,6 @@ export default class PortfolioThemeLayout extends LightningElement {
     return !this.pillarsOpen;
   }
 
-  get workExpanded() {
-    return this.workOpen ? "true" : "false";
-  }
-
-  get workHidden() {
-    return !this.workOpen;
-  }
-
-  get workMenuLabel() {
-    return WORK_MENU_LABEL;
-  }
-
-  // The home case studies first, then each case page in reading order.
-  get workLinks() {
-    const homeHref = `${toHref("")}${WORK_HOME_HASH}`;
-    const links = [
-      {
-        key: "work-home",
-        number: "All",
-        label: "Case studies",
-        description: "The case studies on the home page",
-        href: homeHref,
-        current: null
-      }
-    ];
-    CASES.forEach((item, index) => {
-      const href = toHref(item.key);
-      links.push({
-        key: `work-${item.key}`,
-        number: String(index + 1),
-        label: item.title,
-        description: item.text,
-        href,
-        current: this.currentFor(href)
-      });
-    });
-    return links;
-  }
-
   get navClass() {
     return this.menuOpen ? "site-nav site-nav_open" : "site-nav";
   }
@@ -1425,7 +1445,6 @@ export default class PortfolioThemeLayout extends LightningElement {
     this.menuOpen = !this.menuOpen;
     if (!this.menuOpen) {
       this.pillarsOpen = false;
-      this.workOpen = false;
     }
     // The phone menu sits before its button in the page, so a Tab from the button would skip
     // it. Focus moves to its first link once it shows, and Escape brings it back to the button.
@@ -1438,26 +1457,17 @@ export default class PortfolioThemeLayout extends LightningElement {
 
   handlePillarsToggle() {
     this.pillarsOpen = !this.pillarsOpen;
-    this.workOpen = false;
   }
 
-  handleWorkToggle() {
-    this.workOpen = !this.workOpen;
-    this.pillarsOpen = false;
-  }
-
-  /** Closes whichever header menu is open and puts focus back on its button. */
+  /** Closes the header menu and puts focus back on its button. */
   closeOpenMenu() {
-    const selector = this.workOpen ? ".work-toggle" : ".pillars-toggle";
     this.pillarsOpen = false;
-    this.workOpen = false;
-    this.focusControl(selector);
+    this.focusControl(".pillars-toggle");
   }
 
   handleNavClick() {
     this.menuOpen = false;
     this.pillarsOpen = false;
-    this.workOpen = false;
   }
 
   /**
@@ -1498,7 +1508,7 @@ export default class PortfolioThemeLayout extends LightningElement {
     if (event.key !== "Escape") {
       return;
     }
-    if (this.pillarsOpen || this.workOpen) {
+    if (this.pillarsOpen) {
       this.closeOpenMenu();
     } else if (this.menuOpen) {
       this.menuOpen = false;

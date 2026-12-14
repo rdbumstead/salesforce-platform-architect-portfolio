@@ -11,8 +11,6 @@
  * @Created           : 10/26/2026
  **/
 import { createElement } from "@lwc/engine-dom";
-import { readFileSync } from "fs";
-import { join } from "path";
 import SiteBuildSection, { groupLeadingNumber } from "c/siteBuildSection";
 import getPillarCards from "@salesforce/apex/ProjectCardController.getPillarCards";
 import { setComingLetters, reset } from "c/pillarData";
@@ -202,7 +200,7 @@ describe("c-site-build-section", () => {
     expect(card(element, "ai-lab")).toBeNull();
     expect(element.shadowRoot.querySelectorAll(".card")).toHaveLength(4);
     expect(text(byId(element, "coming-note"))).toBe(
-      "Pillars D and E, AI Lab and Delivery, are coming."
+      "Pillars AI Lab and Delivery are coming."
     );
   });
 
@@ -210,7 +208,7 @@ describe("c-site-build-section", () => {
     setComingLetters(["E"]);
     const element = render();
     expect(text(byId(element, "coming-note"))).toBe(
-      "Pillar E, Delivery, is coming."
+      "Pillar Delivery is coming."
     );
   });
 
@@ -277,47 +275,12 @@ describe("c-site-build-section", () => {
     ).toBe("1,000 Apex tests");
   });
 
-  describe("the pillar letter in the card title", () => {
-    it("is a direct child of the title, the place the stylesheet rule targets", () => {
+  describe("the card title", () => {
+    it("shows no pillar letter, so the heading reads as the page name alone", () => {
       const element = render();
-      const letters = element.shadowRoot.querySelectorAll(
-        ".card-title > .letter"
-      );
-      expect(letters).toHaveLength(6);
-      expect(Array.from(letters).map(text)).toEqual([
-        "A",
-        "B",
-        "C",
-        "D",
-        "E",
-        "G"
-      ]);
-      expect(
-        element.shadowRoot.querySelectorAll(".card-body > .letter")
-      ).toHaveLength(0);
-    });
-
-    it("has a rule in the stylesheet that matches that markup", () => {
-      const css = readFileSync(
-        join(__dirname, "..", "siteBuildSection.css"),
-        "utf8"
-      );
-      expect(css).toMatch(/\.card-title > \.letter\s*\{[^}]*margin-inline-end/);
-      expect(css).not.toContain(".card-body > .letter");
-    });
-
-    it("is hidden from assistive technology, so the heading reads as the page name alone", () => {
-      const element = render();
+      expect(element.shadowRoot.querySelectorAll(".letter")).toHaveLength(0);
       element.shadowRoot.querySelectorAll(".card-title").forEach((title) => {
-        const letter = title.querySelector(".letter");
-        expect(letter.getAttribute("aria-hidden")).toBe("true");
-        // The accessible name is the title's text without anything aria-hidden.
-        const name = Array.from(
-          title.querySelectorAll(":scope > :not([aria-hidden])")
-        )
-          .map(text)
-          .join(" ");
-        expect(name).toBe(text(title.querySelector(".card-name")));
+        expect(text(title)).toBe(text(title.querySelector(".card-name")));
       });
       expect(
         text(element.shadowRoot.querySelectorAll(".card-title .card-name")[0])

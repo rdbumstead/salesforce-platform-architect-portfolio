@@ -19,6 +19,15 @@ Implement a **Dual-Sided Client Credential** pattern using explicit header valid
 
 Establishes a clear separation of concerns between the "Consumer" (PAPI) and the "Provider" (SAPI), allowing for independent credential rotation and policy enforcement.
 
+## Alternatives considered
+
+The decision: how the System API checks who is calling. Superseded on 2026-10-01, I now use platform native OAuth 2.0, an External Client App with a Named Credential ([ADR-027](027-platform-native-api-authentication.md)).
+
+| Option                                                              | Why not                                                                                                                                                                                            |
+| :------------------------------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Custom metadata header validation (this record's original decision) | It was a stand in for a MuleSoft policy enforcement point. With MuleSoft removed from the architecture, authentication moved to the platform. No custom metadata takes part in authentication now. |
+| A MuleSoft policy enforcement point                                 | MuleSoft was removed from the architecture.                                                                                                                                                        |
+
 ## Implications
 
 - **Outbound (PAPI Layer):** The orchestration layer (simulated on AWS/MuleSoft) acts as the secure client. It retrieves the `client_id` and `client_secret` from a **Secure Vault** (e.g., AWS Secrets Manager) to sign the outbound request.

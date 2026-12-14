@@ -14,8 +14,8 @@
 // first stop, and at each stop checks the bar's progress row and task line and presses the
 // task line (Show me), then Next. On the last stop it presses Finish, checks "That's the tour"
 // with no links in the ending, presses Close and checks the bar has gone. It clicks only the
-// tour's own links and buttons. TOUR below must follow LIVE_PILLARS in c/pillarData, which
-// scripts/check-smoke-routes.js checks.
+// tour's own links and buttons. TOUR below must follow TOUR_STOPS in c/pillarData, the live
+// pillars then the GlassOps stop, which scripts/check-smoke-routes.js checks.
 //
 // The footer check, once per engine and size: on the home page the four CI badges are there,
 // Details starts closed, pressing it shows every group in the panel and pressing it again
@@ -141,10 +141,7 @@ const ROUTES = [
   },
   {
     path: "/testimonials",
-    components: [
-      "c-testimonial-submit",
-      { tag: "c-testimonial-wall", mayBeEmpty: true }
-    ]
+    components: [{ tag: "c-testimonial-wall", mayBeEmpty: true }]
   },
   {
     path: "/business-architecture",
@@ -180,8 +177,7 @@ const ROUTES = [
 // with every control disabled and a note inside it, so the smoke expects that note in the form.
 // The Salesforce site has no /api/features, so there the list is used exactly as written.
 const FORM_SWAPS = {
-  "/contact": { feature: "contact", form: "c-contact-form" },
-  "/testimonials": { feature: "testimonial", form: "c-testimonial-submit" }
+  "/contact": { feature: "contact", form: "c-contact-form" }
 };
 
 /**
@@ -274,7 +270,8 @@ const TOUR = {
     { letter: "C", path: "/api-lab" },
     { letter: "D", path: "/ai-lab" },
     { letter: "E", path: "/delivery" },
-    { letter: "F", path: "/governance" }
+    { letter: "F", path: "/governance" },
+    { letter: "", path: "/glassops" }
   ]
 };
 
@@ -891,7 +888,7 @@ async function tourOnce(browser, viewport) {
     const total = TOUR.stops.length;
     for (let index = 0; index < total; index += 1) {
       const stop = TOUR.stops[index];
-      const name = `stop ${stop.letter}`;
+      const name = `stop ${index + 1} ${stop.path}`;
       const arrived = await page
         .waitForURL((url) => new URL(url).pathname.endsWith(stop.path), {
           timeout: TOUR_STEP_TIMEOUT_MS

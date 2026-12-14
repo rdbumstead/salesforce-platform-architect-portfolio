@@ -1,7 +1,8 @@
 /**
- * @description       : Unit tests for pillarList: the heading, one link row for each live pillar
- *                      in tour order with its letter, name, summary and minutes, a link to the
- *                      pillar's own page, a pillar in progress left out, and the tour link.
+ * @description       : Unit tests for pillarList: the heading, one link row for each stop of the
+ *                      tour in order (the live pillars, then GlassOps) with its name, summary and
+ *                      minutes and no letter, a link to the stop's own page, a pillar in progress
+ *                      left out, and the tour link.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -10,7 +11,7 @@
 import { jumpTo } from "c/sectionJump";
 import { createElement } from "lwc";
 import PillarList from "c/pillarList";
-import { LIVE_PILLARS, PILLARS, TOUR_MINUTES } from "c/pillarData";
+import { TOUR_STOPS, PILLARS, TOUR_MINUTES } from "c/pillarData";
 import { startTour } from "c/tourBar";
 
 jest.mock(
@@ -56,14 +57,14 @@ describe("c-pillar-list", () => {
     ).toMatch(/one small task at each stop/);
   });
 
-  it("lists one row for each live pillar, in tour order, with its page name, summary and minutes", () => {
+  it("lists one row for each tour stop, in tour order, with its page name, summary and minutes, and no letter", () => {
     const element = render();
     const found = rows(element);
-    expect(found).toHaveLength(LIVE_PILLARS.length);
-    expect(found).toHaveLength(6);
+    expect(found).toHaveLength(TOUR_STOPS.length);
+    expect(found).toHaveLength(7);
     found.forEach((row, index) => {
-      const pillar = LIVE_PILLARS[index];
-      expect(row.querySelector(".letter").textContent).toBe(pillar.letter);
+      const pillar = TOUR_STOPS[index];
+      expect(row.querySelector(".letter")).toBeNull();
       expect(row.querySelector(".name").textContent).toBe(pillar.pageLabel);
       expect(row.querySelector(".summary").textContent).toBe(pillar.summary);
       expect(row.querySelector('[data-id="pillar-minutes"]').textContent).toBe(
@@ -77,7 +78,7 @@ describe("c-pillar-list", () => {
     rows(element).forEach((row, index) => {
       const links = row.querySelectorAll("a");
       expect(links).toHaveLength(1);
-      expect(links[0].getAttribute("href")).toBe(LIVE_PILLARS[index].href);
+      expect(links[0].getAttribute("href")).toBe(TOUR_STOPS[index].href);
     });
     expect(PILLARS.filter((pillar) => pillar.inProgress)).toHaveLength(0);
   });

@@ -27,20 +27,32 @@ import Footer, {
   SMOKE_ACTIONS_URL,
   SMOKE_BADGE_URL,
   formatNumber,
+  HEALTH_WHAT,
   formatSize,
   formatTime,
   integrationLabel,
   providerLabel,
   quotaLabel
 } from "c/footer";
+import { TESTIMONIALS_MENU_MIN } from "c/pillarData";
 import getLinks from "@salesforce/apex/FooterController.getLinks";
 import getSystemSnapshot from "@salesforce/apex/FooterController.getSystemSnapshot";
+import getApprovedTestimonials from "@salesforce/apex/TestimonialController.getApprovedTestimonials";
 import { trackEvent } from "c/analyticsService";
 // eslint-disable-next-line @lwc/lwc/newer-version-available
 import { graphql } from "lightning/uiGraphQLApi";
 
 jest.mock(
   "@salesforce/apex/FooterController.getLinks",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/TestimonialController.getApprovedTestimonials",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -772,6 +784,7 @@ describe("c-footer", () => {
     it("titles the groups under Details in order once everything has loaded", async () => {
       const element = await loadEverything();
       expect(titles(element)).toEqual([
+        "At a glance",
         "Platform",
         "Integrations",
         "Daily quotas",
@@ -794,6 +807,7 @@ describe("c-footer", () => {
       });
       await flushPromises();
       expect(titles(element)).toEqual([
+        "At a glance",
         "Platform",
         "Integrations",
         "Daily quotas",
@@ -875,7 +889,11 @@ describe("c-footer", () => {
       getSystemSnapshot.mockResolvedValue(snapshot({ providers: [] }));
       const element = createComponent();
       await runIdle();
-      expect(titles(element)).toEqual(["Daily quotas", "Request limits"]);
+      expect(titles(element)).toEqual([
+        "At a glance",
+        "Daily quotas",
+        "Request limits"
+      ]);
       expect(q(element, '[data-id="headline-integrations"]')).toBeNull();
     });
   });
@@ -904,10 +922,14 @@ describe("c-footer", () => {
         new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
       );
 
-    it("shows one reading from each group on the headline line", async () => {
+    it("shows one reading from each group under At a glance, inside Details", async () => {
       const element = await loaded();
       const headline = q(element, '[data-id="headline"]');
-      expect(headline.getAttribute("aria-label")).toBe("Headline readings");
+      expect(q(element, '[data-id="panel"]').contains(headline)).toBe(true);
+      expect(
+        headline.closest('[data-group="glance"]').querySelector(".group-title")
+          .textContent
+      ).toBe("At a glance");
       expect(
         Array.from(headline.children).map((li) => li.textContent.trim())
       ).toEqual([
@@ -1061,7 +1083,12 @@ describe("c-footer", () => {
       Array.from(panel.querySelectorAll(".group-title")).map((p) =>
         p.textContent.trim()
       )
-    ).toEqual(["Integrations", "Daily quotas", "Request limits"]);
+    ).toEqual([
+      "At a glance",
+      "Integrations",
+      "Daily quotas",
+      "Request limits"
+    ]);
     toggle.click();
     await Promise.resolve();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -1089,7 +1116,24 @@ describe("c-footer", () => {
     expect(readings.firstElementChild.dataset.id).toBe("badges");
   });
 
-  it("puts the headline line between the badges and the one shared panel", async () => {
+  it("closed, shows the title, one sentence that says what it is, Details and the badges only", async () => {
+    const element = createComponent();
+    await runIdle();
+    expect(q(element, ".health__title").textContent).toBe("System health");
+    const what = q(element, '[data-id="health-what"]');
+    expect(what.textContent).toBe(HEALTH_WHAT);
+    expect(what.textContent).toMatch(/automated checks/);
+    expect(what.textContent).toMatch(/Details/);
+    expect(q(element, '[data-id="panel"]').hidden).toBe(true);
+    const readings = q(element, '[data-id="metrics"]');
+    expect(
+      Array.from(readings.children)
+        .map((child) => child.dataset.id)
+        .filter((id) => id !== "graphql-probe")
+    ).toEqual(["badges", "panel"]);
+  });
+
+  it("puts the badges before the one shared panel, with the at a glance readings inside it", async () => {
     getSystemSnapshot.mockResolvedValue(
       snapshot({ integrations: INTEGRATIONS, orgQuotas: ORG_QUOTAS })
     );
@@ -1099,9 +1143,12 @@ describe("c-footer", () => {
     expect(
       Array.from(readings.children)
         .map((child) => child.dataset.id)
-        .slice(0, 3)
-    ).toEqual(["badges", "headline", "panel"]);
+        .slice(0, 2)
+    ).toEqual(["badges", "panel"]);
     expect(readings.querySelectorAll('[data-id="panel"]')).toHaveLength(1);
+    expect(
+      q(element, '[data-id="panel"]').querySelector('[data-id="headline"]')
+    ).not.toBeNull();
   });
 
   it("offers View source for the footer first on the one tooling row", () => {
@@ -1237,8 +1284,10 @@ describe("c-footer", () => {
     expect(trackEvent).toHaveBeenCalledWith("finops_quota_visibility");
   });
 
-  it("leaves Skills to the header, keeps Testimonials in the footer and opens its links with Contact", () => {
+  it("leaves Skills to the header, shows Testimonials from three approved and opens its links with Contact", async () => {
     const element = createComponent();
+    getApprovedTestimonials.emit([{ key: "a" }, { key: "b" }, { key: "c" }]);
+    await flushPromises();
     expect(q(element, '[data-id="skills"]')).toBeNull();
     const testimonials = q(element, '[data-id="testimonials"]');
     expect(testimonials.textContent).toBe("Testimonials");
@@ -1249,6 +1298,24 @@ describe("c-footer", () => {
     expect(q(element, '[data-id="docs"]').nextElementSibling).toBe(
       testimonials
     );
+  });
+
+  it("hides the Testimonials link below three approved, while the call is unanswered and when it fails", async () => {
+    const element = createComponent();
+    expect(TESTIMONIALS_MENU_MIN).toBe(3);
+    expect(q(element, '[data-id="testimonials"]')).toBeNull();
+    getApprovedTestimonials.emit([{ key: "a" }, { key: "b" }]);
+    await flushPromises();
+    expect(q(element, '[data-id="testimonials"]')).toBeNull();
+    // The other links stay.
+    expect(q(element, '[data-id="contact"]')).not.toBeNull();
+    expect(q(element, '[data-id="docs"]')).not.toBeNull();
+    getApprovedTestimonials.emit([{ key: "a" }, { key: "b" }, { key: "c" }]);
+    await flushPromises();
+    expect(q(element, '[data-id="testimonials"]')).not.toBeNull();
+    getApprovedTestimonials.error();
+    await flushPromises();
+    expect(q(element, '[data-id="testimonials"]')).toBeNull();
   });
 
   it("sits in the same 1024 px column as the header", () => {

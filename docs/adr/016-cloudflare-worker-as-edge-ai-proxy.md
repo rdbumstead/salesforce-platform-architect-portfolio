@@ -17,6 +17,14 @@ Utilize a Cloudflare Worker to proxy Gemini requests and provide an edge caching
 
 Shields Salesforce from external API rate limits and decreases total latency while documenting a path to advanced multi-cloud scaling.
 
+## Alternatives considered
+
+The decision: whether to put an edge proxy in front of the AI calls. I deferred it and kept the calls in Apex, with the fallback chain in [ADR-015](015-strategy-pattern-for-generative-ai.md). The Pages Functions layer in [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md) is a different edge layer.
+
+| Option                                               | Why not                                                                                                                     |
+| :--------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------- |
+| Build the Worker proxy now, in front of the AI calls | It would add a second system to run before traffic needs it. The Apex fallback chain already answers when a provider fails. |
+
 ## Implications
 
 Avoids scope creep for the initial MVP launch while establishing a Phase 8 architectural baseline.

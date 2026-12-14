@@ -19,6 +19,14 @@ Utilize the Lightning Web Runtime (LWR) framework.
 
 Sub-second page loads are essential; the performance overhead of the Aura framework is unacceptable for this use case.
 
+## Alternatives considered
+
+The decision: which framework runs the public portfolio site. I chose the Lightning Web Runtime (LWR).
+
+| Option | Why not                                                                                                                                                      |
+| :----- | :----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aura   | Sub-second page loads are essential, and the performance overhead of the Aura framework is unacceptable for a public site that has to keep bounce rates low. |
+
 ## Implications
 
 Restricted to Lightning Web Components (LWC) and modern web standards.

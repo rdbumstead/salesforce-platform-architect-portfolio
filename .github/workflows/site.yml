@@ -188,12 +188,22 @@ jobs:
         continue-on-error: true
         run: node scripts/api-reserve.js --target-org site-build --label "Site preview"
 
+      # A pull request that adds a field a GraphQL read asks for, or lets the build user read one,
+      # previews against a production that does not have it yet. This lists those fields, and the
+      # build lets only a read that fails on one of them use its sample data. Anything else that
+      # is undefined still fails the preview.
+      - name: Which fields does this preview expect to be missing
+        id: newfields
+        if: steps.needs.outputs.production == 'true'
+        run: node scripts/preview-new-fields.js --base "origin/${{ github.base_ref }}"
+
       - name: Build from Salesforce
         if: env.HAS_BUILD_USER == 'true' && (github.event_name != 'pull_request' || (steps.needs.outputs.production == 'true' && steps.reserve.outputs.reason != 'reserve'))
         working-directory: web
         env:
           SF_TARGET_ORG: site-build
           SITE_PREVIEW: ${{ github.event_name == 'pull_request' }}
+          PREVIEW_NEW_FIELDS: ${{ steps.newfields.outputs.fields }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: node build/build.mjs --export
 
@@ -313,7 +323,7 @@ jobs:
           {
             echo "## Static site"
             if [ -f web/.build/report.json ]; then
-              node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''))"
+              node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''));if((r.sampleReads||[]).length)console.log('- Sample data for '+r.sampleReads.length+' read(s) that production cannot serve yet. The preview shows those from the fixtures.')"
             fi
             if [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
           } >> "$GITHUB_STEP_SUMMARY"

@@ -23,6 +23,16 @@ Prevents heavy canvas rendering on mobile, ensuring the site passes Lighthouse p
 
 > **Note, 2026-10-30.** The production baseline of 2026-10-29 is wider, 7.57 to 10.62 s. A throttled trace shows the first site component rendering at about 5 s, after about 850 KB of framework scripts and styles, so the 2.5 s target is not reachable by site changes alone. I keep it as the target and it is not met. The October 2026 changes (lazy data model dialog, lazy gallery read, reserved space on home) proved one gain, home layout shift from 0.33 to 0. Removing the platform stylesheets was tried and not shipped because it broke the card styling on four pages (Technical Guide §2.11).
 
+## Alternatives considered
+
+The decision: how the skills graph avoids hurting mobile performance. On 2026-10-22 I chose a matrix by default, the graph loaded only when it is opened, d3-force as the engine, and no engine request on phones.
+
+| Option                                                                      | Why not                                                                                                                       |
+| :-------------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------- |
+| A static SVG fallback for small viewports (this record's original decision) | A matrix reads at a glance on any screen and serves phones from live data, so I replaced the fallback with it.                |
+| The AntV graph library on every device                                      | It was 1.57 MB against 18,544 bytes for d3-force. Its force layout packed the 59 skills held in October 2026 into one tangle. |
+| A build time SVG of the live data                                           | It goes stale, which the ERD must not do.                                                                                     |
+
 ## Implications
 
 Requires FORM_FACTOR detection in the c-skill-network LWC.

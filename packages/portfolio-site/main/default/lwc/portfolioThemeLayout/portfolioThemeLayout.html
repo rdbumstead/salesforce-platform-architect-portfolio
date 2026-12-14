@@ -25,57 +25,6 @@
                 >
               </li>
             </template>
-            <li class="nav-item work" onclick={handlePillarsClick}>
-              <button
-                class="nav-link work-toggle"
-                type="button"
-                aria-expanded={workExpanded}
-                aria-controls="work-menu"
-                onclick={handleWorkToggle}
-              >
-                {workMenuLabel}
-                <svg
-                  class="chevron"
-                  aria-hidden="true"
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </button>
-              <ul
-                id="work-menu"
-                class="work-menu"
-                aria-label={workMenuLabel}
-                hidden={workHidden}
-              >
-                <template for:each={workLinks} for:item="link">
-                  <li key={link.key}>
-                    <a
-                      class="work-link"
-                      href={link.href}
-                      data-key={link.key}
-                      aria-current={link.current}
-                      onclick={handleNavClick}
-                    >
-                      <span class="pillar-letter" aria-hidden="true"
-                        >{link.number}</span
-                      >
-                      <span class="pillar-text">
-                        <span class="pillar-label">{link.label}</span>
-                        <span class="pillar-sas">{link.description}</span>
-                      </span>
-                    </a>
-                  </li>
-                </template>
-              </ul>
-            </li>
             <li class="nav-item pillars" onclick={handlePillarsClick}>
               <button
                 class="nav-link pillars-toggle"
@@ -133,57 +82,33 @@
                     </span>
                   </a>
                 </li>
-                <template for:each={pillars} for:item="pillar">
-                  <li key={pillar.key}>
-                    <a
-                      class="pillar-link"
-                      href={pillar.href}
-                      data-key={pillar.key}
-                      aria-current={pillar.current}
-                      onclick={handleNavClick}
-                    >
-                      <span class="pillar-letter" aria-hidden="true"
-                        >{pillar.letter}</span
-                      >
-                      <span class="pillar-text">
-                        <span class="pillar-label">{pillar.pageLabel}</span>
-                        <span class="pillar-sas">{pillar.menuNote}</span>
-                      </span>
-                      <template lwc:if={pillar.inProgress}>
-                        <span class="pillar-coming">Coming</span>
+                <li class="menu-note" data-id="pillar-definition">
+                  {pillarDefinition}
+                </li>
+                <template for:each={menuGroups} for:item="group">
+                  <li key={group.key} class="menu-group" data-group={group.key}>
+                    <p class="menu-group-title">{group.label}</p>
+                    <ul class="menu-group-list" aria-label={group.label}>
+                      <template for:each={group.items} for:item="item">
+                        <li key={item.key}>
+                          <a
+                            class="pillar-link"
+                            href={item.href}
+                            data-key={item.key}
+                            aria-current={item.current}
+                            onclick={handleNavClick}
+                          >
+                            <span class="pillar-text">
+                              <span class="pillar-label">{item.label}</span>
+                              <span class="pillar-sas">{item.description}</span>
+                            </span>
+                            <template lwc:if={item.inProgress}>
+                              <span class="pillar-coming">Coming</span>
+                            </template>
+                          </a>
+                        </li>
                       </template>
-                    </a>
-                  </li>
-                </template>
-                <template for:each={builtLinks} for:item="link">
-                  <li key={link.key} class="built-item">
-                    <a
-                      class="docs-link"
-                      href={link.href}
-                      data-key={link.key}
-                      aria-current={link.current}
-                      onclick={handleNavClick}
-                    >
-                      <span class="pillar-letter" aria-hidden="true">
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="2"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                        >
-                          <polyline points="16 18 22 12 16 6"></polyline>
-                          <polyline points="8 6 2 12 8 18"></polyline>
-                        </svg>
-                      </span>
-                      <span class="pillar-text">
-                        <span class="pillar-label">{link.label}</span>
-                        <span class="pillar-sas">{link.description}</span>
-                      </span>
-                    </a>
+                    </ul>
                   </li>
                 </template>
               </ul>

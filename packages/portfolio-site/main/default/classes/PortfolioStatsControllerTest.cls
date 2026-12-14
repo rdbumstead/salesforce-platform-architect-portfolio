@@ -309,6 +309,11 @@ private class PortfolioStatsControllerTest {
     PortfolioStatsController.Stats stats = statsAs(reader);
     Test.stopTest();
 
+    Assert.areEqual(
+      newest.Completed_At__c,
+      stats.latestTestsAt,
+      'The newest run completion time'
+    );
     Assert.areEqual(965, stats.latestTestsRun, 'Tests run');
     Assert.areEqual(964, stats.latestTestsPassed, 'Tests passed');
     Assert.areEqual(98, stats.latestCoverage, 'Coverage');
@@ -407,6 +412,7 @@ private class PortfolioStatsControllerTest {
     Test.stopTest();
 
     Assert.areEqual(0, stats.deployRuns, 'No deploys');
+    Assert.isNull(stats.latestTestsAt, 'No completion time');
     Assert.isNull(stats.latestTestsRun, 'Tests run');
     Assert.isNull(stats.latestTestsPassed, 'Tests passed');
     Assert.isNull(stats.latestCoverage, 'Coverage');
@@ -517,6 +523,7 @@ private class PortfolioStatsControllerTest {
         'testimonialsApproved',
         'testimonialsByVibe',
         'deployRuns',
+        'latestTestsAt',
         'latestTestsRun',
         'latestTestsPassed',
         'latestCoverage',

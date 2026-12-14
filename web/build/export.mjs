@@ -225,14 +225,48 @@ export function keyOf(read) {
 /** The export's answer to a call it does not serve, such as a read a pull request adds. */
 export const NOT_YET_SERVED = /NOT_ALLOWED: Unknown call/;
 
+/** One validation error the GraphQL endpoint gives for a field the org does not have, or the build user cannot read. */
+const FIELD_UNDEFINED =
+  /^Validation error \(FieldUndefined@\[[^\]]*\]\) : Field '([A-Za-z0-9_]+)' in type '([A-Za-z0-9_]+)' is undefined$/;
+
+/** The fields a pull request adds, from the comma list the workflow passes, as Object.Field. */
+export function parseNewFields(value) {
+  return String(value || '')
+    .split(',')
+    .map((name) => name.trim())
+    .filter(Boolean);
+}
+
+/**
+ * True when a GraphQL failure says only that fields are undefined, and every one of them is in
+ * `newFields` as Object.Field. A pull request that adds a field, or lets the build user read
+ * one, previews against production before the field is there. Any other failure, and any field
+ * the list does not name, is not covered, so a misspelled field still fails the preview.
+ */
+export function onlyNewFieldsUndefined(message, newFields = []) {
+  if (!newFields.length) return false;
+  const prefix = 'GraphQL query failed: ';
+  const text = decodeEntities(String(message));
+  if (!text.startsWith(prefix)) return false;
+  return text
+    .slice(prefix.length)
+    .split('; ')
+    .every((part) => {
+      const match = FIELD_UNDEFINED.exec(part);
+      return Boolean(match) && newFields.includes(`${match[2]}.${match[1]}`);
+    });
+}
+
 /**
  * Runs every read once, a few at a time. A preview build may pass `fallback`, sample results by
  * read key: a read the org does not serve yet (a pull request that adds one, before it deploys)
- * then takes its sample result, and its key is added to `usedFallback`. Every other failure
- * still fails, and a production build passes no fallback, so it fails on any read it cannot get.
+ * then takes its sample result, and its key is added to `usedFallback`. A GraphQL read does the
+ * same when it fails only because of fields named in `newFields` (a pull request that adds a
+ * field, or lets the build user read one). Every other failure still fails, and a production
+ * build passes no fallback, so it fails on any read it cannot get.
  * @returns {Promise<Record<string, any>>} results by read key
  */
-export async function runReads(connection, reads, { fallback, usedFallback = [] } = {}) {
+export async function runReads(connection, reads, { fallback, usedFallback = [], newFields = [] } = {}) {
   const unique = new Map();
   reads.forEach((read) => unique.set(keyOf(read), read));
   const queue = [...unique.entries()];
@@ -243,7 +277,17 @@ export async function runReads(connection, reads, { fallback, usedFallback = [] 
     while (queue.length) {
       const [key, read] = queue.shift();
       if (read.call === 'graphql') {
-        const filtered = dropUnverified(await graphqlCall(connection, read.query, read.variables), unverified);
+        let response;
+        try {
+          response = await graphqlCall(connection, read.query, read.variables);
+        } catch (error) {
+          const known = fallback && Object.prototype.hasOwnProperty.call(fallback, key);
+          if (!known || !onlyNewFieldsUndefined(error.message, newFields)) throw error;
+          results[key] = fallback[key];
+          usedFallback.push(key);
+          continue;
+        }
+        const filtered = dropUnverified(response, unverified);
         dropped += filtered.dropped;
         results[key] = filtered.response;
       } else {

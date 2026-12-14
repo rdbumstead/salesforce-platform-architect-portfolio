@@ -19,6 +19,14 @@ Utilize AWS Lambda Function URLs instead of Amazon API Gateway.
 
 Standard AWS API Gateway free tiers expire after 12 months, whereas Function URLs are a permanent feature of the Lambda service.
 
+## Alternatives considered
+
+The decision: which AWS front door the Phase 8 gateway uses. I chose Lambda Function URLs. The decision is deferred with Phase 8.
+
+| Option             | Why not                                                                                                                                                                   |
+| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Amazon API Gateway | Its standard free tier expires after 12 months, and the "$0.00 forever" guarantee needs a permanent feature. Function URLs are a permanent feature of the Lambda service. |
+
 ## Implications
 
 Requires moving security logic (API Key validation, rate limiting) inside the Lambda function code.

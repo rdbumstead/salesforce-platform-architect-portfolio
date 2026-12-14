@@ -347,14 +347,8 @@
 }
 
 .pillar-link,
-.work-link,
 .pillar-link:link,
-.work-link:link,
 .pillar-link:visited,
-.work-link:visited,
-.docs-link,
-.docs-link:link,
-.docs-link:visited,
 .tour-start,
 .tour-start:link,
 .tour-start:visited {
@@ -381,7 +375,7 @@
 }
 
 .nav-list,
-.work-menu,
+.menu-group-list,
 .pillar-menu {
   list-style: none;
   margin: 0;
@@ -425,18 +419,16 @@
   font-weight: 600;
 }
 
-.pillars,
-.work {
+.pillars {
   position: relative;
 }
 
-.pillars-toggle[aria-expanded="true"] .chevron,
-.work-toggle[aria-expanded="true"] .chevron {
+.pillars-toggle[aria-expanded="true"] .chevron {
   transform: rotate(180deg);
 }
 
-/* 8 px under the 44 px toggle. */
-.work-menu,
+/* 8 px under the 44 px toggle. The menu is tall, so on a short window it scrolls inside
+   itself. */
 .pillar-menu {
   position: absolute;
   right: 0;
@@ -451,16 +443,15 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: calc(100vh - var(--pf-control-height, 44px) - 96px);
+  overflow-y: auto;
 }
 
-.work-menu[hidden],
 .pillar-menu[hidden] {
   display: none;
 }
 
 .pillar-link,
-.work-link,
-.docs-link,
 .tour-start {
   display: flex;
   align-items: center;
@@ -473,8 +464,6 @@
 }
 
 .pillar-link:hover,
-.work-link:hover,
-.docs-link:hover,
 .tour-start:hover {
   background: var(--pf-chip);
 }
@@ -549,11 +538,36 @@
   border-bottom: 1px solid var(--pf-border);
 }
 
-/* GlassOps and the API reference close the menu, set apart from the pillars by a rule. */
-.pillar-menu > li:not(.built-item) + .built-item {
+/* The line that says what a pillar is, once, where the letters first show. */
+.pillar-menu > .menu-note {
+  margin: 0;
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+
+/* A group of the menu: a small title over its own list, set apart by a rule. */
+.pillar-menu > .menu-group + .menu-group {
   margin-top: 2px;
   padding-top: 4px;
   border-top: 1px solid var(--pf-border);
+}
+
+.menu-group-title {
+  margin: 0;
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--pf-muted);
+}
+
+.menu-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .site-actions {
@@ -609,8 +623,6 @@
 .site-brand:focus-visible,
 .nav-link:focus-visible,
 .pillar-link:focus-visible,
-.work-link:focus-visible,
-.docs-link:focus-visible,
 .tour-start:focus-visible,
 .icon-button:focus-visible {
   outline: 2px solid var(--pf-focus);
@@ -681,19 +693,19 @@
     font-size: 16px;
   }
 
-  .work-menu,
   .pillar-menu {
     position: static;
     width: auto;
     max-width: none;
+    max-height: none;
+    overflow-y: visible;
     margin-top: 2px;
     box-shadow: none;
   }
 }
 
 /* The layout writes data-motion from the system reduce motion setting. */
-:host([data-motion="full"]) .pillars-toggle .chevron,
-:host([data-motion="full"]) .work-toggle .chevron {
+:host([data-motion="full"]) .pillars-toggle .chevron {
   transition: transform 0.15s;
 }
 
@@ -728,7 +740,6 @@
   }
 
   :host([data-motion="full"]) .pillar-menu:not([hidden]),
-  :host([data-motion="full"]) .work-menu:not([hidden]),
   :host([data-motion="full"]) .site-nav_open {
     animation: shell-menu-in 150ms ease-out;
   }

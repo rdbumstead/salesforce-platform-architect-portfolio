@@ -86,6 +86,11 @@
   cursor: pointer;
 }
 
+.tour-task_text {
+  color: var(--pf-text);
+  text-decoration: none;
+}
+
 .tour-task:hover {
   color: var(--pf-text);
 }

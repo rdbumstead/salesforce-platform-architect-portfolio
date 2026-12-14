@@ -39,7 +39,7 @@
                         "stat1Value": "8",
                         "stat1Label": "steps in the walkthrough of one partner inquiry",
                         "statSource": "schema",
-                        "meta": "I proposed this design to the client.",
+                        "meta": "Status=Proposed to the client. This page shows the design and a demo, and reports no adoption or result.",
                         "contents": "Process maps=process-maps|Walkthrough=walkthrough|Data model=data-model|Alternatives=alternatives|Decisions=decisions"
                       },
                       "definition": "c:caseHeader",

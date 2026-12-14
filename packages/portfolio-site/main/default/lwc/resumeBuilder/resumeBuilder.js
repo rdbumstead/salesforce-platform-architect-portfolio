@@ -197,7 +197,12 @@ export default class ResumeBuilder extends LightningElement {
     }));
   }
 
-  /** What the chosen focus prints, in words, under the settings. Empty while there is nothing. */
+  /**
+   * What the chosen focus shows, in words, under the settings. Every count is one the page,
+   * the PDF and the text version show: the roles in Experience, the earlier roles on their one
+   * line, the skills, and the certifications with any retired one counted apart. Empty while
+   * there is nothing.
+   */
   get printSummary() {
     const model = this.hasContent ? this.model : null;
     if (!model) {
@@ -206,13 +211,22 @@ export default class ResumeBuilder extends LightningElement {
     const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
     const parts = [plural(model.roleCount, "role")];
     if (model.earlierRoleCount > 0) {
-      parts.push(`${plural(model.earlierRoleCount, "earlier role")}`);
+      parts.push(
+        `${plural(model.earlierRoleCount, "earlier role")} on one line`
+      );
     }
     if (model.skillCount > 0) {
       parts.push(plural(model.skillCount, "skill"));
     }
-    parts.push(plural(model.certificationCount, "certification"));
-    return `This focus prints ${parts.join(", ")}.`;
+    let certifications = plural(
+      model.currentCertificationCount,
+      "certification"
+    );
+    if (model.retiredCertificationCount > 0) {
+      certifications += ` and ${model.retiredCertificationCount} retired`;
+    }
+    parts.push(certifications);
+    return `This resume shows ${parts.join(", ")}.`;
   }
 
   /** The prerendered text page for the chosen focus, the accessible copy of the resume. */

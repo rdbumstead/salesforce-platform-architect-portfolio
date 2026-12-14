@@ -64,6 +64,7 @@ jobs:
         run: |
           node --test scripts/api-reserve.test.js
           node --test scripts/export-needs-production.test.js
+          node --test scripts/preview-new-fields.test.js
 
       # The site publish, the reserve check and the drawings deploy run in production as GlassOps
       # exec steps under the deploy's PERMIT, which binds their run texts, and the governance
@@ -75,6 +76,7 @@ jobs:
           node --test scripts/publish-site.test.js
           node --test scripts/publish-event.test.js
           node --test scripts/refresh-cache.test.js
+          node --test scripts/sign-retry.test.js
 
       # The agent reaches production only through scripts/release-agent.js, as an exec step under
       # the deploy's PERMIT. The first file tests the script with a fake sf. The second checks the
@@ -254,6 +256,9 @@ jobs:
           jq -r '"Scratch org tests: status \(.status), ran \(.facts["test.ran"] // "none"), failed \(.facts["test.failed"] // "none"), org wide coverage \(.facts["test.org_coverage"] // "not reported")%"' .glassops/results/test.json 2>/dev/null \
             || echo "glassops test wrote no result."
           jq -r '.checks[]? | select((.outcome // .status) != "pass") | "\(.name // .rule // "check"): \(.outcome // .status // "") \(.detail // "")"' .glassops/results/test.json 2>/dev/null || true
+          # The test facts other than per class coverage, so a reader can see whether the run
+          # reports test setup methods apart from tests. The production count should leave them out.
+          jq -r '.facts // {} | to_entries[] | select(.key | startswith("test.") and (contains("coverage.") | not)) | "\(.key)=\(.value)"' .glassops/results/test.json 2>/dev/null || true
           if [ $TEST_EXIT -ne 0 ]; then
             echo "::error::The scratch org tests did not pass (glassops test exit $TEST_EXIT: 1 a failed test or coverage under 90%, 2 a login, guard or tool error)."
             exit 1

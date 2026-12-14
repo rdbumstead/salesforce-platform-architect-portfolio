@@ -19,6 +19,15 @@ Implement Executable Governance via the Governance_Notification\_\_e Platform Ev
 
 Allows the UI to react in real-time to system state changes (e.g., CI/CD deployment completion), proving the candidate understands event-driven architecture.
 
+## Alternatives considered
+
+The decision: how the Delivery page learns the state of the pipeline. I chose to have CI publish `Governance_Event__e`, an Apex trigger save each run as a `Pipeline_Run__c` record, and the page read it when viewed and when the tab becomes visible.
+
+| Option                                                                       | Why not                                                                                                                                                                                                              |
+| :--------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A browser subscription with `lightning/empApi` (this record's original plan) | Salesforce lists `lightning-emp-api` as unsupported in LWR sites. Even where it is supported, each subscribed browser counts as one of the org's 20 concurrent streaming clients, which a public site would exhaust. |
+| Pub/Sub API from the visitor's browser                                       | A guest has no session or OAuth token for it.                                                                                                                                                                        |
+
 ## Implications
 
 Requires the implementation of a subscription model in LWC using lightning/empApi.

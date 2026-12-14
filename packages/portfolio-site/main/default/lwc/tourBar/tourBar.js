@@ -2,7 +2,7 @@
  * @description       : The 12 minute tour's bar, placed by the theme layout under the header.
  *                      Opt in: it renders nothing unless a tour is running, and a tour runs only
  *                      after the visitor starts one from the hero's link or the first row of the
- *                      header's "How it's built" menu (startTour). The only thing remembered is
+ *                      header's "Work and how it's built" menu (startTour). The only thing remembered is
  *                      that a tour is running, one session storage key (portfolio-tour). The stop
  *                      is worked out from the page the visitor is on, against the live pillars
  *                      in c/pillarData, and nothing goes in the address. If storage throws, no
@@ -30,7 +30,7 @@
  **/
 import { LightningElement, api } from "lwc";
 import basePath from "@salesforce/community/basePath";
-import { LIVE_PILLARS, TOUR_MINUTES } from "c/pillarData";
+import { TOUR_STOPS, TOUR_MINUTES } from "c/pillarData";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { showMe } from "c/tourShowMe";
 
@@ -93,7 +93,7 @@ export function endTour() {
 }
 
 /**
- * The stop a route is, as an index into the live pillars, or -1 for a page that is no stop.
+ * The stop a route is, as an index into the tour's stops, or -1 for a page that is no stop.
  * @param {string} routeUrl the route URL with no leading or trailing slash, "" for home
  * @returns {number} the index
  */
@@ -101,7 +101,7 @@ export function stopIndexFor(routeUrl) {
   if (typeof routeUrl !== "string" || !routeUrl) {
     return -1;
   }
-  return LIVE_PILLARS.findIndex((pillar) => pillar.url === routeUrl);
+  return TOUR_STOPS.findIndex((stop) => stop.url === routeUrl);
 }
 
 /**
@@ -115,7 +115,7 @@ export function minutesText(minutes) {
 
 /** The href of the tour's first stop, which both entry points link to. */
 export function firstStopHref() {
-  return LIVE_PILLARS.length ? toHref(LIVE_PILLARS[0].url) : toHref("");
+  return TOUR_STOPS.length ? toHref(TOUR_STOPS[0].url) : toHref("");
 }
 
 /** "Take the 12 minute tour", from the live stops' minutes, never typed. */
@@ -221,13 +221,13 @@ export default class TourBar extends LightningElement {
     }
   }
 
-  /** The stop on screen, as an index into the live pillars, or -1. */
+  /** The stop on screen, as an index into the tour's stops, or -1. */
   get stopIndex() {
     return this.running ? stopIndexFor(this._routeUrl) : -1;
   }
 
   get stop() {
-    return this.stopIndex >= 0 ? LIVE_PILLARS[this.stopIndex] : null;
+    return this.stopIndex >= 0 ? TOUR_STOPS[this.stopIndex] : null;
   }
 
   get showStop() {
@@ -248,7 +248,7 @@ export default class TourBar extends LightningElement {
     }
     const stop = this.stop;
     return stop
-      ? `Stop ${this.stopIndex + 1} of ${LIVE_PILLARS.length}, ${stop.pageLabel}`
+      ? `Stop ${this.stopIndex + 1} of ${TOUR_STOPS.length}, ${stop.pageLabel}`
       : "";
   }
 
@@ -262,33 +262,39 @@ export default class TourBar extends LightningElement {
     return stop ? stop.tour : "";
   }
 
+  /** False for a stop whose page has no control to show yet, so the task line is plain text. */
+  get taskAnchored() {
+    const stop = this.stop;
+    return Boolean(stop) && stop.anchored !== false;
+  }
+
   get hasBack() {
     return this.stopIndex > 0;
   }
 
   get backHref() {
-    return this.hasBack ? toHref(LIVE_PILLARS[this.stopIndex - 1].url) : null;
+    return this.hasBack ? toHref(TOUR_STOPS[this.stopIndex - 1].url) : null;
   }
 
   get backLabel() {
     return this.hasBack
-      ? `Back to ${LIVE_PILLARS[this.stopIndex - 1].pageLabel}`
+      ? `Back to ${TOUR_STOPS[this.stopIndex - 1].pageLabel}`
       : "";
   }
 
   get isLastStop() {
-    return this.stopIndex === LIVE_PILLARS.length - 1;
+    return this.stopIndex === TOUR_STOPS.length - 1;
   }
 
   get nextHref() {
     return this.stopIndex >= 0 && !this.isLastStop
-      ? toHref(LIVE_PILLARS[this.stopIndex + 1].url)
+      ? toHref(TOUR_STOPS[this.stopIndex + 1].url)
       : null;
   }
 
   get nextLabel() {
     return this.nextHref
-      ? `Next, ${LIVE_PILLARS[this.stopIndex + 1].pageLabel}`
+      ? `Next, ${TOUR_STOPS[this.stopIndex + 1].pageLabel}`
       : "";
   }
 
@@ -310,7 +316,7 @@ export default class TourBar extends LightningElement {
     }
     this._arrivedRoute = this._routeUrl;
     trackEvent(EVENTS.TOUR_STEP_VIEWED, {
-      stop: stop.letter,
+      stop: stop.letter || stop.key,
       pillar: stop.key
     });
     if (this._awaitingArrival) {
@@ -328,7 +334,7 @@ export default class TourBar extends LightningElement {
   handleShowMe() {
     const stop = this.stop;
     if (stop) {
-      showMe(stop.letter);
+      showMe(stop.letter || stop.key);
     }
   }
 
@@ -354,7 +360,7 @@ export default class TourBar extends LightningElement {
     this._arrivedRoute = null;
     this._awaitingArrival = false;
     if (stop) {
-      trackEvent(EVENTS.TOUR_EXITED, { stop: stop.letter });
+      trackEvent(EVENTS.TOUR_EXITED, { stop: stop.letter || stop.key });
     }
     this.dispatchEvent(new CustomEvent("tourleave"));
   }

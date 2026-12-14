@@ -2,9 +2,12 @@
  * @description       : The sections every story page ends with: "Alternatives considered" and
  *                      "Related decisions", after an "Outcome" section for a story whose page has
  *                      no outcome of its own (the employer hub, whose decision is with the client).
- *                      Each alternative is a native details element, closed, with the option as its
- *                      summary and the reason inside, so the text stays in the page for search. The
- *                      related decisions stay open. An optional intro property adds one line under
+ *                      The alternatives sit under the decision they answer. Each decision is a
+ *                      question as a third level heading, a line saying what I chose and then its
+ *                      options. Each option is a native details element, closed, with the option as
+ *                      its summary and the reason inside, so the text stays in the page for search.
+ *                      A story may add a lead line above its decisions. The related decisions stay
+ *                      open, under a line that says what a decision record is. An optional intro property adds one line under
  *                      the Alternatives heading. The three section headings are marked data-section
  *                      (where-it-stands, alternatives, decisions) and answer the contents pills'
  *                      jump through c/sectionJump. The view names the story with story-key, one of
@@ -15,7 +18,7 @@
  *                      /docs?doc=adr-NNN, and any other opens its file on GitHub in a new tab. An
  *                      unknown or blank key draws nothing and takes no space. A related
  *                      decision the story gives an outcome sentence shows it under its note,
- *                      after "Why it matters".
+ *                      after an opening word the story picks, "Why it matters:" by default.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -81,17 +84,26 @@ export default class StoryDecisions extends LightningElement {
     return this.outcome !== null;
   }
 
-  get alternatives() {
-    return this.story
-      ? this.story.alternatives.map((item, index) => ({
-          ...item,
-          key: `alternative-${index + 1}`
+  get leadText() {
+    const value = this.story ? this.story.lead : null;
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  /** The decisions with their options, each option keyed for the list. */
+  get decisions() {
+    return this.story && Array.isArray(this.story.decisions)
+      ? this.story.decisions.map((decision) => ({
+          ...decision,
+          alternatives: decision.alternatives.map((item, index) => ({
+            ...item,
+            key: `${decision.key}-${index + 1}`
+          }))
         }))
       : [];
   }
 
   get hasAlternatives() {
-    return this.alternatives.length > 0;
+    return this.decisions.length > 0;
   }
 
   get related() {
@@ -102,6 +114,7 @@ export default class StoryDecisions extends LightningElement {
           href: hrefFor(entry),
           external: !entry.onDocs,
           outcome: this.outcomeFor(entry.adr),
+          outcomeLead: this.outcomeLeadFor(entry.adr),
           target: entry.onDocs ? null : "_blank",
           rel: entry.onDocs ? null : "noopener noreferrer"
         }))
@@ -117,6 +130,19 @@ export default class StoryDecisions extends LightningElement {
     const outcomes = this.story && this.story.outcomes;
     const value = outcomes ? outcomes[adr] : null;
     return typeof value === "string" && value.trim() ? value.trim() : null;
+  }
+
+  /**
+   * The opening word of the business outcome for a related decision.
+   * @param {string} adr the decision number
+   * @returns {string} the word the story picks, or "Why it matters:"
+   */
+  outcomeLeadFor(adr) {
+    const leads = this.story && this.story.outcomeLeads;
+    const value = leads ? leads[adr] : null;
+    return typeof value === "string" && value.trim()
+      ? value.trim()
+      : "Why it matters:";
   }
 
   get hasRelated() {

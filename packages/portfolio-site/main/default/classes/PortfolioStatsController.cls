@@ -91,6 +91,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
 
     List<Pipeline_Run__c> latest = selector.latestDeployTests();
     if (!latest.isEmpty()) {
+      stats.latestTestsAt = latest[0].Completed_At__c;
       stats.latestTestsRun = latest[0].Tests_Run__c?.intValue();
       stats.latestTestsPassed = latest[0].Tests_Passed__c?.intValue();
       stats.latestCoverage = latest[0].Org_Coverage__c;
@@ -227,7 +228,7 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
   private static QueryDefinitions.QueryDefault latestDeployDefault() {
     return new QueryDefinitions.QueryDefault(
         'Pipeline_Run__c',
-        'Tests_Run__c, Tests_Passed__c, Org_Coverage__c, Jest_Tests_Run__c, Jest_Tests_Passed__c, Jest_Coverage__c'
+        'Tests_Run__c, Tests_Passed__c, Org_Coverage__c, Jest_Tests_Run__c, Jest_Tests_Passed__c, Jest_Coverage__c, Completed_At__c'
       )
       .filter('Workflow__c = :workflow AND Tests_Run__c != NULL')
       .orderBy('Completed_At__c DESC NULLS LAST, CreatedDate DESC, Id DESC')
@@ -345,6 +346,10 @@ public with sharing class PortfolioStatsController implements QueryDefinitions.P
     // Production deploy runs recorded: the running total, never less than the retained rows.
     @AuraEnabled
     public Integer deployRuns;
+    // When the newest deploy with a test result completed, so a page can say which run the counts
+    // are from. Null with no such deploy or no completion time.
+    @AuraEnabled
+    public Datetime latestTestsAt;
     @AuraEnabled
     public Integer latestTestsRun;
     @AuraEnabled

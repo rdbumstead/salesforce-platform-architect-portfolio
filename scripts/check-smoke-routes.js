@@ -179,10 +179,11 @@ function check(root, routes) {
 }
 
 /**
- * The live pillars in tour order, read from the pillarData source: each SOURCE entry's letter,
- * url and inProgress flag, in file order, keeping those that are not in progress.
+ * The tour's stops in order, read from the pillarData source: each SOURCE entry's letter, url
+ * and inProgress flag, in file order, keeping those that are not in progress. When TOUR_STOPS
+ * adds GLASSOPS_STOP after the live pillars, its url comes last with no letter.
  * @param {string} root the repository root
- * @returns {{letter: string, path: string}[]} the live stops
+ * @returns {{letter: string, path: string}[]} the tour's stops
  */
 function liveStops(root) {
   const file = path.join(root, LWC, "pillarData", "pillarData.js");
@@ -194,6 +195,17 @@ function liveStops(root) {
     if (match[3] === "false") {
       stops.push({ letter: match[1], path: "/" + match[2] });
     }
+  }
+  const glassops =
+    /GLASSOPS_STOP\s*=\s*Object\.freeze\(\{[\s\S]*?url:\s*"([^"]*)"/.exec(
+      source
+    );
+  const added =
+    /TOUR_STOPS\s*=\s*Object\.freeze\(\[\s*\.\.\.LIVE_PILLARS,\s*GLASSOPS_STOP\s*\]\)/.test(
+      source
+    );
+  if (glassops && added) {
+    stops.push({ letter: "", path: "/" + glassops[1] });
   }
   return stops;
 }

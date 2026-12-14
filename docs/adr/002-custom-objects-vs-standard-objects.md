@@ -17,6 +17,14 @@ Utilize Custom Objects (e.g., Project\_\_c) for core portfolio data.
 
 Custom objects allow for granular CRUD and Field-Level Security (FLS) control specifically for public guest access.
 
+## Alternatives considered
+
+The decision: where the core portfolio data lives. I chose custom objects such as `Project__c`.
+
+| Option                                   | Why not                                                                                                                                                         |
+| :--------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Standard objects such as Contact or Case | Guest user security policies heavily restrict access to them. Custom objects let me control CRUD and field level security specifically for public guest access. |
+
 ## Implications
 
 Requires a custom data model to mirror necessary standard object functionality.

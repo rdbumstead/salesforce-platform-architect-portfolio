@@ -19,6 +19,12 @@ jest.mock(
   { virtual: true }
 );
 
+jest.mock(
+  "@salesforce/community/basePath",
+  () => ({ __esModule: true, default: "" }),
+  { virtual: true }
+);
+
 const flushPromises = () => new Promise((resolve) => process.nextTick(resolve));
 
 const ITEMS = [
@@ -87,7 +93,13 @@ describe("c-testimonial-wall", () => {
     await flushPromises();
     expect(q(element, ".wall-filter, .filter")).toBeNull();
     expect(q(element, '[data-id="no-reviews"]').textContent).toContain(
-      "no reviews yet"
+      "no reviews to show yet"
+    );
+    expect(q(element, '[data-id="no-reviews"]').textContent).toContain(
+      "the form is just below"
+    );
+    expect(q(element, '[data-id="references-link"]').getAttribute("href")).toBe(
+      "/contact"
     );
     expect(element.classList.contains("is-empty")).toBe(false);
   });

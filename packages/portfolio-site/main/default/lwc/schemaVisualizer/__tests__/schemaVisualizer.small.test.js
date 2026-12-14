@@ -172,7 +172,7 @@ describe("c-schema-visualizer (Small form factor)", () => {
     // Account links to Partner Engagement, which holds the lookup. The job posting is two links away.
     expect(listed).toEqual(["Account", "EH_Partner_Engagement__c"]);
     expect(element.shadowRoot.querySelector(".caption").textContent).toBe(
-      "The one object this section reads is listed first, with the one object it links to directly, described in 142 ms of server CPU."
+      "The one object this section reads is listed first, with the one object it links to directly, with fields and relationships read from the org at each build."
     );
   });
 

@@ -19,6 +19,14 @@ Enforce the Twin API Pattern using OpenAPI 3.0 as the source of truth.
 
 Ensures the Apex implementation (SAPI) and MuleSoft proxy remain interchangeable, demonstrating "API-Led Connectivity".
 
+## Alternatives considered
+
+The decision: how the API contract is defined. I chose OpenAPI 3.0 files as the source of truth, changed before the Apex.
+
+| Option                                                    | Why not                                                                                                                                                                                                             |
+| :-------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Code first, with the spec generated from the Apex classes | Apex REST has no OpenAPI generator I trust, and the contract has to lead because the rendered docs, the smoke script and the CI check all read it. A spec that follows the code reviews a change after it is built. |
+
 ## Implications
 
 Schema changes require a corresponding YAML update before implementation.

@@ -19,6 +19,14 @@ Utilize the `X-API-Version` header (e.g., `X-API-Version: 1.2`) rather than URL 
 
 Decouples the **Resource Identity** (URL) from the **Representation Version** (Schema). Allows for cleaner URLs and easier routing logic in the future AWS Lambda layer (Door 2).
 
+## Alternatives considered
+
+The decision: how the API version is chosen. I chose the `X-API-Version` header.
+
+| Option                                         | Why not                                                                                                                                                                       |
+| :--------------------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version in the URL path, such as `/v1/profile` | It ties the resource identity (the URL) to the representation version (the schema). The header gives cleaner URLs and easier routing in the future AWS Lambda layer (Door 2). |
+
 ## Implications
 
 Clients must be configured to send this header; default behavior (missing header) will resolve to the latest stable version.

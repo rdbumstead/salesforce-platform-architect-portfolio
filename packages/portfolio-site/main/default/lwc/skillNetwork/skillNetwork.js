@@ -46,6 +46,10 @@
  *                      through every filter change. A skill's years draw as a bar scaled to the longest years
  *                      shown, which c/revealOnScroll grows when it comes into view. In the graph the roles,
  *                      projects and certifications sit exactly on the outer ring, one arc for each kind.
+ *                      A "How to read the ratings and years" note opens the page body. It says what
+ *                      years used means (the span of the roles and projects a skill is linked to,
+ *                      overlap counted once, not days of hands on work) and lists the whole 1 to 5
+ *                      scale from RATING_SCALE, so a reader never has to guess what a 3 means.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -71,6 +75,22 @@ import { EVENTS, trackEvent } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { fillOnView } from "c/revealOnScroll";
 import { watchMedia } from "c/mediaWatch";
+
+/** The heading of the note that explains the ratings and the years. */
+export const READING_HEADING = "How to read the ratings and years";
+
+/** What the years figure on each skill counts. */
+export const YEARS_DEFINITION =
+  "Years used is the span of the roles and projects a skill is linked to, with overlapping time counted once. It is how long I had the skill in my work, not days of hands on use. A skill that comes only from projects says so.";
+
+/** The whole 1 to 5 scale, the same words for every skill. */
+export const RATING_SCALE = Object.freeze([
+  { value: 1, text: "I have studied it or tried it in a practice org." },
+  { value: 2, text: "I have used it with guidance, or on a small task." },
+  { value: 3, text: "I use it on my own for routine work." },
+  { value: 4, text: "I deliver with it on my own in production." },
+  { value: 5, text: "I have led design and delivery with it in production." }
+]);
 import {
   DEFAULT_TIER_VIEW,
   TIER_VIEWS,
@@ -1042,6 +1062,22 @@ export default class SkillNetwork extends LightningElement {
   // At 767 px and narrower the card title row has no room for View source and the marker,
   // so they move to the top of the card body.
   actionsInBody = false;
+
+  get readingHeading() {
+    return READING_HEADING;
+  }
+
+  get yearsDefinition() {
+    return YEARS_DEFINITION;
+  }
+
+  get ratingScale() {
+    return RATING_SCALE.map((step) => ({
+      key: `scale-${step.value}`,
+      value: step.value,
+      text: step.text
+    }));
+  }
 
   get actionsInHeader() {
     return !this.actionsInBody;

@@ -1,7 +1,10 @@
 /**
  * @description       : The numbers panel for the Delivery page. Reads
  *                      PortfolioStatsController.getStats once through the wire service and
- *                      shows each count as text: production deploys recorded, the newest
+ *                      shows each count as text: production deploys recorded, with how many of
+ *                      them went through GlassOps (that total comes from
+ *                      ProjectCardController.getBuildCounts and is left out when it cannot be
+ *                      read), a line under the heading on what kind of figures these are, the newest
  *                      deploy's Apex and Jest tests each with one plain line on what they
  *                      prove with the line coverage of that deploy folded into each detail line (a missing
  *                      figure leaves its part of the line out), evaluator tokens issued since the month the first was issued,
@@ -27,6 +30,7 @@
 import { LightningElement, wire } from "lwc";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import { isReduced } from "c/motionPreference";
 import { APEX_GROUPS, JEST_GROUPS, COUNTED_ON } from "./testGroups";
 
@@ -36,6 +40,13 @@ export const COUNT_UP_MS = 600;
 /** One plain line on what the Apex tests prove. */
 export const APEX_LINE =
   "Every API contract, guest access rule, rate limit and data path, run in production after each deploy.";
+
+/** Under the heading: what kind of figures these are and what "newest deploy" means. */
+export const NUMBERS_INTRO =
+  "These are figures from this site, not from client work. Apex tests run in my Salesforce org each time a change deploys, and Jest tests run on the site's components on every change. The newest deploy is the one in the checklist below, with its commit and time.";
+
+/** The day GlassOps took over production deploys, as the GlassOps page tells it. */
+const GLASSOPS_LIVE = "November 18, 2026";
 
 /** One plain line on what the Jest tests prove. */
 export const JEST_LINE =
@@ -47,7 +58,7 @@ export const JEST_LINE =
  * sections below do not jump when the numbers arrive.
  */
 const PLACEHOLDER_STATS = Object.freeze({
-  deployRuns: 0,
+  deployRuns: 2,
   latestTestsRun: 0,
   latestTestsPassed: 0,
   latestCoverage: 99,
@@ -56,6 +67,7 @@ const PLACEHOLDER_STATS = Object.freeze({
   latestJestCoverage: 99,
   tokensIssued: 0,
   tokensSince: "2026-01-01",
+  governedDeploys: 1,
   coverLettersWritten: 0,
   apiLabRequests: 0,
   countingSince: "2026-01-01"
@@ -126,17 +138,79 @@ export function formatDay(isoDate) {
 }
 
 /**
+ * What the deploy total counts and how many of those deploys went through GlassOps. The
+ * governed part is left out when its count is missing or does not fit under the total, so the
+ * line never states a number it cannot back.
+ * @param {number} total every production deploy run recorded, passed or failed
+ * @param {number} governed the runs that went through GlassOps
+ * @returns {string} the text, empty when there is no total
+ */
+export function deployDetail(total, governed) {
+  if (!Number.isFinite(total) || total <= 0) {
+    return "";
+  }
+  const base = "Every production deploy run recorded, passed or failed.";
+  if (!Number.isFinite(governed) || governed <= 0 || governed > total) {
+    return base;
+  }
+  const governedPart = `${formatCount(governed)} of them went through GlassOps, with a signed permit and a check of the result.`;
+  if (governed === total) {
+    return `${base} ${governedPart}`;
+  }
+  return `${base} ${governedPart} The rest ran before GlassOps took over on ${GLASSOPS_LIVE}, apart from one run on December 11 that failed at the gate before a permit was signed.`;
+}
+
+/**
+ * Says why the Apex run reports more than the repository holds. With a live setup count it
+ * gives the sums, and without one it gives the reasons and no numbers.
+ * @param {number} run the results the latest run reports
+ * @param {number} repository the tests counted in the repository files
+ * @param {number} setup how many results are test setup methods, when known
+ * @returns {string} the explanation
+ */
+function apexGap(run, repository, setup) {
+  if (Number.isFinite(setup) && setup >= 0 && setup < run) {
+    return `The latest run reports ${formatCount(run)} results. ${formatCount(setup)} of them are test setup methods, so ${formatCount(run - setup)} are tests. That is the ${formatCount(repository)} in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site.`;
+  }
+  return "The run count includes test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it is higher than the repository count.";
+}
+
+/**
+ * Sets the run's count beside the repository's count, so a reader sees why two figures exist.
+ * @param {string} kind what the tests are, for example "Apex" or "Jest"
+ * @param {number} run the tests that passed in the newest deploy
+ * @param {number} repository the tests counted in the repository files
+ * @param {string} day the day the repository was counted, as text
+ * @param {number} setup how many results in the run are test setup methods, when the run reports it
+ * @returns {string} the text, empty when either count or the day is missing
+ */
+export function repositoryNote(kind, run, repository, day, setup) {
+  if (!Number.isFinite(run) || !Number.isFinite(repository) || !day) {
+    return "";
+  }
+  const base = `The repository files hold ${formatCount(repository)} ${kind} tests, counted on ${day}.`;
+  if (run === repository) {
+    return `${base} The two figures match.`;
+  }
+  if (kind === "Apex") {
+    return `${base} ${apexGap(run, repository, setup)}`;
+  }
+  return `${base} The run counts what Jest reported and the files count what is written, so the two can differ.`;
+}
+
+/**
  * The detail under a test count: how many ran in the newest deploy, and the share of lines
  * covered when that figure exists. A missing or zero figure leaves its part out, never 0%.
  * @param {number} run how many tests ran
  * @param {number} coverage the line coverage from 0 to 100
+ * @param {string} [day] the day that deploy completed, as text, left out when empty
  * @returns {string} the text, empty when there is no result
  */
-export function testDetail(run, coverage) {
+export function testDetail(run, coverage, day = "") {
   if (!Number.isFinite(run)) {
     return "";
   }
-  const base = `of ${formatCount(run)} run in the newest deploy`;
+  const base = `of ${formatCount(run)} run in the newest deploy${day ? ` on ${day}` : ""}`;
   if (!Number.isFinite(coverage) || coverage <= 0) {
     return `${base}.`;
   }
@@ -149,7 +223,13 @@ export function testDetail(run, coverage) {
  * @returns {string} the text, empty when there is no result
  */
 export function apexDetail(stats) {
-  return stats ? testDetail(stats.latestTestsRun, stats.latestCoverage) : "";
+  return stats
+    ? testDetail(
+        stats.latestTestsRun,
+        stats.latestCoverage,
+        formatDay(stats.latestTestsAt)
+      )
+    : "";
 }
 
 /**
@@ -163,6 +243,7 @@ export function totalOf(groups) {
 
 export default class ByTheNumbers extends LightningElement {
   stats;
+  governedDeploys;
   hasError = false;
   progress = 1;
   counting = false;
@@ -181,6 +262,15 @@ export default class ByTheNumbers extends LightningElement {
       this.stats = undefined;
       this.hasError = true;
     }
+  }
+
+  // The running total of deploys that went through GlassOps. A failed read leaves it out.
+  @wire(getBuildCounts)
+  wiredBuildCounts({ data }) {
+    this.governedDeploys =
+      data && Number.isFinite(data.governedDeploys)
+        ? data.governedDeploys
+        : undefined;
   }
 
   renderedCallback() {
@@ -279,7 +369,14 @@ export default class ByTheNumbers extends LightningElement {
   }
 
   get tiles() {
-    return this.tilesFor(this.stats);
+    return this.tilesFor({
+      ...this.stats,
+      governedDeploys: this.governedDeploys
+    });
+  }
+
+  get numbersIntro() {
+    return NUMBERS_INTRO;
   }
 
   /** The same tiles from stand in counts, drawn hidden while the real counts load. */
@@ -294,7 +391,12 @@ export default class ByTheNumbers extends LightningElement {
     const tokensMonth = formatMonth(stats.tokensSince);
     const tokensSinceText = tokensMonth ? `since ${tokensMonth}` : "";
     const tiles = [
-      this.tile("deploys", stats.deployRuns, "Production deploys recorded"),
+      this.tile(
+        "deploys",
+        stats.deployRuns,
+        "Production deploys recorded",
+        deployDetail(stats.deployRuns, stats.governedDeploys)
+      ),
       this.testTile(
         "apex",
         stats.latestTestsRun,
@@ -302,16 +404,33 @@ export default class ByTheNumbers extends LightningElement {
         "Apex tests passed",
         apexDetail(stats),
         "No deploy has a test result yet.",
-        APEX_LINE
+        APEX_LINE,
+        repositoryNote(
+          "Apex",
+          stats.latestTestsPassed,
+          totalOf(APEX_GROUPS),
+          formatDay(COUNTED_ON),
+          stats.latestTestsSetup
+        )
       ),
       this.testTile(
         "jest",
         stats.latestJestRun,
         stats.latestJestPassed,
         "Jest tests passed",
-        testDetail(stats.latestJestRun, stats.latestJestCoverage),
+        testDetail(
+          stats.latestJestRun,
+          stats.latestJestCoverage,
+          formatDay(stats.latestTestsAt)
+        ),
         "No deploy has a Jest result yet.",
-        JEST_LINE
+        JEST_LINE,
+        repositoryNote(
+          "Jest",
+          stats.latestJestPassed,
+          totalOf(JEST_GROUPS),
+          formatDay(COUNTED_ON)
+        )
       ),
       // Cover letters come before the two API Lab counts, so those two sit side by side.
       this.tile(
@@ -336,7 +455,7 @@ export default class ByTheNumbers extends LightningElement {
     return tiles.filter(Boolean);
   }
 
-  tile(key, count, label, detail = "", line = "") {
+  tile(key, count, label, detail = "", line = "", note = "") {
     const target = Number.isFinite(count) ? count : 0;
     return {
       key,
@@ -346,12 +465,14 @@ export default class ByTheNumbers extends LightningElement {
       label,
       detail,
       line,
+      note,
       hasDetail: !!detail,
-      hasLine: !!line
+      hasLine: !!line,
+      hasNote: !!note
     };
   }
 
-  testTile(key, run, passed, label, detail, missing, line) {
+  testTile(key, run, passed, label, detail, missing, line, note) {
     if (!Number.isFinite(run)) {
       return {
         key,
@@ -359,8 +480,10 @@ export default class ByTheNumbers extends LightningElement {
         message: missing,
         label,
         line,
+        note,
         hasDetail: false,
-        hasLine: true
+        hasLine: true,
+        hasNote: !!note
       };
     }
     return this.tile(
@@ -368,7 +491,8 @@ export default class ByTheNumbers extends LightningElement {
       Number.isFinite(passed) ? passed : 0,
       label,
       detail,
-      line
+      line,
+      note
     );
   }
 

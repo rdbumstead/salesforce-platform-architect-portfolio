@@ -38,6 +38,19 @@
       </template>
 
       <template lwc:else>
+        <details class="reading" open data-id="reading">
+          <summary class="reading-summary">{readingHeading}</summary>
+          <p class="reading-years" data-id="reading-years">{yearsDefinition}</p>
+          <ol class="reading-scale" data-id="reading-scale">
+            <template for:each={ratingScale} for:item="step">
+              <li key={step.key} class="reading-step">
+                <span class="reading-value">{step.value} of 5</span>
+                <span class="reading-text">{step.text}</span>
+              </li>
+            </template>
+          </ol>
+        </details>
+
         <template lwc:if={showSwitch}>
           <div
             class="nc-toggle-group nc-toggle-group_tray view-switch"
