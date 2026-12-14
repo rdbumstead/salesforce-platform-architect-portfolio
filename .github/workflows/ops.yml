@@ -35,8 +35,8 @@ concurrency:
   queue: max
 
 env:
-  # v1.5.0, pinned by digest and never by tag, the same image as deploy.yml.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f3d44d7a3e1b09f55a0d3a285d3494d1c350b4b00a95d7272164e3ed9513cdf8
+  # v1.6.0-rc.7, pinned by digest and never by tag, the same image as deploy.yml.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:8d9554a24bedbd773eabb4772ae76204111ca276e0be42a7dd3abdc100c78d26
   GLASSOPS_CONFIG: .github/glassops/ops.yaml
 
 jobs:

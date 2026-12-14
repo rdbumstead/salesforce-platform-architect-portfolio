@@ -47,11 +47,18 @@ concurrency:
   queue: max
 
 env:
-  # v1.5.0, pinned by digest and never by tag. pr.yml and drill.yml use the same image. The
-  # validate_passed gate check is on for tier prod, so a failed validate of the plan for prod
-  # is a signed deny. The Apex tests after a deploy also run through it (glassops test).
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:f3d44d7a3e1b09f55a0d3a285d3494d1c350b4b00a95d7272164e3ed9513cdf8
+  # v1.6.0-rc.7, pinned by digest and never by tag. Every workflow that runs GlassOps uses the
+  # same image, because an operations PERMIT from rc.3 on carries a login field that an older
+  # reader refuses. The validate_passed gate check is on for tier prod, so a failed validate of
+  # the plan for prod is a signed deny. The Apex tests after a deploy also run through it
+  # (glassops test).
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:8d9554a24bedbd773eabb4772ae76204111ca276e0be42a7dd3abdc100c78d26
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
+  # The operations the glassops job signs one PERMIT for before the deploy, and the file it
+  # writes. The events, docs-cache and code-cache jobs download that file and run their
+  # operation under it. Each name must be an operation in prod.yaml.
+  DEPLOY_OPERATIONS: publish-event,refresh-docs-cache,refresh-code-cache
+  OPS_PERMIT: .glassops/ops/deploy-ops.json
   # GlassOps moves this tag to the commit it deployed, only after a deploy succeeds. A failed
   # deploy leaves it where it was, so the next run deploys those changes again.
   GLASSOPS_TAG: glassops/deployed/prod
@@ -164,8 +171,11 @@ jobs:
     # full deploy that runs every local test again and also waits up to 60. The agent release
     # after them can take about 35 more, its 30 minute deploy wait, a margin and the watch of
     # the agent. A job stopped in the middle of the agent step can leave the agent off, so the
-    # cap leaves room for all of it. The signing wait before the deploy adds up to 60 more.
-    timeout-minutes: 240
+    # cap leaves room for all of it. Two gates sign before the deploy, the operations gate and
+    # the deploy gate, and in a signing outage each can wait up to about 75 minutes, the
+    # 45 minute wait inside the gate plus the 30 minute retry around it. Both waits come before
+    # production changes, so a run cut off there has changed nothing.
+    timeout-minutes: 360
     environment: glassops-deploy
     # contents pushes the deployed tag. actions reads this run's environment approval.
     # pull-requests and issues find the pull request the commit was merged from and its labels.
@@ -241,6 +251,7 @@ jobs:
           PLAN_EXIT=$?
           PLAN_STATUS=$(jq -r '.status // empty' .glassops/results/plan.json 2>/dev/null)
           VALIDATE_EXIT=none
+          OPS_GATE_EXIT=none
           GATE_EXIT=none
           RESERVE_EXIT=none
           DEPLOY_EXIT=none
@@ -251,15 +262,25 @@ jobs:
           fi
           # Exit 1 is a validate that ran and failed, which the gate still records as a deny.
           # Exit 2 is a tool, login, guard or check only error, and leaves nothing to gate.
-          # The gate runs inside scripts/sign-retry.js. When only the signing fails, because the
-          # Sigstore log does not answer, it waits and tries again for about an hour, saves what
-          # each failed try saw, and then fails with exit 2, so nothing deploys without a PERMIT.
+          # Every PERMIT this run needs is signed here, before production changes. First one
+          # operations PERMIT for the three operations the later jobs run (the event and both
+          # cache refreshes), in its own file, then the deploy PERMIT, whose gate checks the
+          # operations PERMIT and denies when it is missing, does not verify or expires first.
+          # A signing outage at either gate stops the run before the deploy, so production is
+          # never ahead of the event and the caches. Each gate waits for the Sigstore log itself
+          # (sign_wait in prod.yaml) and runs inside scripts/sign-retry.js, which tries the
+          # whole gate again for up to 30 minutes, saves what each failed try saw, and then fails
+          # with exit 2, so nothing deploys without both PERMITs.
           # Each --exec-command binds one exec step's run text to the PERMIT, so the reserve
           # check, the drawings deploy, the site publish and the agent release can log in to
           # prod under it and nothing else can. The agent's text is bound on every run, and its
           # step runs only when the agent files changed.
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
-             node scripts/sign-retry.js --label gate --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN"
+             node scripts/sign-retry.js --label ops --total 1800 --gate-json .glassops/results/ops/gate.json --permit "$OPS_PERMIT" -- "${GATE[@]}" gate --ops "$DEPLOY_OPERATIONS" --permit "$OPS_PERMIT" --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/ops
+             OPS_GATE_EXIT=$?
+          fi
+          if [ "$OPS_GATE_EXIT" = "0" ]; then
+             node scripts/sign-retry.js --label gate --total 1800 --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN" --ops-permit "$OPS_PERMIT"
              GATE_EXIT=$?
           fi
           # The deploy may run every local test in production again when it cannot quick deploy,
@@ -303,7 +324,13 @@ jobs:
           set -e
 
           [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
-          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), validate exit $VALIDATE_EXIT, gate exit $GATE_EXIT, reserve exit $RESERVE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
+          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), validate exit $VALIDATE_EXIT, operations gate exit $OPS_GATE_EXIT, gate exit $GATE_EXIT, reserve exit $RESERVE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
+          if [ -f "$OPS_PERMIT" ]; then
+             jq -r '"operations PERMIT \(.id // "none"): allow \(.allow), operations \((.operations // []) | map(.name? // . | tostring) | join(", ")), expires \(.expires_at // "unknown")"' "$OPS_PERMIT" 2>/dev/null || true
+          fi
+          if [ -f .glassops/permit.json ]; then
+             jq -r '"deploy PERMIT lists operations PERMITs: \((.ops_permits // []) | map(.id? // . | tostring) | join(", "))"' .glassops/permit.json 2>/dev/null || true
+          fi
           if [ -f .glassops/permit.json ]; then
              jq -r '"PERMIT \(.id // "none"): allow \(.allow), expires \(.expires_at // "unknown")",
                "separation of duties: \(.separation_of_duties.mode // "none"), approver \(.separation_of_duties.approver // "none")",
@@ -325,7 +352,7 @@ jobs:
              echo "**GlassOps**: deployed under PERMIT, and verify passed" >> $GITHUB_STEP_SUMMARY
           else
              echo "::error::GlassOps did not end in a verified deploy. See this step's log."
-             echo "**GlassOps**: no verified deploy (validate $VALIDATE_EXIT, gate $GATE_EXIT, reserve $RESERVE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
+             echo "**GlassOps**: no verified deploy (validate $VALIDATE_EXIT, operations gate $OPS_GATE_EXIT, gate $GATE_EXIT, reserve $RESERVE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
              exit 1
           fi
 
@@ -485,7 +512,7 @@ jobs:
           esac
           exit 1
 
-      # GlassOps v1.5.0 packs the PERMIT and every step result of this run into
+      # GlassOps (since v1.5.0) packs the PERMIT and every step result of this run into
       # .glassops/evidence/<run>/, where <run> is the run id, or the run id and the attempt from
       # the second attempt on. A Sigstore PERMIT also gets its signed payload and its bundle as
       # files, so anyone can check it with cosign verify-blob. A deny is packed too, and a run
@@ -510,10 +537,23 @@ jobs:
             .glassops/results/
             .glassops/plan.json
             .glassops/permit.json
+            .glassops/ops/
             .glassops/evidence/
           # The folder name starts with a dot, which upload-artifact can treat as hidden.
           include-hidden-files: true
           if-no-files-found: warn
+
+      # The operations PERMIT on its own, for the events, docs-cache and code-cache jobs. Each
+      # downloads it into .glassops/ops and runs its operation under it, so nothing is signed
+      # after production changes. A run that never reached the operations gate has no file.
+      - name: Keep the Operations PERMIT
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: glassops-ops-permit
+          path: .glassops/ops/
+          include-hidden-files: true
+          if-no-files-found: ignore
 
       # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
       # from this runner. It runs on every end, and finds nothing when signing never failed.
@@ -844,12 +884,15 @@ jobs:
 
   # Records the run as a Governance_Event__e: a Success after a real deploy, with the test
   # figures and, for a governed deploy, its PERMIT, approver and gate checks, or a Failure when
-  # the deploy job failed. It publishes through the publish-event operation in prod.yaml: gate
-  # --ops makes an operations PERMIT, signed with Sigstore under deploy.yml on main, and op runs
-  # the script logged in by GlassOps under it. The reviewed config is the approval, so there is
-  # no second gate click and no PERMIT key. Beside the glassops job, this job alone may request
-  # the token that signs, and it installs no packages, so no package code shares a job that can
-  # sign. A failure here warns and changes nothing in production. Only the record is missing.
+  # the deploy job failed. It publishes through the publish-event operation in prod.yaml, and op
+  # runs the script logged in by GlassOps. A governed run signed its operations PERMIT in the
+  # glassops job before the deploy, so this job only downloads and uses it. When the run has none,
+  # because the glassops job never reached its operations gate, as on a run by hand or a run
+  # stopped before the deploy, this job signs one itself with gate --ops, as before. Production
+  # had not changed in those runs. The reviewed config is the approval, so there is no second
+  # gate click and no PERMIT key. Beside the glassops job, this job alone may request the token
+  # that signs, and it installs no packages, so no package code shares a job that can sign. A
+  # failure here warns and changes nothing in production. Only the record is missing.
   events:
     needs: [glassops, deploy]
     if: always() && !cancelled() && (needs.deploy.result == 'failure' || (needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true'))
@@ -867,6 +910,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      # The operations PERMIT the glassops job signed before the deploy. A run without one has
+      # no artifact, and the next step then signs its own.
+      - name: Get the Operations PERMIT
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: glassops-ops-permit
+          path: .glassops/ops
 
       # The container runs as root, so .glassops/ is root owned. Nothing later writes there.
       - name: Publish Governance Event
@@ -920,11 +972,19 @@ jobs:
           C=(--results-dir .glassops/results/events)
 
           set +e
-          node scripts/sign-retry.js --label events --gate-json .glassops/results/events/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
-          GATE_EXIT=$?
+          if [ -f "$OPS_PERMIT" ]; then
+             echo "Using the operations PERMIT signed before the deploy."
+             GATE_EXIT=0
+             P=(--permit "$OPS_PERMIT")
+          else
+             echo "No operations PERMIT from before the deploy, so this job signs one."
+             node scripts/sign-retry.js --label events --gate-json .glassops/results/events/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+             GATE_EXIT=$?
+             P=()
+          fi
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
-             "${OP[@]}" op publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+             "${OP[@]}" op publish-event --config "$GLASSOPS_CONFIG" "${P[@]}" "${C[@]}"
              OP_EXIT=$?
           fi
           set -e
@@ -1015,6 +1075,15 @@ jobs:
       # scripts/refresh-cache.js queues the forced read, waits for the job and fails unless
       # every doc came back with status 200. The container runs as root, so .glassops/ is root
       # owned. Nothing later writes there.
+      # The operations PERMIT the glassops job signed before the deploy, when there is one.
+      - name: Get the Operations PERMIT
+        if: steps.docs.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: glassops-ops-permit
+          path: .glassops/ops
+
       - name: Refresh the docs cache
         if: steps.docs.outputs.changed == 'true'
         env:
@@ -1045,11 +1114,21 @@ jobs:
           C=(--results-dir ".glassops/results/$OPERATION")
 
           set +e
-          node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
-          GATE_EXIT=$?
+          # A governed run signed this operation's PERMIT before the deploy. A push that deployed
+          # nothing, such as a docs only push, has none, so this job signs its own.
+          if [ -f "$OPS_PERMIT" ]; then
+             echo "Using the operations PERMIT signed before the deploy."
+             GATE_EXIT=0
+             P=(--permit "$OPS_PERMIT")
+          else
+             echo "No operations PERMIT from before the deploy, so this job signs one."
+             node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             GATE_EXIT=$?
+             P=()
+          fi
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
-             "${G[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             "${G[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${P[@]}" "${C[@]}"
              OP_EXIT=$?
           fi
           set -e
@@ -1114,6 +1193,15 @@ jobs:
       # read in the first minute after the push. scripts/refresh-cache.js queues the forced
       # read, waits for the job and fails unless every code file came back with status 200.
       # The container runs as root, so .glassops/ is root owned. Nothing later writes there.
+      # The operations PERMIT the glassops job signed before the deploy, when there is one.
+      - name: Get the Operations PERMIT
+        if: steps.code.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: glassops-ops-permit
+          path: .glassops/ops
+
       - name: Refresh the code cache
         if: steps.code.outputs.changed == 'true'
         env:
@@ -1144,11 +1232,21 @@ jobs:
           C=(--results-dir ".glassops/results/$OPERATION")
 
           set +e
-          node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
-          GATE_EXIT=$?
+          # A governed run signed this operation's PERMIT before the deploy. A push that deployed
+          # nothing, such as a docs only push, has none, so this job signs its own.
+          if [ -f "$OPS_PERMIT" ]; then
+             echo "Using the operations PERMIT signed before the deploy."
+             GATE_EXIT=0
+             P=(--permit "$OPS_PERMIT")
+          else
+             echo "No operations PERMIT from before the deploy, so this job signs one."
+             node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             GATE_EXIT=$?
+             P=()
+          fi
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
-             "${G[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             "${G[@]}" op "$OPERATION" --config "$GLASSOPS_CONFIG" "${P[@]}" "${C[@]}"
              OP_EXIT=$?
           fi
           set -e
