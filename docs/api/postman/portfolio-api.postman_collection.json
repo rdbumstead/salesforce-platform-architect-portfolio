@@ -737,7 +737,7 @@
     },
     {
       "name": "Portfolio Process API (PAPI)",
-      "description": "**Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 is documented in `portfolio-papi.yaml` and is deprecated (section 2).",
+      "description": "**Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 has reached its sunset and is no longer documented here (section 2).",
       "item": [
         {
           "name": "GET /health",

@@ -3,7 +3,7 @@ info:
   title: Portfolio Process API (PAPI)
   version: 2.2.0
   description: |
-    **Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 is documented in `portfolio-papi.yaml` and is deprecated (section 2).
+    **Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 has reached its sunset and is no longer documented here (section 2).
 
     A Process API (PAPI) that combines, transforms and filters the portfolio's Salesforce data,
     the same records the System API (SAPI) serves, into responses shaped for a client. PAPI
@@ -823,11 +823,11 @@ components:
         liveUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/portfolio"
+          example: "https://ryanbumstead.com"
         repositoryUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/source"
+          example: "https://github.com/rdbumstead/salesforce-platform-architect-portfolio"
         technologies:
           type: array
           description: Skill names from ProjectSkill junction
@@ -836,8 +836,8 @@ components:
             example: "Apex"
         pillarLabel:
           type: string
-          description: "The strategic pillar and pillar description (e.g. Pillar A: Business Architecture)"
-          example: "Pillar A: Business Architecture"
+          description: "The strategic pillar and pillar description (e.g. Business Architecture)"
+          example: "Business Architecture"
           nullable: true
         assets:
           type: array
@@ -907,15 +907,15 @@ components:
           type: string
           format: uri
           description: Optional. The scheduling link. Null or empty until one is set in the portfolio configuration.
-          example: "https://ryanbumstead.com/schedule"
+          example: "https://ryanbumstead.com/contact"
         githubUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/source"
+          example: "https://github.com/rdbumstead"
         trailheadUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/trailhead"
+          example: "https://www.salesforce.com/trailblazer/rbumstead"
         personalWebsiteUrl:
           type: string
           format: uri
@@ -959,11 +959,11 @@ components:
         github:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/source"
+          example: "https://github.com/rdbumstead"
         trailhead:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/trailhead"
+          example: "https://www.salesforce.com/trailblazer/rbumstead"
         portfolioUrl:
           type: string
           format: uri
@@ -1285,18 +1285,18 @@ paths:
               example:
                 config:
                   linkedInUrl: "https://linkedin.com/in/ryanbumstead"
-                  calendlyUrl: "https://ryanbumstead.com/schedule"
-                  githubUrl: "https://ryanbumstead.com/source"
-                  trailheadUrl: "https://ryanbumstead.com/trailhead"
+                  calendlyUrl: "https://ryanbumstead.com/contact"
+                  githubUrl: "https://github.com/rdbumstead"
+                  trailheadUrl: "https://www.salesforce.com/trailblazer/rbumstead"
                   personalWebsiteUrl: "https://ryanbumstead.com"
-                  careerObjective: "Driving digital transformation through architecture."
+                  careerObjective: "Open to Salesforce architect roles, remote or around Toledo, and short contracts."
                 contactInfo:
                   key: "con_7c5j3w9sfa"
                   fullName: "Ryan Bumstead"
                   title: "Platform Architect"
                   linkedIn: "https://linkedin.com/in/ryanbumstead"
-                  github: "https://ryanbumstead.com/source"
-                  trailhead: "https://ryanbumstead.com/trailhead"
+                  github: "https://github.com/rdbumstead"
+                  trailhead: "https://www.salesforce.com/trailblazer/rbumstead"
                   portfolioUrl: "https://ryanbumstead.com"
                   bio: "Specializing in API-led connectivity..."
                 summary: "Salesforce Platform Architect with nearly a decade on the platform, focused on higher education"
@@ -1336,8 +1336,8 @@ paths:
                     status: "Live – In Production"
                     completionDate: "2025-12-01"
                     heroImageUrl: "https://ryanbumstead.com/images/hero.png"
-                    liveUrl: "https://ryanbumstead.com/portfolio"
-                    repositoryUrl: "https://ryanbumstead.com/source"
+                    liveUrl: "https://ryanbumstead.com"
+                    repositoryUrl: "https://github.com/rdbumstead/salesforce-platform-architect-portfolio"
                     technologies:
                       - "LWR"
                       - "Apex"
