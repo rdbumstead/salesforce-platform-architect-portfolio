@@ -86,10 +86,15 @@ const STEPS = [
   },
   {
     name: "API budget scripts",
-    paths: ["scripts/api-reserve*", "scripts/export-needs-production*"],
+    paths: [
+      "scripts/api-reserve*",
+      "scripts/export-needs-production*",
+      "scripts/preview-new-fields*"
+    ],
     commands: [
       { ci: "node --test scripts/api-reserve.test.js" },
-      { ci: "node --test scripts/export-needs-production.test.js" }
+      { ci: "node --test scripts/export-needs-production.test.js" },
+      { ci: "node --test scripts/preview-new-fields.test.js" }
     ]
   },
   {
@@ -99,6 +104,7 @@ const STEPS = [
       "scripts/publish-event*",
       "scripts/refresh-cache*",
       "scripts/refresh-*-cache.apex",
+      "scripts/sign-retry*",
       ".github/glassops/prod.yaml",
       ".github/glassops/ci-scratch.yaml",
       ".github/glassops/heartbeat.yaml",
@@ -111,7 +117,8 @@ const STEPS = [
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },
       { ci: "node --test scripts/publish-event.test.js" },
-      { ci: "node --test scripts/refresh-cache.test.js" }
+      { ci: "node --test scripts/refresh-cache.test.js" },
+      { ci: "node --test scripts/sign-retry.test.js" }
     ]
   },
   {
@@ -134,6 +141,17 @@ const STEPS = [
       { ci: "node --test scripts/release-agent.test.js" },
       { ci: "node --test scripts/release-agent-wiring.test.js" }
     ]
+  },
+  {
+    name: "Site preview read permit",
+    paths: [
+      "scripts/site-preview.test.js",
+      ".github/workflows/site-preview.yml",
+      ".github/workflows/site.yml",
+      ".github/glassops/site-read.yaml",
+      "web/package.json"
+    ],
+    commands: [{ ci: "node --test scripts/site-preview.test.js" }]
   },
   {
     name: "Internal references",

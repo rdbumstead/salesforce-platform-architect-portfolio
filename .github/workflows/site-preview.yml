@@ -1,0 +1,330 @@
+name: Site Preview Read
+
+# The trusted half of a pull request preview. Static Site (Cloudflare Pages) builds the pull
+# request's code in the pull request's own run, with no Salesforce login. As soon as that run is
+# requested, this workflow starts from main on workflow_run. It runs main's copy of this file and
+# of every script it calls. It never checks out, installs or runs the pull request's code, and it
+# treats every file the pull request run uploads as data.
+#
+#   request  reads the pull request from the API, decides from main's rules whether its preview
+#            needs production data, and waits for the read request the pull request run uploads
+#   read     checks that request with main's rules, gets a read PERMIT from GlassOps, runs the read
+#            as the read only preview user and uploads the results as data
+#   answer   uploads the answer when there was no read, and posts the "Site preview read" status
+#
+# The "Site preview" job of the pull request run downloads the answer, builds with it and deploys
+# the preview. Only a reached API reserve, or a preview that needs no production data, builds from
+# the sample fixtures. Every other failure, a deny included, fails the preview so it is seen.
+# Pull requests from forks and from bots never get a read.
+
+on:
+  workflow_run:
+    workflows: ["Static Site (Cloudflare Pages)"]
+    types: [requested]
+
+permissions: {}
+
+concurrency:
+  group: site-preview-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+env:
+  # GlassOps v1.6.0-rc.7, pinned by digest and never by tag, the same image as deploy.yml and
+  # pr.yml. Read PERMITs first shipped in rc.2.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:8d9554a24bedbd773eabb4772ae76204111ca276e0be42a7dd3abdc100c78d26
+  GLASSOPS_CONFIG: .github/glassops/site-read.yaml
+  READS_FILE: .glassops/site-read/reads.json
+  RESULTS_FILE: .glassops/site-read/results.json
+  # The pull request run and attempt this answer is for, as GitHub wrote them in the event.
+  PR_RUN: ${{ github.event.workflow_run.id }}
+  PR_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+  PR_HEAD: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  request:
+    name: Read the pull request
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.pr.outputs.pr }}
+      stop: ${{ steps.pr.outputs.stop }}
+      reason: ${{ steps.pr.outputs.reason }}
+      production: ${{ steps.needs.outputs.production }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      # The number and the head commit come from the event GitHub wrote and from the API, never
+      # from an artifact. The pull request must still be open at that head, on this repository,
+      # and opened by a person. A requested run may not list its pull request yet, so the API
+      # is asked for the open pull request at that head.
+      - name: Read the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+        run: |
+          stop() {
+            echo "stop=$1" >> "$GITHUB_OUTPUT"
+            echo "reason=$2" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Site preview read::$2"
+            exit 0
+          }
+          if ! [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]; then
+            stop failed "The run names no head commit."
+          fi
+          PR="$EVENT_PR"
+          if [ -z "$PR" ]; then
+            PR=$(gh api "repos/$GITHUB_REPOSITORY/commits/$PR_HEAD/pulls" --jq "[.[] | select(.state == \"open\" and .head.sha == \"$PR_HEAD\") | .number] | if length == 1 then .[0] else empty end")
+          fi
+          if ! [[ "$PR" =~ ^[0-9]+$ ]]; then
+            stop failed "No single open pull request has this head commit."
+          fi
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          # A failed API call fails this step, so it is never read as a fork or a bot.
+          INFO=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '[.state, .head.sha, .head.repo.full_name, .user.type] | @tsv')
+          read -r STATE SHA REPO USER_TYPE <<< "$INFO"
+          if [ "$REPO" != "$GITHUB_REPOSITORY" ]; then
+            stop none "Pull request $PR comes from another repository, so it gets no read."
+          fi
+          if [ "$USER_TYPE" != "User" ]; then
+            stop none "Pull request $PR was opened by a bot, so it gets no read."
+          fi
+          if [ "$STATE" != "open" ] || [ "$SHA" != "$PR_HEAD" ]; then
+            stop failed "Pull request $PR is closed or has moved past this run."
+          fi
+
+      # A preview reads production only when the pull request changes the export, the build or
+      # the snapshot. The changed paths come from the API and the rules from main.
+      - name: Does this preview need production data
+        id: needs
+        if: steps.pr.outputs.stop == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.pr.outputs.pr }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' > "$RUNNER_TEMP/changed.txt"
+          node scripts/export-needs-production.js --files "$RUNNER_TEMP/changed.txt"
+
+      # The pull request run uploads its read request a minute or two after it starts. Waiting
+      # stops when that run finishes without one.
+      - name: Wait for the read request
+        if: steps.pr.outputs.stop == '' && steps.needs.outputs.production == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NAME="site-read-request-$PR_ATTEMPT"
+          for i in $(seq 1 80); do
+            STATUS=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PR_RUN/attempts/$PR_ATTEMPT" --jq '.status')
+            FOUND=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PR_RUN/artifacts?name=$NAME" --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [ "$FOUND" = "1" ]; then
+              echo "The read request is ready."
+              exit 0
+            fi
+            if [ "$STATUS" = "completed" ]; then
+              echo "::error title=Site preview read::The pull request run finished without a read request."
+              exit 1
+            fi
+            sleep 15
+          done
+          echo "::error title=Site preview read::No read request arrived in 20 minutes."
+          exit 1
+
+  read:
+    name: Read production under a read PERMIT
+    needs: [request]
+    if: needs.request.outputs.stop == '' && needs.request.outputs.production == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The two logins live only in this environment, which deploys from main alone, so no
+    # pull_request run can reach them.
+    environment: site-preview-read
+    # id-token lets the gate sign the read PERMIT with Sigstore. actions reads the request
+    # artifact and the run, pull-requests and issues let the gate read the pull request.
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    outputs:
+      outcome: ${{ steps.read.outputs.outcome }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      # The request is the pull request run's own output, so it lands outside the workspace and
+      # only main's check writes a checked copy of it in.
+      - name: Download the read request
+        uses: actions/download-artifact@v4
+        with:
+          name: site-read-request-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/request
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check the read request
+        run: node web/build/preview-reads.mjs check "$RUNNER_TEMP/request/request.json" "$READS_FILE"
+
+      # The container runs as root, so .glassops/ is root owned. Later steps only read it.
+      # The gate alone gets the sign in token's request URL and token, for cosign inside the
+      # container. GlassOps keeps both out of every sf call and out of the read itself. The event
+      # file is mounted so the gate can check the pull request against what GitHub wrote.
+      - name: GlassOps gate, read and evidence
+        id: read
+        env:
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          SF_PREVIEW_READ_AUTH_URL: ${{ secrets.SF_PREVIEW_READ_AUTH_URL }}
+          SF_PREVIEW_INSPECT_AUTH_URL: ${{ secrets.SF_PREVIEW_INSPECT_AUTH_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ needs.request.outputs.pr }}
+        run: |
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ] || [ -z "$SF_PREVIEW_READ_AUTH_URL" ] || [ -z "$SF_PREVIEW_INSPECT_AUTH_URL" ]; then
+            echo "::error::The preview read secrets are not set in the site-preview-read environment, so nothing is read."
+            exit 1
+          fi
+          G=(docker run --rm
+             -e SF_PORTFOLIO_ORG_ID -e SF_PREVIEW_READ_AUTH_URL -e SF_PREVIEW_INSPECT_AUTH_URL
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
+             -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
+             -e GITHUB_EVENT_PATH -v "$GITHUB_EVENT_PATH:$GITHUB_EVENT_PATH:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+
+          set +e
+          "${GATE[@]}" gate --read site-export --pr "$PR" --pr-head "$PR_HEAD" --param "reads=$READS_FILE" --config "$GLASSOPS_CONFIG"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${G[@]}" op site-export --config "$GLASSOPS_CONFIG"
+             OP_EXIT=$?
+          fi
+          "${G[@]}" evidence pack --config "$GLASSOPS_CONFIG" --out .glassops/evidence/site-read
+          set -e
+
+          OUTCOME=$(node web/build/preview-reads.mjs outcome --gate "$GATE_EXIT" --op "$OP_EXIT" --permit .glassops/permit.json --result .glassops/results/gate.json)
+          echo "Gate exit $GATE_EXIT, read exit $OP_EXIT, outcome $OUTCOME"
+          echo "outcome=$OUTCOME" >> "$GITHUB_OUTPUT"
+          case "$OUTCOME" in
+            read)
+              ;;
+            reserve)
+              echo "::notice title=Site preview read::The API reserve is reached, so this preview builds from the fixtures with sample data."
+              ;;
+            *)
+              echo "::error title=Site preview read::The read was not allowed or did not finish (gate exit $GATE_EXIT, read exit $OP_EXIT). The evidence artifact holds the PERMIT and each step result."
+              exit 1
+              ;;
+          esac
+
+      - name: Upload the read evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-read-evidence
+          path: .glassops/evidence/site-read
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Write the answer
+        if: steps.read.outputs.outcome == 'read'
+        env:
+          PR: ${{ needs.request.outputs.pr }}
+        run: |
+          node web/build/preview-reads.mjs answer --out "$RUNNER_TEMP/answer/answer.json" --pr "$PR" --head "$PR_HEAD" --run "$PR_RUN" --attempt "$PR_ATTEMPT" --request success --production true --read success --outcome read
+          cp "$RESULTS_FILE" "$RUNNER_TEMP/answer/results.json"
+
+      # Only reads whose key is in main's fixtures, plus the org's own documents, so the results
+      # hold what main's pages already show. Kept one day for the pull request run.
+      - name: Upload the read results
+        if: steps.read.outputs.outcome == 'read'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-read-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/answer
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  # Runs whatever happened before it, so the pull request run always gets an answer and the pull
+  # request always gets a status. A failed or cancelled request or read is a failed answer.
+  answer:
+    name: Answer the pull request run
+    needs: [request, read]
+    if: >-
+      always() &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Decide the answer
+        id: answer
+        env:
+          PR: ${{ needs.request.outputs.pr }}
+          REQUEST: ${{ needs.request.result }}
+          STOP: ${{ needs.request.outputs.stop }}
+          REASON: ${{ needs.request.outputs.reason }}
+          PRODUCTION: ${{ needs.request.outputs.production }}
+          READ: ${{ needs.read.result }}
+          OUTCOME: ${{ needs.read.outputs.outcome }}
+        run: node web/build/preview-reads.mjs answer --out "$RUNNER_TEMP/answer/answer.json" --pr "$PR" --head "$PR_HEAD" --run "$PR_RUN" --attempt "$PR_ATTEMPT" --request "$REQUEST" --stop "$STOP" --reason "$REASON" --production "$PRODUCTION" --read "$READ" --outcome "$OUTCOME"
+
+      - name: Upload the answer
+        if: steps.answer.outputs.outcome != 'read'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-read-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}/answer/answer.json
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+      # A workflow_run result does not show on a pull request by itself, so this posts one commit
+      # status on the head commit. It is not a required check.
+      - name: Post the Site preview read status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.answer.outputs.outcome }}
+          DESCRIPTION: ${{ steps.answer.outputs.description }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          STATE=failure
+          if [ "$OUTCOME" = "read" ] || [ "$OUTCOME" = "reserve" ] || [ "$OUTCOME" = "none" ]; then STATE=success; fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$PR_HEAD" \
+            -f state="$STATE" -f context="Site preview read" -f description="${DESCRIPTION:-No answer was written}" -f target_url="$URL"
