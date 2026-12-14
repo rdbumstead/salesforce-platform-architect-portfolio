@@ -66,6 +66,13 @@ public with sharing class SchemaService {
     'opportunity.forecastcategory'
   };
 
+  // The same, for a field the platform fills on every object it appears on. OwnerId is set to
+  // the person who creates the record, and its describe answers differently for a reader who
+  // cannot create, so it is never marked required. Lower case field name.
+  private static final Set<String> PLATFORM_FILLED_ON_EVERY_OBJECT = new Set<String>{
+    'ownerid'
+  };
+
   // Test seam. Custom metadata rows cannot be inserted in a test, so a test sets
   // in-memory rows here. Null means the shipped records.
   @TestVisible
@@ -437,6 +444,9 @@ public with sharing class SchemaService {
       !describe.isDefaultedOnCreate() &&
       !describe.isCalculated() &&
       !describe.isAutoNumber() &&
+      !PLATFORM_FILLED_ON_EVERY_OBJECT.contains(
+        describe.getName().toLowerCase()
+      ) &&
       !PLATFORM_FILLED_FIELDS.contains(
         (objectName + '.' + describe.getName()).toLowerCase()
       );

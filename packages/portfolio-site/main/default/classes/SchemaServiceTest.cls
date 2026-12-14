@@ -406,6 +406,14 @@ private class SchemaServiceTest {
     Test.stopTest();
 
     Assert.isFalse(guestFlags.isEmpty(), 'The guest reads some fields');
+    for (String key : adminFlags.keySet()) {
+      if (key.endsWith('.OwnerId')) {
+        Assert.isFalse(
+          adminFlags.get(key),
+          key + ' is filled by the platform, so it is never required'
+        );
+      }
+    }
     Assert.isTrue(
       guestFlags.get('Project__c.Sort_Order__c'),
       'The guest cannot create a project and still sees its sort order as required'
