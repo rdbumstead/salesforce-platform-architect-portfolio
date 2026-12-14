@@ -1,26 +1,27 @@
 /**
- * @description       : Testimonial form for the public site, rebuilt as an accessible sentence
- *                      builder (ADR-005). The sentence reads "I'm a [relationship],
- *                      and Ryan [strength]. The result? [outcome]". One fieldset holds it, its
- *                      legend reads the sentence, and each blank is a labelled select. A polite
- *                      live region previews the finished sentence. The vibe switch chooses the
- *                      fragment set. Its label never changes ("Casual vibe"), the switch itself
- *                      reports on or off, and a separate polite line says which phrases are
- *                      showing. A Recruiter or a Fan or visitor sees only the outcomes anyone
- *                      could say. Fragments come from Testimonial_Fragment__mdt through
- *                      TestimonialController.getFragments. The submit button stays focusable,
- *                      and while a send is in flight it reports itself unavailable with
- *                      aria-disabled. A send with something missing or too long shows a message
- *                      under each field that needs one, then moves focus to the first of them
- *                      once the messages have rendered. The server checks every choice again and stores each
- *                      review unapproved. A saved review replaces the form with a short thank
- *                      you panel that fades in and takes focus. Each submit the server answers
- *                      sends testimonial_submitted with the vibe and the outcome (accepted,
- *                      rate_limited or invalid) and nothing the visitor typed or chose.
- *                      A visitor who would rather write than build the sentence switches to
- *                      "Write my own": the relationship stays, and one box takes the review in
- *                      their own words, sent to TestimonialController.submitOwnTestimonial. Each
- *                      box shows its count against its limit and warns near it (c/fieldLimit).
+ * @description       : Testimonial form for the public site (ADR-005). A visitor gives a name, an
+ *                      optional title, how they know me and a tone, then writes one review in one
+ *                      box. Under the box sit starters: short phrases that drop their text into
+ *                      the box when tapped. They are only a start. The box is the only thing sent,
+ *                      to TestimonialController.submitOwnTestimonial, so the words saved are the
+ *                      words in the box. A starter is a real button with aria-pressed, which reads
+ *                      true while its text is in the box and removes it when tapped again. Adding
+ *                      one announces itself in a polite line and moves focus into the box with the
+ *                      cursor at the end. Someone who just types never has to touch one. The tone
+ *                      (Professional or Casual) chooses which starters show and travels with the
+ *                      review, as the relationship does. A Recruiter or a Fan or visitor sees only
+ *                      the outcomes anyone could say. Starters come from Testimonial_Fragment__mdt
+ *                      through TestimonialController.getFragments, and the form still works when
+ *                      they cannot load. The box shows its count against its limit and warns near
+ *                      it (c/fieldLimit). The submit button stays focusable, and while a send is in
+ *                      flight it reports itself unavailable with aria-disabled. A send with
+ *                      something missing or too long shows a message under each field that needs
+ *                      one, then moves focus to the first of them once the messages have rendered.
+ *                      The server checks every field again and stores each review unapproved. A
+ *                      saved review replaces the form with a short thank you panel that fades in
+ *                      and takes focus. Each submit the server answers sends testimonial_submitted
+ *                      with the tone and the outcome (accepted, rate_limited or invalid) and
+ *                      nothing the visitor typed or chose.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -29,32 +30,29 @@
  **/
 import { LightningElement, api, wire } from "lwc";
 import getFragments from "@salesforce/apex/TestimonialController.getFragments";
-import submitTestimonial from "@salesforce/apex/TestimonialController.submitTestimonial";
 import submitOwnTestimonial from "@salesforce/apex/TestimonialController.submitOwnTestimonial";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { limitState } from "c/fieldLimit";
 
-// Limits mirror TestimonialController (MAX_AUTHOR_NAME_LENGTH, MAX_NOTE_LENGTH,
-// MAX_OWN_WORDS_LENGTH and the Author_Title__c field length). The server stays the authority.
+// Limits mirror TestimonialController (MAX_AUTHOR_NAME_LENGTH, MAX_OWN_WORDS_LENGTH and the
+// Author_Title__c field length). The server stays the authority.
 export const MAX_NAME_LENGTH = 80;
 export const MAX_TITLE_LENGTH = 100;
-export const MAX_NOTE_LENGTH = 255;
 export const MAX_OWN_WORDS_LENGTH = 255;
-export const MODE_BUILDER = "builder";
-export const MODE_OWN = "own";
 export const RELATIONSHIPS = ["Manager", "Peer", "Client", "Recruiter", "Fan"];
 export const ANYONE_ONLY = ["Recruiter", "Fan"];
 export const VIBE_PROFESSIONAL = "Professional";
 export const VIBE_CASUAL = "Casual";
+export const VIBES = [VIBE_PROFESSIONAL, VIBE_CASUAL];
 export const AUDIENCE_ANYONE = "Anyone";
+// Starters in view before "More starters". The rest stay in the page, folded.
+export const VISIBLE_STARTERS = 6;
 
 export const SUCCESS_TITLE = "Thank you.";
 export const SUCCESS_MESSAGE =
   "Your review was received and will appear once it is approved.";
 const FALLBACK_ERROR = "Your testimonial could not be saved. Try again later.";
-const LOAD_ERROR =
-  "The sentence builder could not load. Try again later, or reach me on LinkedIn.";
-const PREVIEW_PROMPT = "Pick all three blanks to see your sentence.";
+const LOAD_NOTE = "Starters could not load. You can still write your review.";
 // TestimonialController's message when one address sends too many reviews in a minute. The
 // analytics outcome is the only thing that reads it.
 export const RATE_LIMITED_TEXT = "Too many submissions. Try again in a minute.";
@@ -65,9 +63,6 @@ export const FIELD_ERRORS = {
   authorNameLong: `Use ${MAX_NAME_LENGTH} characters or fewer.`,
   authorTitle: `Use ${MAX_TITLE_LENGTH} characters or fewer.`,
   relationship: "Choose how you know me.",
-  strength: "Choose a strength.",
-  outcome: "Choose a result.",
-  note: `Use ${MAX_NOTE_LENGTH} characters or fewer.`,
   ownWords: "Write your review.",
   ownWordsLong: `Use ${MAX_OWN_WORDS_LENGTH} characters or fewer.`
 };
@@ -77,10 +72,7 @@ export const FIELD_ORDER = [
   "authorName",
   "authorTitle",
   "relationship",
-  "strength",
-  "outcome",
-  "ownWords",
-  "note"
+  "ownWords"
 ];
 
 const RELATIONSHIP_LABELS = {
@@ -90,26 +82,15 @@ const RELATIONSHIP_LABELS = {
   Recruiter: "Recruiter",
   Fan: "Fan or visitor"
 };
-const SENTENCE_WORDS = {
-  Manager: "manager",
-  Peer: "peer",
-  Client: "client",
-  Recruiter: "recruiter",
-  Fan: "fan or visitor"
-};
 
 function emptyForm() {
   return {
     authorName: "",
     authorTitle: "",
     relationship: "",
-    strength: "",
-    outcome: "",
-    note: "",
     ownWords: "",
     website: "",
-    vibeMode: VIBE_PROFESSIONAL,
-    mode: MODE_BUILDER
+    vibeMode: VIBE_PROFESSIONAL
   };
 }
 
@@ -129,8 +110,63 @@ export function errorMessage(error) {
   return FALLBACK_ERROR;
 }
 
-export function composeSentence(relationship, strengthText, outcomeText) {
-  return `I'm a ${SENTENCE_WORDS[relationship]}, and Ryan ${strengthText}. The result? ${outcomeText}`;
+/**
+ * The text a starter drops into the review. A strength reads as the end of a sentence about me,
+ * so it gets my name in front and a full stop. An outcome is already a sentence.
+ * @param {object} fragment a record from getFragments
+ * @returns {string} the text to put in the box
+ */
+export function starterText(fragment) {
+  return fragment.slot === "Strength"
+    ? `Ryan ${fragment.text}.`
+    : fragment.text;
+}
+
+/**
+ * Adds a starter's text to the end of the review, with one space between.
+ * @param {string} words the review so far
+ * @param {string} text the starter text
+ * @returns {string} the review with the text added
+ */
+export function addStarter(words, text) {
+  if (!words.length || /\s$/.test(words)) {
+    return `${words}${text}`;
+  }
+  return `${words} ${text}`;
+}
+
+/**
+ * Takes a starter's text out of the review, with the space that joined it.
+ * @param {string} words the review so far
+ * @param {string} text the starter text
+ * @returns {string} the review without the first copy of the text
+ */
+export function removeStarter(words, text) {
+  const at = words.indexOf(text);
+  if (at < 0) {
+    return words;
+  }
+  const before = words.slice(0, at);
+  const after = words.slice(at + text.length);
+  if (/\s$/.test(before)) {
+    return `${before.replace(/\s+$/, "")}${after}`;
+  }
+  return `${before}${after.replace(/^\s+/, "")}`;
+}
+
+// Strengths and outcomes take turns, so the first starters in view are a mix of both.
+function interleave(first, second) {
+  const out = [];
+  const length = Math.max(first.length, second.length);
+  for (let i = 0; i < length; i++) {
+    if (i < first.length) {
+      out.push(first[i]);
+    }
+    if (i < second.length) {
+      out.push(second[i]);
+    }
+  }
+  return out;
 }
 
 export default class TestimonialSubmit extends LightningElement {
@@ -159,34 +195,52 @@ export default class TestimonialSubmit extends LightningElement {
   isSent = false;
   serverError = "";
   errors = {};
-  vibeAnnouncement = "";
+  starterAnnouncement = "";
+  showAllStarters = false;
   startedAt = Date.now();
 
   maxNameLength = MAX_NAME_LENGTH;
   maxTitleLength = MAX_TITLE_LENGTH;
-  maxNoteLength = MAX_NOTE_LENGTH;
   maxOwnWordsLength = MAX_OWN_WORDS_LENGTH;
   successTitle = SUCCESS_TITLE;
   successMessage = SUCCESS_MESSAGE;
+  loadNote = LOAD_NOTE;
 
   connectedCallback() {
     this.startedAt = Date.now();
   }
 
-  // When the option list changes under a select, the browser can leave a new option showing
-  // while the form state is empty. Keep each select showing exactly the state.
   renderedCallback() {
-    for (const name of ["relationship", "strength", "outcome"]) {
-      const select = this.template.querySelector(`select[name="${name}"]`);
-      if (select && select.value !== this.form[name]) {
-        select.value = this.form[name];
+    // The folded starters stay in the page for find in page. The attribute is set here
+    // because the template cannot bind the until-found value.
+    const folded = this.template.querySelector('[data-id="more-starters"]');
+    if (folded) {
+      if (this.showAllStarters) {
+        folded.removeAttribute("hidden");
+      } else {
+        folded.setAttribute("hidden", "until-found");
       }
+    }
+    // A starter changes the review from code, and a box is not reliably updated by a template
+    // binding, so the box is set here. While someone types the two already match.
+    const review = this.template.querySelector('[name="ownWords"]');
+    if (review && review.value !== this.form.ownWords) {
+      review.value = this.form.ownWords;
     }
     if (this.focusSuccess) {
       this.focusSuccess = false;
       const success = this.template.querySelector('[data-id="success"]');
       if (success) {
         success.focus();
+      }
+    }
+    if (this.focusReview) {
+      this.focusReview = false;
+      const box = this.template.querySelector('[name="ownWords"]');
+      if (box) {
+        box.focus();
+        const end = box.value.length;
+        box.setSelectionRange(end, end);
       }
     }
     if (this.focusInvalid) {
@@ -203,7 +257,7 @@ export default class TestimonialSubmit extends LightningElement {
       this.loadError = "";
     } else if (error) {
       this.fragments = [];
-      this.loadError = LOAD_ERROR;
+      this.loadError = LOAD_NOTE;
     }
   }
 
@@ -211,50 +265,79 @@ export default class TestimonialSubmit extends LightningElement {
     return RELATIONSHIPS.map((value) => ({
       value,
       label: RELATIONSHIP_LABELS[value],
-      selected: value === this.form.relationship
+      checked: value === this.form.relationship
     }));
   }
 
-  fragmentsFor(slot) {
-    const anyoneOnly = ANYONE_ONLY.includes(this.form.relationship);
-    return this.fragments.filter(
-      (f) =>
-        f.vibe === this.form.vibeMode &&
-        f.slot === slot &&
-        (slot !== "Outcome" || !anyoneOnly || f.audience === AUDIENCE_ANYONE)
-    );
-  }
-
-  get strengthOptions() {
-    return this.fragmentsFor("Strength").map((f) => ({
-      value: f.id,
-      label: f.text,
-      selected: f.id === this.form.strength
+  get vibeOptions() {
+    return VIBES.map((value) => ({
+      value,
+      label: value,
+      checked: value === this.form.vibeMode
     }));
-  }
-
-  get outcomeOptions() {
-    return this.fragmentsFor("Outcome").map((f) => ({
-      value: f.id,
-      label: f.text,
-      selected: f.id === this.form.outcome
-    }));
-  }
-
-  get noRelationship() {
-    return !this.form.relationship;
-  }
-
-  get noStrength() {
-    return !this.form.strength;
-  }
-
-  get noOutcome() {
-    return !this.form.outcome;
   }
 
   get isCasual() {
     return this.form.vibeMode === VIBE_CASUAL;
+  }
+
+  get vibeHint() {
+    return this.isCasual
+      ? "Casual shows the fun starters. Your review is marked casual."
+      : "Professional shows the formal starters. Your review is marked professional.";
+  }
+
+  /**
+   * Every starter for the chosen tone, strengths and outcomes taking turns. A recruiter or a
+   * visitor sees only the outcomes anyone could say.
+   * @returns {object[]} fragment records, each with its slot and text
+   */
+  get starterFragments() {
+    const anyoneOnly = ANYONE_ONLY.includes(this.form.relationship);
+    const own = this.fragments.filter((f) => f.vibe === this.form.vibeMode);
+    const strengths = own.filter((f) => f.slot === "Strength");
+    const outcomes = own.filter(
+      (f) =>
+        f.slot === "Outcome" && (!anyoneOnly || f.audience === AUDIENCE_ANYONE)
+    );
+    return interleave(strengths, outcomes);
+  }
+
+  starterItems(fragments) {
+    return fragments.map((fragment) => {
+      const insert = starterText(fragment);
+      const pressed = this.form.ownWords.includes(insert);
+      return {
+        id: fragment.id,
+        label: fragment.text,
+        pressed: pressed ? "true" : "false",
+        isPressed: pressed
+      };
+    });
+  }
+
+  get visibleStarters() {
+    return this.starterItems(this.starterFragments.slice(0, VISIBLE_STARTERS));
+  }
+
+  get moreStarters() {
+    return this.starterItems(this.starterFragments.slice(VISIBLE_STARTERS));
+  }
+
+  get hasStarters() {
+    return this.starterFragments.length > 0;
+  }
+
+  get hasMoreStarters() {
+    return this.moreStarters.length > 0;
+  }
+
+  get moreExpanded() {
+    return this.showAllStarters ? "true" : "false";
+  }
+
+  get moreLabel() {
+    return this.showAllStarters ? "Fewer starters" : "More starters";
   }
 
   get titleClass() {
@@ -266,44 +349,6 @@ export default class TestimonialSubmit extends LightningElement {
     return !this.isSent;
   }
 
-  get vibeChecked() {
-    return this.isCasual ? "true" : "false";
-  }
-
-  // The switch keeps one label. Its on or off state is the switch's own.
-  get vibeLabel() {
-    return "Casual vibe";
-  }
-
-  // The visible word beside the switch. It is hidden from assistive technology, which hears
-  // the switch state and the announcement instead.
-  get vibeValue() {
-    return this.isCasual ? "On" : "Off";
-  }
-
-  get vibeHint() {
-    if (this.isOwnWords) {
-      return this.isCasual
-        ? "Your review is marked casual."
-        : "Your review is marked professional.";
-    }
-    return this.isCasual
-      ? "Casual shows the fun phrases."
-      : "Professional shows formal phrases.";
-  }
-
-  get isOwnWords() {
-    return this.form.mode === MODE_OWN;
-  }
-
-  get builderPressed() {
-    return this.isOwnWords ? "false" : "true";
-  }
-
-  get ownPressed() {
-    return this.isOwnWords ? "true" : "false";
-  }
-
   // Each box says how much of its limit is used, and warns once it is close.
   get nameLimit() {
     return limitState(this.form.authorName, MAX_NAME_LENGTH);
@@ -313,29 +358,8 @@ export default class TestimonialSubmit extends LightningElement {
     return limitState(this.form.authorTitle, MAX_TITLE_LENGTH);
   }
 
-  get noteLimit() {
-    return limitState(this.form.note, MAX_NOTE_LENGTH);
-  }
-
   get ownWordsLimit() {
     return limitState(this.form.ownWords, MAX_OWN_WORDS_LENGTH);
-  }
-
-  textOf(id) {
-    const match = this.fragments.find((f) => f.id === id);
-    return match ? match.text : "";
-  }
-
-  get previewText() {
-    const { relationship, strength, outcome } = this.form;
-    if (!relationship || !strength || !outcome) {
-      return PREVIEW_PROMPT;
-    }
-    return `Your sentence: ${composeSentence(
-      relationship,
-      this.textOf(strength),
-      this.textOf(outcome)
-    )}`;
   }
 
   get authorNameError() {
@@ -346,15 +370,6 @@ export default class TestimonialSubmit extends LightningElement {
   }
   get relationshipError() {
     return this.errors.relationship || "";
-  }
-  get strengthError() {
-    return this.errors.strength || "";
-  }
-  get outcomeError() {
-    return this.errors.outcome || "";
-  }
-  get noteError() {
-    return this.errors.note || "";
   }
   get ownWordsError() {
     return this.errors.ownWords || "";
@@ -370,15 +385,6 @@ export default class TestimonialSubmit extends LightningElement {
   }
   get relationshipInvalid() {
     return this.errors.relationship ? "true" : undefined;
-  }
-  get strengthInvalid() {
-    return this.errors.strength ? "true" : undefined;
-  }
-  get outcomeInvalid() {
-    return this.errors.outcome ? "true" : undefined;
-  }
-  get noteInvalid() {
-    return this.errors.note ? "true" : undefined;
   }
 
   /**
@@ -399,23 +405,11 @@ export default class TestimonialSubmit extends LightningElement {
     if (!RELATIONSHIPS.includes(this.form.relationship)) {
       errors.relationship = FIELD_ERRORS.relationship;
     }
-    if (this.isOwnWords) {
-      const words = this.form.ownWords.trim();
-      if (!words.length) {
-        errors.ownWords = FIELD_ERRORS.ownWords;
-      } else if (words.length > MAX_OWN_WORDS_LENGTH) {
-        errors.ownWords = FIELD_ERRORS.ownWordsLong;
-      }
-      return errors;
-    }
-    if (!this.strengthOptions.some((o) => o.value === this.form.strength)) {
-      errors.strength = FIELD_ERRORS.strength;
-    }
-    if (!this.outcomeOptions.some((o) => o.value === this.form.outcome)) {
-      errors.outcome = FIELD_ERRORS.outcome;
-    }
-    if (this.form.note.trim().length > MAX_NOTE_LENGTH) {
-      errors.note = FIELD_ERRORS.note;
+    const words = this.form.ownWords.trim();
+    if (!words.length) {
+      errors.ownWords = FIELD_ERRORS.ownWords;
+    } else if (words.length > MAX_OWN_WORDS_LENGTH) {
+      errors.ownWords = FIELD_ERRORS.ownWordsLong;
     }
     return errors;
   }
@@ -438,23 +432,15 @@ export default class TestimonialSubmit extends LightningElement {
   }
 
   get submitLabel() {
-    return this.isSubmitting ? "Sending" : "Submit Review";
+    return this.isSubmitting ? "Sending" : "Send my review";
   }
 
   handleInput(event) {
     const field = event.target.name;
-    let next = { ...this.form, [field]: event.target.value };
-    if (field === "relationship") {
-      next = this.keepAllowedOutcome(next);
-    }
-    this.form = next;
+    this.form = { ...this.form, [field]: event.target.value };
     this.serverError = "";
-    // A message goes as soon as its field is touched. A new relationship may change which
-    // results are allowed, so a result message goes with it.
-    this.errors =
-      field === "relationship"
-        ? without(this.errors, field, "outcome")
-        : without(this.errors, field);
+    // A message goes as soon as its field is touched.
+    this.errors = without(this.errors, field);
   }
 
   /**
@@ -465,7 +451,7 @@ export default class TestimonialSubmit extends LightningElement {
    */
   handleBlur(event) {
     const field = event.target.name;
-    if (!["authorName", "authorTitle", "ownWords", "note"].includes(field)) {
+    if (!["authorName", "authorTitle", "ownWords"].includes(field)) {
       return;
     }
     const target = event.relatedTarget;
@@ -478,52 +464,65 @@ export default class TestimonialSubmit extends LightningElement {
       : without(this.errors, field);
   }
 
-  // A recruiter or a visitor cannot keep an outcome only a colleague could choose.
-  keepAllowedOutcome(next) {
-    const outcome = this.fragments.find((f) => f.id === next.outcome);
-    const anyoneOnly = ANYONE_ONLY.includes(next.relationship);
-    if (outcome && anyoneOnly && outcome.audience !== AUDIENCE_ANYONE) {
-      return { ...next, outcome: "" };
-    }
-    return next;
-  }
-
-  // Build a sentence or write my own. The relationship and vibe stay. The other mode's
-  // messages go, because those fields leave the form.
-  handleModeChange(event) {
+  // The tone changes which starters show. Words already in the box stay, because they are
+  // the reviewer's now.
+  handleVibeChange(event) {
     if (this.paused) {
       return;
     }
-    const mode = event.currentTarget.dataset.mode;
-    if (mode === this.form.mode) {
+    const vibeMode = event.target.value;
+    if (!VIBES.includes(vibeMode) || vibeMode === this.form.vibeMode) {
       return;
     }
-    this.form = { ...this.form, mode };
-    this.errors = without(
-      this.errors,
-      "strength",
-      "outcome",
-      "note",
-      "ownWords"
-    );
+    this.form = { ...this.form, vibeMode };
+    this.showAllStarters = false;
+    this.starterAnnouncement = `${vibeMode} starters are showing.`;
+  }
+
+  handleMoreStarters() {
+    this.showAllStarters = !this.showAllStarters;
+  }
+
+  // The browser reveals the folded starters when find in page lands on one.
+  handleBeforeMatch() {
+    this.showAllStarters = true;
+  }
+
+  /**
+   * A starter adds its text to the review, or takes it out again when it is already there.
+   * Either way focus moves into the box with the cursor at the end, and a polite line says
+   * what happened. Nothing is added past the limit.
+   * @param {Event} event the click on a starter
+   */
+  handleStarter(event) {
+    if (this.paused) {
+      return;
+    }
+    const id = event.currentTarget.dataset.id;
+    const fragment = this.fragments.find((f) => f.id === id);
+    if (!fragment) {
+      return;
+    }
+    const text = starterText(fragment);
+    const current = this.form.ownWords;
+    let next;
+    let said;
+    if (current.includes(text)) {
+      next = removeStarter(current, text);
+      said = "Removed from your review.";
+    } else {
+      next = addStarter(current, text);
+      said = "Added to your review.";
+      if (next.length > MAX_OWN_WORDS_LENGTH) {
+        this.starterAnnouncement = `That starter does not fit. Your review can hold ${MAX_OWN_WORDS_LENGTH} characters.`;
+        return;
+      }
+    }
+    this.form = { ...this.form, ownWords: next };
+    this.errors = without(this.errors, "ownWords");
     this.serverError = "";
-  }
-
-  handleVibeToggle() {
-    if (this.paused) {
-      return;
-    }
-    // Each vibe has its own fragments, so the two phrase blanks start again.
-    this.form = {
-      ...this.form,
-      vibeMode: this.isCasual ? VIBE_PROFESSIONAL : VIBE_CASUAL,
-      strength: "",
-      outcome: ""
-    };
-    this.errors = without(this.errors, "strength", "outcome");
-    this.vibeAnnouncement = this.isCasual
-      ? "Casual phrases are showing."
-      : "Professional phrases are showing.";
+    this.starterAnnouncement = said;
+    this.focusReview = true;
   }
 
   focusField(name) {
@@ -557,10 +556,6 @@ export default class TestimonialSubmit extends LightningElement {
       return;
     }
     this.serverError = "";
-    if (this.loadError) {
-      // The alert above the sentence already says why. Nothing can be sent.
-      return;
-    }
     const errors = this.validate();
     if (Object.keys(errors).length) {
       this.focusFirstInvalid(errors);
@@ -571,31 +566,18 @@ export default class TestimonialSubmit extends LightningElement {
     this.isSubmitting = true;
     const vibe = this.form.vibeMode;
     const title = this.form.authorTitle.trim();
-    const note = this.form.note.trim();
-    const shared = {
-      authorName: this.form.authorName.trim(),
-      authorTitle: title.length ? title : null,
-      relationship: this.form.relationship,
-      vibeMode: this.form.vibeMode,
-      website: this.form.website.length ? this.form.website : null,
-      elapsedMs: Date.now() - this.startedAt
-    };
     try {
-      if (this.isOwnWords) {
-        await submitOwnTestimonial({
-          ...shared,
-          ownWords: this.form.ownWords.trim()
-        });
-      } else {
-        await submitTestimonial({
-          ...shared,
-          strengthId: this.form.strength,
-          outcomeId: this.form.outcome,
-          note: note.length ? note : null
-        });
-      }
+      await submitOwnTestimonial({
+        authorName: this.form.authorName.trim(),
+        authorTitle: title.length ? title : null,
+        relationship: this.form.relationship,
+        vibeMode: this.form.vibeMode,
+        ownWords: this.form.ownWords.trim(),
+        website: this.form.website.length ? this.form.website : null,
+        elapsedMs: Date.now() - this.startedAt
+      });
       this.form = emptyForm();
-      this.vibeAnnouncement = "";
+      this.starterAnnouncement = "";
       this.isSent = true;
       // The form leaves the page, so focus moves to the thanks once it has rendered.
       this.focusSuccess = true;
