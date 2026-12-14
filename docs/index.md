@@ -89,5 +89,5 @@ _Target Audience: Architects, Developers_
 
 _Target Audience: Integration Consumers_
 
-- [**Salesforce System API (SAPI)**](api/oas/salesforce-sapi.md) - _Core Data Layer_
-- [**Portfolio Process API (PAPI)**](api/oas/portfolio-papi.md) - _Orchestration Layer_
+- [**Salesforce System API (SAPI)**](api/oas/salesforce-sapi-v2.md) - _Core Data Layer_
+- [**Portfolio Process API (PAPI)**](api/oas/portfolio-papi-v2.md) - _Orchestration Layer_

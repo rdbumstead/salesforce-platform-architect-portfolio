@@ -657,7 +657,7 @@ Full architectural decisions are documented in the `docs/adr/` directory.
 | [ADR-021](../adr/021-native-graphql-door-1-vs-apex-rest-for-ui.md)                     | Native GraphQL (Door 1) vs. Apex REST for UI                    | Accepted           | [Live](../../packages/portfolio-site/main/default/lwc/graphqlProbe)                                                   |
 | [ADR-022](../adr/022-resilience-engineering-resilience-simulation-toggle.md)           | Resilience Engineering – Resilience Simulation Toggle           | Accepted           | [Live](../../packages/portfolio-site/main/default/lwc/outageSimulation)                                               |
 | [ADR-023](../adr/023-client-side-pdf-generation-jspdf-for-mvp.md)                      | Client-Side PDF Generation (jsPDF) for MVP                      | Accepted           | [Live](../../packages/portfolio-site/main/default/lwc/documentPdf)                                                    |
-| [ADR-024](../adr/024-twin-api-pattern-contract-first-parity.md)                        | Twin API Pattern – Contract-First Parity                        | Accepted           | [Live](../../packages/integration-api/specs/salesforce-sapi.yaml)                                                     |
+| [ADR-024](../adr/024-twin-api-pattern-contract-first-parity.md)                        | Twin API Pattern – Contract-First Parity                        | Accepted           | [Live](../../packages/integration-api/specs/salesforce-sapi-v2.yaml)                                                  |
 | [ADR-025](../adr/025-papi-fan-out-throttling-capacity-planning.md)                     | PAPI Fan-Out Throttling (Capacity Planning)                     | Accepted           | [Live](../../packages/integration-api/main/default/classes/RateWindowLimiter.cls)                                     |
 | [ADR-026](../adr/026-header-based-api-versioning-strategy.md)                          | Header-Based API Versioning Strategy                            | Accepted           | [Live](../../packages/integration-api/main/default/classes/ApiVersionTest.cls)                                        |
 | [ADR-027](../adr/027-platform-native-api-authentication.md)                            | Platform-Native API Authentication (ECA + Named Credential)     | Accepted           | [Live](../../packages/portfolio-site/main/default/externalCredentials/Portfolio_API_Auth.externalCredential-meta.xml) |
@@ -760,7 +760,7 @@ The footer (`c-footer`) has no caption over its telemetry, which it shows in lab
 
 The portfolio implements a layered API architecture following the Anypoint API-led connectivity pattern:
 
-#### B.1 System API (SAPI) - salesforce-sapi.yaml
+#### B.1 System API (SAPI) - salesforce-sapi-v2.yaml
 
 **Purpose:** Provides direct access to Salesforce core objects with minimal transformation.
 
@@ -833,10 +833,10 @@ Responses are camelCase JSON built field by field in Apex (for example `SAPIExpe
 **Governance Features:**
 
 - **No idempotency header:** every SAPI path is a read, so no `X-Idempotency-Key` is defined or read
-- **Observability:** All error responses include `correlationId` for incident tracking (the `Error` schema in `salesforce-sapi.yaml` requires it)
+- **Observability:** All error responses include `correlationId` for incident tracking (the `Error` schema in `salesforce-sapi-v2.yaml` requires it)
 - **Future-Proof Versioning:** API version negotiation via header prevents breaking changes for existing consumers
 
-#### B.2 Process API (PAPI) - portfolio-papi.yaml
+#### B.2 Process API (PAPI) - portfolio-papi-v2.yaml
 
 **Purpose:** Process layer that combines several portfolio objects into one response shaped for a client. PAPI and SAPI remain distinct logical API layers. PAPI composes the shared data access engine (`QueryDefinitions`) and request framework (`ApiRequestContext`) in process, with its own query definitions and transformer, so its reads are SOQL in one Apex transaction and never HTTP requests to a SAPI path. HTTP loopback was rejected because of the same org callout constraint, the added latency and the shared API capacity it would spend ([ADR-025 amendment of 2026-10-28](../adr/025-papi-fan-out-throttling-capacity-planning.md#amendment-2026-10-28-papi-composes-in-process-and-http-fan-out-was-rejected)). The deliberate exception is `PAPIHealth`, which calls `/sapi/health` through `Portfolio_API` once to prove the credential works. The site does not load through the PAPI either: its components call `@AuraEnabled` controllers or GraphQL (section 1.1).
 
@@ -936,7 +936,7 @@ The `/testimonials/feed` endpoint applies business logic (`PAPITestimonialFeed.q
 #### B.3 API Documentation Access
 
 - **Interactive Documentation:** the Redoc 2.5.4 bundle (`Redoc_Script` static resource) renders both specifications on a full-width page at `/api-lab/reference`, with a SAPI and PAPI switch, showing v2, with a note that v1 is past its sunset, linked from the API Lab. Deep links (`#tag/...`, `#operation/...`, `?spec=`) land on their section below the header. An old `?version=` link still opens, on v2. On desktop the menu sticks below the header and the switch and scrolls on its own. A tag row opens and closes and keeps focus, and an operation row moves focus to its section (Technical Guide §2.15). Redoc is drawn from the site's colour tokens and drawn again when the visitor changes the scheme. Playwright WebKit renders it. A check on a real Safari is still open, so I do not claim it works there. Where the reference does not render, after 15 seconds the page says so and links the hosted documentation.
-- **Machine-Readable Spec:** `GET https://ryan-bumstead-dev-ed.develop.my.site.com/portfoliovforcesite/services/apexrest/openapi.json` returns the Process API's OpenAPI 3 document, and `?spec=sapi` the System API's (`OpenApiDocument`). `?version=v2` is the default and `?version=v1` returns the deprecated v1 document. It needs no token, answers with `Cache-Control: public, max-age=3600`, and returns 400 for an unknown spec or version and 503 when the resource is missing. The Apex mapping is `/openapi`, because Salesforce reads a `.json` suffix as the response format. The body is the `PAPI_OpenAPI_V2` or `SAPI_OpenAPI_V2` static resource (`PAPI_OpenAPI` or `SAPI_OpenAPI` for v1), generated from the same YAML the API reference shows
+- **Machine-Readable Spec:** `GET https://ryan-bumstead-dev-ed.develop.my.site.com/portfoliovforcesite/services/apexrest/openapi.json` returns the Process API's OpenAPI 3 document, and `?spec=sapi` the System API's (`OpenApiDocument`). `?version=v2` is the default and `?version=v1` answers 410 Gone, because the v1 document is retired. It needs no token, answers with `Cache-Control: public, max-age=3600`, and returns 400 for an unknown spec or version and 503 when the resource is missing. The Apex mapping is `/openapi`, because Salesforce reads a `.json` suffix as the response format. The body is the `PAPI_OpenAPI_V2` or `SAPI_OpenAPI_V2` static resource, generated from the same YAML the API reference shows
 - **Developer Console:** Custom `c-api-tester` LWC component provides live endpoint testing. It calls an Apex proxy (`ApiLabController`) that invokes the APIs through the `Portfolio_API` Named Credential, so no secret reaches the browser. Responses are syntax highlighted and checked against the path's OpenAPI response schema (documented keys present, missing, and not in the spec). Query parameters are controls built from the spec, and the path list comes from the specs' GET operations ([Technical Guide §2.15](./04-Technical-Guide.md#215-api-lab-and-api-reference)).
 - **Evaluator Access:** `POST /papi/auth/token` returns a short-lived Bearer token for external testing ([ADR-028](../adr/028-evaluator-access-via-token-vending.md)).
 
@@ -944,8 +944,8 @@ The `/testimonials/feed` endpoint applies business logic (`PAPITestimonialFeed.q
 
 Complete OpenAPI specifications available in repository:
 
-- `packages/integration-api/specs/salesforce-sapi.yaml` - System API contract
-- `packages/integration-api/specs/portfolio-papi.yaml` - Process API contract
+- `packages/integration-api/specs/salesforce-sapi-v2.yaml` - System API contract
+- `packages/integration-api/specs/portfolio-papi-v2.yaml` - Process API contract
 - `docs/api/postman/portfolio-api.postman_collection.json` - a Postman collection of every operation in both specs, generated by `npm run specs:sync`. Run `POST /auth/token` first: it stores the token and instance URL for the other requests
 
 #### B.5 Authentication & Evaluator Access
@@ -1309,7 +1309,7 @@ A monorepo of five package directories, declared in `sfdx-project.json` and depl
 
 ### Appendix L: Reference Artifacts
 
-- OpenAPI Specifications: `packages/integration-api/specs/salesforce-sapi.yaml` and `packages/integration-api/specs/portfolio-papi.yaml`
+- OpenAPI Specifications: `packages/integration-api/specs/salesforce-sapi-v2.yaml` and `packages/integration-api/specs/portfolio-papi-v2.yaml`
 - Rendered API documentation: `docs/api/oas/`
 - MuleSoft artifacts (Mule flows, DataWeave, Exchange and API Manager material) from the November 2025 Anypoint trial are no longer in the repository (see Appendix C).
 
