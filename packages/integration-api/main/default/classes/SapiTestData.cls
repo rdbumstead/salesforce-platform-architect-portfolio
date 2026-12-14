@@ -28,7 +28,7 @@ public class SapiTestData {
   public static final String DEGREE_ONE = 'Bachelor of Science';
   public static final String DEGREE_TWO = 'Master of Business Administration';
 
-  // Response schema keys, copied from salesforce-sapi.yaml components.schemas. Keys with
+  // Response schema keys, copied from the SAPI spec components.schemas, before toV2 drops the ids. Keys with
   // no granted Salesforce source are left out and logged as [conflict] (Contact accountId,
   // accountName).
   // No email or phone: never returned (my decision, 2026-10-21).

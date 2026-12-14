@@ -16,7 +16,7 @@
  *                      coverage and its passed Jest tests, for the "How this site is built" line.
  *                      A card whose Headline_Metric_Source__c (or Case_Metric_Source__c) is set
  *                      gets its number computed from a live source: the Employer Hub object
- *                      count from the ERD's describe, the paths in the SAPI_Spec and PAPI_Spec
+ *                      count from the ERD's describe, the paths in the SAPI_Spec_V2 and PAPI_Spec_V2
  *                      resources, the AI providers the fallback chain has switched on (the
  *                      local template is the fallback, not a provider, so it is never counted),
  *                      the passed test count of the newest successful Pipeline_Run__c with a
@@ -72,8 +72,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   private static final Pattern FIRST_NUMBER = Pattern.compile('\\d[\\d,]*');
   private static final Pattern SPEC_PATH = Pattern.compile('^  /\\S*:\\s*$');
   private static final List<String> SPEC_RESOURCES = new List<String>{
-    'SAPI_Spec',
-    'PAPI_Spec'
+    'SAPI_Spec_V2',
+    'PAPI_Spec_V2'
   };
   private static final String PIPELINE_SUCCESS = 'Success';
 

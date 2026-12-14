@@ -57,7 +57,8 @@ global with sharing class SAPISkill implements QueryDefinitions.Provider {
   }
 
   /**
-   * @description Transforms Skill__c records to the Skill schema in salesforce-sapi.yaml.
+   * @description Transforms Skill__c records to the Skill schema in the SAPI spec,
+   *              before toV2 drops the ids.
    */
   @TestVisible
   private static List<Map<String, Object>> transformSkills(

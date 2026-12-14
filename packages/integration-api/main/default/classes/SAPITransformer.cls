@@ -1,6 +1,6 @@
 /**
  * @description       : Field mapping from Salesforce records to the SAPI response schemas
- *                      (salesforce-sapi.yaml). Every SAPI resource other than experience, projects, skills and
+ *                      (the SAPI spec). Every SAPI resource other than experience, projects, skills and
  *                      testimonials maps its records here so the schema keys live in one place.
  *                      Also shapes any response body to the v2 form (toV2): no id, and each
  *                      reference Id field dropped for the key beside it (ADR-038).

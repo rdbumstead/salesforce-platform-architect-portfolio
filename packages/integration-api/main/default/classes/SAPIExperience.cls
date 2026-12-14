@@ -61,7 +61,7 @@ global with sharing class SAPIExperience implements QueryDefinitions.Provider {
 
   /**
    * @description Transforms Experience__c records to the Experience schema in
-   *              salesforce-sapi.yaml. accomplishments is the deprecated HTML
+   *              the SAPI spec, before toV2 drops the ids. accomplishments is the deprecated HTML
    *              field the spec keeps. Highlights are served by /experience-highlights.
    */
   @TestVisible
