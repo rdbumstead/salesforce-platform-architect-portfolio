@@ -96,7 +96,7 @@ private class SAPISkillTest {
     RestTestUtil.assertServerError();
   }
 
-  // Property names of the Skill schema in salesforce-sapi.yaml.
+  // Property names of the Skill schema in the SAPI spec, before toV2 drops the ids.
   private static final Set<String> SPEC_SKILL_KEYS = new Set<String>{
     'id',
     'key',

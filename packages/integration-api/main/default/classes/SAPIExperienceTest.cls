@@ -159,7 +159,7 @@ private class SAPIExperienceTest {
     );
   }
 
-  // Property names of the Experience schema in salesforce-sapi.yaml.
+  // Property names of the Experience schema in the SAPI spec, before toV2 drops the ids.
   private static final Set<String> SPEC_EXPERIENCE_KEYS = new Set<String>{
     'id',
     'key',

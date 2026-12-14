@@ -29,6 +29,16 @@
   cursor: pointer;
 }
 
+/* On a phone the closed button stays out of sight until the page has scrolled a little, so
+   it never sits over the first screen's text. Hidden this way it is out of the tab order and
+   the accessibility tree. It keeps its place, so it does not jump when it shows. */
+@media screen and (max-width: 599.98px) {
+  .ask-button_top {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
 .ask-label,
 .status {
   position: absolute;
@@ -393,7 +403,10 @@
 /* Motion only for a visitor who has not asked for less of it. */
 @media (prefers-reduced-motion: no-preference) {
   .ask-button {
-    transition: filter 0.15s ease-out;
+    transition:
+      filter 0.15s ease-out,
+      opacity 150ms ease,
+      visibility 150ms;
   }
 
   .dialog[open] {

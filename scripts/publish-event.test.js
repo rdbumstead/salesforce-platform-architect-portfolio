@@ -412,3 +412,206 @@ test("deploy.yml's smoke job grants smoke.yml every scope its jobs need", () => 
   for (const scope of ["contents: read", "actions: read", "id-token: write"])
     assert.ok(job.includes(scope), scope);
 });
+
+// The Apex count leaves out test setup methods. The run Id travels from the test step to the
+// events job, where one read only query counts the run's setup methods before the event goes out.
+const RUN_ID = "707fj00001SyhD7AAJ";
+const APEX = {
+  EVENT_TESTS_RUN: "1805",
+  EVENT_TESTS_PASSED: "1805",
+  EVENT_COVERAGE: "98",
+  EVENT_TESTS_RUN_ID: RUN_ID
+};
+
+/** A fake sf that answers the setup query with the given stdout and the publish call as usual. */
+function fakeSfWithQuery(queryStdout) {
+  const queries = [];
+  const publishes = [];
+  const run = (args) => {
+    if (args[0] === "data") {
+      queries.push(args);
+      if (queryStdout instanceof Error) throw queryStdout;
+      return { status: 0, stdout: queryStdout, stderr: "" };
+    }
+    publishes.push(JSON.parse(args[args.indexOf("--body") + 1]));
+    return {
+      status: 0,
+      stdout: JSON.stringify({ id: "e00", success: true, errors: [] }),
+      stderr: ""
+    };
+  };
+  return { run, queries, publishes };
+}
+
+const setupRows = (...rows) =>
+  JSON.stringify({
+    status: 0,
+    result: {
+      records: rows.map(([Outcome, n]) => ({
+        attributes: { type: "AggregateResult" },
+        Outcome,
+        n
+      })),
+      totalSize: rows.length,
+      done: true
+    },
+    warnings: []
+  });
+
+test("the 41 setup methods of a 1,805 result run are taken out of the run and passed counts", () => {
+  const sf = fakeSfWithQuery(setupRows(["Pass", 41]));
+  const { code, lines } = runMain(
+    { ...BASE, ...APEX, EVENT_PERMIT_ID: "p1" },
+    sf
+  );
+  assert.strictEqual(code, EXIT.OK);
+  assert.strictEqual(sf.publishes.length, 1);
+  assert.strictEqual(sf.publishes[0].Tests_Run__c, 1764);
+  assert.strictEqual(sf.publishes[0].Tests_Passed__c, 1764);
+  assert.strictEqual(sf.publishes[0].Org_Coverage__c, 98);
+  assert.match(
+    lines[0],
+    /41 of the 1805 results are test setup methods, so the run counts 1764 tests\./
+  );
+});
+
+test("the query is one read only SOQL call for that run's setup methods in the session's org", () => {
+  const sf = fakeSfWithQuery(setupRows(["Pass", 41]));
+  runMain({ ...BASE, ...APEX }, sf);
+  assert.strictEqual(sf.queries.length, 1);
+  const args = sf.queries[0];
+  assert.deepStrictEqual(args.slice(0, 2), ["data", "query"]);
+  const soql = args[args.indexOf("--query") + 1];
+  assert.match(soql, /^SELECT Outcome, COUNT\(Id\) n FROM ApexTestResult /);
+  assert.ok(soql.includes(`AsyncApexJobId = '${RUN_ID}'`));
+  assert.ok(soql.includes("IsTestSetup = true"));
+  assert.doesNotMatch(soql, /\b(INSERT|UPDATE|DELETE|UPSERT)\b/i);
+  assert.deepStrictEqual(args.slice(-2), ["--target-org", "glassops-session"]);
+  assert.ok(args.includes("--json"));
+});
+
+test("passed drops only by the setup methods that passed, so a failed setup row leaves run and passed equal", () => {
+  const sf = fakeSfWithQuery(setupRows(["Pass", 40], ["Fail", 1]));
+  runMain({ ...BASE, ...APEX, EVENT_TESTS_PASSED: "1804" }, sf);
+  assert.strictEqual(sf.publishes[0].Tests_Run__c, 1764);
+  assert.strictEqual(sf.publishes[0].Tests_Passed__c, 1764);
+});
+
+test("a run with no setup methods keeps its counts", () => {
+  const sf = fakeSfWithQuery(setupRows());
+  const { lines } = runMain({ ...BASE, ...APEX }, sf);
+  assert.strictEqual(sf.publishes[0].Tests_Run__c, 1805);
+  assert.strictEqual(sf.publishes[0].Tests_Passed__c, 1805);
+  assert.match(lines[0], /0 of the 1805 results are test setup methods/);
+});
+
+const FALLBACKS = [
+  ["sf printed no JSON", "sf: command not found"],
+  [
+    "the query errored",
+    JSON.stringify({ status: 1, message: "INVALID_FIELD" })
+  ],
+  ["the answer has no records", JSON.stringify({ status: 0, result: {} })],
+  ["a count is not a number", setupRows(["Pass", "many"])],
+  ["a count is negative", setupRows(["Pass", -3])],
+  ["the setup methods would be the whole run", setupRows(["Pass", 1805])],
+  ["more setup methods passed than the run passed", setupRows(["Pass", 2000])],
+  ["sf could not start", new Error("spawn sf ENOENT")]
+];
+
+for (const [name, stdout] of FALLBACKS) {
+  test(`when ${name}, the total is published, one line says so, and the event still goes out`, () => {
+    const sf = fakeSfWithQuery(stdout);
+    const { code, lines } = runMain({ ...BASE, ...APEX }, sf);
+    assert.strictEqual(code, EXIT.OK);
+    assert.strictEqual(sf.publishes.length, 1);
+    assert.strictEqual(sf.publishes[0].Tests_Run__c, 1805);
+    assert.strictEqual(sf.publishes[0].Tests_Passed__c, 1805);
+    const notes = lines.filter((l) => /could not be counted/.test(l));
+    assert.strictEqual(notes.length, 1);
+    assert.match(
+      notes[0],
+      /the event carries the run total, setup methods included\.$/
+    );
+    assert.match(lines[lines.length - 1], /^Published a Success event/);
+  });
+}
+
+test("a run Id that is not an Apex job Id is never put in a query", () => {
+  for (const id of ["707fj00001SyhD7' OR Id != '", "001fj00001SyhD7AAJ", "x"]) {
+    const sf = fakeSfWithQuery(setupRows(["Pass", 41]));
+    const { code, lines } = runMain(
+      { ...BASE, ...APEX, EVENT_TESTS_RUN_ID: id },
+      sf
+    );
+    assert.strictEqual(code, EXIT.OK, id);
+    assert.strictEqual(sf.queries.length, 0, id);
+    assert.strictEqual(sf.publishes[0].Tests_Run__c, 1805);
+    assert.ok(
+      lines.some((l) => /could not be counted/.test(l)),
+      id
+    );
+  }
+});
+
+test("no run Id, an empty one, or no Apex counts at all means no query and no note", () => {
+  const cases = [
+    {
+      ...BASE,
+      EVENT_TESTS_RUN: "5",
+      EVENT_TESTS_PASSED: "5",
+      EVENT_COVERAGE: "90"
+    },
+    { ...BASE, ...APEX, EVENT_TESTS_RUN_ID: "" },
+    { ...BASE, EVENT_STATUS: "Failure", EVENT_TESTS_RUN_ID: RUN_ID }
+  ];
+  for (const env of cases) {
+    const sf = fakeSfWithQuery(setupRows(["Pass", 41]));
+    const { code, lines } = runMain(env, sf);
+    assert.strictEqual(code, EXIT.OK);
+    assert.strictEqual(sf.queries.length, 0);
+    assert.strictEqual(lines.filter((l) => /setup/.test(l)).length, 0);
+  }
+});
+
+test("a failed publish still exits 2 after a good setup count, so only the query is forgiving", () => {
+  const errorList = JSON.stringify([{ message: "No such column" }]);
+  const run = (args) => {
+    if (args[0] === "data")
+      return { status: 0, stdout: setupRows(["Pass", 41]), stderr: "" };
+    return { status: 1, stdout: errorList, stderr: "" };
+  };
+  const lines = [];
+  const code = main([], {
+    env: { ...BASE, ...APEX },
+    run,
+    log: (l) => lines.push(l),
+    now: NOW
+  });
+  assert.strictEqual(code, EXIT.READ_FAILED);
+});
+
+test("deploy.yml passes the test run Id from the test step to the events job and into the op container", () => {
+  const deploy = read(".github/workflows/deploy.yml");
+  assert.match(
+    deploy,
+    /tests_run_id: \$\{\{ steps\.tests\.outputs\.tests_run_id \}\}/
+  );
+  const testStep = deploy.slice(
+    deploy.indexOf("      - name: Run Apex Tests"),
+    deploy.indexOf("      - name: Run Jest Tests")
+  );
+  assert.match(testStep, /continue-on-error: true/);
+  assert.match(testStep, /facts\["test\.run_id"\]/);
+  assert.match(testStep, /\^707\[A-Za-z0-9\]\{12\}/);
+  assert.match(testStep, /echo "tests_run_id=\$RUN_ID" >> "\$GITHUB_OUTPUT"/);
+  // The test step makes no query and no login of its own, so it cannot fail the deploy for one.
+  assert.doesNotMatch(testStep, /sf data query|sf org login/);
+  const start = deploy.indexOf("\n  events:\n");
+  const events = deploy.slice(start);
+  assert.match(
+    events,
+    /EVENT_TESTS_RUN_ID: \$\{\{ needs\.deploy\.outputs\.tests_run_id \}\}/
+  );
+  assert.match(events, /-e EVENT_COVERAGE -e EVENT_TESTS_RUN_ID/);
+});

@@ -377,58 +377,15 @@ private class SiteExportPreviewReadTest {
   @isTest
   static void schemaGraphsMatchTheGuest() {
     Test.startTest();
-    assertPortfolioGraphMatchesApartFromTheAuthorFlag();
+    assertSameAsGuest(
+      'SchemaService.getSchemaGraph',
+      one('scope', 'portfolio')
+    );
     assertSameAsGuest(
       'SchemaService.getSchemaGraph',
       one('scope', 'employerHub')
     );
     Test.stopTest();
-  }
-
-  /**
-   * The data model marks a field required only when the reader can create the record. The guest
-   * can create a testimonial and the preview reader can create nothing, so the testimonial's
-   * author name is required for the guest alone. That one flag may differ and nothing else may.
-   */
-  private static void assertPortfolioGraphMatchesApartFromTheAuthorFlag() {
-    String call = 'SchemaService.getSchemaGraph';
-    Map<String, Object> params = one('scope', 'portfolio');
-    String guestJson;
-    System.runAs(SiteGuestTestSupport.preparedGuest()) {
-      guestJson = SiteExportResource.serialize(
-        SiteExportCalls.run(call, params)
-      );
-    }
-    String exported;
-    System.runAs(SiteExportTestSupport.previewUser()) {
-      exported = SiteExportTestSupport.resultText(
-        call,
-        SiteExportTestSupport.get(call, JSON.serialize(params))
-      );
-    }
-    String requiredForGuest = '"label":"Author Name","isRequired":true,"apiName":"Author_Name__c"';
-    String notRequired = '"label":"Author Name","isRequired":false,"apiName":"Author_Name__c"';
-    String guestMasked = SiteExportTestSupport.masked(guestJson);
-    Assert.areEqual(
-      1,
-      guestMasked.countMatches(requiredForGuest),
-      'The guest reads the testimonial author name as required, once'
-    );
-    String expected = guestMasked.replace(requiredForGuest, notRequired);
-    String actual = SiteExportTestSupport.masked(exported);
-    Assert.isTrue(
-      expected == actual,
-      'The portfolio data model differs from what the guest reads in more than the author name flag. ' +
-      SiteExportTestSupport.firstDifference(expected, actual)
-    );
-    Assert.isFalse(
-      exported.contains(SiteGuestTestSupport.OWNER_EMAIL),
-      call + ' must not carry my email'
-    );
-    Assert.isFalse(
-      exported.contains(SiteGuestTestSupport.OWNER_PHONE),
-      call + ' must not carry my phone'
-    );
   }
 
   @isTest

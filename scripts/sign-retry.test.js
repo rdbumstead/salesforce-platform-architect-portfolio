@@ -432,6 +432,17 @@ test("the operations PERMIT covers exactly the operations the later jobs run", (
   );
   assert.ok(upload, "the glassops job keeps the operations PERMIT");
   assert.match(String(upload.if), /always\(\)/);
+  assert.strictEqual(
+    doc.jobs.glassops.outputs.ops_permit,
+    "${{ steps.glassops.outputs.ops_permit }}"
+  );
+  const gateRun = doc.jobs.glassops.steps.find(
+    (entry) => entry.id === "glassops"
+  ).run;
+  assert.match(
+    gateRun,
+    /if \[ "\$OPS_GATE_EXIT" = "0" \] && \[ -f "\$OPS_PERMIT" \]; then\s+echo "ops_permit=true" >> "\$GITHUB_OUTPUT"/
+  );
   for (const name of ["events", "docs-cache", "code-cache"]) {
     const steps = doc.jobs[name].steps;
     const get = steps.findIndex(
@@ -443,6 +454,16 @@ test("the operations PERMIT covers exactly the operations the later jobs run", (
     assert.ok(get > 0, `${name} downloads the operations PERMIT`);
     assert.strictEqual(steps[get].with.path, ".glassops/ops");
     assert.strictEqual(steps[get]["continue-on-error"], true);
+    // Downloads only when the glassops job says it signed one, so a run with nothing to
+    // deploy shows no missing artifact error.
+    assert.match(
+      String(steps[get].if),
+      /needs\.glassops\.outputs\.ops_permit == 'true'/
+    );
+    assert.ok(
+      [].concat(doc.jobs[name].needs).includes("glassops"),
+      `${name} needs the glassops job to read its output`
+    );
     const run = steps
       .slice(get + 1)
       .find((entry) => entry.run && /op /.test(entry.run));

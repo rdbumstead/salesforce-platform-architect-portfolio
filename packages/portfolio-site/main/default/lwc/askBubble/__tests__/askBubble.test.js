@@ -22,6 +22,7 @@ import AskBubble, {
   CHAT_KEY,
   COPY,
   SCROLL_PAD,
+  SHOW_AFTER_SCROLL,
   START_DELAY_MS,
   STATE_KEY
 } from "c/askBubble";
@@ -154,6 +155,7 @@ function fakeViewport(values) {
 
 afterEach(() => {
   jest.useRealTimers();
+  window.scrollY = 0;
   delete window.matchMedia;
   delete window.visualViewport;
   while (document.body.firstChild) {
@@ -575,13 +577,74 @@ describe("c-ask-bubble", () => {
     mockFetch("on");
     const element = await create();
     const button = $(element, ".ask-button");
-    expect(button.className).toBe("ask-button");
+    // At the top of the page the stylesheet may hide it on a phone, so it carries the marker.
+    expect(button.className).toBe("ask-button ask-button_top");
     expect(button.getAttribute("style")).toContain("calc(16px");
     // Nothing wraps the button, so only the fixed button and the dialog are rendered.
     expect($(element, ".ask-dock")).toBeNull();
     expect(
       Array.from(element.shadowRoot.children).map((node) => node.tagName)
     ).toEqual(["BUTTON", "DIALOG"]);
+  });
+
+  /** Moves the page to a scroll position and lets the next frame run. */
+  async function scrollTo(y) {
+    window.scrollY = y;
+    window.dispatchEvent(new CustomEvent("scroll"));
+    jest.advanceTimersByTime(50);
+    await flush();
+  }
+
+  it("keeps the button off the first screen until the page has scrolled, then shows it", async () => {
+    mockFetch("on");
+    const element = await create();
+    expect($(element, ".ask-button").className).toContain("ask-button_top");
+    await scrollTo(SHOW_AFTER_SCROLL - 1);
+    expect($(element, ".ask-button").className).toContain("ask-button_top");
+    await scrollTo(SHOW_AFTER_SCROLL);
+    expect($(element, ".ask-button").className).toBe("ask-button");
+    await scrollTo(0);
+    expect($(element, ".ask-button").className).toContain("ask-button_top");
+  });
+
+  it("shows the button at once when the page opens already scrolled", async () => {
+    window.scrollY = 500;
+    mockFetch("on");
+    const element = await create();
+    expect($(element, ".ask-button").className).toBe("ask-button");
+  });
+
+  it("keeps the button while it has focus or the chat is open, and gives focus back to it", async () => {
+    mockFetch("on");
+    const element = await create();
+    const button = $(element, ".ask-button");
+    button.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(button.className).toBe("ask-button");
+    button.dispatchEvent(new CustomEvent("blur"));
+    await flush();
+    expect(button.className).toContain("ask-button_top");
+    await open(element);
+    expect(button.className).toBe("ask-button");
+    // Hidden buttons cannot take focus, so closing gives it back once the button has shown.
+    const focus = jest.fn();
+    button.focus = focus;
+    $(element, ".close-button").click();
+    await flush();
+    expect(button.className).toBe("ask-button");
+    expect(focus).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops listening for scrolls when it leaves the page", async () => {
+    mockFetch("on");
+    const added = jest.spyOn(window, "addEventListener");
+    const removed = jest.spyOn(window, "removeEventListener");
+    const element = await create();
+    const handler = added.mock.calls.find(([type]) => type === "scroll")[1];
+    document.body.removeChild(element);
+    expect(removed).toHaveBeenCalledWith("scroll", handler, { passive: true });
+    added.mockRestore();
+    removed.mockRestore();
   });
 
   it("lifts the floating button above the phone tour bar", async () => {

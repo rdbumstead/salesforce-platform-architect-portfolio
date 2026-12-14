@@ -93,7 +93,8 @@ global with sharing class SAPIProject implements QueryDefinitions.Provider {
   }
 
   /**
-   * @description Transforms Project__c records to the Project schema in salesforce-sapi.yaml.
+   * @description Transforms Project__c records to the Project schema in the SAPI spec,
+   *              before toV2 drops the ids.
    *              Every schema key is present, null when the field is empty.
    */
   @TestVisible

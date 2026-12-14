@@ -4,7 +4,8 @@
  *                      the objects of one ERD scope from the global describe, describes only those,
  *                      and returns nodes with their fields and edges drawn from reference fields whose
  *                      target is in the same scope. Reads no records. Overrides and hidden objects
- *                      come from Schema_Visualizer_Object__mdt. No Platform Cache, the only cache is the
+ *                      come from Schema_Visualizer_Object__mdt. A field is marked required from its
+ *                      own definition and never from what the reader may create. No Platform Cache, the only cache is the
  *                      client one from cacheable=true.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
@@ -53,6 +54,23 @@ public with sharing class SchemaService {
       'opportunity',
       'contract'
     }
+  };
+
+  // Standard fields the platform fills in for a person, so a person never supplies them even
+  // though they cannot be empty and carry no default: a contact's name is built from its first
+  // and last name, and a contract's status code and an opportunity's forecast category follow
+  // the status and stage that are chosen. Lower case object and field name.
+  private static final Set<String> PLATFORM_FILLED_FIELDS = new Set<String>{
+    'contact.name',
+    'contract.statuscode',
+    'opportunity.forecastcategory'
+  };
+
+  // The same, for a field the platform fills on every object it appears on. OwnerId is set to
+  // the person who creates the record, and its describe answers differently for a reader who
+  // cannot create, so it is never marked required. Lower case field name.
+  private static final Set<String> PLATFORM_FILLED_ON_EVERY_OBJECT = new Set<String>{
+    'ownerid'
   };
 
   // Test seam. Custom metadata rows cannot be inserted in a test, so a test sets
@@ -376,7 +394,7 @@ public with sharing class SchemaService {
     node.fields = new List<SchemaField>();
     for (Schema.SObjectField token : result.fields.getMap().values()) {
       Schema.DescribeFieldResult describe = token.getDescribe();
-      SchemaField field = toField(describe);
+      SchemaField field = toField(node.apiName, describe);
       node.fields.add(field);
       for (String target : field.referenceTo) {
         String targetName = namesInScope.get(target.toLowerCase());
@@ -390,20 +408,48 @@ public with sharing class SchemaService {
     return node;
   }
 
-  private static SchemaField toField(Schema.DescribeFieldResult describe) {
+  private static SchemaField toField(
+    String objectName,
+    Schema.DescribeFieldResult describe
+  ) {
     SchemaField field = new SchemaField();
     field.apiName = describe.getName();
     field.label = describe.getLabel();
     field.type = describe.getType().name();
-    field.isRequired =
-      !describe.isNillable() &&
-      describe.isCreateable() &&
-      !describe.isDefaultedOnCreate();
+    field.isRequired = isRequired(objectName, describe);
     field.referenceTo = new List<String>();
     for (Schema.SObjectType target : describe.getReferenceTo()) {
       field.referenceTo.add(String.valueOf(target));
     }
     return field;
+  }
+
+  /**
+   * @description True when a person must supply the field to create the record. The answer
+   *              comes from the field's own definition: it cannot be empty, the platform does not
+   *              default it and it is not calculated or numbered for the record. It does not
+   *              depend on what the reader may create, so a reader with no create access sees
+   *              the same flag as one with every permission. Id, the audit dates and the other
+   *              system fields are defaulted by the platform, so they are never required.
+   * @param objectName The API name of the object the field belongs to.
+   * @param describe The field's describe.
+   * @return Boolean True when the field is required.
+   */
+  @TestVisible
+  private static Boolean isRequired(
+    String objectName,
+    Schema.DescribeFieldResult describe
+  ) {
+    return !describe.isNillable() &&
+      !describe.isDefaultedOnCreate() &&
+      !describe.isCalculated() &&
+      !describe.isAutoNumber() &&
+      !PLATFORM_FILLED_ON_EVERY_OBJECT.contains(
+        describe.getName().toLowerCase()
+      ) &&
+      !PLATFORM_FILLED_FIELDS.contains(
+        (objectName + '.' + describe.getName()).toLowerCase()
+      );
   }
 
   private static SchemaEdge toEdge(

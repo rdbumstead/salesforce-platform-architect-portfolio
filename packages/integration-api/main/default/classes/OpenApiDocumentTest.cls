@@ -94,16 +94,38 @@ private class OpenApiDocumentTest {
   }
 
   @IsTest
-  static void shouldServeV1WhenAsked() {
+  static void shouldAnswer410WhenV1IsAsked() {
     Test.startTest();
-    RestResponse v1 = call('sapi', 'v1');
+    RestResponse sapi = call('sapi', 'v1');
+    RestResponse papi = call('papi', ' V1 ');
     Test.stopTest();
 
-    Assert.areEqual(200, v1.statusCode, 'OK');
-    Assert.isTrue(
-      v1.responseBody.toString().contains('"accomplishments"'),
-      'v1 still holds the deprecated field'
-    );
+    for (RestResponse v1 : new List<RestResponse>{ sapi, papi }) {
+      Assert.areEqual(410, v1.statusCode, 'Gone');
+      Map<String, Object> error = bodyOf(v1);
+      Assert.areEqual('GONE', error.get('errorCode'), 'Error code');
+      Assert.areEqual(410, error.get('httpStatus'), 'Status in the body');
+      Assert.areEqual(false, error.get('retryable'), 'Not retryable');
+      Assert.areEqual(
+        'The v1 document has been retired. Use version=v2.',
+        error.get('message'),
+        'Points to v2'
+      );
+      Assert.areEqual(
+        ApiMessages.helpUrl('GONE', 'papi'),
+        error.get('help'),
+        'Help link'
+      );
+      Assert.areEqual(
+        'no-store',
+        v1.headers.get('Cache-Control'),
+        'Errors are not cached'
+      );
+      Assert.isFalse(
+        v1.responseBody.toString().contains('"accomplishments"'),
+        'No v1 document body'
+      );
+    }
   }
 
   @IsTest
@@ -121,7 +143,7 @@ private class OpenApiDocumentTest {
 
   @IsTest
   static void shouldReturn503WhenV2ResourceIsMissing() {
-    OpenApiDocument.RESOURCE_BY_SPEC_V2.put('papi', 'No_Such_OpenAPI_V2');
+    OpenApiDocument.RESOURCE_BY_SPEC.put('papi', 'No_Such_OpenAPI_V2');
 
     Test.startTest();
     RestResponse response = call('papi', 'v2');
@@ -129,19 +151,19 @@ private class OpenApiDocumentTest {
 
     Assert.areEqual(503, response.statusCode, 'Unavailable');
     Assert.areEqual(
-      ApiMessages.openApiMissing(OpenApiDocument.pagesUrl('papi', 'v2')),
+      ApiMessages.openApiMissing(OpenApiDocument.pagesUrl('papi')),
       bodyOf(response).get('message'),
       'Names the same description on GitHub'
     );
     Assert.areEqual(
       'https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/portfolio-papi-v2',
-      OpenApiDocument.pagesUrl('papi', 'v2'),
+      OpenApiDocument.pagesUrl('papi'),
       'PAPI v2 page'
     );
     Assert.areEqual(
-      'https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi',
-      OpenApiDocument.pagesUrl('sapi', 'v1'),
-      'SAPI v1 page'
+      'https://rdbumstead.github.io/salesforce-platform-architect-portfolio/api/oas/salesforce-sapi-v2',
+      OpenApiDocument.pagesUrl('sapi'),
+      'SAPI v2 page'
     );
   }
 

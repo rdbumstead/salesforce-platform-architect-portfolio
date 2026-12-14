@@ -2,7 +2,7 @@
 
 > Scroll down for code samples, example requests and responses. Select a language for code samples from the tabs above or the mobile navigation menu.
 
-System API exposing core Salesforce objects for the Portfolio. This is **version 2**, selected with `X-API-Version: v2`. It returns public keys only. Version 1 is documented in `salesforce-sapi.yaml` and is deprecated (see Versioning below).
+System API exposing core Salesforce objects for the Portfolio. This is **version 2**, selected with `X-API-Version: v2`. It returns public keys only. Version 1 has reached its sunset and is no longer documented here (see Versioning below).
 
 ### Authentication (ADR-027)
 1. **Inbound**: OAuth 2.0 **Client Credentials** issued by the Portfolio API External Client App. Every request carries `Authorization: Bearer <access_token>`. The platform rejects missing, expired or invalid tokens before any Apex executes.
@@ -978,10 +978,10 @@ a Salesforce Id.
     "status": "Active Development",
     "dateCompleted": "2025-12-01",
     "heroImageUrl": "https://ryanbumstead.com/images/hero.jpg",
-    "liveUrl": "https://ryanbumstead.com/demo",
+    "liveUrl": "https://ryanbumstead.com",
     "repositoryUrl": "https://github.com/rdbumstead/project",
     "pillar": "A",
-    "pillarLabel": "Pillar A: Business Architecture",
+    "pillarLabel": "Business Architecture",
     "isFeatured": true,
     "contactName": "Ryan Bumstead",
     "contactKey": "con_7c5j3w9sfa",
@@ -2402,11 +2402,11 @@ Returns the singleton Global Configuration object (Metadata-driven). Not pageabl
 ```json
 {
   "linkedInUrl": "https://linkedin.com/in/ryanbumstead",
-  "gitHubProfileUrl": "https://ryanbumstead.com/source",
-  "calendlyUrl": "https://ryanbumstead.com/schedule",
+  "gitHubProfileUrl": "https://github.com/rdbumstead",
+  "calendlyUrl": "https://ryanbumstead.com/contact",
   "trailblazerProfileUrl": "https://trailblazer.me/id/rbumstead",
   "personalWebsiteUrl": "https://ryanbumstead.com",
-  "careerObjective": "Looking for Principal Architect roles.",
+  "careerObjective": "Open to Salesforce architect roles, remote or around Toledo, and short contracts.",
   "jiraProjectKey": "SPAP",
   "gitHubRepoPath": "rdbumstead/salesforce-portfolio"
 }
@@ -2825,10 +2825,10 @@ Contact Information Schema. The contact's email and phone are never returned.
   "status": "Active Development",
   "dateCompleted": "2025-12-01",
   "heroImageUrl": "https://ryanbumstead.com/images/hero.jpg",
-  "liveUrl": "https://ryanbumstead.com/demo",
+  "liveUrl": "https://ryanbumstead.com",
   "repositoryUrl": "https://github.com/rdbumstead/project",
   "pillar": "A",
-  "pillarLabel": "Pillar A: Business Architecture",
+  "pillarLabel": "Business Architecture",
   "isFeatured": true,
   "contactName": "Ryan Bumstead",
   "contactKey": "con_7c5j3w9sfa",
@@ -3120,11 +3120,11 @@ Junction Object: Certification <-> Skill.
 ```json
 {
   "linkedInUrl": "https://linkedin.com/in/ryanbumstead",
-  "gitHubProfileUrl": "https://ryanbumstead.com/source",
-  "calendlyUrl": "https://ryanbumstead.com/schedule",
+  "gitHubProfileUrl": "https://github.com/rdbumstead",
+  "calendlyUrl": "https://ryanbumstead.com/contact",
   "trailblazerProfileUrl": "https://trailblazer.me/id/rbumstead",
   "personalWebsiteUrl": "https://ryanbumstead.com",
-  "careerObjective": "Looking for Principal Architect roles.",
+  "careerObjective": "Open to Salesforce architect roles, remote or around Toledo, and short contracts.",
   "jiraProjectKey": "SPAP",
   "gitHubRepoPath": "rdbumstead/salesforce-portfolio"
 }

@@ -191,6 +191,7 @@ jobs:
     outputs:
       deployed: ${{ steps.glassops.outputs.deployed }}
       permit_id: ${{ steps.glassops.outputs.permit_id }}
+      ops_permit: ${{ steps.glassops.outputs.ops_permit }}
       approver: ${{ steps.glassops.outputs.approver }}
       gate_checks: ${{ steps.glassops.outputs.gate_checks }}
       # Empty when the agent step did not run, released after a release, and failed with the
@@ -279,6 +280,10 @@ jobs:
           if [ "$VALIDATE_EXIT" = "0" ] || [ "$VALIDATE_EXIT" = "1" ]; then
              node scripts/sign-retry.js --label ops --total 1800 --gate-json .glassops/results/ops/gate.json --permit "$OPS_PERMIT" -- "${GATE[@]}" gate --ops "$DEPLOY_OPERATIONS" --permit "$OPS_PERMIT" --config "$GLASSOPS_CONFIG" --results-dir .glassops/results/ops
              OPS_GATE_EXIT=$?
+          fi
+          # Tells the later jobs a PERMIT is waiting, so they only download one that exists.
+          if [ "$OPS_GATE_EXIT" = "0" ] && [ -f "$OPS_PERMIT" ]; then
+             echo "ops_permit=true" >> "$GITHUB_OUTPUT"
           fi
           if [ "$OPS_GATE_EXIT" = "0" ]; then
              node scripts/sign-retry.js --label gate --total 1800 --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG" --exec-command "$GLASSOPS_PUBLISH_RUN" --exec-command "$GLASSOPS_RESERVE_RUN" --exec-command "$GLASSOPS_DRAWINGS_RUN" --exec-command "$GLASSOPS_AGENT_RUN" --ops-permit "$OPS_PERMIT"
@@ -743,6 +748,7 @@ jobs:
       deployed: ${{ steps.execute.outputs.deployed }}
       tests_run: ${{ steps.tests.outputs.tests_run }}
       tests_passed: ${{ steps.tests.outputs.tests_passed }}
+      tests_run_id: ${{ steps.tests.outputs.tests_run_id }}
       coverage: ${{ steps.tests.outputs.coverage }}
       jest_run: ${{ steps.jest.outputs.jest_run }}
       jest_passed: ${{ steps.jest.outputs.jest_passed }}
@@ -808,7 +814,10 @@ jobs:
       # glassops test. It never deploys, so it needs no PERMIT. It logs in with the prod target
       # in prod.yaml and checks the org Id before it runs anything. A failed test is reported
       # here and on the run record, and does not undo the deploy. Exit 1 is a failed test or a
-      # run that did not finish in time, 2 a login, guard or tool error.
+      # run that did not finish in time, 2 a login, guard or tool error. test.ran counts test
+      # setup methods as tests, so this step passes the run's Id on and the events job makes one
+      # read only query for the setup methods, which this job has no login to make, and takes
+      # them out before the count is published.
       - name: Run Apex Tests
         id: tests
         if: steps.execute.outputs.deployed == 'true'
@@ -841,6 +850,12 @@ jobs:
 
           echo "Tests run: $RAN, passed: $PASSED, org wide coverage: $COVERAGE%"
           echo "tests_run=$RAN" >> "$GITHUB_OUTPUT"
+          RUN_ID=$(jq -r '.facts["test.run_id"] // empty' "$RESULT" 2>/dev/null || true)
+          if [[ "$RUN_ID" =~ ^707[A-Za-z0-9]{12}([A-Za-z0-9]{3})?$ ]]; then
+             echo "tests_run_id=$RUN_ID" >> "$GITHUB_OUTPUT"
+          else
+             echo "::warning::The test run reported no usable run Id, so the count keeps its test setup methods."
+          fi
           echo "tests_passed=$PASSED" >> "$GITHUB_OUTPUT"
           echo "coverage=$COVERAGE" >> "$GITHUB_OUTPUT"
 
@@ -912,9 +927,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The operations PERMIT the glassops job signed before the deploy. A run without one has
-      # no artifact, and the next step then signs its own.
+      # The operations PERMIT the glassops job signed before the deploy. A run without one
+      # skips the download, and the next step then signs its own.
       - name: Get the Operations PERMIT
+        if: needs.glassops.outputs.ops_permit == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -936,6 +952,7 @@ jobs:
           EVENT_SHA: ${{ github.sha }}
           EVENT_TESTS_RUN: ${{ needs.deploy.outputs.tests_run }}
           EVENT_TESTS_PASSED: ${{ needs.deploy.outputs.tests_passed }}
+          EVENT_TESTS_RUN_ID: ${{ needs.deploy.outputs.tests_run_id }}
           EVENT_COVERAGE: ${{ needs.deploy.outputs.coverage }}
           EVENT_JEST_RUN: ${{ needs.deploy.outputs.jest_run }}
           EVENT_JEST_PASSED: ${{ needs.deploy.outputs.jest_passed }}
@@ -966,7 +983,7 @@ jobs:
           GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
           OP=("${G[@]:0:3}"
               -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA
-              -e EVENT_TESTS_RUN -e EVENT_TESTS_PASSED -e EVENT_COVERAGE
+              -e EVENT_TESTS_RUN -e EVENT_TESTS_PASSED -e EVENT_COVERAGE -e EVENT_TESTS_RUN_ID
               -e EVENT_JEST_RUN -e EVENT_JEST_PASSED -e EVENT_JEST_COVERAGE
               -e EVENT_PERMIT_ID -e EVENT_APPROVER -e EVENT_GATE_CHECKS
               "${G[@]:3}")
@@ -1040,7 +1057,7 @@ jobs:
   # The refresh is the refresh-docs-cache operation in prod.yaml, gated and run by GlassOps in
   # its container like the events job, so the runner never signs in to production.
   docs-cache:
-    needs: [deploy]
+    needs: [deploy, glassops]
     if: always() && !cancelled() && github.event_name == 'push' && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
     # The signing wait adds up to 60 minutes to the 15 this job needed.
@@ -1078,7 +1095,7 @@ jobs:
       # owned. Nothing later writes there.
       # The operations PERMIT the glassops job signed before the deploy, when there is one.
       - name: Get the Operations PERMIT
-        if: steps.docs.outputs.changed == 'true'
+        if: steps.docs.outputs.changed == 'true' && needs.glassops.outputs.ops_permit == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
@@ -1160,7 +1177,7 @@ jobs:
   # The refresh is the refresh-code-cache operation in prod.yaml, gated and run by GlassOps in
   # its container like the events job, so the runner never signs in to production.
   code-cache:
-    needs: [deploy]
+    needs: [deploy, glassops]
     if: always() && !cancelled() && github.event_name == 'push' && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
     # The signing wait adds up to 60 minutes to the 15 this job needed.
@@ -1196,7 +1213,7 @@ jobs:
       # The container runs as root, so .glassops/ is root owned. Nothing later writes there.
       # The operations PERMIT the glassops job signed before the deploy, when there is one.
       - name: Get the Operations PERMIT
-        if: steps.code.outputs.changed == 'true'
+        if: steps.code.outputs.changed == 'true' && needs.glassops.outputs.ops_permit == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:

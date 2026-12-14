@@ -5,19 +5,13 @@
  *   node scripts/sync-specs.js --check   writes nothing, exits 1 when a file differs
  *
  * Outputs under packages/portfolio-site/main/default/staticresources:
- *   SAPI_Spec.yaml, PAPI_Spec.yaml   byte copies of the version 1 YAML specs (deprecated, kept
- *                          until the sunset date, the API reference reads them)
  *   SAPI_Spec_V2.yaml, PAPI_Spec_V2.yaml   byte copies of the version 2 YAML specs, the ones
- *                          the API reference opens by default
- *   SAPI_OpenAPI.json, PAPI_OpenAPI.json   the version 1 specs as JSON, served at /openapi.json
+ *                          the API reference opens
  *   SAPI_OpenAPI_V2.json, PAPI_OpenAPI_V2.json   the version 2 specs as JSON, served at
- *                          /openapi.json by default (?version=v1 serves the version 1 pair)
+ *                          /openapi.json
  *   API_Lab_Catalog.json   the API Lab's GET paths, their query parameters and the top level
  *                          keys of each JSON response, read by ApiLabController and apiTester.
  *                          Paths, parameters and "responses" come from the version 2 specs.
- *                          "v1Params" and "v1Responses" hold the parameters and response shapes
- *                          from the version 1 specs, for a call the Lab sends as version 1
- *                          (the filters are named projectId there and projectKey in version 2).
  * and docs/api/postman/portfolio-api.postman_collection.json, a Postman collection of every
  * operation in both version 2 specs, sent with X-API-Version v2.
  * The YAML copies are compared byte for byte. The JSON files are compared by content, so
@@ -53,28 +47,6 @@ const SPECS = [
     version: "v2",
     yamlResource: "PAPI_Spec_V2.yaml",
     jsonResource: "PAPI_OpenAPI_V2.json"
-  }
-];
-
-/**
- * The version 1 specs, deprecated until the sunset date. Their YAML and JSON copies stay, and
- * their response shapes go in the catalog as "v1Responses". The files are deleted with this
- * list entry after the sunset.
- */
-const V1_SPECS = [
-  {
-    file: "salesforce-sapi.yaml",
-    api: "sapi",
-    version: "v1",
-    yamlResource: "SAPI_Spec.yaml",
-    jsonResource: "SAPI_OpenAPI.json"
-  },
-  {
-    file: "portfolio-papi.yaml",
-    api: "papi",
-    version: "v1",
-    yamlResource: "PAPI_Spec.yaml",
-    jsonResource: "PAPI_OpenAPI.json"
   }
 ];
 
@@ -438,34 +410,17 @@ function build() {
   const outputs = { yaml: {}, json: {} };
   const paths = [];
   const specDocs = [];
-  const v1Shapes = {};
-  const v1Params = {};
-  V1_SPECS.forEach((spec) => {
-    const { raw, doc } = readSpec(spec);
-    outputs.yaml[resource(spec.yamlResource)] = raw;
-    outputs.json[resource(spec.jsonResource)] = doc;
-    catalogEntries(doc, spec).forEach((entry) => {
-      v1Shapes[entry.path] = entry.responses;
-      v1Params[entry.path] = entry.params;
-    });
-  });
   SPECS.forEach((spec) => {
     const { raw, doc } = readSpec(spec);
     specDocs.push({ spec, doc });
     outputs.yaml[resource(spec.yamlResource)] = raw;
     outputs.json[resource(spec.jsonResource)] = doc;
     catalogEntries(doc, spec).forEach((entry) => {
-      paths.push({
-        ...entry,
-        v1Params: v1Params[entry.path] || [],
-        v1Responses: v1Shapes[entry.path] || {}
-      });
+      paths.push(entry);
     });
   });
   outputs.json[resource(CATALOG_RESOURCE)] = {
-    source: [...SPECS, ...V1_SPECS].map(
-      (spec) => `packages/integration-api/specs/${spec.file}`
-    ),
+    source: SPECS.map((spec) => `packages/integration-api/specs/${spec.file}`),
     excluded: EXCLUDED_PATHS,
     paths
   };
