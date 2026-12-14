@@ -87,6 +87,14 @@ jobs:
           node --test scripts/release-agent.test.js
           node --test scripts/release-agent-wiring.test.js
 
+      # A pull request preview reads production only through Site Preview Read on main, under a
+      # read PERMIT. This test keeps that workflow, its GlassOps config and site.yml in step, and
+      # fails when the trusted workflow could check out or run the pull request's code, or when a
+      # job gains a login, a signing right or a deploy credential it does not need.
+      - name: Site Preview Read Permit
+        run: |
+          node --test scripts/site-preview.test.js
+
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
       # reference. The script skips the generated API pages in docs/api/oas. The gate's own

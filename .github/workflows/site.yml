@@ -20,11 +20,16 @@ name: Static Site (Cloudflare Pages)
 # pull request that touches the site, and by hand.
 #
 # On main the deploy goes to the Pages production branch. Before cutover that is only the
-# *.pages.dev address. A pull request deploys a preview under pr-<number>, runs the live
-# smoke against it in the smoke job, and writes the preview address and Lighthouse medians to
-# the job summaries. The smoke reaches a preview behind Cloudflare Access with a service token
-# kept as an environment secret of site-preview. Lighthouse audits a local copy of the build
-# instead (see that step).
+# *.pages.dev address.
+#
+# A pull request run holds no Salesforce login. The build job runs the tests, builds from the
+# sample fixtures, runs every check and the Lighthouse accessibility gate on that build, and
+# uploads the list of reads its preview needs (build/read-plan.mjs). Site Preview Read starts
+# from main when this run is requested. It reads production under a GlassOps read PERMIT as a
+# read only user and uploads the results as data. The Site preview job then builds this pull
+# request with those results, scans it, deploys it under pr-<number>, and the smoke job runs
+# the live smoke against it. The smoke reaches a preview behind Cloudflare Access with a
+# service token kept as an environment secret of site-preview.
 
 on:
   workflow_call:
@@ -133,14 +138,18 @@ jobs:
       HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
       HAS_EDGE_SECRETS: ${{ secrets.SITE_EDGE_CLIENT_SECRET != '' }}
       BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+      # A pull request from this repository, opened by a person, gets a preview read.
+      PREVIEW_READ: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.user.type != 'Bot' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      # A pull request never signs in here. Its preview reads production through Site Preview
+      # Read, as a read only user, under a read PERMIT.
       - name: Setup Salesforce CLI as the site build user
-        if: env.HAS_BUILD_USER == 'true'
+        if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
         uses: rdbumstead/setup-salesforce-action@v2
         with:
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
@@ -150,13 +159,32 @@ jobs:
           node_version: "26"
 
       - name: Setup Node
-        if: env.HAS_BUILD_USER != 'true'
+        if: env.HAS_BUILD_USER != 'true' || github.event_name == 'pull_request'
         uses: actions/setup-node@v4
         with:
           node-version: "26"
 
       - name: Install web build dependencies
         run: npm ci --prefix web --no-audit --no-fund
+
+      # The reads this pull request's preview needs, planned from its own components with no
+      # login, and uploaded early so Site Preview Read can start the read while the checks run.
+      # A read whose key main's fixtures do not hold is left out and takes sample data.
+      - name: Plan the preview reads
+        if: env.PREVIEW_READ == 'true'
+        working-directory: web
+        run: |
+          git show origin/main:web/fixtures/reads.json > "$RUNNER_TEMP/main-reads.json"
+          node build/read-plan.mjs --main-fixtures "$RUNNER_TEMP/main-reads.json" --out "$RUNNER_TEMP/site-read/request.json"
+
+      - name: Upload the preview read request
+        if: env.PREVIEW_READ == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-read-request-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site-read/request.json
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Render Mermaid Diagrams
         continue-on-error: true
@@ -172,52 +200,30 @@ jobs:
           CHROME_PATH="$(command -v google-chrome)" npm test
           node build/check-export-coverage.mjs
 
-      # A pull request preview reads production only when it changes the export, the build or
-      # the snapshot. Every other preview builds from the fixtures, so drafts do not spend the
-      # daily API requests the public site needs.
-      - name: Does this preview need production data
-        id: needs
-        if: github.event_name == 'pull_request' && env.HAS_BUILD_USER == 'true'
-        run: node scripts/export-needs-production.js --base "origin/${{ github.base_ref }}"
-
-      # A preview that needs production still stops at the 40% reserve and builds from the
-      # fixtures instead. Main never checks, because main must not publish sample data.
-      - name: Check the API reserve for the preview
-        id: reserve
-        if: steps.needs.outputs.production == 'true'
-        continue-on-error: true
-        run: node scripts/api-reserve.js --target-org site-build --label "Site preview"
-
-      # A pull request that adds a field a GraphQL read asks for, or lets the build user read one,
-      # previews against a production that does not have it yet. This lists those fields, and the
-      # build lets only a read that fails on one of them use its sample data. Anything else that
-      # is undefined still fails the preview.
-      - name: Which fields does this preview expect to be missing
-        id: newfields
-        if: steps.needs.outputs.production == 'true'
-        run: node scripts/preview-new-fields.js --base "origin/${{ github.base_ref }}"
-
+      # Main, the schedule and a run by hand read production here as the site build user. A pull
+      # request never does. Whether its preview needs production data, and the 40% reserve, are
+      # decided in Site Preview Read from main's rules.
       - name: Build from Salesforce
-        if: env.HAS_BUILD_USER == 'true' && (github.event_name != 'pull_request' || (steps.needs.outputs.production == 'true' && steps.reserve.outputs.reason != 'reserve'))
+        if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
         working-directory: web
         env:
           SF_TARGET_ORG: site-build
-          SITE_PREVIEW: ${{ github.event_name == 'pull_request' }}
-          PREVIEW_NEW_FIELDS: ${{ steps.newfields.outputs.fields }}
+          SITE_PREVIEW: "false"
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: node build/build.mjs --export
 
       - name: Build from fixtures
-        if: env.HAS_BUILD_USER != 'true' || (github.event_name == 'pull_request' && (steps.needs.outputs.production != 'true' || steps.reserve.outputs.reason == 'reserve'))
+        id: fixtures
+        if: env.HAS_BUILD_USER != 'true' || github.event_name == 'pull_request'
         working-directory: web
         env:
           SITE_PREVIEW: ${{ github.event_name == 'pull_request' }}
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: |
-          if [ "$HAS_BUILD_USER" != "true" ]; then
-            echo "::notice::No SFDX_SITE_BUILD_USERNAME secret, so this is a fixture build with sample data."
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            echo "::notice::A pull request is checked here on the sample fixtures. The Site preview job builds and deploys its preview."
           else
-            echo "::notice::This preview builds from the fixtures with sample data, so it spends none of production's daily API requests."
+            echo "::notice::No SFDX_SITE_BUILD_USERNAME secret, so this is a fixture build with sample data."
           fi
           node build/build.mjs --fixtures
 
@@ -285,10 +291,11 @@ jobs:
           exit $failed
 
       # The project is made once by hand (see the runbook). Until it exists, or while the token
-      # cannot see it, the deploy is skipped with a notice instead of failing every run.
+      # cannot see it, the deploy is skipped with a notice instead of failing every run. A pull
+      # request never deploys from this job. The Site preview job deploys its preview.
       - name: Check the Pages project
         id: project
-        if: env.HAS_PAGES_TOKEN == 'true'
+        if: env.HAS_PAGES_TOKEN == 'true' && github.event_name != 'pull_request'
         working-directory: web
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
@@ -307,7 +314,7 @@ jobs:
 
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true'
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
@@ -334,13 +341,13 @@ jobs:
       # Every *.ryanbumstead.pages.dev address sits behind Cloudflare Access, and Access gives a
       # service token no cookie (strict service token authentication, which this Zero Trust
       # organization cannot turn off), so Lighthouse cannot reach a preview. On a pull request
-      # it audits the same dist on this runner instead, served by `wrangler pages dev`, which
-      # runs the Pages Functions and _headers. Accessibility does not depend on the host, but
-      # the performance and LCP numbers are the runner's. The smoke job still checks the real
-      # preview. On main it audits ryanbumstead.com after the deploy, which is not behind
+      # it audits this job's fixture build on the runner instead, served by `wrangler pages dev`,
+      # which runs the Pages Functions and _headers. Accessibility does not depend on the host,
+      # but the performance and LCP numbers are the runner's. The smoke job still checks the
+      # real preview. On main it audits ryanbumstead.com after the deploy, which is not behind
       # Access, so those are Cloudflare's numbers.
       - name: Lighthouse, three mobile runs per main page
-        if: always() && steps.deploy.outcome == 'success'
+        if: always() && (steps.deploy.outcome == 'success' || (github.event_name == 'pull_request' && steps.fixtures.outcome == 'success'))
         continue-on-error: true
         env:
           TARGET_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:8788' || 'https://ryanbumstead.com' }}
@@ -380,7 +387,7 @@ jobs:
       # than pass quietly. When a run ended on another page, its scores are not the site's, so
       # the gate says so before it asserts anything.
       - name: Accessibility gate, 100 on every audited page
-        if: always() && github.event_name == 'pull_request' && steps.deploy.outcome == 'success'
+        if: always() && github.event_name == 'pull_request' && steps.fixtures.outcome == 'success'
         env:
           TARGET_URL: http://127.0.0.1:8788
         run: |
@@ -392,18 +399,172 @@ jobs:
           node web/build/lighthouse-hosts.mjs .lighthouseci "$TARGET_URL"
           "$LHCI" assert --config=./config/lighthouserc.cjs
 
+  # A pull request's preview, built from this pull request's code with the data Site Preview
+  # Read uploaded. That workflow runs from main, holds the read logins and never runs this code.
+  # This job holds no Salesforce login. It finds the answer for this run and attempt, checks
+  # that it came from Site Preview Read on main, and builds:
+  #   read      with production data, and a failed build fails the job, with no second try
+  #   reserve   from the fixtures, because the API reserve is reached
+  #   none      from the fixtures, because the change needs no production data
+  #   failed    nothing, the job fails so the failure is seen
+  # Until Site Preview Read is on main there is nothing to wait for, so the preview builds
+  # from the fixtures and says so.
+  preview:
+    name: Site preview
+    needs: [build]
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: site-preview
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      url: ${{ steps.deploy.outputs.deployment-url }}
+      deployed: ${{ steps.deploy.outcome == 'success' }}
+    env:
+      HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
+      BRANCH: pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Install web build dependencies
+        run: npm ci --prefix web --no-audit --no-fund
+
+      - name: Render Mermaid Diagrams
+        continue-on-error: true
+        run: |
+          PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0
+          MERMAID_CLI_DIR="$RUNNER_TEMP/mmd" PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)" node scripts/render-mermaid.js
+
+      # This run's own request, for the reads it left out because main's fixtures do not hold them.
+      - name: Download the preview read request
+        uses: actions/download-artifact@v4
+        with:
+          name: site-read-request-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/request
+
+      - name: Find the preview read
+        id: find
+        working-directory: web
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if ! git cat-file -e origin/main:.github/workflows/site-preview.yml 2>/dev/null; then
+            echo "::notice title=Site preview::Site Preview Read is not on main yet, so this preview builds from the fixtures with sample data."
+            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          node build/preview-data.mjs find --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+
+      - name: Download the preview read
+        if: steps.find.outputs.bootstrap != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: site-read-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site-read
+          run-id: ${{ steps.find.outputs.run }}
+          github-token: ${{ github.token }}
+
+      - name: Place the preview data
+        id: data
+        if: steps.find.outputs.bootstrap != 'true'
+        working-directory: web
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node build/preview-data.mjs prepare --answer "$RUNNER_TEMP/site-read" --request "$RUNNER_TEMP/request/request.json" --web . --pr "$PR" --head "$HEAD" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+
+      # build.mjs with no flag reads web/.data and quietly takes the fixtures when that folder is
+      # missing, so the report is checked after a build with production data.
+      - name: Build the preview
+        working-directory: web
+        env:
+          SITE_PREVIEW: "true"
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          OUTCOME: ${{ steps.data.outputs.outcome }}
+        run: |
+          if [ "$OUTCOME" = "read" ]; then
+            node build/build.mjs
+            node -e "process.exit(require('./.build/report.json').fixture ? 1 : 0)" || { echo "::error title=Site preview::The build did not use the production data."; exit 1; }
+          else
+            echo "::notice title=Site preview::This preview builds from the fixtures with sample data (${OUTCOME:-not read})."
+            node build/build.mjs --fixtures
+          fi
+
+      - name: Leak scan
+        working-directory: web
+        env:
+          SITE_DENYLIST: ${{ secrets.SITE_DENYLIST }}
+          SITE_ALLOWED_EMAILS: "@ryanbumstead.com"
+        run: node build/leak-scan.mjs dist
+
+      - name: Check the Pages project
+        id: project
+        if: env.HAS_PAGES_TOKEN == 'true'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if ! npx wrangler pages project list 2>/dev/null | grep -qw "$PAGES_PROJECT"; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The Pages project $PAGES_PROJECT does not exist or the token cannot see it, so the deploy is skipped."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ env.BRANCH }} --commit-hash=${{ github.sha }} --commit-dirty=true
+
+      - name: Summary
+        if: always()
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+          OUTCOME: ${{ steps.data.outputs.outcome }}
+        run: |
+          {
+            echo "## Site preview"
+            echo "- Data: ${OUTCOME:-fixtures, Site Preview Read is not on main yet}"
+            if [ -f web/.build/report.json ]; then
+              node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''))"
+            fi
+            if [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # The smoke runs in the Playwright image, the same one the Live Smoke Test uses. The image
   # carries the browsers and their system libraries, so nothing here installs packages from
   # the Ubuntu mirror. On 2026-11-11 a mirror outage stalled "playwright install --with-deps"
   # for over 30 minutes, twice. The Access service token is an environment secret of the same
-  # environment as the build, and the smoke sends it only to the preview's own host.
+  # environment as the deploy, and the smoke sends it only to the preview's own host.
   # deployment: false gives this job the environment's secrets without recording a second
-  # deployment, so the build stays the one deployment per run. It would fail at once if the
+  # deployment, so the deploy stays the one deployment per run. It would fail at once if the
   # environment ever gets a custom deployment protection rule, which needs a deployment.
+  # On main it smokes the build job's deploy, and on a pull request the Site preview job's.
   smoke:
     name: Smoke the deployed site
-    needs: [build]
-    if: needs.build.outputs.deployed == 'true'
+    needs: [build, preview]
+    if: ${{ !cancelled() && (needs.build.outputs.deployed == 'true' || needs.preview.outputs.deployed == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
@@ -412,7 +573,7 @@ jobs:
       name: ${{ github.event_name == 'pull_request' && 'site-preview' || 'site-production' }}
       deployment: false
     env:
-      SITE_BASE: ${{ needs.build.outputs.url }}
+      SITE_BASE: ${{ needs.preview.outputs.url || needs.build.outputs.url }}
       CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
       CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       PLAYWRIGHT_VERSION: "1.64.0"
