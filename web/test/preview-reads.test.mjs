@@ -119,7 +119,9 @@ test('a GraphQL read is sent with main text and only with the variables main sen
   const spaced = { call: 'graphql', query: `  ${params.query.replace(/\{/g, ' { ')}  `, variables: params.variables };
   const exact = { call: 'graphql', query: params.query, variables: params.variables };
   const otherPillar = { call: 'graphql', query: params.query, variables: { pillar: 'Z' } };
-  const extraField = { call: 'graphql', query: params.query.replace('{', '{ Id '), variables: params.variables };
+  // One extra field right after the query's first brace.
+  const brace = params.query.indexOf('{') + 1;
+  const extraField = { call: 'graphql', query: `${params.query.slice(0, brace)} Id ${params.query.slice(brace)}`, variables: params.variables };
   const { checked } = checkRequest(request([spaced, exact, otherPillar, extraField]), RULES);
   assert.deepEqual(checked.reads, [{ call: 'graphql', query: params.query, variables: params.variables }]);
   assert.deepEqual(
