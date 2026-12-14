@@ -369,20 +369,130 @@ test("no workflow calls the gate without the retry", () => {
   const deploy = read(".github/workflows/deploy.yml");
   assert.strictEqual(
     (deploy.match(/node scripts\/sign-retry\.js --label /g) || []).length,
-    4,
-    "the deploy gate, the event, the docs cache and the code cache"
+    5,
+    "the operations gate and the deploy gate before the deploy, then the fallback gates of the event, the docs cache and the code cache"
   );
 });
 
 test("each retry names the gate result and the PERMIT file it reads", () => {
   const deploy = read(".github/workflows/deploy.yml");
   const calls = deploy.match(/node scripts\/sign-retry\.js [^\n]*/g) || [];
-  assert.strictEqual(calls.length, 4);
+  assert.strictEqual(calls.length, 5);
   for (const call of calls) {
     assert.match(call, /--gate-json \S+/);
-    assert.match(call, /--permit \.glassops\/permit\.json/);
+    assert.match(call, /--permit (\.glassops\/permit\.json|"\$OPS_PERMIT")/);
     assert.match(call, / -- "\$\{GATE\[@\]\}" gate /);
   }
+  // The operations gate writes its PERMIT to the file the wrapper checks.
+  const ops = calls.find((call) => call.includes("--label ops "));
+  assert.ok(ops, "an operations gate");
+  assert.match(ops, /--permit "\$OPS_PERMIT" -- /);
+  assert.match(ops, /gate --ops "\$DEPLOY_OPERATIONS" --permit "\$OPS_PERMIT"/);
+});
+
+// Every PERMIT a deploy run needs is signed before production changes, so a signing outage
+// stops the run before the deploy and never leaves the event or the caches behind it.
+test("the deploy run signs the operations PERMIT before the deploy gate and the deploy", () => {
+  const deploy = read(".github/workflows/deploy.yml");
+  const doc = yaml.load(deploy);
+  const step = doc.jobs.glassops.steps.find((entry) => entry.id === "glassops");
+  const script = step.run;
+  const opsGate = script.indexOf('gate --ops "$DEPLOY_OPERATIONS"');
+  const deployGate = script.indexOf("gate --target prod");
+  const deployCall = script.indexOf("deploy --target prod --config");
+  assert.ok(opsGate > 0, "the operations gate");
+  assert.ok(opsGate < deployGate, "the operations gate comes first");
+  assert.ok(deployGate < deployCall, "both gates come before the deploy");
+  assert.match(
+    script,
+    /if \[ "\$OPS_GATE_EXIT" = "0" \]; then\n\s+node scripts\/sign-retry\.js --label gate /
+  );
+  assert.match(
+    script.slice(deployGate, script.indexOf("\n", deployGate)),
+    /--ops-permit "\$OPS_PERMIT"/
+  );
+});
+
+test("the operations PERMIT covers exactly the operations the later jobs run", () => {
+  const deploy = read(".github/workflows/deploy.yml");
+  const doc = yaml.load(deploy);
+  const listed = doc.env.DEPLOY_OPERATIONS.split(",");
+  assert.deepStrictEqual(listed.sort(), [
+    "publish-event",
+    "refresh-code-cache",
+    "refresh-docs-cache"
+  ]);
+  assert.strictEqual(doc.env.OPS_PERMIT, ".glassops/ops/deploy-ops.json");
+  const prod = yaml.load(read(".github/glassops/prod.yaml"));
+  for (const name of listed) {
+    assert.ok(prod.operations[name], `prod.yaml declares ${name}`);
+  }
+  const upload = doc.jobs.glassops.steps.find(
+    (entry) => entry.with && entry.with.name === "glassops-ops-permit"
+  );
+  assert.ok(upload, "the glassops job keeps the operations PERMIT");
+  assert.match(String(upload.if), /always\(\)/);
+  for (const name of ["events", "docs-cache", "code-cache"]) {
+    const steps = doc.jobs[name].steps;
+    const get = steps.findIndex(
+      (entry) =>
+        entry.uses &&
+        entry.uses.startsWith("actions/download-artifact") &&
+        entry.with.name === "glassops-ops-permit"
+    );
+    assert.ok(get > 0, `${name} downloads the operations PERMIT`);
+    assert.strictEqual(steps[get].with.path, ".glassops/ops");
+    assert.strictEqual(steps[get]["continue-on-error"], true);
+    const run = steps
+      .slice(get + 1)
+      .find((entry) => entry.run && /op /.test(entry.run));
+    assert.ok(run, `${name} runs its operation after the download`);
+    assert.match(run.run, /if \[ -f "\$OPS_PERMIT" \]; then/);
+    assert.match(run.run, /P=\(--permit "\$OPS_PERMIT"\)/);
+    assert.match(run.run, /op \S+ --config "\$GLASSOPS_CONFIG" "\$\{P\[@\]\}"/);
+  }
+});
+
+test("prod.yaml waits for the log and keeps the operations PERMIT past the deploy PERMIT", () => {
+  const prod = yaml.load(read(".github/glassops/prod.yaml"));
+  const hours = (value) => {
+    const match = /^(\d+)(m|h)$/.exec(String(value));
+    assert.ok(match, `a duration: ${value}`);
+    return Number(match[1]) / (match[2] === "m" ? 60 : 1);
+  };
+  const wait = hours(prod.policy.permit.sign_wait);
+  assert.ok(wait > 0, "sign_wait is set");
+  // The retry never stops a running gate, it only starts another try while its limit lasts,
+  // so the wait inside each gate before the deploy must stay under that limit.
+  const deploy = read(".github/workflows/deploy.yml");
+  for (const label of ["ops", "gate"]) {
+    const call = new RegExp(
+      `sign-retry\\.js --label ${label} --total (\\d+) `
+    ).exec(deploy);
+    assert.ok(call, `the ${label} gate has an outer limit`);
+    assert.ok(
+      wait * 3600 < Number(call[1]),
+      `sign_wait stays under the ${label} retry limit`
+    );
+  }
+  assert.ok(
+    hours(prod.policy.operations.ttl) >=
+      hours(prod.policy.permit_ttl) + wait + 1,
+    "operations.ttl covers the deploy PERMIT, the signing wait and a margin"
+  );
+});
+
+test("every workflow runs the same GlassOps image", () => {
+  const digests = new Set();
+  for (const file of fs.readdirSync(path.join(ROOT, ".github", "workflows"))) {
+    const text = read(path.join(".github", "workflows", file));
+    for (const match of text.matchAll(
+      /ghcr\.io\/glassops-platform\/glassops@(sha256:[0-9a-f]{64})/g
+    )) {
+      digests.add(match[1]);
+    }
+  }
+  assert.strictEqual(digests.size, 1, [...digests].join(", "));
 });
 
 test("the jobs that wait are allowed to", () => {

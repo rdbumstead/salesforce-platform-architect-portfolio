@@ -26,6 +26,19 @@ policy:
     identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/deploy.yml@refs/heads/main
     issuer: https://token.actions.githubusercontent.com
     repository: rdbumstead/salesforce-platform-architect-portfolio
+    # When the transparency log does not answer, each gate waits for it inside the run for up
+    # to this long before it gives up and writes no PERMIT. scripts/sign-retry.js stays around
+    # each gate as the outer limit. It never stops a running gate, it only decides whether to
+    # start another try, so this wait stays under its 30 minutes on the gates before the deploy
+    # and a long outage still gets a second try.
+    sign_wait: 25m
+  # The deploy run signs the operations PERMIT for the event and both cache refreshes before
+  # the deploy, and the later jobs of the same run use it, so a signing outage stops the run
+  # before production changes. It has to outlive the deploy PERMIT, signed after it, and last
+  # until the last of those jobs runs, which can be hours after the gate when the job limits
+  # are used in full. op refuses it in any other run.
+  operations:
+    ttl: 8h
   rules:
     coverage_min: 75
     # A solo repo: the author and the person merging are the same, so the approval on the
