@@ -392,8 +392,6 @@ describe("c-api-reference", () => {
   it("keeps the spec static resources byte-identical to the spec files", () => {
     const root = process.cwd();
     const pairs = [
-      ["SAPI_Spec.yaml", "salesforce-sapi.yaml"],
-      ["PAPI_Spec.yaml", "portfolio-papi.yaml"],
       ["SAPI_Spec_V2.yaml", "salesforce-sapi-v2.yaml"],
       ["PAPI_Spec_V2.yaml", "portfolio-papi-v2.yaml"]
     ];
@@ -418,6 +416,28 @@ describe("c-api-reference", () => {
     // without node scripts/sync-specs.js being run.
     const sync = require(join(process.cwd(), "scripts/sync-specs.js"));
     expect(sync.differences()).toEqual([]);
+  });
+
+  it("shows examples that point at real pages and match the site's own wording", () => {
+    const root = process.cwd();
+    const specs = ["salesforce-sapi-v2.yaml", "portfolio-papi-v2.yaml"].map(
+      (spec) =>
+        readFileSync(join(root, "packages/integration-api/specs", spec), "utf8")
+    );
+    specs.forEach((text) => {
+      // Redoc renders a uri example as a link, and these same site paths return the 404 page.
+      expect(text).not.toMatch(
+        /ryanbumstead\.com\/(demo|source|schedule|trailhead|portfolio)\b/
+      );
+      // The pillar label has no letter, and the career objective is the Contact page's line.
+      expect(text).not.toMatch(/Pillar [A-F]: /);
+      expect(text).not.toContain("Looking for Principal Architect roles.");
+    });
+    const sapi = specs[0];
+    expect(sapi).toContain('example: "Business Architecture"');
+    expect(sapi).toContain(
+      'example: "Open to Salesforce architect roles, remote or around Toledo, and short contracts."'
+    );
   });
 
   it("fills the page and opens without a click on its own page", async () => {

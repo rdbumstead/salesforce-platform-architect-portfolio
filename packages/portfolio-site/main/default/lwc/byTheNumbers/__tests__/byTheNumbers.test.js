@@ -748,11 +748,13 @@ describe("formatting helpers", () => {
   });
 
   it("words the repository note by whether the counts match", () => {
-    expect(repositoryNote("Apex", 1800, 1750, "Dec 10, 2026")).toBe(
-      "The repository files hold 1,750 Apex tests, counted on Dec 10, 2026. The run count includes test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it is higher than the repository count."
+    // A run that still counts test setup methods, or an older figure, gets the reasons only.
+    expect(repositoryNote("Apex", 1805, 1755, "Dec 14, 2026")).toBe(
+      "The repository files hold 1,755 Apex tests, counted on Dec 14, 2026. The run count can include test setup methods, which are not tests, and 9 tests Salesforce adds to every org with an Experience Cloud site, so it can be higher than the repository count."
     );
-    expect(repositoryNote("Apex", 1800, 1750, "Dec 10, 2026", 41)).toBe(
-      "The repository files hold 1,750 Apex tests, counted on Dec 10, 2026. The latest run reports 1,800 results. 41 of them are test setup methods, so 1,759 are tests. That is the 1,750 in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site."
+    // A run without setup methods is the repository plus the 9 Salesforce adds.
+    expect(repositoryNote("Apex", 1764, 1755, "Dec 14, 2026")).toBe(
+      "The repository files hold 1,755 Apex tests, counted on Dec 14, 2026. The latest run reports 1,764 tests. That is the 1,755 in the repository plus 9 tests Salesforce adds to every org with an Experience Cloud site."
     );
     expect(repositoryNote("Jest", 2320, 2318, "Dec 10, 2026")).toContain(
       "what Jest reported"

@@ -35,7 +35,7 @@ public with sharing class ApiLabController {
 
   /**
    * The static resource that lists the Lab's paths. scripts/sync-specs.js builds it from the
-   * GET operations of salesforce-sapi.yaml and portfolio-papi.yaml, less the paths it
+   * GET operations of salesforce-sapi-v2.yaml and portfolio-papi-v2.yaml, less the paths it
    * excludes on purpose, so a new spec path needs no change here.
    */
   public static final String CATALOG_RESOURCE = 'API_Lab_Catalog';

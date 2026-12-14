@@ -3,7 +3,7 @@ info:
   title: Salesforce System API (SAPI)
   version: 2.2.0
   description: |
-    System API exposing core Salesforce objects for the Portfolio. This is **version 2**, selected with `X-API-Version: v2`. It returns public keys only. Version 1 is documented in `salesforce-sapi.yaml` and is deprecated (see Versioning below).
+    System API exposing core Salesforce objects for the Portfolio. This is **version 2**, selected with `X-API-Version: v2`. It returns public keys only. Version 1 has reached its sunset and is no longer documented here (see Versioning below).
 
     ### Authentication (ADR-027)
     1. **Inbound**: OAuth 2.0 **Client Credentials** issued by the Portfolio API External Client App. Every request carries `Authorization: Bearer <access_token>`. The platform rejects missing, expired or invalid tokens before any Apex executes.
@@ -825,7 +825,7 @@ components:
         liveUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/demo"
+          example: "https://ryanbumstead.com"
           nullable: true
           description: "Live Demo URL"
         repositoryUrl:
@@ -841,7 +841,7 @@ components:
           description: "Architectural Pillar"
         pillarLabel:
           type: string
-          example: "Pillar A: Business Architecture"
+          example: "Business Architecture"
           nullable: true
           description: "Architectural Pillar Label"
         isFeatured:
@@ -1164,13 +1164,13 @@ components:
         gitHubProfileUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/source"
+          example: "https://github.com/rdbumstead"
           nullable: true
           description: "GitHub URL"
         calendlyUrl:
           type: string
           format: uri
-          example: "https://ryanbumstead.com/schedule"
+          example: "https://ryanbumstead.com/contact"
           nullable: true
           description: "Calendly URL. Optional. Null until a scheduling link is set."
         trailblazerProfileUrl:
@@ -1187,7 +1187,7 @@ components:
           description: "Personal Website URL"
         careerObjective:
           type: string
-          example: "Looking for Principal Architect roles."
+          example: "Open to Salesforce architect roles, remote or around Toledo, and short contracts."
           nullable: true
           description: "Career Objective Text"
         jiraProjectKey:

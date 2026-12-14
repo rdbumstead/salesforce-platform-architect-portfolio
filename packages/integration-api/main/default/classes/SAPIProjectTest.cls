@@ -194,7 +194,7 @@ private class SAPIProjectTest {
     System.assertEquals('1', res.headers.get('X-Total-Count'), 'Total count');
   }
 
-  // Property names of the Project schema in salesforce-sapi.yaml.
+  // Property names of the Project schema in the SAPI spec, before toV2 drops the ids.
   private static final Set<String> SPEC_PROJECT_KEYS = new Set<String>{
     'id',
     'key',

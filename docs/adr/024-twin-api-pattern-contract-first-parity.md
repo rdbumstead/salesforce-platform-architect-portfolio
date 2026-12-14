@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted
-- **Build:** [Live](../../packages/integration-api/specs/salesforce-sapi.yaml), also [portfolio-papi.yaml](../../packages/integration-api/specs/portfolio-papi.yaml)
+- **Build:** [Live](../../packages/integration-api/specs/salesforce-sapi-v2.yaml), also [portfolio-papi-v2.yaml](../../packages/integration-api/specs/portfolio-papi-v2.yaml)
 
 Accepted, amended 2026-10-23 (see the amendment below): the MuleSoft parity rationale is gone. Contract first stays.
 
@@ -35,4 +35,4 @@ Schema changes require a corresponding YAML update before implementation.
 
 **The MuleSoft twin no longer exists.** The Anypoint trial ended, its live deployment expired, and the Anypoint Studio project was removed from the repository on 2026-10-20 (SAS Appendix C). Authentication moved on platform with [ADR-027](027-platform-native-api-authentication.md). So the rationale above, keeping Apex and a MuleSoft proxy interchangeable, no longer applies: the Apex REST classes are the only runtime.
 
-**What the decision still means.** The OpenAPI 3.0 files in `packages/integration-api/specs/` remain the contract for the Apex SAPI and PAPI. A change to a path, parameter or schema is made in the YAML first, then in Apex. The same files feed the rendered docs in `docs/api/oas/` (`npm run docs:api`, checked in CI by `npm run docs:verify`) and `scripts/api-smoke.sh`, which calls every GET path in both files. The site's API reference page reads identical copies in the `SAPI_Spec` and `PAPI_Spec` static resources. "Twin" now names the two API layers described by one pair of contracts, the System API and the Process API, not two runtimes.
+**What the decision still means.** The OpenAPI 3.0 files in `packages/integration-api/specs/` remain the contract for the Apex SAPI and PAPI. A change to a path, parameter or schema is made in the YAML first, then in Apex. The same files feed the rendered docs in `docs/api/oas/` (`npm run docs:api`, checked in CI by `npm run docs:verify`) and `scripts/api-smoke.sh`, which calls every GET path in both files. The site's API reference page reads identical copies in the `SAPI_Spec_V2` and `PAPI_Spec_V2` static resources. "Twin" now names the two API layers described by one pair of contracts, the System API and the Process API, not two runtimes.

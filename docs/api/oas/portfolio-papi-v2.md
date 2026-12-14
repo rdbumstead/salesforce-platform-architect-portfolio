@@ -2,7 +2,7 @@
 
 > Scroll down for code samples, example requests and responses. Select a language for code samples from the tabs above or the mobile navigation menu.
 
-**Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 is documented in `portfolio-papi.yaml` and is deprecated (section 2).
+**Version 2**, selected with `X-API-Version: v2`, returns public keys only. Version 1 has reached its sunset and is no longer documented here (section 2).
 
 A Process API (PAPI) that combines, transforms and filters the portfolio's Salesforce data,
 the same records the System API (SAPI) serves, into responses shaped for a client. PAPI
@@ -528,19 +528,19 @@ The "Hydration" endpoint. Returns the entire portfolio state in a single call.
 {
   "config": {
     "linkedInUrl": "https://linkedin.com/in/ryanbumstead",
-    "calendlyUrl": "https://ryanbumstead.com/schedule",
-    "githubUrl": "https://ryanbumstead.com/source",
-    "trailheadUrl": "https://ryanbumstead.com/trailhead",
+    "calendlyUrl": "https://ryanbumstead.com/contact",
+    "githubUrl": "https://github.com/rdbumstead",
+    "trailheadUrl": "https://www.salesforce.com/trailblazer/rbumstead",
     "personalWebsiteUrl": "https://ryanbumstead.com",
-    "careerObjective": "Driving digital transformation through architecture."
+    "careerObjective": "Open to Salesforce architect roles, remote or around Toledo, and short contracts."
   },
   "contactInfo": {
     "key": "con_7c5j3w9sfa",
     "fullName": "Ryan Bumstead",
     "title": "Platform Architect",
     "linkedIn": "https://linkedin.com/in/ryanbumstead",
-    "github": "https://ryanbumstead.com/source",
-    "trailhead": "https://ryanbumstead.com/trailhead",
+    "github": "https://github.com/rdbumstead",
+    "trailhead": "https://www.salesforce.com/trailblazer/rbumstead",
     "portfolioUrl": "https://ryanbumstead.com",
     "bio": "Specializing in API-led connectivity..."
   },
@@ -592,8 +592,8 @@ The "Hydration" endpoint. Returns the entire portfolio state in a single call.
       "status": "Live – In Production",
       "completionDate": "2025-12-01",
       "heroImageUrl": "https://ryanbumstead.com/images/hero.png",
-      "liveUrl": "https://ryanbumstead.com/portfolio",
-      "repositoryUrl": "https://ryanbumstead.com/source",
+      "liveUrl": "https://ryanbumstead.com",
+      "repositoryUrl": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
       "technologies": [
         "LWR",
         "Apex"
@@ -758,8 +758,8 @@ strictest-policy-wins.
     "fullName": "Ryan Bumstead",
     "title": "Platform Architect",
     "linkedIn": "https://linkedin.com/in/ryanbumstead",
-    "github": "https://ryanbumstead.com/source",
-    "trailhead": "https://ryanbumstead.com/trailhead",
+    "github": "https://github.com/rdbumstead",
+    "trailhead": "https://www.salesforce.com/trailblazer/rbumstead",
     "portfolioUrl": "https://ryanbumstead.com",
     "bio": "Specializing in API-led connectivity..."
   },
@@ -938,12 +938,12 @@ and their assets, each in one query for every project at once.
     "status": "Live – In Production",
     "completionDate": "2025-12-01",
     "heroImageUrl": "https://ryanbumstead.com/images/hero.png",
-    "liveUrl": "https://ryanbumstead.com/portfolio",
-    "repositoryUrl": "https://ryanbumstead.com/source",
+    "liveUrl": "https://ryanbumstead.com",
+    "repositoryUrl": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
     "technologies": [
       "Apex"
     ],
-    "pillarLabel": "Pillar A: Business Architecture",
+    "pillarLabel": "Business Architecture",
     "assets": [
       {
         "type": "Image",
@@ -1000,7 +1000,7 @@ Status Code **200**
 |» liveUrl|string(uri)|false|none|none|
 |» repositoryUrl|string(uri)|false|none|none|
 |» technologies|[string]|false|none|Skill names from ProjectSkill junction|
-|» pillarLabel|string¦null|false|none|The strategic pillar and pillar description (e.g. Pillar A: Business Architecture)|
+|» pillarLabel|string¦null|false|none|The strategic pillar and pillar description (e.g. Business Architecture)|
 |» assets|[object]|false|none|Images, videos, or links related to the project. Optional in practice. The list is empty for a project that has no assets, and most projects have none.|
 |»» type|string|true|none|none|
 |»» url|string(uri)|true|none|none|
@@ -2050,9 +2050,9 @@ What the platform sends for a refusal that happens before our code runs: an ende
 {
   "config": {
     "linkedInUrl": "https://linkedin.com/in/ryanbumstead",
-    "calendlyUrl": "https://ryanbumstead.com/schedule",
-    "githubUrl": "https://ryanbumstead.com/source",
-    "trailheadUrl": "https://ryanbumstead.com/trailhead",
+    "calendlyUrl": "https://ryanbumstead.com/contact",
+    "githubUrl": "https://github.com/rdbumstead",
+    "trailheadUrl": "https://www.salesforce.com/trailblazer/rbumstead",
     "personalWebsiteUrl": "https://ryanbumstead.com",
     "careerObjective": "Driving digital transformation through architecture.",
     "jiraProjectKey": "SPAP",
@@ -2063,8 +2063,8 @@ What the platform sends for a refusal that happens before our code runs: an ende
     "fullName": "Ryan Bumstead",
     "title": "Platform Architect",
     "linkedIn": "https://linkedin.com/in/ryanbumstead",
-    "github": "https://ryanbumstead.com/source",
-    "trailhead": "https://ryanbumstead.com/trailhead",
+    "github": "https://github.com/rdbumstead",
+    "trailhead": "https://www.salesforce.com/trailblazer/rbumstead",
     "portfolioUrl": "https://ryanbumstead.com",
     "bio": "Specializing in API-led connectivity..."
   },
@@ -2106,12 +2106,12 @@ What the platform sends for a refusal that happens before our code runs: an ende
       "status": "Live – In Production",
       "completionDate": "2025-12-01",
       "heroImageUrl": "https://ryanbumstead.com/images/hero.png",
-      "liveUrl": "https://ryanbumstead.com/portfolio",
-      "repositoryUrl": "https://ryanbumstead.com/source",
+      "liveUrl": "https://ryanbumstead.com",
+      "repositoryUrl": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
       "technologies": [
         "Apex"
       ],
-      "pillarLabel": "Pillar A: Business Architecture",
+      "pillarLabel": "Business Architecture",
       "assets": [
         {
           "type": "Image",
@@ -2189,8 +2189,8 @@ The master payload for initial app load
     "fullName": "Ryan Bumstead",
     "title": "Platform Architect",
     "linkedIn": "https://linkedin.com/in/ryanbumstead",
-    "github": "https://ryanbumstead.com/source",
-    "trailhead": "https://ryanbumstead.com/trailhead",
+    "github": "https://github.com/rdbumstead",
+    "trailhead": "https://www.salesforce.com/trailblazer/rbumstead",
     "portfolioUrl": "https://ryanbumstead.com",
     "bio": "Specializing in API-led connectivity..."
   },
@@ -2317,12 +2317,12 @@ Work Experience enriched with related Skills and Highlights
   "status": "Live – In Production",
   "completionDate": "2025-12-01",
   "heroImageUrl": "https://ryanbumstead.com/images/hero.png",
-  "liveUrl": "https://ryanbumstead.com/portfolio",
-  "repositoryUrl": "https://ryanbumstead.com/source",
+  "liveUrl": "https://ryanbumstead.com",
+  "repositoryUrl": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
   "technologies": [
     "Apex"
   ],
-  "pillarLabel": "Pillar A: Business Architecture",
+  "pillarLabel": "Business Architecture",
   "assets": [
     {
       "type": "Image",
@@ -2351,7 +2351,7 @@ Project enriched with Skills and Assets
 |liveUrl|string(uri)|false|none|none|
 |repositoryUrl|string(uri)|false|none|none|
 |technologies|[string]|false|none|Skill names from ProjectSkill junction|
-|pillarLabel|string¦null|false|none|The strategic pillar and pillar description (e.g. Pillar A: Business Architecture)|
+|pillarLabel|string¦null|false|none|The strategic pillar and pillar description (e.g. Business Architecture)|
 |assets|[object]|false|none|Images, videos, or links related to the project. Optional in practice. The list is empty for a project that has no assets, and most projects have none.|
 |» type|string|true|none|none|
 |» url|string(uri)|true|none|none|
@@ -2420,9 +2420,9 @@ Project enriched with Skills and Assets
 ```json
 {
   "linkedInUrl": "https://linkedin.com/in/ryanbumstead",
-  "calendlyUrl": "https://ryanbumstead.com/schedule",
-  "githubUrl": "https://ryanbumstead.com/source",
-  "trailheadUrl": "https://ryanbumstead.com/trailhead",
+  "calendlyUrl": "https://ryanbumstead.com/contact",
+  "githubUrl": "https://github.com/rdbumstead",
+  "trailheadUrl": "https://www.salesforce.com/trailblazer/rbumstead",
   "personalWebsiteUrl": "https://ryanbumstead.com",
   "careerObjective": "Driving digital transformation through architecture.",
   "jiraProjectKey": "SPAP",
@@ -2459,8 +2459,8 @@ Public configuration. My email and phone are never returned.
   "fullName": "Ryan Bumstead",
   "title": "Platform Architect",
   "linkedIn": "https://linkedin.com/in/ryanbumstead",
-  "github": "https://ryanbumstead.com/source",
-  "trailhead": "https://ryanbumstead.com/trailhead",
+  "github": "https://github.com/rdbumstead",
+  "trailhead": "https://www.salesforce.com/trailblazer/rbumstead",
   "portfolioUrl": "https://ryanbumstead.com",
   "bio": "Specializing in API-led connectivity..."
 }

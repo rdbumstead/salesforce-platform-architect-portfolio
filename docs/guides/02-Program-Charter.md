@@ -155,7 +155,7 @@ The delivery is organized into four parallel tracks:
 
 ### 3.2 Program Milestones
 
-- **Milestone 1 (Foundation):** Schema deployed, Baseline API contracts (OAS) defined. ([Live](../../packages/integration-api/specs/salesforce-sapi.yaml))
+- **Milestone 1 (Foundation):** Schema deployed, Baseline API contracts (OAS) defined. ([Live](../../packages/integration-api/specs/salesforce-sapi-v2.yaml))
 - **Milestone 2 (Core Interactions):** LWR Site active (the front end until the 2026-11-09 cutover), Navigation functional, Resume logic validated. ([Live](../../packages/portfolio-site/main/default/digitalExperiences))
 - **Milestone 3 (Integration):** External services (Jira/GitHub) connected, Security scanning active. ([Live](../../.github/workflows/pr.yml))
 - **Milestone 4 (Intelligence):** Grounded generation in Apex with a visible fallback chain, "Vibe-Gate" logic tested. Agentforce is built as a Prompt Builder template ([ADR-015](../adr/015-strategy-pattern-for-generative-ai.md), 2026-10-26). Data 360 grounding is Designed only ([ADR-011](../adr/011-context-grounding-strategy-direct-crm-vs-data-360.md), 2026-10-22). ([Live](../../packages/portfolio-site/main/default/classes/PortfolioGroundingService.cls))

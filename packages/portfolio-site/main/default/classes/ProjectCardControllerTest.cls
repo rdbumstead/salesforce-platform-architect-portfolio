@@ -364,7 +364,7 @@ private class ProjectCardControllerTest {
     for (StaticResource spec : [
       SELECT Body
       FROM StaticResource
-      WHERE Name IN ('SAPI_Spec', 'PAPI_Spec')
+      WHERE Name IN ('SAPI_Spec_V2', 'PAPI_Spec_V2')
     ]) {
       // Independent count: a line break, two spaces and a slash opens a path key.
       expected +=
