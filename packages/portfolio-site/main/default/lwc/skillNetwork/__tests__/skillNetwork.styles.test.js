@@ -21,6 +21,12 @@ describe("skillNetwork.css", () => {
     expect(css).toMatch(/\.row-count \{[^}]*letter-spacing:\s*0[;\s]/);
   });
 
+  it("sets the section count in the sans face, because the mono face pads the brackets", () => {
+    expect(css).toMatch(
+      /\.row-count \{[^}]*font-family:\s*var\(--pf-font-sans\)/
+    );
+  });
+
   it("hides the duplicate project item on the phone line only, below 700 px", () => {
     const phone = css.slice(css.indexOf("@media (max-width: 699px)"));
     expect(phone).toMatch(/\.chip-evidence-dup \{[^}]*display:\s*none/);

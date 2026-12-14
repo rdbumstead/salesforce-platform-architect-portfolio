@@ -132,10 +132,12 @@
   letter-spacing: 0.04em;
 }
 
-/* The heading spaces its letters out, which pushes the brackets away from the digit. The count
-   sits in its own span with no letter spacing, so it reads (3) and not ( 3 ). */
+/* The heading spaces its letters out and sets them in the mono face, and both push the brackets
+   away from the digit. The count sits in its own span in the sans face with no letter spacing,
+   so it reads (3) and not ( 3 ). */
 .row-count {
   margin-left: var(--pf-space-1);
+  font-family: var(--pf-font-sans);
   letter-spacing: 0;
   font-weight: 400;
   color: var(--pf-muted);

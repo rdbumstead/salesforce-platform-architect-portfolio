@@ -319,6 +319,111 @@ private class SchemaServiceTest {
   }
 
   @isTest
+  static void requiredComesFromTheFieldDefinition() {
+    SchemaService.SchemaGraph portfolio = graphFor(
+      SchemaService.SCOPE_PORTFOLIO
+    );
+
+    SchemaService.SchemaNode project = findNode(portfolio, 'Project__c');
+    Assert.isTrue(
+      findField(project, 'Sort_Order__c').isRequired,
+      'A required custom field is required'
+    );
+    Assert.isFalse(
+      findField(project, 'Name').isRequired,
+      'A name that can be empty is not required'
+    );
+    List<String> platformFields = new List<String>{
+      'Id',
+      'CreatedDate',
+      'CreatedById',
+      'LastModifiedDate',
+      'LastModifiedById',
+      'SystemModstamp',
+      'IsDeleted',
+      'OwnerId'
+    };
+    for (SchemaService.SchemaField field : project.fields) {
+      if (platformFields.contains(field.apiName)) {
+        Assert.isFalse(
+          field.isRequired,
+          field.apiName + ' is filled in by the platform'
+        );
+      }
+    }
+    Assert.isFalse(
+      findField(findNode(portfolio, 'Testimonial__c'), 'Name').isRequired,
+      'An auto number name is filled in by the platform'
+    );
+    Assert.isTrue(
+      findField(findNode(portfolio, 'Account'), 'Name').isRequired,
+      'The account name is required'
+    );
+    SchemaService.SchemaNode contact = findNode(portfolio, 'Contact');
+    Assert.isTrue(
+      findField(contact, 'LastName').isRequired,
+      'The last name is required'
+    );
+    Assert.isFalse(
+      findField(contact, 'Name').isRequired,
+      'The full name is built from the first and last name'
+    );
+    Assert.isFalse(
+      findField(contact, 'FirstName').isRequired,
+      'The first name can be empty'
+    );
+
+    SchemaService.SchemaNode opportunity = findNode(
+      graphFor(SchemaService.SCOPE_EMPLOYER_HUB),
+      'Opportunity'
+    );
+    Assert.isTrue(
+      findField(opportunity, 'StageName').isRequired,
+      'The stage is required'
+    );
+    Assert.isTrue(
+      findField(opportunity, 'CloseDate').isRequired,
+      'The close date is required'
+    );
+    Assert.isFalse(
+      findField(opportunity, 'ForecastCategory').isRequired,
+      'The forecast category follows the stage'
+    );
+  }
+
+  @isTest
+  static void requiredDoesNotChangeWithWhatTheReaderCanCreate() {
+    User guest = SiteGuestTestSupport.preparedGuest();
+    Map<String, Boolean> adminFlags = requiredFlags(
+      graphFor(SchemaService.SCOPE_PORTFOLIO)
+    );
+    Map<String, Boolean> guestFlags = new Map<String, Boolean>();
+
+    Test.startTest();
+    System.runAs(guest) {
+      guestFlags = requiredFlags(graphFor(SchemaService.SCOPE_PORTFOLIO));
+    }
+    Test.stopTest();
+
+    Assert.isFalse(guestFlags.isEmpty(), 'The guest reads some fields');
+    Assert.isTrue(
+      guestFlags.get('Project__c.Sort_Order__c'),
+      'The guest cannot create a project and still sees its sort order as required'
+    );
+    Assert.isTrue(
+      guestFlags.get('Testimonial__c.Author_Name__c'),
+      'The testimonial author name is required'
+    );
+    for (String key : guestFlags.keySet()) {
+      Assert.areEqual(
+        adminFlags.get(key),
+        guestFlags.get(key),
+        key + ' reads the same required flag for the guest and for an admin'
+      );
+    }
+  }
+
+  @isTest
   static void eachScopeStaysUnderTheCpuBudget() {
     for (
       String scope : new List<String>{
@@ -582,6 +687,19 @@ private class SchemaServiceTest {
 
   private static SchemaService.SchemaGraph graphFor(String scope) {
     return SchemaService.getSchemaGraph(scope);
+  }
+
+  // Object.Field to the required flag, for every field in the graph.
+  private static Map<String, Boolean> requiredFlags(
+    SchemaService.SchemaGraph graph
+  ) {
+    Map<String, Boolean> flags = new Map<String, Boolean>();
+    for (SchemaService.SchemaNode node : graph.nodes) {
+      for (SchemaService.SchemaField field : node.fields) {
+        flags.put(node.apiName + '.' + field.apiName, field.isRequired);
+      }
+    }
+    return flags;
   }
 
   private static Set<String> nodeNames(SchemaService.SchemaGraph graph) {
