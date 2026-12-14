@@ -56,7 +56,7 @@ Behaviour:
 ## Implications
 
 - **New metadata:** `API_Access_Request__c` custom object (audit only, no guest read access), the `PAPIAuthToken` REST class, and guest execute access on that one class.
-- **Spec change:** `/auth/token` is added to `portfolio-papi-v2.yaml` with `security: []`; the generated Markdown is regenerated via `npm run docs:verify`.
+- **Spec change:** `/auth/token` is added to `portfolio-papi-v2.yaml` with `security: []`, and `npm run docs:verify` regenerates the Markdown from it.
 - **Site:** the API Lab gains a "Get an API token" action that calls the same endpoint and prints a ready-to-paste `curl` command.
 - **README / Evidence Matrix:** the verification method for API design changes from "call the endpoints" to "request a token, then call the endpoints", with the flow documented inline.
 - **Operations (Maintenance Guide):** rotation runbook for the consumer secret, the daily cap setting, and the procedure for revoking access (deactivate the app, re-enable after rotation).
