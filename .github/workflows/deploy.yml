@@ -1294,9 +1294,15 @@ jobs:
   # depend on that job's result, because a missing row must not stop the site. It runs before
   # the live smoke, which then checks the site it built. Static Site (Cloudflare Pages) builds a
   # fixture site until its own secrets are set.
+  # A called job can have no more permissions than this job grants, and GitHub checks that before
+  # the run starts, even for a job that would be skipped. site.yml's preview job reads the
+  # artifacts of Site Preview Read, so this job grants actions as well as contents.
   site:
     needs: [deploy, docs-cache, code-cache, events]
     if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure'
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/site.yml
     secrets: inherit
 

@@ -95,6 +95,13 @@ jobs:
         run: |
           node --test scripts/site-preview.test.js
 
+      # GitHub will not start a run when a workflow it calls has a job that asks for more
+      # permissions than the calling job grants, even a job that would be skipped. The run just
+      # shows a startup failure. This test checks every call between the workflows here.
+      - name: Workflow Call Permissions
+        run: |
+          node --test scripts/workflow-permissions.test.js
+
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
       # reference. The script skips the generated API pages in docs/api/oas. The gate's own
