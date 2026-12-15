@@ -328,8 +328,20 @@ test("deploy.yml gates and runs each refresh in its own job, with no runner logi
  * docs list and the document reader are built from those records alone. Returns one line per
  * problem, empty when the files and records agree.
  */
-function adrRecordProblems(adrFiles, records) {
+function adrRecordProblems(adrFiles, records, headings = {}) {
   const problems = [];
+  // A label is its file's first heading without the "# ADR-nnn: " prefix. Two differences are
+  // allowed because the label is plain text: a spaced en dash reads as a colon, and the XML
+  // escapes in the record are undone before comparing.
+  const plain = (text) =>
+    text
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/ – /g, ": ")
+      .trim();
+  const expectedLabel = (heading) =>
+    plain(heading.replace(/^#\s*ADR-\d+:\s*/, ""));
   const byNumber = new Map();
   for (const record of records) {
     const match = /^docs_adr_(\d{3})$/.exec(record.name);
@@ -366,6 +378,13 @@ function adrRecordProblems(adrFiles, records) {
     }
     if (!record.label) {
       problems.push(`ADR-${number} record has no label`);
+    } else if (
+      headings[file] !== undefined &&
+      plain(record.label) !== expectedLabel(headings[file])
+    ) {
+      problems.push(
+        `ADR-${number} label "${record.label}" differs from its heading "${headings[file]}"`
+      );
     }
   }
   for (const number of byNumber.keys()) {
@@ -405,7 +424,18 @@ test("every decision record in docs/adr has a Source_File record, so it lists an
     .readdirSync(path.join(ROOT, "docs/adr"))
     .filter((name) => name.endsWith(".md"));
   assert.ok(adrFiles.length >= 45, "docs/adr holds the decision records");
-  assert.deepStrictEqual(adrRecordProblems(adrFiles, adrRecords()), []);
+  const headings = Object.fromEntries(
+    adrFiles.map((name) => [
+      name,
+      fs
+        .readFileSync(path.join(ROOT, "docs/adr", name), "utf8")
+        .split(/\r?\n/)[0]
+    ])
+  );
+  assert.deepStrictEqual(
+    adrRecordProblems(adrFiles, adrRecords(), headings),
+    []
+  );
 });
 
 test("the decision record check names a missing, stray, mispointed and mis-sorted record", () => {
@@ -425,6 +455,23 @@ test("the decision record check names a missing, stray, mispointed and mis-sorte
     }
   ];
   assert.deepStrictEqual(adrRecordProblems(files, good), []);
+  const headings = { "001-a.md": "# ADR-001: A", "002-b.md": "# ADR-002: B" };
+  assert.deepStrictEqual(adrRecordProblems(files, good, headings), []);
+  assert.match(
+    adrRecordProblems(
+      files,
+      [good[0], { ...good[1], label: "Shortened" }],
+      headings
+    )[0],
+    /ADR-002 label "Shortened" differs from its heading/
+  );
+  assert.deepStrictEqual(
+    adrRecordProblems(files, [good[0], { ...good[1], label: "X & Y: Z" }], {
+      ...headings,
+      "002-b.md": "# ADR-002: X &amp; Y – Z"
+    }),
+    []
+  );
   assert.deepStrictEqual(adrRecordProblems(files, [good[0]]), [
     "ADR-002 has no Source_File.docs_adr_002 record"
   ]);

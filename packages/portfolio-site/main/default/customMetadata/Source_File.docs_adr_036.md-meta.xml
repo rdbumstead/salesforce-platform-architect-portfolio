@@ -18,7 +18,9 @@
     </values>
     <values>
         <field>Label__c</field>
-        <value xsi:type="xsd:string">The Portfolio Guide Agent</value>
+        <value
+      xsi:type="xsd:string"
+    >The Portfolio Guide Agent, in Source and Live Behind the Ask Bubble</value>
     </values>
     <values>
         <field>Sort_Order__c</field>
