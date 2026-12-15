@@ -7,7 +7,7 @@
 //
 //   node scripts/sign-retry.js --label <name> --gate-json <file> [--permit <file>]
 //        [--total 3600] [--gaps 30,60,120,240,480,600] [--evidence-dir <dir>]
-//        -- <command> [arguments...]
+//        [--after-deploy] -- <command> [arguments...]
 //
 //   --label <name>         what is being signed, for the log lines and the saved files
 //   --gate-json <file>     the gate result file the command writes, read to tell a signing
@@ -19,6 +19,11 @@
 //                          Default 30,60,120,240,480,600
 //   --evidence-dir <dir>   where each failed try is saved. Default $RUNNER_TEMP/signing-tries,
 //                          else ./signing-tries
+//   --after-deploy         the call site runs after the deploy job, so production may already have
+//                          changed. When the wait runs out the alert says the live site may be
+//                          behind Salesforce and which job to rerun, and it does not say that
+//                          nothing was changed. A call with no flag keeps the "nothing was
+//                          changed" wording, so use the flag at every step that runs after a deploy
 //
 // What counts as a signing failure: the command exited 2 and its gate result has a permit
 // check that ended in error with a sign message, or, when that file is missing or stale, the
@@ -32,8 +37,9 @@
 //
 // Exit codes:
 //   0  the command passed (and wrote a fresh PERMIT when --permit was given)
-//   2  the wait ran out, or the command passed but left no fresh PERMIT. Nothing was changed
-//   N  the command's own exit code, when the failure was not a signing failure
+//   2  the wait ran out, or the command passed but left no fresh PERMIT. Without
+//      --after-deploy nothing was changed in production, and with it the live site may be behind
+//   N the command's own exit code, when the failure was not a signing failure
 //   4  the arguments are wrong
 // This script never turns a failure into a pass, so a caller that stops on a non zero exit
 // stays closed.
@@ -90,6 +96,7 @@ function parseArgs(argv, env = process.env) {
     total: DEFAULT_TOTAL_SECONDS,
     gaps: [...DEFAULT_GAPS],
     evidenceDir: path.join(env.RUNNER_TEMP || process.cwd(), "signing-tries"),
+    afterDeploy: false,
     command: []
   };
   const split = argv.indexOf("--");
@@ -100,6 +107,12 @@ function parseArgs(argv, env = process.env) {
   const head = argv.slice(0, split);
   for (let index = 0; index < head.length; index += 2) {
     const flag = head[index];
+    if (flag === "--after-deploy") {
+      // The one flag with no value, so the next token is the next flag.
+      options.afterDeploy = true;
+      index -= 1;
+      continue;
+    }
     const value = head[index + 1];
     if (value === undefined) throw new UsageError(`${flag} needs a value.`);
     if (flag === "--label") options.label = value;
@@ -256,6 +269,17 @@ function statusLine(probes) {
     .join(", ");
 }
 
+/**
+ * What to say about production when the wait runs out. Before a deploy nothing was changed.
+ * After a deploy Salesforce may already have the new deploy, so the live site may be behind it
+ * until the job is run again. `env.GITHUB_JOB` names the job to rerun when GitHub sets it.
+ */
+function productionSentence(options, env = process.env) {
+  if (!options.afterDeploy) return "Nothing was changed in production.";
+  const job = env.GITHUB_JOB ? `the job ${env.GITHUB_JOB}` : "this job";
+  return `This step runs after the deploy, so Salesforce may already have the new deploy and the live site may be behind Salesforce. Rerun ${job} (Re-run failed jobs on this run) once signing is back, so the live site catches up.`;
+}
+
 function appendSummary(env, markdown) {
   if (!env.GITHUB_STEP_SUMMARY) return;
   try {
@@ -340,15 +364,16 @@ async function main(argv, env = process.env, deps = {}) {
     if (remaining <= 0) {
       const minutes = Math.round(elapsed / 60);
       const last = statusLine(probes);
+      const production = productionSentence(options, env);
       console.error(
-        `::error title=Signing is down for ${options.label}::The PERMIT for ${options.label} could not be signed after ${tryNumber} tries over ${minutes} minutes. Nothing was changed in production. Last check from this runner: ${last}. The full answers are in the signing-tries files.`
+        `::error title=Signing is down for ${options.label}::The PERMIT for ${options.label} could not be signed after ${tryNumber} tries over ${minutes} minutes. ${production} Last check from this runner: ${last}. The full answers are in the signing-tries files.`
       );
       appendSummary(
         env,
         [
           `## Signing is down for ${options.label}`,
           "",
-          `The PERMIT could not be signed after ${tryNumber} tries over ${minutes} minutes, so the run stopped. Nothing was changed in production.`,
+          `The PERMIT could not be signed after ${tryNumber} tries over ${minutes} minutes, so the run stopped. ${production}`,
           "",
           "| Try | Seconds in | Checks from this runner |",
           "| --- | --- | --- |",
@@ -397,6 +422,7 @@ module.exports = {
   gapAfter,
   permitCheck,
   isSigningFailure,
+  productionSentence,
   redact,
   probeOne,
   main
