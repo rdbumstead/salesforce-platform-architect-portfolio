@@ -54,7 +54,6 @@
 }
 
 .decision-chose {
-  max-width: 75ch;
   margin: 0 0 var(--pf-space-3);
   color: var(--pf-body);
   text-wrap: pretty;
@@ -89,12 +88,11 @@
   margin-bottom: 0;
 }
 
-/* Story text holds to about 75 characters a line, so a wide panel does not stretch it out. */
+/* Story text uses the full width of its panel, the same as the lists and cards around it. */
 .intro,
 .why,
 .note,
 .outcome-text {
-  max-width: 75ch;
   text-wrap: pretty;
 }
 
@@ -206,7 +204,6 @@
 /* The business outcome a story gives a related decision, under its note. */
 .business-outcome {
   margin: var(--pf-space-1) 0 0;
-  max-width: 75ch;
   color: var(--pf-body);
   font-size: var(--pf-font-caption, 14px);
   text-wrap: pretty;
