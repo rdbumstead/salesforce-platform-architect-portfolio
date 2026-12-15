@@ -33,7 +33,6 @@
 
 .message-heading {
   margin: 0;
-  max-width: 22ch;
   color: var(--pf-text, #101828);
   font-size: var(--pf-font-page, 48px);
   line-height: var(--pf-line-page, 1.08);
@@ -48,7 +47,6 @@
  */
 .message-body {
   margin: var(--pf-space-4, 16px) 0 0;
-  max-width: 48rem;
   color: var(--pf-body, #344054);
   font-size: var(--pf-font-lead, 18px);
   line-height: var(--pf-line-lead, 1.65);
