@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomMetadata
+  xmlns="http://soap.sforce.com/2006/04/metadata"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <label>docs adr 035</label>
+    <protected>false</protected>
+    <values>
+        <field>Source_Key__c</field>
+        <value xsi:type="xsd:string">docs</value>
+    </values>
+    <values>
+        <field>Path__c</field>
+        <value
+      xsi:type="xsd:string"
+    >docs/adr/035-diagrams-rendered-in-ci.md</value>
+    </values>
+    <values>
+        <field>Label__c</field>
+        <value
+      xsi:type="xsd:string"
+    >Diagrams Rendered in CI, Not in the Browser</value>
+    </values>
+    <values>
+        <field>Sort_Order__c</field>
+        <value xsi:type="xsd:double">35</value>
+    </values>
+</CustomMetadata>
