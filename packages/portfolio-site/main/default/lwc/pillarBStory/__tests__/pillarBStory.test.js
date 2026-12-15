@@ -320,7 +320,7 @@ describe("c-pillar-b-story", () => {
     );
   });
 
-  it("puts the design figure beside its decisions from 900 px and caps story text at about 75 characters", () => {
+  it("puts the design figure beside its decisions from 900 px and sets no cap on story text", () => {
     const element = createComponent();
     const layout = q(element, ".design-layout");
     expect(layout.querySelector("figure.architecture")).not.toBeNull();
@@ -329,7 +329,7 @@ describe("c-pillar-b-story", () => {
     expect(css).toMatch(
       /@media \(min-width: 900px\)[\s\S]*grid-template-columns/
     );
-    expect(css).toMatch(/max-width:\s*75ch/);
+    expect(css).not.toMatch(/max-width:\s*\d+ch/);
   });
 
   it("marks the six sections the contents list jumps to", () => {
