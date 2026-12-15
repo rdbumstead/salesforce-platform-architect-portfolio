@@ -32,7 +32,6 @@
 
 .intro-heading {
   margin: 0;
-  max-width: 22ch;
   color: var(--pf-text);
   font-size: var(--pf-font-page, 48px);
   line-height: var(--pf-line-page, 1.08);
@@ -42,13 +41,11 @@
 }
 
 /*
- * A lead is one or two sentences, so it may run up to 60rem wide. At
- * 48rem a short lead left its last word alone on a second line. Pretty wrapping keeps a
- * single word off the last line where the browser supports it.
+ * A lead runs the full width of the intro, the same as the lists and cards under it. Pretty
+ * wrapping keeps a single word off the last line where the browser supports it.
  */
 .intro-lead {
   margin: var(--pf-space-4) 0 0;
-  max-width: 60rem;
   color: var(--pf-body);
   font-size: 1.125rem;
   line-height: 1.65;
@@ -58,7 +55,6 @@
 .intro-points {
   margin: var(--pf-space-3) 0 0;
   padding-left: var(--pf-space-5);
-  max-width: 48rem;
   color: var(--pf-body);
   line-height: 1.65;
   list-style: disc;
