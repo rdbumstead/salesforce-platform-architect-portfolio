@@ -601,3 +601,37 @@ test("the saved tries are kept as an artifact by every job that waits", () => {
     assert.match(String(step.if), /always\(\)/);
   }
 });
+
+/** The sign-retry calls in a workflow, each with the label it names. */
+function retryCalls(file) {
+  return (read(file).match(/node scripts\/sign-retry\.js [^\n]*/g) || []).map(
+    (call) => ({ call, label: (/--label (\S+)/.exec(call) || [])[1] })
+  );
+}
+
+// A step that runs before production changes keeps the default wording. A step that runs after
+// the deploy job says the live site may be behind Salesforce, so it must pass --after-deploy.
+test("the steps that run after the deploy pass --after-deploy and the ones before it do not", () => {
+  const deploy = retryCalls(".github/workflows/deploy.yml");
+  const after = ["events", '"$OPERATION"', '"$OPERATION"'];
+  const flagged = deploy.filter((entry) => /--after-deploy/.test(entry.call));
+  assert.deepStrictEqual(
+    flagged.map((entry) => entry.label),
+    after
+  );
+  for (const entry of deploy.filter(
+    (e) => e.label === "ops" || e.label === "gate"
+  )) {
+    assert.doesNotMatch(entry.call, /--after-deploy/, entry.label);
+  }
+  // keep-alive and smoke gate an event or a heartbeat before their own operation, and change
+  // nothing in production themselves.
+  for (const file of [
+    ".github/workflows/keep-alive.yml",
+    ".github/workflows/smoke.yml"
+  ]) {
+    for (const entry of retryCalls(file)) {
+      assert.doesNotMatch(entry.call, /--after-deploy/, file);
+    }
+  }
+});
