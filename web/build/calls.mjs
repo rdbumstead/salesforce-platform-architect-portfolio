@@ -3,7 +3,11 @@
  * One list, read by the bundler, the export and the coverage check.
  */
 
-/** Calls that change something or must be read when the visitor asks. */
+/**
+ * Calls that change something or must be read when the visitor asks. A pull request preview's
+ * read request that names any of these is refused whole (build/preview-reads.mjs), so keep a
+ * call here while its Apex method exists, even after no page imports it.
+ */
 export const REQUEST_TIME_CALLS = new Set([
   'FooterController.getSystemSnapshot',
   'SiteRedirectController.getRedirect',
