@@ -154,6 +154,15 @@ const STEPS = [
     commands: [{ ci: "node --test scripts/site-preview.test.js" }]
   },
   {
+    name: "Workflow call permissions",
+    paths: [
+      "scripts/workflow-permissions.test.js",
+      ".github/workflows/**",
+      "web/package.json"
+    ],
+    commands: [{ ci: "node --test scripts/workflow-permissions.test.js" }]
+  },
+  {
     name: "Internal references",
     paths: [
       "packages/**",
