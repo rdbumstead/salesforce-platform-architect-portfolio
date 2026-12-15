@@ -178,6 +178,27 @@ test("every role in the PDF is on the page as a title with dates, then the emplo
         route.focus
       );
       let at = 0;
+      // An employer with several roles is named once, in a heading, before its first role.
+      model.employers
+        .filter((group) => group.isStacked)
+        .forEach((group) => {
+          const heading = `<h3 class="employer">${escape(group.headingText)}</h3>`;
+          const first = html.indexOf(heading);
+          assert.ok(first >= 0, `${route.focus} ${group.headingText} heading`);
+          assert.equal(
+            html.split(heading).length - 1,
+            1,
+            `${route.focus} ${group.headingText} named once`
+          );
+          assert.ok(
+            first <
+              html.indexOf(
+                `<strong class="role-title">${escape(group.roles[0].title)}</strong>`,
+                first
+              ),
+            `${route.focus} ${group.headingText} heading over its roles`
+          );
+        });
       roles.forEach((role) => {
         const start = html.indexOf(
           `<strong class="role-title">${escape(role.title)}</strong><span class="role-dates">${escape(role.datesText)}</span></p>`,
@@ -185,7 +206,7 @@ test("every role in the PDF is on the page as a title with dates, then the emplo
         );
         assert.ok(start >= at, `${route.focus} ${role.title} in order`);
         at = start;
-        if (role.employerText) {
+        if (role.showEmployer) {
           const employer = html.indexOf(
             `<p class="role-employer">${escape(role.employerText)}</p>`,
             at

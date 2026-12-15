@@ -11,8 +11,10 @@
  *                      title when there is none. Experience groups roles by employer name (the read
  *                      carries no employer Id). An employer with several roles is a heading with
  *                      its overall span and each title under it, newest first, with its own dates
- *                      and highlights. An employer with one role reads as one "Title, Employer"
- *                      block. Certifications on the page and the PDF are one flat list per
+ *                      and highlights. The page, the PDF and the text page name that employer once
+ *                      (headingText) and leave the employer line off the roles under it, unless a
+ *                      role's own label differs (showEmployer). An employer with one role reads as
+ *                      one "Title, Employer" block. Certifications on the page and the PDF are one flat list per
  *                      issuer, newest first, as one line per issuer: the issuer label, then the
  *                      short names with their years, comma separated. The ATS text does not stack:
  *                      one line per role with the employer repeated ("Title | Employer | dates")
@@ -364,13 +366,31 @@ function groupByEmployer(roles) {
       endDate: open ? null : ends[ends.length - 1],
       isCurrent: open
     });
+    const isStacked = members.length > 1;
+    // The heading names the employer once. It says part time only when every role there does.
+    const headingText = isStacked
+      ? employerLabel(
+          group.employer,
+          members.every(
+            (role) => role.isPartTime && !/part[\s-]?time/i.test(role.title)
+          )
+        )
+      : "";
     return {
       key: group.key,
       employer: group.employer,
       spanText,
       isSingle: members.length === 1,
-      isStacked: members.length > 1,
-      roles: members
+      isStacked,
+      headingText,
+      // A role under a heading drops its own employer line, unless its label differs from the
+      // heading's, so no fact is lost.
+      roles: members.map((role) => ({
+        ...role,
+        showEmployer:
+          role.employerText !== "" &&
+          (!isStacked || role.employerText !== headingText)
+      }))
     };
   });
 }
@@ -581,20 +601,28 @@ export function buildLines(model) {
   model.sections.forEach((entry) => {
     section(entry.title);
     if (entry.isExperience) {
-      model.employers
-        .flatMap((group) => group.roles)
-        .forEach((role, index) => {
-          if (index > 0) {
+      let printed = 0;
+      model.employers.forEach((group) => {
+        group.roles.forEach((role) => {
+          if (printed > 0) {
             push("spacer", "");
           }
+          printed += 1;
           push("entry", role.atsLine);
           if (role.employerText) {
-            push("detail", role.employerText);
+            // The ATS text repeats the employer on every role. The PDF names it once over a
+            // stacked group, so the line is marked for the reading order check.
+            lines.push({
+              kind: "detail",
+              text: role.employerText,
+              underHeading: group.isStacked
+            });
           }
           role.highlights.forEach((highlight) =>
             push("bullet", highlight.text)
           );
         });
+      });
       if (model.earlierRoles) {
         if (model.roles.length > 0) {
           push("spacer", "");
@@ -727,7 +755,7 @@ export function writePdf(doc, model, options = {}) {
 
     if (entry.isExperience) {
       model.employers.forEach((group) => {
-        group.roles.forEach((role) => {
+        group.roles.forEach((role, roleIndex) => {
           const heading = role.title;
           const datesWidth = measure(role.datesText, type.roleDates);
           writer.setType(type.roleHeading);
@@ -752,9 +780,18 @@ export function writePdf(doc, model, options = {}) {
               type.roleHeading
             )
           );
-          // The employer sits alone on the next line, so every role reads title with its
-          // dates, then employer, with no employer heading over several roles.
-          const employerText = role.employerText;
+          // A group of several roles names the employer once, on a row of its own over the
+          // first role, and keeps it with that role. Every other role reads title with its
+          // dates, then the employer alone on the next line.
+          if (group.isStacked && roleIndex === 0) {
+            rows.unshift(
+              textRow(
+                [{ kind: "employer", text: group.headingText, x: margin }],
+                type.roleHeading
+              )
+            );
+          }
+          const employerText = role.showEmployer ? role.employerText : "";
           if (employerText) {
             rows.push(
               textRow(

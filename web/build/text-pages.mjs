@@ -105,18 +105,23 @@ function sectionsHtml(model) {
   model.sections.forEach((entry) => {
     parts.push(`<h2>${escapeHtml(entry.title)}</h2>`);
     if (entry.isExperience) {
-      const roles = model.employers.flatMap((group) => group.roles);
-      roles.forEach((role) => {
-        const bullets = role.highlights.length
-          ? list(role.highlights.map((highlight) => escapeHtml(highlight.text)))
-          : "";
-        const employer = role.employerText
-          ? `<p class="role-employer">${escapeHtml(role.employerText)}</p>`
-          : "";
-        parts.push(
-          `<div class="role"><p class="role-head"><strong class="role-title">${escapeHtml(role.title)}</strong>` +
-            `<span class="role-dates">${escapeHtml(role.datesText)}</span></p>${employer}${bullets}</div>`
-        );
+      model.employers.forEach((group) => {
+        // Several roles at one employer sit under one employer heading.
+        if (group.isStacked) {
+          parts.push(`<h3 class="employer">${escapeHtml(group.headingText)}</h3>`);
+        }
+        group.roles.forEach((role) => {
+          const bullets = role.highlights.length
+            ? list(role.highlights.map((highlight) => escapeHtml(highlight.text)))
+            : "";
+          const employer = role.showEmployer
+            ? `<p class="role-employer">${escapeHtml(role.employerText)}</p>`
+            : "";
+          parts.push(
+            `<div class="role"><p class="role-head"><strong class="role-title">${escapeHtml(role.title)}</strong>` +
+              `<span class="role-dates">${escapeHtml(role.datesText)}</span></p>${employer}${bullets}</div>`
+          );
+        });
       });
       if (model.earlierRoles) parts.push(earlierRolesHtml(model.earlierRoles));
     } else if (entry.isSkills) {

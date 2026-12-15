@@ -14,6 +14,7 @@ import SkillNetwork, {
   RATING_SCALE,
   READING_HEADING,
   YEARS_DEFINITION,
+  certifiedYearOf,
   evidenceSentence,
   labelLines,
   placeLabels,
@@ -558,19 +559,86 @@ describe("c-skill-network (Large form factor)", () => {
     expect(evidenceOf(apex)).toEqual(["2 projects"]);
   });
 
-  it("shows the earliest certified year beside its project for a skill with no role, and never gives it years", async () => {
+  it("marks the certified year retired when every linked certification is retired, and never gives it years", async () => {
     const element = await mountWithData();
     getCertificationLinks.emit(JSON.parse(JSON.stringify(CERTIFICATIONS)));
     await flushPromises();
     const chip = chipByName(element, "Agentforce");
 
-    expect(evidenceOf(chip)).toEqual(["Certified 2023", "Project"]);
+    expect(evidenceOf(chip)).toEqual(["Certified 2023 (retired)", "Project"]);
     expect(chip.querySelector(".chip-years")).toBeNull();
     chip.click();
     await flushPromises();
     expect(
       element.shadowRoot.querySelector(".selection-summary").textContent
-    ).toBe("Proficiency 3 of 5, certified in 2023, used on a project.");
+    ).toBe(
+      "Proficiency 3 of 5, certified in 2023, retired certification, used on a project."
+    );
+  });
+
+  it("shows the newest current certification, not a newer retired one, when a skill links several", async () => {
+    const element = await mountWithData();
+    const links = JSON.parse(JSON.stringify(CERTIFICATIONS));
+    links.push({
+      id: "a01C3",
+      name: "Salesforce Certified Agentforce Specialist",
+      isRetired: false,
+      earnedYear: 2022,
+      skillIds: ["a01S5"]
+    });
+    getCertificationLinks.emit(links);
+    await flushPromises();
+    const chip = chipByName(element, "Agentforce");
+
+    expect(evidenceOf(chip)).toEqual(["Certified 2022", "Project"]);
+  });
+
+  describe("certifiedYearOf", () => {
+    const cert = (id, earnedYear, isRetired = false) => [
+      id,
+      { id, earnedYear, isRetired }
+    ];
+    const lookup = (...entries) => new Map(entries);
+
+    it("takes the newest year among current certifications", () => {
+      const map = lookup(cert("a", 2021), cert("b", 2025), cert("c", 2023));
+      expect(certifiedYearOf(["a", "b", "c"], map)).toEqual({
+        year: 2025,
+        isRetired: false
+      });
+    });
+
+    it("lets a current certification beat a newer retired one", () => {
+      const map = lookup(
+        cert("a", 2024, true),
+        cert("b", 2025),
+        cert("c", 2026, true)
+      );
+      expect(certifiedYearOf(["a", "b", "c"], map)).toEqual({
+        year: 2025,
+        isRetired: false
+      });
+      const older = lookup(cert("a", 2025, true), cert("b", 2022));
+      expect(certifiedYearOf(["a", "b"], older)).toEqual({
+        year: 2022,
+        isRetired: false
+      });
+    });
+
+    it("takes the newest retired year, marked retired, when all are retired", () => {
+      const map = lookup(cert("a", 2022, true), cert("b", 2024, true));
+      expect(certifiedYearOf(["a", "b"], map)).toEqual({
+        year: 2024,
+        isRetired: true
+      });
+    });
+
+    it("shows nothing for a current certification with no year, and for no certification", () => {
+      const map = lookup(cert("a", null), cert("b", 2024, true));
+      expect(certifiedYearOf(["a", "b"], map)).toBeNull();
+      expect(certifiedYearOf([], map)).toBeNull();
+      expect(certifiedYearOf(["gone"], map)).toBeNull();
+    });
   });
 
   it("shows years, the certified year and projects together for a skill that has all three", async () => {

@@ -240,7 +240,8 @@ a.text-version:visited:hover {
   margin-top: var(--resume-role-after);
 }
 
-.role-employer {
+.role-employer,
+.employer-heading {
   font-size: var(--resume-role-heading-size);
   font-weight: var(--resume-role-heading-weight);
 }
