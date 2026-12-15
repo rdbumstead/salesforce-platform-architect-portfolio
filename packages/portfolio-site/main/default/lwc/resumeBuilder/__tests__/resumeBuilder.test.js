@@ -1652,7 +1652,7 @@ describe("PDF title, file name and summary source", () => {
     expect(doc.setLanguage).toHaveBeenCalledWith("en");
   });
 
-  it("draws every role as title with dates, then the employer alone, with no employer heading", () => {
+  it("draws one employer heading over several roles, then each role as title with dates", () => {
     const model = buildViewModel(
       {
         roles: [
@@ -1684,13 +1684,45 @@ describe("PDF title, file name and summary source", () => {
       .filter((piece) => ["role", "dates", "employer"].includes(piece.kind))
       .map((piece) => `${piece.kind}:${piece.text}`);
     expect(experience).toEqual([
+      "employer:Creighton",
       "role:CRM Developer",
       "dates:Aug 2025 - Apr 2026",
-      "employer:Creighton",
       "role:Application Administrator",
-      "dates:Jun 2021 - Aug 2025",
-      "employer:Creighton"
+      "dates:Jun 2021 - Aug 2025"
     ]);
+  });
+
+  it("keeps an employer line on a role whose label differs from the heading", () => {
+    const model = buildViewModel(
+      {
+        roles: [
+          {
+            id: "a",
+            title: "Lead",
+            employer: "Acme",
+            startDate: "2023-01-01",
+            highlights: ["One."]
+          },
+          {
+            id: "b",
+            title: "Advisor",
+            employer: "Acme",
+            isPartTime: true,
+            startDate: "2022-01-01",
+            endDate: "2022-12-01",
+            highlights: ["Two."]
+          }
+        ]
+      },
+      { includeHeader: false, includeSkills: false }
+    );
+    const [group] = model.employers;
+    expect(group.headingText).toBe("Acme");
+    expect(group.roles.map((entry) => entry.showEmployer)).toEqual([
+      false,
+      true
+    ]);
+    expect(group.roles[1].employerText).toBe("Acme (part time)");
   });
 
   it("leaves the employer line out for a role with no employer", () => {
@@ -1993,7 +2025,7 @@ describe("grouping by employer and issuer", () => {
     expect(text).not.toContain("Technician | ");
   });
 
-  it("renders every role as a title with dates and the employer under it, with no employer heading", async () => {
+  it("names an employer once over its roles, and keeps the employer line on a single role", async () => {
     const element = createElement("c-resume-builder", { is: ResumeBuilder });
     document.body.appendChild(element);
     getResume.emit({
@@ -2009,17 +2041,16 @@ describe("grouping by employer and issuer", () => {
       element.shadowRoot.querySelectorAll(".resume-employer")
     );
     expect(groups).toHaveLength(2);
-    expect(element.shadowRoot.querySelector(".employer-heading")).toBeNull();
+    const headings = element.shadowRoot.querySelectorAll(".employer-heading");
+    expect(headings).toHaveLength(1);
+    expect(headings[0].textContent.trim()).toBe("Acme");
+    expect(groups[0].contains(headings[0])).toBe(true);
     expect(
       Array.from(groups[0].querySelectorAll(".role-title")).map((node) =>
         node.textContent.trim()
       )
     ).toEqual(["Developer", "Admin"]);
-    expect(
-      Array.from(groups[0].querySelectorAll(".role-employer")).map((node) =>
-        node.textContent.trim()
-      )
-    ).toEqual(["Acme", "Acme"]);
+    expect(groups[0].querySelectorAll(".role-employer")).toHaveLength(0);
     expect(groups[1].querySelector(".role-heading").textContent.trim()).toBe(
       "Solo Role"
     );

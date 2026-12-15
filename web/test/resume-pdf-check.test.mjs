@@ -388,10 +388,15 @@ test('roles that run across a page break are read back field by field', async ()
   assert.deepEqual(
     parsed.slice(1).map((role) => [role.heading, role.employer]),
     [
-      ['Support Analyst', 'Sample Training Institute'],
+      // The employer is named once over the group, so only the part time role, whose label
+      // differs, keeps an employer line of its own.
+      ['Support Analyst', null],
       ['Evening Tutor', 'Sample Training Institute (part time)'],
-      ['Project Helper', 'Sample Training Institute']
+      ['Project Helper', null]
     ]
+  );
+  assert.ok(
+    parseFields(layer.items, layout, layer.pages[0].width).headings.includes('Sample Training Institute')
   );
 });
 
