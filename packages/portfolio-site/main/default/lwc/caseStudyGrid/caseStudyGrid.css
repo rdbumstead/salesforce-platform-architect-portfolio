@@ -85,7 +85,6 @@
 /* A short intro in the muted colour. It is one line on a phone. */
 .section-intro {
   margin: var(--pf-space-1) 0 var(--pf-space-3);
-  max-width: 60rem;
   color: var(--pf-muted);
   font-size: 14px;
   line-height: 1.4;
@@ -490,7 +489,6 @@
 
 .confidential {
   margin: var(--pf-space-4) 0 0;
-  max-width: 60rem;
   font-size: var(--pf-font-meta, 12px);
   line-height: 1.4;
   color: var(--pf-muted);

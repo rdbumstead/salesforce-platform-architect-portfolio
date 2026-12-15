@@ -113,7 +113,6 @@
 /* What the title line rests on, right under it, in the muted caption look. */
 .hero-basis {
   margin: var(--pf-space-1) 0 0;
-  max-width: 72ch;
   font-size: 14px;
   line-height: 1.45;
   color: var(--pf-muted);
@@ -128,7 +127,6 @@
    full text colour, so it reads before the proof box does. */
 .hero-value {
   margin: 0;
-  max-width: 62ch;
   font-size: 22px;
   line-height: 1.35;
   font-weight: 500;
@@ -149,7 +147,6 @@
    then the two buttons, then the sentence that says what the numbers are. */
 .hero-proof {
   box-sizing: border-box;
-  max-width: 58ch;
   display: flex;
   flex-direction: column;
   gap: var(--pf-space-3);

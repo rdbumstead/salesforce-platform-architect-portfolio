@@ -515,7 +515,6 @@
 
 .highlight {
   position: relative;
-  max-width: 62ch;
   padding-left: 16px;
   color: var(--pf-body);
   font-size: 14.5px;
@@ -535,7 +534,6 @@
 
 .early-list {
   display: grid;
-  max-width: 40rem;
   list-style: none;
   margin: 0;
   padding: 0;
