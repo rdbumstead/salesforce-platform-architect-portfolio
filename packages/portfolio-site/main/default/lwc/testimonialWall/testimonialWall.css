@@ -22,7 +22,6 @@
 .wall {
   background-color: var(--pf-bg);
   color: var(--pf-text);
-  max-width: 60rem;
   margin: 0 0 2rem;
   overflow-wrap: anywhere;
 }

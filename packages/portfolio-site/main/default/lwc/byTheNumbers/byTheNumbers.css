@@ -18,7 +18,6 @@
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
   color: var(--pf-body);
-  max-width: 70ch;
 }
 
 /* Holds the loaded tiles' space while the counts load, unseen and unread. */
