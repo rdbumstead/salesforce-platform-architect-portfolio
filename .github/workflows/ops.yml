@@ -40,12 +40,20 @@ env:
   GLASSOPS_CONFIG: .github/glassops/ops.yaml
 
 jobs:
-  # The PERMIT key lives only in the glassops-deploy environment, which takes runs from main
-  # only, so nothing here reaches production until I approve the run.
+  # The glassops-deploy environment takes runs from main only, so nothing here reaches
+  # production until I approve the run. The gate signs the PERMIT with Sigstore as this workflow
+  # on main, so the job holds no signing key.
   publish-site:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The signing wait adds up to 30 minutes to the 30 this job needed.
+    timeout-minutes: 60
     environment: glassops-deploy
+    # contents reads the checkout. actions reads this run's approval, which the PERMIT records.
+    # id-token signs the PERMIT.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,27 +67,31 @@ jobs:
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
-          GLASSOPS_PERMIT_KEY: ${{ secrets.GLASSOPS_PERMIT_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           # The guard's expected org Id comes from a secret, never from a login result.
-          if [ -z "$SF_PORTFOLIO_ORG_ID" ] || [ -z "$GLASSOPS_PERMIT_KEY" ]; then
-             echo "::error::SF_PORTFOLIO_ORG_ID or GLASSOPS_PERMIT_KEY is not set, so nothing can be gated or run."
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::SF_PORTFOLIO_ORG_ID is not set, so nothing can be gated or run."
              exit 1
           fi
           echo "GitHub reports: event $GITHUB_EVENT_NAME, ref $GITHUB_REF, default branch $(jq -r '.repository.default_branch // "none"' "$GITHUB_EVENT_PATH"), site $SITE"
 
           G=(docker run --rm
-             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY
-             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
+             -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
              -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_SHA
              -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
              -v "$GITHUB_EVENT_PATH:/github/event.json:ro"
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          # The gate alone gets the sign in token's request URL and token, for cosign in the
+          # container. The operation verifies the PERMIT and needs no token.
+          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
           C=(--config "$GLASSOPS_CONFIG" --results-dir .glassops/results/ops)
 
           set +e
-          "${G[@]}" gate --ops publish-site --param "site=$SITE" "${C[@]}"
+          # The gate runs before the publish, so a signing wait that runs out leaves production
+          # as it was and the default wording ("Nothing was changed in production") is true.
+          node scripts/sign-retry.js --label ops --total 1800 --gate-json .glassops/results/ops/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-site --param "site=$SITE" "${C[@]}"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
@@ -117,3 +129,13 @@ jobs:
             .glassops/results/ops/
           if-no-files-found: ignore
           retention-days: 90
+
+      # Keeps what each failed signing try saw, the status and reply of the Sigstore checks made
+      # from this runner. It runs on every end, and finds nothing when signing never failed.
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-ops-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
