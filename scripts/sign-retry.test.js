@@ -635,3 +635,67 @@ test("the steps that run after the deploy pass --after-deploy and the ones befor
     }
   }
 });
+
+test("the site publish gate in ops.yml waits for signing for 30 minutes, before the publish, and keeps its tries", () => {
+  const text = read(".github/workflows/ops.yml");
+  const calls = retryCalls(".github/workflows/ops.yml");
+  assert.strictEqual(calls.length, 1);
+  assert.match(calls[0].call, /--label ops --total 1800 /);
+  assert.match(
+    calls[0].call,
+    /--gate-json \.glassops\/results\/ops\/gate\.json/
+  );
+  assert.match(calls[0].call, /--permit \.glassops\/permit\.json/);
+  assert.match(calls[0].call, / -- "\$\{GATE\[@\]\}" gate --ops publish-site /);
+  assert.doesNotMatch(calls[0].call, /--after-deploy/);
+  assert.doesNotMatch(
+    text,
+    /^\s*"\$\{G(ATE)?\[@\]\}" gate /m,
+    "no bare gate call"
+  );
+  assert.ok(
+    text.indexOf("sign-retry.js") < text.indexOf("op publish-site"),
+    "the gate comes before the publish"
+  );
+  const job = yaml.load(text).jobs["publish-site"];
+  assert.ok(
+    job["timeout-minutes"] >= 60,
+    "the job may wait as long as the gate"
+  );
+  const upload = job.steps.find(
+    (step) =>
+      step.uses &&
+      step.uses.startsWith("actions/upload-artifact") &&
+      /signing-tries/.test(step.with.path)
+  );
+  assert.ok(upload, "ops.yml uploads signing-tries");
+  assert.match(String(upload.if), /always\(\)/);
+});
+
+// The site publish signs its PERMIT with Sigstore as ops.yml on main, the way the heartbeat does,
+// so the job holds no PERMIT key and only the gate gets the sign in token.
+test("the site publish signs with Sigstore as ops.yml on main and holds no PERMIT key", () => {
+  const permit = yaml.load(read(".github/glassops/ops.yaml")).policy.permit;
+  assert.strictEqual(permit.signing, "sigstore");
+  assert.strictEqual(
+    permit.identity,
+    "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/ops.yml@refs/heads/main"
+  );
+  assert.strictEqual(
+    permit.issuer,
+    "https://token.actions.githubusercontent.com"
+  );
+  const text = read(".github/workflows/ops.yml");
+  const job = yaml.load(text).jobs["publish-site"];
+  assert.strictEqual(job.permissions["id-token"], "write");
+  assert.doesNotMatch(text, /GLASSOPS_PERMIT_KEY/);
+  assert.match(
+    text,
+    /GATE=\("\$\{G\[@\]:0:3\}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "\$\{G\[@\]:3\}"\)/
+  );
+  assert.match(
+    text,
+    /"\$\{G\[@\]\}" op publish-site /,
+    "the op runs without the token"
+  );
+});

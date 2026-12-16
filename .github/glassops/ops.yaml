@@ -2,7 +2,8 @@
 # operation whose site name is a param, recorded in the PERMIT at the gate. Operations run only
 # from the default branch. The reviewed config on main is the approval for a scheduled run, so
 # separation of duties passes by schedule_ok, and every run also waits for my approval on the
-# glassops-deploy environment, where the PERMIT key lives. Values are $VAR names only. GlassOps
+# glassops-deploy environment. The PERMIT is signed with Sigstore as ops.yml on main, the same
+# way as the heartbeat, so no signing key is involved. Values are $VAR names only. GlassOps
 # reads them from the container's environment.
 version: 1
 provider: salesforce
@@ -18,6 +19,11 @@ targets:
       key: $SFDX_JWT_KEY
 policy:
   permit_ttl: 2h
+  permit:
+    signing: sigstore
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/ops.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+    repository: rdbumstead/salesforce-platform-architect-portfolio
 operations:
   publish-site:
     target: prod
