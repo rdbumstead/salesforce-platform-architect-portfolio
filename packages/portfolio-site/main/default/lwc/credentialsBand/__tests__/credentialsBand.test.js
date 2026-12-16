@@ -307,19 +307,19 @@ describe("c-credentials-band", () => {
   });
 });
 
-describe("c-credentials-band architect note and count", () => {
+describe("c-credentials-band certifications column and count", () => {
   afterEach(() => {
     while (document.body.firstChild) {
       document.body.removeChild(document.body.firstChild);
     }
   });
 
-  it("says under the Certifications heading that I hold no Architect level certification", async () => {
+  it("shows the certifications with no note about ones I do not hold", async () => {
     const element = await renderWith();
-    const note = one(element, "architect-note");
-    expect(text(note)).toBe("I do not hold an Architect level certification.");
+    expect(many(element, "architect-note")).toHaveLength(0);
     const column = one(element, "certification-column");
-    expect(column.contains(note)).toBe(true);
+    expect(column.textContent).not.toMatch(/Architect level/);
+    expect(many(element, "cert-tile").length).toBeGreaterThan(0);
   });
 
   it("counts the certifications the way the section draws them", () => {
