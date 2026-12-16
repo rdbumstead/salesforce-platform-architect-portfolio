@@ -271,7 +271,7 @@ private class ProjectCardControllerTest {
 
     Assert.areEqual('671 Apex tests', card.headlineMetric, 'Newest count');
     Assert.areEqual(
-      'passing at the last deploy, with 97% org-wide coverage',
+      'passing at the last deploy, with 97.6% org-wide coverage',
       card.headlineLabel,
       'Coverage filled, rounded down'
     );

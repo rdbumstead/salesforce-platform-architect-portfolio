@@ -416,8 +416,8 @@ describe("c-case-header", () => {
       const element = mount({ heading: "Page", statSource: "delivery" });
       await flush();
       expect(qa(element, '[data-id="stat"]').map(stat)).toEqual([
-        "1,001 Apex tests passed in the run after the latest deploy",
-        "1,916 Jest tests passed in the latest deploy's run",
+        "1,001 Apex tests passed in the run after the last successful deploy",
+        "1,916 Jest tests passed in the last successful deploy's run",
         "47 production deploys recorded in all, GlassOps and earlier"
       ]);
     });
@@ -429,7 +429,7 @@ describe("c-case-header", () => {
           latestTestsAt: "2026-12-11T23:30:00.000Z"
         })[1].label
       ).toBe(
-        "Apex tests passed in the run after the latest deploy, Dec 11, 2026"
+        "Apex tests passed in the run after the last successful deploy, Dec 11, 2026"
       );
       expect(testsDay("2026-01-05T00:00:00.000Z")).toBe("Jan 5, 2026");
       expect(testsDay(null)).toBe("");

@@ -271,14 +271,14 @@ export function deliveryFigures(stats) {
     figures[1] = {
       value: apex,
       label: day
-        ? `Apex tests passed in the run after the latest deploy, ${day}`
-        : "Apex tests passed in the run after the latest deploy"
+        ? `Apex tests passed in the run after the last successful deploy, ${day}`
+        : "Apex tests passed in the run after the last successful deploy"
     };
   }
   if (jest !== null) {
     figures[2] = {
       value: jest,
-      label: "Jest tests passed in the latest deploy's run"
+      label: "Jest tests passed in the last successful deploy's run"
     };
   }
   if (deploys !== null) {
