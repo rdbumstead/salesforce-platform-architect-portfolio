@@ -237,6 +237,12 @@ describe("c-case-header", () => {
       expect(clientOf({ figureKey: "employer-hub" })).toBe(
         "Private client work"
       );
+      expect(
+        clientOf({
+          clientLine: "Reference architecture · current client",
+          figureKey: "employer-hub"
+        }).replace(/\s/g, " ")
+      ).toBe("Reference architecture · current client · private");
       expect(clientOf(undefined)).toBe("");
     });
 
