@@ -161,6 +161,9 @@
                   <template lwc:if={section.isExperience}>
                     <template for:each={model.employers} for:item="group">
                       <div key={group.key} class="resume-employer">
+                        <p lwc:if={group.isStacked} class="employer-heading">
+                          {group.headingText}
+                        </p>
                         <template for:each={group.roles} for:item="role">
                           <div key={role.key} class="resume-role">
                             <div class="role-row">
@@ -169,7 +172,7 @@
                               >
                               <span class="role-dates">{role.datesText}</span>
                             </div>
-                            <p lwc:if={role.employerText} class="role-employer">
+                            <p lwc:if={role.showEmployer} class="role-employer">
                               {role.employerText}
                             </p>
                             <ul

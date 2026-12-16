@@ -248,7 +248,6 @@
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
   margin: 0 0 var(--pf-space-3);
-  max-width: 70ch;
 }
 
 /* One sentence under the header says what the switch does. */

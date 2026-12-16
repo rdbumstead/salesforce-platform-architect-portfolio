@@ -10,7 +10,6 @@
 
 .contact-links {
   box-sizing: border-box;
-  max-width: 40rem;
   margin: 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);

@@ -182,6 +182,70 @@ test("when signing never comes back it stops at the total, fails closed and says
   assert.match(text, /Nothing was changed in production/);
 });
 
+/** Runs a wait that never ends, with extra flags, and returns the alert and the summary text. */
+async function runOut(t, extraFlags, env = {}) {
+  const errors = [];
+  t.mock.method(console, "log", () => {});
+  t.mock.method(console, "warn", () => {});
+  t.mock.method(console, "error", (line) => errors.push(String(line)));
+  const w = world(["sign"], { total: 600 });
+  const summary = path.join(w.dir, "summary.md");
+  const argv = [...extraFlags, ...w.argv];
+  const code = await main(
+    argv,
+    { GITHUB_STEP_SUMMARY: summary, ...env },
+    w.deps
+  );
+  return {
+    code,
+    alert: errors.find((line) => /Signing is down for unit/.test(line)),
+    summary: fs.readFileSync(summary, "utf8")
+  };
+}
+
+test("a call with no flag keeps the wording that nothing was changed in production", async (t) => {
+  const out = await runOut(t, []);
+  assert.strictEqual(out.code, EXIT.GAVE_UP);
+  assert.match(out.alert, /Nothing was changed in production\./);
+  assert.match(out.summary, /Nothing was changed in production\./);
+  assert.doesNotMatch(out.alert, /behind Salesforce/);
+});
+
+test("after the deploy the run out alert says the live site may be behind Salesforce and which job to rerun", async (t) => {
+  const out = await runOut(t, ["--after-deploy"], { GITHUB_JOB: "events" });
+  assert.strictEqual(out.code, EXIT.GAVE_UP);
+  for (const text of [out.alert, out.summary]) {
+    assert.match(text, /Salesforce may already have the new deploy/);
+    assert.match(text, /live site may be behind Salesforce/);
+    assert.match(text, /Rerun the job events/);
+    assert.doesNotMatch(text, /Nothing was changed in production/);
+  }
+  // Still a failure, and still tells the reader how long it waited and what it saw.
+  assert.match(out.alert, /after \d+ tries over \d+ minutes/);
+  assert.match(out.alert, /Last check from this runner/);
+});
+
+test("the after deploy flag works anywhere before the command and needs no value", () => {
+  const base = ["--label", "a", "--gate-json", "g"];
+  const first = parseArgs(["--after-deploy", ...base, "--", "x"]);
+  const middle = parseArgs([
+    "--label",
+    "a",
+    "--after-deploy",
+    "--gate-json",
+    "g",
+    "--total",
+    "90",
+    "--",
+    "x"
+  ]);
+  assert.strictEqual(first.afterDeploy, true);
+  assert.strictEqual(middle.afterDeploy, true);
+  assert.strictEqual(middle.total, 90);
+  assert.strictEqual(middle.gateJson, "g");
+  assert.strictEqual(parseArgs([...base, "--", "x"]).afterDeploy, false);
+});
+
 test("the gaps grow, then the last gap repeats, and the last wait is cut to what is left", async (t) => {
   quiet(t);
   const w = world(["sign"], { total: 2000 });
@@ -535,5 +599,39 @@ test("the saved tries are kept as an artifact by every job that waits", () => {
     );
     assert.ok(step, `${name} uploads signing-tries`);
     assert.match(String(step.if), /always\(\)/);
+  }
+});
+
+/** The sign-retry calls in a workflow, each with the label it names. */
+function retryCalls(file) {
+  return (read(file).match(/node scripts\/sign-retry\.js [^\n]*/g) || []).map(
+    (call) => ({ call, label: (/--label (\S+)/.exec(call) || [])[1] })
+  );
+}
+
+// A step that runs before production changes keeps the default wording. A step that runs after
+// the deploy job says the live site may be behind Salesforce, so it must pass --after-deploy.
+test("the steps that run after the deploy pass --after-deploy and the ones before it do not", () => {
+  const deploy = retryCalls(".github/workflows/deploy.yml");
+  const after = ["events", '"$OPERATION"', '"$OPERATION"'];
+  const flagged = deploy.filter((entry) => /--after-deploy/.test(entry.call));
+  assert.deepStrictEqual(
+    flagged.map((entry) => entry.label),
+    after
+  );
+  for (const entry of deploy.filter(
+    (e) => e.label === "ops" || e.label === "gate"
+  )) {
+    assert.doesNotMatch(entry.call, /--after-deploy/, entry.label);
+  }
+  // keep-alive and smoke gate an event or a heartbeat before their own operation, and change
+  // nothing in production themselves.
+  for (const file of [
+    ".github/workflows/keep-alive.yml",
+    ".github/workflows/smoke.yml"
+  ]) {
+    for (const entry of retryCalls(file)) {
+      assert.doesNotMatch(entry.call, /--after-deploy/, file);
+    }
   }
 });

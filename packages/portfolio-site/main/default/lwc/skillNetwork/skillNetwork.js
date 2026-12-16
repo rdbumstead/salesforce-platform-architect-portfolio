@@ -435,7 +435,7 @@ function yearsLabel(years) {
 }
 
 // Everything besides time worked that backs a skill, each shown beside the years: "Certified 2024"
-// from the earliest year a linked certification was earned, then "Project" or "3 projects". A
+// from the newest year a linked certification that is not retired was earned, then "Project" or "3 projects". A
 // certification, a project and years in a role are different evidence, so a chip shows every one
 // it has. Years count the dated time of a skill's roles and projects, and a skill with neither
 // never gets one.
@@ -444,8 +444,12 @@ function evidenceParts(skill) {
   if (skill.certifiedYear !== null) {
     parts.push({
       key: "certification",
-      text: `Certified ${skill.certifiedYear}`,
-      spoken: `certified in ${skill.certifiedYear}`
+      text: skill.certifiedRetired
+        ? `Certified ${skill.certifiedYear} (retired)`
+        : `Certified ${skill.certifiedYear}`,
+      spoken: skill.certifiedRetired
+        ? `certified in ${skill.certifiedYear}, retired certification`
+        : `certified in ${skill.certifiedYear}`
     });
   }
   const projects = skill.projectIds.length;
@@ -501,13 +505,28 @@ function evidenceSpoken(skill) {
     .join(", ");
 }
 
-// The earliest earned year among a skill's linked certifications, or null when none carries one.
-function earliestYear(certificationIds, certifications) {
-  const years = certificationIds
+// The year a skill's certification label shows: the newest earned year among its linked
+// certifications that are not retired, so a retired one never outranks a current one even when it
+// is newer. A skill whose linked certifications are all retired shows the newest retired year,
+// marked retired. A skill with a current certification that carries no year shows none, rather
+// than a retired year that would read as current. Null when no linked certification has a year.
+export function certifiedYearOf(certificationIds, certifications) {
+  const linked = certificationIds
     .map((id) => certifications.get(id))
-    .map((certification) => certification && certification.earnedYear)
-    .filter((year) => Number.isInteger(year));
-  return years.length ? Math.min(...years) : null;
+    .filter(Boolean);
+  const newest = (list) => {
+    const years = list
+      .map((certification) => certification.earnedYear)
+      .filter((year) => Number.isInteger(year));
+    return years.length ? Math.max(...years) : null;
+  };
+  const current = linked.filter((certification) => !certification.isRetired);
+  if (current.length > 0) {
+    const year = newest(current);
+    return year === null ? null : { year, isRetired: false };
+  }
+  const year = newest(linked);
+  return year === null ? null : { year, isRetired: true };
 }
 
 function summaryOf(skill, years) {
@@ -736,7 +755,9 @@ function buildModel(data, certificationLinks, today) {
     );
     skill.years = used ? used.years : null;
     skill.yearsFromProjectsOnly = used ? used.projectsOnly : false;
-    skill.certifiedYear = earliestYear(skill.certificationIds, certifications);
+    const certified = certifiedYearOf(skill.certificationIds, certifications);
+    skill.certifiedYear = certified ? certified.year : null;
+    skill.certifiedRetired = certified ? certified.isRetired : false;
     skill.evidence = evidenceOf(skill);
   });
 

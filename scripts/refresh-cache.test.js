@@ -321,3 +321,185 @@ test("deploy.yml gates and runs each refresh in its own job, with no runner logi
   // No job in deploy.yml signs in with the setup action any more.
   assert.doesNotMatch(deploy, /setup-salesforce-action/);
 });
+
+/**
+ * What stops a decision record from showing on the docs page. Every file in docs/adr needs a
+ * Source_File docs record with the same path and a sort order equal to its number, because the
+ * docs list and the document reader are built from those records alone. Returns one line per
+ * problem, empty when the files and records agree.
+ */
+function adrRecordProblems(adrFiles, records, headings = {}) {
+  const problems = [];
+  // A label is its file's first heading without the "# ADR-nnn: " prefix. Two differences are
+  // allowed because the label is plain text: a spaced en dash reads as a colon, and the XML
+  // escapes in the record are undone before comparing.
+  const plain = (text) =>
+    text
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&")
+      .replace(/ – /g, ": ")
+      .trim();
+  const expectedLabel = (heading) =>
+    plain(heading.replace(/^#\s*ADR-\d+:\s*/, ""));
+  const byNumber = new Map();
+  for (const record of records) {
+    const match = /^docs_adr_(\d{3})$/.exec(record.name);
+    if (!match) {
+      problems.push(`${record.name} is not named docs_adr_<three digits>`);
+      continue;
+    }
+    byNumber.set(match[1], record);
+  }
+  const numbers = new Set();
+  for (const file of adrFiles) {
+    const number = /^(\d{3})-/.exec(file)?.[1];
+    if (!number) {
+      problems.push(
+        `docs/adr/${file} does not start with a three digit number`
+      );
+      continue;
+    }
+    numbers.add(number);
+    const record = byNumber.get(number);
+    if (!record) {
+      problems.push(
+        `ADR-${number} has no Source_File.docs_adr_${number} record`
+      );
+      continue;
+    }
+    if (record.path !== `docs/adr/${file}`) {
+      problems.push(
+        `ADR-${number} record points at ${record.path}, not docs/adr/${file}`
+      );
+    }
+    if (record.sortOrder !== Number(number)) {
+      problems.push(`ADR-${number} record has sort order ${record.sortOrder}`);
+    }
+    if (!record.label) {
+      problems.push(`ADR-${number} record has no label`);
+    } else if (
+      headings[file] !== undefined &&
+      plain(record.label) !== expectedLabel(headings[file])
+    ) {
+      problems.push(
+        `ADR-${number} label "${record.label}" differs from its heading "${headings[file]}"`
+      );
+    }
+  }
+  for (const number of byNumber.keys()) {
+    if (!numbers.has(number)) {
+      problems.push(`docs_adr_${number} has no file in docs/adr`);
+    }
+  }
+  return problems;
+}
+
+/** The docs_adr_* Source_File records, read from the metadata folder. */
+function adrRecords() {
+  const dir = path.join(
+    ROOT,
+    "packages/portfolio-site/main/default/customMetadata"
+  );
+  const field = (xml, name) =>
+    new RegExp(`<field>${name}</field>\\s*<value[^>]*>([^<]*)</value>`)
+      .exec(xml)?.[1]
+      ?.trim();
+  return fs
+    .readdirSync(dir)
+    .filter((name) => /^Source_File\.docs_adr_.*\.md-meta\.xml$/.test(name))
+    .map((name) => {
+      const xml = fs.readFileSync(path.join(dir, name), "utf8");
+      return {
+        name: name.replace(/^Source_File\./, "").replace(/\.md-meta\.xml$/, ""),
+        path: field(xml, "Path__c"),
+        label: field(xml, "Label__c"),
+        sortOrder: Number(field(xml, "Sort_Order__c"))
+      };
+    });
+}
+
+test("every decision record in docs/adr has a Source_File record, so it lists and opens on the docs page", () => {
+  const adrFiles = fs
+    .readdirSync(path.join(ROOT, "docs/adr"))
+    .filter((name) => name.endsWith(".md"));
+  assert.ok(adrFiles.length >= 45, "docs/adr holds the decision records");
+  const headings = Object.fromEntries(
+    adrFiles.map((name) => [
+      name,
+      fs
+        .readFileSync(path.join(ROOT, "docs/adr", name), "utf8")
+        .split(/\r?\n/)[0]
+    ])
+  );
+  assert.deepStrictEqual(
+    adrRecordProblems(adrFiles, adrRecords(), headings),
+    []
+  );
+});
+
+test("the decision record check names a missing, stray, mispointed and mis-sorted record", () => {
+  const files = ["001-a.md", "002-b.md"];
+  const good = [
+    {
+      name: "docs_adr_001",
+      path: "docs/adr/001-a.md",
+      label: "A",
+      sortOrder: 1
+    },
+    {
+      name: "docs_adr_002",
+      path: "docs/adr/002-b.md",
+      label: "B",
+      sortOrder: 2
+    }
+  ];
+  assert.deepStrictEqual(adrRecordProblems(files, good), []);
+  const headings = { "001-a.md": "# ADR-001: A", "002-b.md": "# ADR-002: B" };
+  assert.deepStrictEqual(adrRecordProblems(files, good, headings), []);
+  assert.match(
+    adrRecordProblems(
+      files,
+      [good[0], { ...good[1], label: "Shortened" }],
+      headings
+    )[0],
+    /ADR-002 label "Shortened" differs from its heading/
+  );
+  assert.deepStrictEqual(
+    adrRecordProblems(files, [good[0], { ...good[1], label: "X & Y: Z" }], {
+      ...headings,
+      "002-b.md": "# ADR-002: X &amp; Y – Z"
+    }),
+    []
+  );
+  assert.deepStrictEqual(adrRecordProblems(files, [good[0]]), [
+    "ADR-002 has no Source_File.docs_adr_002 record"
+  ]);
+  assert.deepStrictEqual(
+    adrRecordProblems(files, [
+      ...good,
+      {
+        name: "docs_adr_003",
+        path: "docs/adr/003-c.md",
+        label: "C",
+        sortOrder: 3
+      }
+    ]),
+    ["docs_adr_003 has no file in docs/adr"]
+  );
+  assert.match(
+    adrRecordProblems(files, [
+      { ...good[0], path: "docs/adr/009-x.md" },
+      good[1]
+    ])[0],
+    /ADR-001 record points at docs\/adr\/009-x\.md/
+  );
+  assert.match(
+    adrRecordProblems(files, [good[0], { ...good[1], sortOrder: 7 }])[0],
+    /ADR-002 record has sort order 7/
+  );
+  assert.match(
+    adrRecordProblems(files, [good[0], { ...good[1], label: "" }])[0],
+    /ADR-002 record has no label/
+  );
+});

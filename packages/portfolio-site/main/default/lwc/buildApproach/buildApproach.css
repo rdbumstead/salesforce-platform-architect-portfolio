@@ -14,7 +14,6 @@
 
 .approach-text {
   margin: var(--pf-space-3) 0 0;
-  max-width: 70ch;
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
   color: var(--pf-body);

@@ -259,7 +259,7 @@ export const STORIES = Object.freeze({
         alternatives: [
           {
             option: "Stay on the Experience Cloud site.",
-            why: "It was the least change, and the Salesforce site kept working. It left the licensing question open and held mobile LCP at 6.5 to 8.3 s, and every change I measured moved it by less than the run to run spread."
+            why: "It was the least change, and the Salesforce site kept working. It left the licensing question open and held mobile LCP at 7.57 to 10.62 s, and every change I measured moved it by less than the run to run spread."
           },
           {
             option:

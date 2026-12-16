@@ -996,7 +996,7 @@ jobs:
              P=(--permit "$OPS_PERMIT")
           else
              echo "No operations PERMIT from before the deploy, so this job signs one."
-             node scripts/sign-retry.js --label events --gate-json .glassops/results/events/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
+             node scripts/sign-retry.js --label events --after-deploy --gate-json .glassops/results/events/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --ops publish-event --config "$GLASSOPS_CONFIG" "${C[@]}"
              GATE_EXIT=$?
              P=()
           fi
@@ -1140,7 +1140,7 @@ jobs:
              P=(--permit "$OPS_PERMIT")
           else
              echo "No operations PERMIT from before the deploy, so this job signs one."
-             node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             node scripts/sign-retry.js --label "$OPERATION" --after-deploy --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
              GATE_EXIT=$?
              P=()
           fi
@@ -1258,7 +1258,7 @@ jobs:
              P=(--permit "$OPS_PERMIT")
           else
              echo "No operations PERMIT from before the deploy, so this job signs one."
-             node scripts/sign-retry.js --label "$OPERATION" --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
+             node scripts/sign-retry.js --label "$OPERATION" --after-deploy --gate-json ".glassops/results/$OPERATION/gate.json" --permit .glassops/permit.json -- "${GATE[@]}" gate --ops "$OPERATION" --config "$GLASSOPS_CONFIG" "${C[@]}"
              GATE_EXIT=$?
              P=()
           fi

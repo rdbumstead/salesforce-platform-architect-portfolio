@@ -310,6 +310,11 @@ export function checkOrder(lines, items, shortCertName) {
     if (line.kind === 'spacer') {
       return;
     }
+    // The ATS text repeats the employer on every role. The PDF names it once over a stacked
+    // group, and checkFields reads it back from there.
+    if (line.underHeading) {
+      return;
+    }
     if (line.kind === 'heading') {
       section = line.text;
     }
@@ -473,6 +478,9 @@ export function parseFields(items, layout, pageWidth = 612) {
   const summary = [];
   const experience = [];
   const certifications = [];
+  // Rows at the left margin in Experience that belong to no role row: the employer heading over
+  // a group of roles, and the Earlier roles line.
+  const headings = [];
   let carry = null;
   rows.forEach((row, index) => {
     if (isSection(row)) {
@@ -492,6 +500,9 @@ export function parseFields(items, layout, pageWidth = 612) {
       return;
     }
     carry = null;
+    if (section === 'EXPERIENCE' && Math.abs(row.items[0].x - margin) < 0.5) {
+      headings.push(row.text);
+    }
     if (section === 'SUMMARY') {
       summary.push(row.text);
     }
@@ -503,7 +514,7 @@ export function parseFields(items, layout, pageWidth = 612) {
     entry.employer = entry.rows.length > 0 ? entry.rows[entry.rows.length - 1] : null;
     entry.titleRows = [entry.heading, ...entry.rows.slice(0, -1)];
   });
-  return { summary: summary.join(' '), experience, certifications };
+  return { summary: summary.join(' '), experience, certifications, headings };
 }
 
 /**
@@ -525,10 +536,20 @@ export function checkFields(model, items, layout, employerLabel, pageWidth) {
   if (objective) {
     expectField('summary', flat(objective), flat(parsed.summary));
   }
+  // A group of several roles names its employer once on a row of its own, in group order.
+  let headingAt = 0;
+  model.employers
+    .filter((group) => group.isStacked)
+    .forEach((group) => {
+      const at = parsed.headings.indexOf(group.headingText, headingAt);
+      expectField(`employer heading ${group.headingText}`, group.headingText, at >= 0 ? group.headingText : null);
+      if (at >= 0) headingAt = at + 1;
+    });
   const roles = model.employers.flatMap((group) => group.roles);
   roles.forEach((role, index) => {
     const found = parsed.experience[index] || {};
-    const label = employerLabel(role.employer, role.isPartTime);
+    // A role under an employer heading has no employer line of its own, unless its label differs.
+    const label = role.showEmployer ? employerLabel(role.employer, role.isPartTime) : '';
     // A role with no employer has no second line, so every row under it is its title.
     const titleRows = label ? found.titleRows || [] : [found.heading || '', ...(found.rows || [])];
     expectField(`role ${index + 1} title`, role.title, titleRows.join(' '));

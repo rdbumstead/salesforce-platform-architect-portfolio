@@ -169,21 +169,76 @@ const SITE_WORKFLOW = path.join(
   "workflows",
   "site.yml"
 );
+// The overflow, showcase and alignment checks run in one step, in a shell loop over a list of
+// names. The test reads the names from that step, so a name added, dropped or renamed there is
+// seen here without a copy of the list.
+const PAGE_CHECKS_STEP =
+  "Page checks side by side (overflow, showcase, alignment)";
 const SITE_CHECK_STEPS = [
   "Unit tests and export coverage",
   "Build from fixtures",
   "Leak scan",
-  "Overflow check",
-  "Showcase check",
-  "Alignment check"
+  PAGE_CHECKS_STEP
 ];
 
 function siteDoc() {
   return yaml.load(fs.readFileSync(SITE_WORKFLOW, "utf8"));
 }
 
+/**
+ * The page check names a combined step loops over, from its `checks="..."` line, and the
+ * command each one runs. The step must run `node "build/check-$name.mjs"` in the loop, or the
+ * names mean nothing.
+ */
+function pageCheckCommands(run) {
+  const list = /^\s*checks="([^"]*)"\s*$/m.exec(run);
+  assert.ok(list, 'the page checks step has no checks="..." line');
+  assert.ok(
+    /node "build\/check-\$name\.mjs"/.test(run),
+    'the page checks step does not run node "build/check-$name.mjs"'
+  );
+  const names = list[1].split(/\s+/).filter(Boolean);
+  assert.ok(names.length > 0, "the page checks step lists no checks");
+  return names.map((name) => `node build/check-${name}.mjs`);
+}
+
+/**
+ * A ci-local.js command as the node command it runs. A page check is `npm run check:<name>`,
+ * which stands for the script in web/package.json. Anything else is returned as it is.
+ */
+function resolveNpmCheck(command, scripts) {
+  const match = /^npm run (check:[\w-]+)$/.exec(command);
+  if (!match) return command;
+  assert.ok(scripts[match[1]], `web/package.json has no script ${match[1]}`);
+  return scripts[match[1]];
+}
+
+/**
+ * Compares the page checks in a combined step with the commands ci-local.js mirrors.
+ * `missing` are checks the step runs and ci-local.js does not. `extra` are page check commands
+ * ci-local.js runs from the site steps and the step does not.
+ */
+function comparePageChecks(run, mirrorCommands, scripts) {
+  const inStep = pageCheckCommands(run);
+  const mirrored = mirrorCommands.map((c) => resolveNpmCheck(c, scripts));
+  return {
+    missing: inStep.filter((c) => !mirrored.includes(c)),
+    // Only `npm run check:<name>` commands are page checks. The other site commands have their
+    // own steps in site.yml and are compared by the two tests above.
+    extra: mirrorCommands
+      .filter((c) => /^npm run check:[\w-]+$/.test(c))
+      .map((c) => resolveNpmCheck(c, scripts))
+      .filter((c) => !inStep.includes(c))
+  };
+}
+
+const webScripts = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "..", "web", "package.json"), "utf8")
+).scripts;
+
 /** The commands a site.yml step runs, without shell control lines or notices. */
 function siteStepCommands(step) {
+  if (step.name === PAGE_CHECKS_STEP) return pageCheckCommands(step.run);
   return step.run
     .split("\n")
     .map(normalize)
@@ -202,7 +257,9 @@ test("every site.yml check step command has a Static site command in ci-local.js
     assert.ok(step, `site.yml has no build step named ${name}`);
     assert.strictEqual(step["working-directory"], "web");
     siteStepCommands(step).forEach((command) => {
-      const mirror = siteCommands.find((c) => c.site === command);
+      const mirror = siteCommands.find(
+        (c) => resolveNpmCheck(c.site, webScripts) === command
+      );
       assert.ok(
         mirror,
         `site.yml runs "${command}" in ${name}, and ci-local.js does not`
@@ -218,9 +275,110 @@ test("every Static site command is still in a site.yml check step", () => {
   );
   const all = steps.flatMap(siteStepCommands);
   assert.deepStrictEqual(
-    siteCommands.map((c) => c.site).filter((c) => !all.includes(c)),
+    siteCommands
+      .map((c) => resolveNpmCheck(c.site, webScripts))
+      .filter((c) => !all.includes(c)),
     []
   );
+});
+
+test("the page checks step runs the same check files the npm check scripts run", () => {
+  const step = siteDoc().jobs.build.steps.find(
+    (s) => s.name === PAGE_CHECKS_STEP
+  );
+  assert.ok(step, `site.yml has no build step named ${PAGE_CHECKS_STEP}`);
+  // The step name lists the checks too, so a renamed or dropped check shows in both places.
+  const named = /\(([^)]*)\)\s*$/.exec(step.name)[1].split(/,\s*/);
+  const looped = pageCheckCommands(step.run).map(
+    (c) => /check-([\w-]+)\.mjs$/.exec(c)[1]
+  );
+  assert.deepStrictEqual(named, looped);
+  looped.forEach((name) => {
+    assert.strictEqual(
+      webScripts[`check:${name}`],
+      `node build/check-${name}.mjs`,
+      `npm run check:${name} must run build/check-${name}.mjs, as the step does`
+    );
+    assert.ok(
+      fs.existsSync(
+        path.join(__dirname, "..", "web", "build", `check-${name}.mjs`)
+      )
+    );
+  });
+  assert.deepStrictEqual(
+    comparePageChecks(
+      step.run,
+      siteCommands.map((c) => c.site),
+      webScripts
+    ),
+    { missing: [], extra: [] }
+  );
+});
+
+test("the page check comparison fails when a name is added to or dropped from either side", () => {
+  const run = (names) =>
+    `checks="${names}"\nfor name in $checks; do\n node "build/check-$name.mjs" --dist x\ndone`;
+  const mirror = ["overflow", "showcase", "alignment"].map(
+    (n) => `npm run check:${n}`
+  );
+  const scripts = {
+    "check:overflow": "node build/check-overflow.mjs",
+    "check:showcase": "node build/check-showcase.mjs",
+    "check:alignment": "node build/check-alignment.mjs",
+    "check:extra": "node build/check-extra.mjs"
+  };
+  const none = { missing: [], extra: [] };
+  assert.deepStrictEqual(
+    comparePageChecks(run("overflow showcase alignment"), mirror, scripts),
+    none
+  );
+  // A check added to site.yml that ci-local.js does not mirror.
+  assert.deepStrictEqual(
+    comparePageChecks(
+      run("overflow showcase alignment extra"),
+      mirror,
+      scripts
+    ),
+    { missing: ["node build/check-extra.mjs"], extra: [] }
+  );
+  // A check dropped from site.yml that ci-local.js still runs.
+  assert.deepStrictEqual(
+    comparePageChecks(run("overflow showcase"), mirror, scripts),
+    { missing: [], extra: ["node build/check-alignment.mjs"] }
+  );
+  // A check renamed in site.yml only.
+  assert.deepStrictEqual(
+    comparePageChecks(run("overflow showcase layout"), mirror, scripts),
+    {
+      missing: ["node build/check-layout.mjs"],
+      extra: ["node build/check-alignment.mjs"]
+    }
+  );
+  // A check added to ci-local.js only.
+  assert.deepStrictEqual(
+    comparePageChecks(
+      run("overflow showcase alignment"),
+      [...mirror, "npm run check:extra"],
+      scripts
+    ),
+    { missing: [], extra: ["node build/check-extra.mjs"] }
+  );
+  // An npm script that points at another file than the step runs.
+  assert.deepStrictEqual(
+    comparePageChecks(run("overflow showcase alignment"), mirror, {
+      ...scripts,
+      "check:showcase": "node build/check-other.mjs"
+    }),
+    {
+      missing: ["node build/check-showcase.mjs"],
+      extra: ["node build/check-other.mjs"]
+    }
+  );
+  // A loop that stopped running the named file, or lost its list, is refused.
+  assert.throws(() =>
+    pageCheckCommands('checks="overflow"\nnode build/other.mjs')
+  );
+  assert.throws(() => pageCheckCommands("node build/check-overflow.mjs"));
 });
 
 test("the leak scan allows the same addresses as site.yml", () => {

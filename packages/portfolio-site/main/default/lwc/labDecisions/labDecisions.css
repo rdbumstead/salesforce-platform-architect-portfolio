@@ -8,9 +8,8 @@
 
 .lab-decisions {
   box-sizing: border-box;
-  max-width: 56rem;
-  margin: 0 auto;
-  padding: var(--pf-space-4);
+  margin: 0;
+  padding: var(--pf-space-4) 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
 }
