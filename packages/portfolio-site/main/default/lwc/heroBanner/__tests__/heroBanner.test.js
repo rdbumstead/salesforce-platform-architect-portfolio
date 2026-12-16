@@ -15,10 +15,12 @@ import { createElement } from "@lwc/engine-dom";
 import HeroBanner, {
   HOME_CONTENTS,
   PROOF_WHY,
-  TITLE_BASIS,
-  homeContents
+  homeContents,
+  numberWord,
+  titleBasisText
 } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
+import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
@@ -32,6 +34,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ResumeController.getHeader",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/ResumeController.getTimeline",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -526,9 +537,9 @@ describe("c-hero-banner", () => {
       getHeader.emit(HEADER);
       await flush();
       const basis = text(byId(element, "hero-basis"));
-      expect(basis).toBe(TITLE_BASIS);
+      expect(basis).toBe(titleBasisText(0));
       expect(basis).toContain("Application Architect work since 2021");
-      expect(basis).toContain("do not hold an Architect level certification");
+      expect(basis).not.toContain("Architect level certification");
       const slot = byId(element, "hero-line").parentElement;
       expect(Array.from(slot.children).map((el) => el.dataset.id)).toEqual([
         "hero-line",
@@ -537,6 +548,38 @@ describe("c-hero-banner", () => {
       getHeader.emit({ ...HEADER, heroLine: "" });
       await flush();
       expect(byId(element, "hero-basis")).toBeNull();
+    });
+
+    it("names the certifications the section shows, as a word up to ten", async () => {
+      const element = render();
+      getHeader.emit(HEADER);
+      getTimeline.emit({
+        certifications: [
+          { id: "c1", name: "Certified One" },
+          { id: "c2", name: "Certified Two" },
+          { id: "c3", name: "  " },
+          { id: "c4", name: "Certified Four" }
+        ]
+      });
+      await flush();
+      expect(text(byId(element, "hero-basis"))).toBe(
+        "Based on my freelance Application Architect work since 2021, the case studies below and my three certifications."
+      );
+      getTimeline.error();
+      await flush();
+      expect(text(byId(element, "hero-basis"))).toBe(
+        "Based on my freelance Application Architect work since 2021, the case studies below and my certifications."
+      );
+    });
+
+    it("writes the count as a word to ten and as digits above", () => {
+      expect(numberWord(0)).toBe("zero");
+      expect(numberWord(7)).toBe("seven");
+      expect(numberWord(10)).toBe("ten");
+      expect(numberWord(11)).toBe("11");
+      expect(titleBasisText(1)).toContain("my one certification.");
+      expect(titleBasisText(12)).toContain("my 12 certifications.");
+      expect(titleBasisText(undefined)).toContain("and my certifications.");
     });
 
     it("says why the site is built from my org, ahead of how it works", () => {
@@ -571,7 +614,7 @@ describe("c-hero-banner", () => {
       const element = render();
       getBuildCounts.emit({
         apexPassed: 1234,
-        coverage: 91,
+        coverage: 99.1,
         jestPassed: 567
       });
       await flush();
@@ -579,21 +622,32 @@ describe("c-hero-banner", () => {
         byId(element, "proof-stats").querySelectorAll(".proof-part")
       );
       expect(parts.map((part) => part.textContent)).toEqual([
-        "1,234 Apex tests passing at the latest deploy",
-        " · 91% of Apex lines covered",
+        "1,234 Apex tests passing at the last successful deploy",
+        " · 99.1% of Apex lines covered",
         " · 567 Jest tests passing"
       ]);
       expect(parts[0].querySelector(".proof-sep")).toBeNull();
       expect(parts[1].querySelector(".proof-sep").textContent).toBe(" · ");
     });
 
-    it("puts the day of the latest deploy beside the counts, in UTC", async () => {
+    it("lets a count wrap inside itself at every width, so the clip never cuts a word", () => {
+      const css = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "heroBanner.css"),
+        "utf8"
+      );
+      expect(css).toMatch(
+        /\.proof-part \{\s*min-width: 0;\s*white-space: normal;/
+      );
+      expect(css).not.toMatch(/\.proof-part \{\s*white-space: nowrap/);
+    });
+
+    it("puts the day of the last successful deploy beside the counts, in UTC", async () => {
       const element = render();
       getBuildCounts.emit({ apexPassed: 1234, coverage: 91, jestPassed: 567 });
       getStats.emit({ latestTestsAt: "2026-12-11T23:30:00.000Z" });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the latest deploy, Dec 11, 2026 · 91% of Apex lines covered · 567 Jest tests passing at that deploy"
+        "1,234 Apex tests passing at the last successful deploy, Dec 11, 2026 · 91.0% of Apex lines covered · 567 Jest tests passing at that deploy"
       );
     });
 
@@ -603,7 +657,7 @@ describe("c-hero-banner", () => {
       getStats.emit({ latestTestsAt: null });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+        "1,234 Apex tests passing at the last successful deploy · 91.0% of Apex lines covered · 567 Jest tests passing"
       );
       getStats.error();
       await flush();
@@ -619,7 +673,7 @@ describe("c-hero-banner", () => {
       });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the latest deploy · 91% of Apex lines covered · 567 Jest tests passing"
+        "1,234 Apex tests passing at the last successful deploy · 91.0% of Apex lines covered · 567 Jest tests passing"
       );
     });
 
@@ -640,7 +694,7 @@ describe("c-hero-banner", () => {
       getBuildCounts.emit({ apexPassed: 40, coverage: 0, jestPassed: 12 });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "40 Apex tests passing at the latest deploy · 12 Jest tests passing"
+        "40 Apex tests passing at the last successful deploy · 12 Jest tests passing"
       );
       getBuildCounts.emit({ coverage: 90, jestPassed: 12 });
       await flush();

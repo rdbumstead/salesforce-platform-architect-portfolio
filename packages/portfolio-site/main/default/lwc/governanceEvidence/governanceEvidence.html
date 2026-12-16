@@ -112,9 +112,11 @@
       <p lwc:if={hasValidateFigures} class="note" data-id="validate-note">
         The tests and coverage on a deploy are from the validation I ran in
         production before that deploy. Each is read from the run's Validation
-        result file. They count that one validation run, so they differ from the
-        Apex total on the home page and the docs page, which counts the latest
-        deploy.
+        result file. They count that one validation run.<template
+          lwc:if={validateDiffers}
+          >&#32;They differ from the Apex total on the home page and the docs
+          page, which counts the last successful deploy.</template
+        >
       </p>
       <p lwc:if={isPartial} class="note" data-id="partial-note">
         Showing the newest {deployCountText} of {totalText} governed deploys.

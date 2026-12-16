@@ -14,6 +14,7 @@ import { jumpTo } from "c/sectionJump";
 import { createElement } from "@lwc/engine-dom";
 import CredentialsBand, {
   buildCertifications,
+  countCertifications,
   initialsOf,
   shortCertificationName
 } from "c/credentialsBand";
@@ -303,6 +304,36 @@ describe("c-credentials-band", () => {
       expect(many(element, "cert-tile")).toHaveLength(0);
       expect(many(element, "degree-tile")).toHaveLength(1);
     });
+  });
+});
+
+describe("c-credentials-band architect note and count", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("says under the Certifications heading that I hold no Architect level certification", async () => {
+    const element = await renderWith();
+    const note = one(element, "architect-note");
+    expect(text(note)).toBe("I do not hold an Architect level certification.");
+    const column = one(element, "certification-column");
+    expect(column.contains(note)).toBe(true);
+  });
+
+  it("counts the certifications the way the section draws them", () => {
+    expect(countCertifications(TIMELINE)).toBe(7);
+    expect(
+      countCertifications({
+        certifications: [
+          cert("a", "Alpha", "2025-01-01"),
+          { id: "x", name: "" }
+        ]
+      })
+    ).toBe(1);
+    expect(countCertifications(undefined)).toBe(0);
+    expect(countCertifications({})).toBe(0);
   });
 });
 

@@ -38,6 +38,7 @@
  **/
 import { LightningElement, wire } from "lwc";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import { REPO_URL } from "c/footer";
 import { IS_STATIC } from "c/siteHost";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
@@ -283,7 +284,7 @@ export function coverageText(value) {
   if (value < 0 || value > 100) {
     return "";
   }
-  return `${Math.round(value * 10) / 10}% coverage`;
+  return `${value.toFixed(1)}% coverage`;
 }
 
 /**
@@ -299,7 +300,10 @@ export function testsText(run, failed) {
     return "";
   }
   const bad = count(failed);
-  return bad === null ? `${ran} run` : `${ran} run, ${bad} failed`;
+  const ranText = ran.toLocaleString("en-US");
+  return bad === null
+    ? `${ranText} run`
+    : `${ranText} run, ${bad.toLocaleString("en-US")} failed`;
 }
 
 /**
@@ -497,6 +501,7 @@ export function runView(run, index) {
       ? failed.map((check) => check.rule).join(", ")
       : "not recorded",
     hasFailed: failed.length > 0,
+    testsRun: count(run.validateTestsRun),
     tests: testsText(run.validateTestsRun, run.validateTestsFailed),
     hasTests: testsText(run.validateTestsRun, run.validateTestsFailed) !== "",
     coverage: coverageText(run.validateCoverage),
@@ -526,6 +531,14 @@ export default class GovernanceEvidence extends LightningElement {
   countProgress = 1;
   counting = false;
   stopCount;
+
+  // The Apex total the home page shows, from the same cacheable read the home hero makes.
+  homeApex;
+  @wire(getBuildCounts)
+  wiredBuildCounts({ data }) {
+    this.homeApex =
+      data && Number.isFinite(data.apexPassed) ? data.apexPassed : undefined;
+  }
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data, error }) {
@@ -705,6 +718,20 @@ export default class GovernanceEvidence extends LightningElement {
   /** True when any deploy carries the figures of its validation, so the note says where they come from. */
   get hasValidateFigures() {
     return this.deploys.some((view) => view.hasTests || view.hasCoverage);
+  }
+
+  /**
+   * True when a deploy's validation count differs from the Apex total the home page shows, so
+   * the note says they differ only then. False while the home total is not read.
+   */
+  get validateDiffers() {
+    const home = this.homeApex;
+    return (
+      Number.isFinite(home) &&
+      this.deploys.some(
+        (view) => Number.isFinite(view.testsRun) && view.testsRun !== home
+      )
+    );
   }
 
   get hasDeploys() {

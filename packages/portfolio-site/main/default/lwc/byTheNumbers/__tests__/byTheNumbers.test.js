@@ -172,7 +172,7 @@ describe("c-by-the-numbers", () => {
       "Apex tests passed"
     );
     expect(text(element, "[data-stat='apex'] .detail")).toBe(
-      "of 965 run in the newest deploy, 98% of lines covered."
+      "of 965 run in the last successful deploy, 98.0% of lines covered."
     );
     expect(text(element, "[data-stat='apex'] .plain-line")).toBe(APEX_LINE);
     expect(text(element, "[data-stat='jest'] .value")).toBe("747");
@@ -180,7 +180,7 @@ describe("c-by-the-numbers", () => {
       "Jest tests passed"
     );
     expect(text(element, "[data-stat='jest'] .detail")).toBe(
-      "of 748 run in the newest deploy, 81.5% of lines covered."
+      "of 748 run in the last successful deploy, 81.5% of lines covered."
     );
     expect(text(element, "[data-stat='jest'] .plain-line")).toBe(JEST_LINE);
   });
@@ -197,10 +197,10 @@ describe("c-by-the-numbers", () => {
     getStats.emit(stats({ latestTestsAt: "2026-12-11T23:30:00.000Z" }));
     await flush();
     expect(text(element, "[data-stat='apex'] .detail")).toBe(
-      "of 965 run in the newest deploy on Dec 11, 2026, 98% of lines covered."
+      "of 965 run in the last successful deploy on Dec 11, 2026, 98.0% of lines covered."
     );
     expect(text(element, "[data-stat='jest'] .detail")).toBe(
-      "of 748 run in the newest deploy on Dec 11, 2026, 81.5% of lines covered."
+      "of 748 run in the last successful deploy on Dec 11, 2026, 81.5% of lines covered."
     );
   });
 
@@ -209,7 +209,7 @@ describe("c-by-the-numbers", () => {
     getStats.emit(stats({ latestTestsAt: null }));
     await flush();
     expect(text(element, "[data-stat='apex'] .detail")).toBe(
-      "of 965 run in the newest deploy, 98% of lines covered."
+      "of 965 run in the last successful deploy, 98.0% of lines covered."
     );
     expect(text(element, "[data-stat='jest'] .detail")).not.toContain(" on ");
   });
@@ -274,10 +274,10 @@ describe("c-by-the-numbers", () => {
     getStats.emit(stats({ latestJestCoverage: null, latestCoverage: 0 }));
     await flush();
     expect(text(element, "[data-stat='apex'] .detail")).toBe(
-      "of 965 run in the newest deploy."
+      "of 965 run in the last successful deploy."
     );
     expect(text(element, "[data-stat='jest'] .detail")).toBe(
-      "of 748 run in the newest deploy."
+      "of 748 run in the last successful deploy."
     );
     expect(element.shadowRoot.textContent).not.toContain("0%");
     expect(text(element, "[data-stat='apex'] .value")).toBe("964");
@@ -288,10 +288,10 @@ describe("c-by-the-numbers", () => {
     getStats.emit(stats({ latestJestCoverage: undefined }));
     await flush();
     expect(text(element, "[data-stat='jest'] .detail")).toBe(
-      "of 748 run in the newest deploy."
+      "of 748 run in the last successful deploy."
     );
     expect(text(element, "[data-stat='apex'] .detail")).toContain(
-      "98% of lines covered"
+      "98.0% of lines covered"
     );
   });
 
@@ -520,8 +520,25 @@ describe("c-by-the-numbers", () => {
       expect(intro).toContain(
         "counted from the test files in the repository on"
       );
-      expect(intro).toContain("so the two can differ");
+      expect(intro).toContain("they differ from the repository counts");
       expect(intro).toContain("Each tile above says how far they differ");
+      expect(intro).toContain("last successful deploy");
+    });
+
+    it("leaves the differ sentence out when the run matches the repository", async () => {
+      const element = mount();
+      getStats.emit(
+        stats({
+          latestTestsPassed: totalOf(APEX_GROUPS),
+          latestJestPassed: totalOf(JEST_GROUPS)
+        })
+      );
+      await flush();
+      const intro = text(element, ".covers-intro");
+      expect(intro).toContain(
+        "counted from the test files in the repository on"
+      );
+      expect(intro).not.toContain("differ");
     });
   });
 
@@ -699,20 +716,20 @@ describe("formatting helpers", () => {
   });
 
   it("formats coverage as a percentage", () => {
-    expect(formatPercent(98)).toBe("98%");
+    expect(formatPercent(98)).toBe("98.0%");
     expect(formatPercent(97.5)).toBe("97.5%");
     expect(formatPercent(null)).toBe("");
   });
 
   it("builds the Apex detail with the coverage when there is one", () => {
     expect(apexDetail({ latestTestsRun: 10, latestCoverage: 90 })).toBe(
-      "of 10 run in the newest deploy, 90% of lines covered."
+      "of 10 run in the last successful deploy, 90.0% of lines covered."
     );
     expect(apexDetail({ latestTestsRun: 10, latestCoverage: 0 })).toBe(
-      "of 10 run in the newest deploy."
+      "of 10 run in the last successful deploy."
     );
     expect(apexDetail({ latestTestsRun: 10 })).toBe(
-      "of 10 run in the newest deploy."
+      "of 10 run in the last successful deploy."
     );
     expect(apexDetail(null)).toBe("");
   });
