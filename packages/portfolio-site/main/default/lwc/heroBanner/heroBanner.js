@@ -172,8 +172,9 @@ function countText(value) {
 }
 
 /**
- * A coverage percentage to one decimal place, such as "99.1%", or null when it is missing or
- * not above zero.
+ * A coverage percentage as a whole percent, such as "99%", or null when it is missing or not
+ * above zero. The test run after a deploy reports org coverage to the whole percent, so no
+ * decimal is shown that the source does not have.
  * @param {*} value the coverage from 0 to 100
  * @returns {string|null} the text
  */
@@ -182,7 +183,7 @@ function coverageText(value) {
     Number.isFinite(value) &&
     value > 0 &&
     value <= 100
-    ? `${value.toFixed(1)}%`
+    ? `${Math.round(value)}%`
     : null;
 }
 

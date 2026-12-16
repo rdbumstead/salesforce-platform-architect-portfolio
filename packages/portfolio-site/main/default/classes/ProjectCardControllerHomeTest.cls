@@ -295,9 +295,9 @@ private class ProjectCardControllerHomeTest {
       'The newest run replaces the stored number'
     );
     Assert.areEqual(
-      'passing at the last deploy, with 98.6% org-wide coverage',
+      'passing at the last deploy, with 99% org-wide coverage',
       card.headlineLabel,
-      'Coverage filled to one decimal place'
+      'Coverage filled as a whole percent, rounded half up'
     );
     Assert.areEqual(
       ProjectCardController.SOURCE_APEX_TESTS,
@@ -374,9 +374,9 @@ private class ProjectCardControllerHomeTest {
 
     Assert.areEqual(1000, counts.apexPassed, 'Passed Apex tests');
     Assert.areEqual(
-      '99.0',
+      '99',
       String.valueOf(counts.coverage),
-      'Coverage rounded to the nearest tenth, as the other pages show it'
+      'Coverage as a whole percent, the precision the test run reports'
     );
     Assert.areEqual(747, counts.jestPassed, 'Passed Jest tests');
   }
