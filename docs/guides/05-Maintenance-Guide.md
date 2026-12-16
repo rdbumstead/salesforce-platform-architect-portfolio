@@ -384,8 +384,10 @@ A drill is a rehearsal of the gate saying no. It runs against a scratch org and 
 
 `ops.yml` publishes the site on production as a GlassOps operation (`.github/glassops/ops.yaml`). The gate signs a PERMIT that records the operation and its `site` param, and `op publish-site` runs `scripts/publish-site.js` only under that PERMIT.
 
+- **How it signs.** The gate signs the PERMIT with Sigstore as `ops.yml` on `main`, the same way as the heartbeat, so the job holds no PERMIT key. Only the gate gets the sign in token. `scripts/sign-retry.js --label ops --total 1800` reruns the gate through a Sigstore outage for up to 30 minutes, and the gate runs before the publish, so a wait that runs out leaves production as it was. Each failed try is kept in the `signing-tries-ops-<attempt>` artifact.
+
 - **When it runs.** On a push to `main` that changes `ops.yml` or `ops.yaml`, by hand from the Actions tab (Governed Operations, Run workflow, site `Portfolio`), and at 15:17 UTC on the 6th of each month. The schedule sits off the top of the hour because GitHub drops the most scheduled runs there, and the 15:00 UTC run on December 5, 2026 never started. Every run waits for my approval on `glassops-deploy`, which takes runs from `main` only. It shares the `deploy-production` queue, so it never runs during a deploy, and an unapproved run holds up the deploys behind it until I approve or reject it.
-- **What passing looks like.** The run is green. Its log shows gate exit 0 with `allow true`, the param `site=Portfolio`, `default_branch`, `tree` and `config_commit` passing, `separation_of_duties` passing by the reviewed config, and op exit 0. The artifact `glassops-ops-evidence` keeps the PERMIT and the results for 90 days.
+- **What passing looks like.** The run is green. Its log shows gate exit 0 with `allow true`, `permit` passing with a Sigstore signature, the param `site=Portfolio`, `default_branch`, `tree` and `config_commit` passing, `separation_of_duties` passing by the reviewed config, and op exit 0. The artifact `glassops-ops-evidence` keeps the PERMIT and the results for 90 days.
 - **Not counted.** A publish is not a deploy, so it adds no row to `Pipeline_Run__c` and does not change the governed deploy total.
 
 ### 3.17 Checking a Release After the Merge

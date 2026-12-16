@@ -1,7 +1,7 @@
 /**
  * @description       : Unit tests for contactLinks: what I am looking for and the reply time in
  *                      the exact words, my email address as a mailto link, the resume link, the
- *                      references line, then the headings, LinkedIn and GitHub from the footer's
+ *                      no references line, then the headings, LinkedIn and GitHub from the footer's
  *                      read only when set and safe, this site's code always last, every outside
  *                      link in a new tab that says so, and no phone number anywhere.
  * @author            : Ryan Bumstead
@@ -13,12 +13,7 @@ import { createElement } from "@lwc/engine-dom";
 import ContactLinks from "c/contactLinks";
 import getLinks from "@salesforce/apex/FooterController.getLinks";
 import { REPO_URL } from "c/footer";
-import {
-  EMAIL_ADDRESS,
-  LOOKING_TEXT,
-  REFERENCES_TEXT,
-  REPLY_TEXT
-} from "c/contactLinks";
+import { EMAIL_ADDRESS, LOOKING_TEXT, REPLY_TEXT } from "c/contactLinks";
 
 jest.mock(
   "@salesforce/apex/FooterController.getLinks",
@@ -64,12 +59,15 @@ describe("c-contact-links", () => {
     const text = (id) =>
       element.shadowRoot.querySelector(`[data-id="${id}"]`).textContent.trim();
     expect(text("looking")).toBe(
-      "Open to Salesforce architect roles, remote or around Toledo, and short contracts."
+      "Open to short Salesforce contracts for schools and nonprofits, remote or around Toledo."
     );
     expect(text("reply")).toBe("I reply within two working days.");
     expect(LOOKING_TEXT).toBe(text("looking"));
     expect(REPLY_TEXT).toBe(text("reply"));
-    expect(text("references")).toBe(REFERENCES_TEXT);
+    expect(
+      element.shadowRoot.querySelector('[data-id="references"]')
+    ).toBeNull();
+    expect(element.shadowRoot.textContent).not.toMatch(/references/i);
     expect(
       element.shadowRoot
         .querySelector('[data-id="looking-heading"]')

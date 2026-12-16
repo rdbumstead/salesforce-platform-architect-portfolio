@@ -174,7 +174,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     @AuraEnabled
     public Integer apexPassed;
     @AuraEnabled
-    public Integer coverage;
+    public Decimal coverage;
     @AuraEnabled
     public Integer jestPassed;
     @AuraEnabled
@@ -188,7 +188,8 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
   @TestVisible
   private class Computed {
     private Integer n;
-    private Integer coverage;
+    // Org coverage rounded to one decimal place, the same way the other pages round it.
+    private Decimal coverage;
     private Integer jest;
     // Production deploys only: the newest 60 deploy runs, and the recovery clause.
     private Integer total;
@@ -281,7 +282,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
 
   /**
    * @description Returns the newest successful run with a test count: its passed Apex tests,
-   *              its coverage rounded down and its passed Jest tests. Every value is null when
+   *              its coverage rounded to one decimal place and its passed Jest tests. Every value is null when
    *              no such run exists, so the page shows no line rather than a made up number.
    * @return BuildCounts The counts, never null.
    * @example
@@ -721,9 +722,7 @@ public with sharing class ProjectCardController implements QueryDefinitions.Prov
     computed.jest = runs[0].Jest_Tests_Passed__c?.intValue();
     computed.coverage = runs[0].Org_Coverage__c == null
       ? null
-      : runs[0]
-          .Org_Coverage__c.setScale(0, System.RoundingMode.DOWN)
-          .intValue();
+      : runs[0].Org_Coverage__c.setScale(1, System.RoundingMode.HALF_UP);
     return computed;
   }
 

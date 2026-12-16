@@ -153,7 +153,7 @@ private class PortfolioAgentProjectsTest {
     Map<String, Object> platform = (Map<String, Object>) projects(null)[0];
 
     Assert.areEqual(
-      '700 Apex tests passing at the last successful deploy, with 91% org-wide coverage',
+      '700 Apex tests passing at the last successful deploy, with 91.6% org-wide coverage',
       platform.get('headlineMetric'),
       'The live count and the coverage, as on the card'
     );

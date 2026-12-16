@@ -99,12 +99,6 @@
   color: var(--pf-muted);
 }
 
-.references {
-  margin: var(--pf-space-3) 0 0;
-  font-size: var(--pf-font-caption, 14px);
-  color: var(--pf-muted);
-}
-
 .other-heading {
   margin-top: var(--pf-space-6);
 }

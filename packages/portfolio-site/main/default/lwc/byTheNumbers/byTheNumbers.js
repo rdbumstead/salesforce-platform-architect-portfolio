@@ -41,9 +41,17 @@ export const COUNT_UP_MS = 600;
 export const APEX_LINE =
   "Every API contract, guest access rule, rate limit and data path, run in production after each deploy.";
 
-/** Under the heading: what kind of figures these are and what "newest deploy" means. */
+/** Under the heading: what kind of figures these are and what "last successful deploy" means. */
 export const NUMBERS_INTRO =
-  "These are figures from this site, not from client work. Apex tests run in my Salesforce org each time a change deploys, and Jest tests run on the site's components on every change. The newest deploy is the one in the checklist below, with its commit and time.";
+  "These are figures from this site, not from client work. Apex tests run in my Salesforce org each time a change deploys, and Jest tests run on the site's components on every change. The last successful deploy is the one in the checklist below, with its commit and time.";
+
+/** Opens the note under the test groups. */
+export const COVERS_LEAD =
+  "These groups are counted from the test files in the repository on";
+
+/** Added to that note only while a run's count differs from the repository's. */
+export const COVERS_DIFFER =
+  "The totals above are what Salesforce and Jest reported after the last successful deploy, and they differ from the repository counts. Each tile above says how far they differ.";
 
 /** The day GlassOps took over production deploys, as the GlassOps page tells it. */
 const GLASSOPS_LIVE = "November 18, 2026";
@@ -99,7 +107,8 @@ export function formatCount(value) {
 }
 
 /**
- * A coverage percentage as text, such as "98%" or "97.5%". Empty when missing.
+ * A coverage percentage as text to one decimal place, such as "98.0%" or "97.5%". Empty when
+ * missing.
  * @param {number} value the coverage from 0 to 100
  * @returns {string} the text
  */
@@ -107,7 +116,7 @@ export function formatPercent(value) {
   if (!Number.isFinite(value)) {
     return "";
   }
-  return `${Number(value.toFixed(2))}%`;
+  return `${value.toFixed(1)}%`;
 }
 
 /**
@@ -216,7 +225,7 @@ export function testDetail(run, coverage, day = "") {
   if (!Number.isFinite(run)) {
     return "";
   }
-  const base = `of ${formatCount(run)} run in the newest deploy${day ? ` on ${day}` : ""}`;
+  const base = `of ${formatCount(run)} run in the last successful deploy${day ? ` on ${day}` : ""}`;
   if (!Number.isFinite(coverage) || coverage <= 0) {
     return `${base}.`;
   }
@@ -543,5 +552,20 @@ export default class ByTheNumbers extends LightningElement {
 
   get countedOn() {
     return formatDay(COUNTED_ON);
+  }
+
+  /**
+   * The note under the test groups. It says the run totals differ from the repository counts
+   * only while one of them does, so a reader is never told about a gap that is not there.
+   */
+  get coversIntro() {
+    const lead = `${COVERS_LEAD} ${this.countedOn}.`;
+    const stats = this.stats || {};
+    const differs =
+      (Number.isFinite(stats.latestTestsPassed) &&
+        stats.latestTestsPassed !== totalOf(APEX_GROUPS)) ||
+      (Number.isFinite(stats.latestJestPassed) &&
+        stats.latestJestPassed !== totalOf(JEST_GROUPS));
+    return differs ? `${lead} ${COVERS_DIFFER}` : lead;
   }
 }

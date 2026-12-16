@@ -127,7 +127,24 @@ export function buildCertifications(certifications, failed, baseUrl) {
     });
 }
 
+/**
+ * How many certifications the section shows for a timeline read, counted as it draws them: one
+ * tile for each certification that has a name. The server already leaves retired ones out, so
+ * they never count.
+ * @param {object} timeline the getTimeline result
+ * @returns {number} the count, 0 when the read has none
+ */
+export function countCertifications(timeline) {
+  return timeline && Array.isArray(timeline.certifications)
+    ? buildCertifications(timeline.certifications, [], "").length
+    : 0;
+}
+
+/** Said under the Certifications heading, because the hero points down to this section. */
+export const ARCHITECT_NOTE = "I do not hold an Architect level certification.";
+
 export default class CredentialsBand extends LightningElement {
+  architectNote = ARCHITECT_NOTE;
   degrees = [];
   certifications = [];
   verificationUrl = null;

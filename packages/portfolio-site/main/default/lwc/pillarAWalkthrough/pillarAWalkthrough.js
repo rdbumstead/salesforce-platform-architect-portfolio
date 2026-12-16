@@ -1,17 +1,23 @@
 /**
- * @description       : The Pillar A walkthrough: how one partner inquiry moves through the
- *                      Employer Hub, as eight numbered steps under a heading drawn like the
- *                      other section headings on the page. A step the design gives a business
- *                      outcome shows it under the step. The steps live in this file so the
- *                      page needs no rich text block, whose heading could not be styled from the
- *                      view.
+ * @description       : The Pillar A sections of the Business Architecture page. The section
+ *                      property picks which one this placement draws: context, approach,
+ *                      outcome, or walkthrough, which is the default. The walkthrough is how one
+ *                      partner inquiry moves through the Employer Hub, as eight numbered steps
+ *                      under a heading drawn like the other section headings on the page. A step
+ *                      the design gives a business outcome shows it under the step. Context,
+ *                      Approach and Outcome are short sections that carry the contents pills'
+ *                      jump marks of the same names, and Outcome states what was proposed and
+ *                      claims no adoption or result. The text lives in this file so the page
+ *                      needs no rich text block, whose heading could not be styled from the
+ *                      view. The page places the component once for each section, so the
+ *                      process maps, the walkthrough and the data model follow Approach.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
  * @Created           : 10/26/2026
  **/
-import { LightningElement } from "lwc";
+import { LightningElement, api } from "lwc";
 import { onSectionJump, revealSection } from "c/sectionJump";
 
 export const WALKTHROUGH_STEPS = [
@@ -53,8 +59,72 @@ export const STEP_OUTCOME_LEADS = [
   "Why it matters:"
 ];
 
+/** The sections this component can draw, the first being the default. */
+export const SECTIONS = ["walkthrough", "context", "approach", "outcome"];
+
+export const CONTEXT_PROBLEM =
+  "Several departments at an education provider worked with the same employer partners, and none could see what the others had agreed.";
+
+export const CONTEXT_SERVICES =
+  "The departments offer much the same services, a job posting, a career event or training, each to the employers in its own industries.";
+
+export const APPROACH_LEAD =
+  "The Employer Hub gives each partner one home, routes every request to the right team and reports the results. The process maps, the walkthrough of one partner inquiry and the data model below show how.";
+
+export const OUTCOME_PROPOSED =
+  "I proposed this design, and a demo of it, to a current client. The decision is with the client, and this page reports no adoption or result.";
+
+export const OUTCOME_DESIGN =
+  "It is designed so partners get one front door, departments see each other's work with a partner, and leadership reports on the whole relationship.";
+
 export default class PillarAWalkthrough extends LightningElement {
   _offSectionJump;
+  _section = "walkthrough";
+
+  /** One of context, approach, outcome or walkthrough. Anything else draws the walkthrough. */
+  @api
+  get section() {
+    return this._section;
+  }
+  set section(value) {
+    this._section = SECTIONS.includes(value) ? value : "walkthrough";
+  }
+
+  get isContext() {
+    return this._section === "context";
+  }
+
+  get isApproach() {
+    return this._section === "approach";
+  }
+
+  get isOutcome() {
+    return this._section === "outcome";
+  }
+
+  get isWalkthrough() {
+    return this._section === "walkthrough";
+  }
+
+  get contextProblem() {
+    return CONTEXT_PROBLEM;
+  }
+
+  get contextServices() {
+    return CONTEXT_SERVICES;
+  }
+
+  get approachLead() {
+    return APPROACH_LEAD;
+  }
+
+  get outcomeProposed() {
+    return OUTCOME_PROPOSED;
+  }
+
+  get outcomeDesign() {
+    return OUTCOME_DESIGN;
+  }
 
   connectedCallback() {
     this._offSectionJump = onSectionJump((section) =>
