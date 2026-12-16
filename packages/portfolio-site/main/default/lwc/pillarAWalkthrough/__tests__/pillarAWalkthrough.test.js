@@ -7,6 +7,12 @@
  **/
 import { createElement } from "@lwc/engine-dom";
 import PillarAWalkthrough, {
+  APPROACH_LEAD,
+  CONTEXT_PROBLEM,
+  CONTEXT_SERVICES,
+  OUTCOME_DESIGN,
+  OUTCOME_PROPOSED,
+  SECTIONS,
   STEP_OUTCOMES,
   STEP_OUTCOME_LEADS,
   WALKTHROUGH_STEPS
@@ -19,12 +25,22 @@ jest.mock(
   { virtual: true }
 );
 
-function build() {
+function build(section) {
   const element = createElement("c-pillar-a-walkthrough", {
     is: PillarAWalkthrough
   });
+  if (section !== undefined) {
+    element.section = section;
+  }
   document.body.appendChild(element);
   return element;
+}
+
+function text(element, id) {
+  return element.shadowRoot
+    .querySelector(`[data-id="${id}"]`)
+    .textContent.replace(/\s+/g, " ")
+    .trim();
 }
 
 describe("c-pillar-a-walkthrough", () => {
@@ -92,6 +108,76 @@ describe("c-pillar-a-walkthrough", () => {
     const label = element.shadowRoot.querySelector("p.story-label");
     expect(label.textContent.trim()).toBe("Process");
     expect(label.nextElementSibling.tagName).toBe("H2");
+  });
+
+  it("draws only the walkthrough by default and for an unknown section", () => {
+    [undefined, "", "nonsense"].forEach((value) => {
+      const element = build(value);
+      const sections = element.shadowRoot.querySelectorAll("section");
+      expect(sections).toHaveLength(1);
+      expect(sections[0].getAttribute("data-section")).toBe("walkthrough");
+      document.body.removeChild(element);
+    });
+  });
+
+  it("draws Context with the problem and the services, under its own jump mark", () => {
+    const element = build("context");
+    const sections = element.shadowRoot.querySelectorAll("section");
+    expect(sections).toHaveLength(1);
+    expect(sections[0].getAttribute("data-section")).toBe("context");
+    expect(element.shadowRoot.querySelector("h2").textContent.trim()).toBe(
+      "Context"
+    );
+    expect(text(element, "context-problem")).toBe(CONTEXT_PROBLEM);
+    expect(text(element, "context-services")).toBe(CONTEXT_SERVICES);
+    expect(element.shadowRoot.querySelector("ol")).toBeNull();
+  });
+
+  it("draws Approach with the hub's lead, under its own jump mark", () => {
+    const element = build("approach");
+    const section = element.shadowRoot.querySelector("section");
+    expect(section.getAttribute("data-section")).toBe("approach");
+    expect(element.shadowRoot.querySelector("h2").textContent.trim()).toBe(
+      "Approach"
+    );
+    expect(text(element, "approach-lead")).toBe(APPROACH_LEAD);
+    expect(section.getAttribute("aria-labelledby")).toBe(
+      element.shadowRoot.querySelector("h2").id
+    );
+  });
+
+  it("draws Outcome as what was proposed and claims no adoption or result", () => {
+    const element = build("outcome");
+    const section = element.shadowRoot.querySelector("section");
+    expect(section.getAttribute("data-section")).toBe("outcome");
+    expect(element.shadowRoot.querySelector("h2").textContent.trim()).toBe(
+      "Outcome"
+    );
+    expect(text(element, "outcome-proposed")).toBe(OUTCOME_PROPOSED);
+    expect(text(element, "outcome-design")).toBe(OUTCOME_DESIGN);
+    expect(OUTCOME_PROPOSED).toContain("proposed");
+    expect(OUTCOME_PROPOSED).toContain("no adoption or result");
+  });
+
+  it("offers the four sections the page places", () => {
+    expect(SECTIONS).toEqual(["walkthrough", "context", "approach", "outcome"]);
+  });
+
+  it("answers a section jump for the section it draws and no other", () => {
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = jest.fn();
+    try {
+      const element = build("outcome");
+      jumpTo("context");
+      expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
+      jumpTo("outcome");
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(element.shadowRoot.activeElement).toBe(
+        element.shadowRoot.querySelector('[data-section="outcome"]')
+      );
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it("marks walkthrough and answers a section jump by scrolling to and focusing it", () => {

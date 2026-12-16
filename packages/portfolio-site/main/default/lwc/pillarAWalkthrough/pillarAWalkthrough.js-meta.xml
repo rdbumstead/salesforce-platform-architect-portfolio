@@ -9,4 +9,15 @@
         <target>lightningCommunity__Page</target>
         <target>lightningCommunity__Default</target>
     </targets>
+    <targetConfigs>
+        <targetConfig targets="lightningCommunity__Default">
+            <property
+        name="section"
+        type="String"
+        default="walkthrough"
+        label="Section"
+        description="Which section to draw: walkthrough, context, approach or outcome"
+      />
+        </targetConfig>
+    </targetConfigs>
 </LightningComponentBundle>
