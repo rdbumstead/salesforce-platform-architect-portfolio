@@ -1,6 +1,6 @@
 /**
- * @description       : The pane beside the contact form on the Contact page. It opens with what
- *                      I am looking for and how fast I reply, then the ways to reach me
+ * @description       : The pane beside the contact form on the Contact page. It opens with the
+ *                      work I take on and how fast I reply, then the ways to reach me
  *                      directly: my email address as a mailto link, a link to the resume page
  *                      (where Download PDF is the first button, because the PDF is written in
  *                      the browser and is not a file on the site). Under that, "Other ways to
@@ -22,10 +22,10 @@ import basePath from "@salesforce/community/basePath";
 import { REPO_URL } from "c/footer";
 import { toExternalUrl } from "c/externalUrl";
 
-/** The heading over what I am looking for and how to reach me directly. */
-export const LOOKING_HEADING = "What I am looking for";
+/** The heading over the work I take on and how to reach me directly. */
+export const LOOKING_HEADING = "What I take on";
 
-/** What I am looking for, in my own words. */
+/** The work I take on, in my own words. */
 export const LOOKING_TEXT =
   "Open to short Salesforce contracts for schools and nonprofits, remote or around Toledo.";
 
