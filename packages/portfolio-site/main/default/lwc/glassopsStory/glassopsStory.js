@@ -41,6 +41,7 @@ import {
   commitUrl,
   coverageText,
   evidenceUrl,
+  homeDiffersText,
   safeRunUrl,
   testsText
 } from "c/governanceEvidence";
@@ -331,15 +332,15 @@ function dateClause(value) {
 /**
  * The line under the tiles: the tests and coverage of the validation behind the last governed
  * deploy when the read carries them, and on the static site that the figures are as of the last
- * build. Coverage is written to one decimal place, as on the Governance page. The sentence that
- * the home page's Apex total differs is added only when that total is known and is not the
- * validation's count.
+ * build. Coverage is written to one decimal place, as on the Governance page. The sentence on
+ * why the home page shows other figures is added only when the home figures are known and its
+ * tests or coverage differ from the validation's (homeDiffersText, shared with Governance).
  * @param {object} evidence the getGovernanceEvidence result
  * @param {boolean} isStatic true on the static site
- * @param {number} [homeApex] the Apex tests passed that the home page shows, when it is known
+ * @param {{apexPassed: number, coverage: number}} [home] the figures the home page shows, when known
  * @returns {string|null} the line, or null when there is nothing live to say
  */
-export function liveNoteText(evidence, isStatic, homeApex) {
+export function liveNoteText(evidence, isStatic, home) {
   if (liveStats(evidence).length === 0) {
     return null;
   }
@@ -358,13 +359,8 @@ export function liveNoteText(evidence, isStatic, homeApex) {
     ) {
       line += `, at ${coverage.toFixed(1)}% org coverage`;
     }
-    const differs =
-      Number.isFinite(homeApex) && homeApex !== last.validateTestsRun;
-    parts.push(
-      differs
-        ? `${line}. The Apex total on the home page counts the last successful deploy, so the two numbers differ.`
-        : `${line}.`
-    );
+    const differs = homeDiffersText(last, home);
+    parts.push(differs ? `${line}. ${differs}` : `${line}.`);
   }
   if (isStatic) {
     parts.push("Read from my governance record when this site was last built.");
@@ -426,13 +422,15 @@ export default class GlassopsStory extends LightningElement {
     this.evidence = data && !error ? data : undefined;
   }
 
-  // The Apex total the home page shows, from the same cacheable read the home hero makes. It
-  // stays undefined until the read returns, and then the differ sentence is left out.
-  homeApex;
+  // The Apex tests and coverage the home page shows, from the same cacheable read the home hero
+  // makes. They stay undefined until the read returns, and then the differ sentence is left out.
+  homeCounts;
   @wire(getBuildCounts)
   wiredBuildCounts({ data }) {
-    this.homeApex =
-      data && Number.isFinite(data.apexPassed) ? data.apexPassed : undefined;
+    this.homeCounts =
+      data && Number.isFinite(data.apexPassed)
+        ? { apexPassed: data.apexPassed, coverage: data.coverage }
+        : undefined;
   }
 
   get repoUrl() {
@@ -483,6 +481,6 @@ export default class GlassopsStory extends LightningElement {
   }
 
   get liveNote() {
-    return liveNoteText(this.evidence, IS_STATIC, this.homeApex);
+    return liveNoteText(this.evidence, IS_STATIC, this.homeCounts);
   }
 }

@@ -389,19 +389,26 @@ describe("c-glassops-story", () => {
   it("adds the differ sentence once the home page total is read and differs", async () => {
     const element = create();
     getGovernanceEvidence.emit(EVIDENCE);
-    getBuildCounts.emit({ apexPassed: 1805 });
+    getBuildCounts.emit({ apexPassed: 1805, coverage: 99 });
     await flush();
     expect(text(q(element, '[data-id="stats-note"]'))).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the last successful deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The home page shows 1,805 Apex tests at 99% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent."
     );
   });
 
-  it("leaves the differ sentence out when the home page total matches", async () => {
+  it("leaves the home sentence out when the home page tests match and carry no coverage", async () => {
     const element = create();
     getGovernanceEvidence.emit(EVIDENCE);
     getBuildCounts.emit({ apexPassed: 1737 });
     await flush();
-    expect(text(q(element, '[data-id="stats-note"]'))).not.toContain("differ");
+    expect(text(q(element, '[data-id="stats-note"]'))).not.toContain(
+      "home page"
+    );
+    getBuildCounts.emit({ apexPassed: 1737, coverage: 99 });
+    await flush();
+    expect(text(q(element, '[data-id="stats-note"]'))).toContain(
+      "The home page shows 1,737 Apex tests at 99% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent."
+    );
   });
 
   it("draws no live tile and no zero when the read fails", async () => {
@@ -445,8 +452,8 @@ describe("c-glassops-story", () => {
   });
 
   it("says on the static site that the figures are as of the last build", () => {
-    expect(liveNoteText(EVIDENCE, true, 1805)).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the last successful deploy, so the two numbers differ. Read from my governance record when this site was last built."
+    expect(liveNoteText(EVIDENCE, true, { apexPassed: 1805 })).toBe(
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The home page shows 1,805 Apex tests, because it reads the test run after the last successful deploy. Read from my governance record when this site was last built."
     );
     expect(liveNoteText(EVIDENCE, true)).toBe(
       "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. Read from my governance record when this site was last built."
@@ -456,10 +463,10 @@ describe("c-glassops-story", () => {
       liveNoteText(
         { governedTotal: 26, runs: [deploy({ validateCoverage: 140 })] },
         false,
-        1805
+        { apexPassed: 1805 }
       )
     ).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed. The Apex total on the home page counts the last successful deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed. The home page shows 1,805 Apex tests, because it reads the test run after the last successful deploy."
     );
   });
 

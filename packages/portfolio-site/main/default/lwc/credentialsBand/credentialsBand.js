@@ -140,11 +140,7 @@ export function countCertifications(timeline) {
     : 0;
 }
 
-/** Said under the Certifications heading, because the hero points down to this section. */
-export const ARCHITECT_NOTE = "I do not hold an Architect level certification.";
-
 export default class CredentialsBand extends LightningElement {
-  architectNote = ARCHITECT_NOTE;
   degrees = [];
   certifications = [];
   verificationUrl = null;

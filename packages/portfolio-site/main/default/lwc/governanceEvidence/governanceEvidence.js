@@ -307,6 +307,62 @@ export function testsText(run, failed) {
 }
 
 /**
+ * The newest deploy that carries a validation figure, tests or coverage, or null when none does.
+ * @param {Array} runs the runs of the read, in any order
+ * @returns {object|null} the run
+ */
+export function newestValidatedDeploy(runs) {
+  const validated = (Array.isArray(runs) ? runs : []).filter(
+    (run) =>
+      run &&
+      run.workflow === "deploy" &&
+      (count(run.validateTestsRun) !== null ||
+        coverageText(run.validateCoverage) !== "")
+  );
+  validated.sort(
+    (a, b) =>
+      (Date.parse(b.completedAt) || 0) - (Date.parse(a.completedAt) || 0)
+  );
+  return validated.length ? validated[0] : null;
+}
+
+/**
+ * The sentence that says why the home page shows other Apex figures than a validation: it
+ * reads the test run after the last successful deploy, which reports org coverage to the whole
+ * percent. It is said only when the tests or the coverage differ, comparing the validation's
+ * coverage to one decimal place with the home page's whole percent, so 99.0 and 99 count as the
+ * same. Empty while the home figures are not read.
+ * @param {object} run a run with validateTestsRun and validateCoverage
+ * @param {{apexPassed: number, coverage: number}} home the figures the home page shows
+ * @returns {string} the sentence, or an empty string
+ */
+export function homeDiffersText(run, home) {
+  const tests = home ? count(home.apexPassed) : null;
+  if (!run || tests === null) {
+    return "";
+  }
+  const homeCoverage =
+    coverageText(home.coverage) === "" ? null : Math.round(home.coverage);
+  const runCoverage =
+    coverageText(run.validateCoverage) === ""
+      ? null
+      : Number(run.validateCoverage.toFixed(1));
+  const runTests = count(run.validateTestsRun);
+  const testsDiffer = runTests !== null && runTests !== tests;
+  const coverageDiffers =
+    homeCoverage !== null &&
+    runCoverage !== null &&
+    homeCoverage !== runCoverage;
+  if (!testsDiffer && !coverageDiffers) {
+    return "";
+  }
+  if (homeCoverage === null) {
+    return `The home page shows ${countText(tests)} Apex tests, because it reads the test run after the last successful deploy.`;
+  }
+  return `The home page shows ${countText(tests)} Apex tests at ${homeCoverage}% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent.`;
+}
+
+/**
  * A link to a run only when it is a GitHub address.
  * @param {*} value the run url
  * @returns {string|null} the address, or null
@@ -532,12 +588,15 @@ export default class GovernanceEvidence extends LightningElement {
   counting = false;
   stopCount;
 
-  // The Apex total the home page shows, from the same cacheable read the home hero makes.
-  homeApex;
+  // The Apex tests and coverage the home page shows, from the same cacheable read the home hero
+  // makes. Undefined until the read returns.
+  homeCounts;
   @wire(getBuildCounts)
   wiredBuildCounts({ data }) {
-    this.homeApex =
-      data && Number.isFinite(data.apexPassed) ? data.apexPassed : undefined;
+    this.homeCounts =
+      data && Number.isFinite(data.apexPassed)
+        ? { apexPassed: data.apexPassed, coverage: data.coverage }
+        : undefined;
   }
 
   @wire(getGovernanceEvidence)
@@ -721,17 +780,16 @@ export default class GovernanceEvidence extends LightningElement {
   }
 
   /**
-   * True when a deploy's validation count differs from the Apex total the home page shows, so
-   * the note says they differ only then. False while the home total is not read.
+   * Why the home page shows other figures than the newest validation, or an empty string when
+   * the newest validation's tests and coverage match the home page or the home figures are not
+   * read. Older deploys are not compared, because the home page shows only the newest.
    */
+  get homeDiffersSentence() {
+    return homeDiffersText(newestValidatedDeploy(this.runs), this.homeCounts);
+  }
+
   get validateDiffers() {
-    const home = this.homeApex;
-    return (
-      Number.isFinite(home) &&
-      this.deploys.some(
-        (view) => Number.isFinite(view.testsRun) && view.testsRun !== home
-      )
-    );
+    return this.homeDiffersSentence !== "";
   }
 
   get hasDeploys() {

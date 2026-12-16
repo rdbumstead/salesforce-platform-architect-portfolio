@@ -36,7 +36,9 @@ import GovernanceEvidence, {
   evidenceFiles,
   RECORD_HASH,
   RECORD_DRAWN_EVENT,
-  EVIDENCE_RELEASE_URL
+  EVIDENCE_RELEASE_URL,
+  homeDiffersText,
+  newestValidatedDeploy
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
@@ -145,6 +147,49 @@ async function render(data) {
 describe("c-governance-evidence helpers", () => {
   it("exposes the tour stop it answers to", () => {
     expect(TOUR_STOP).toBe("F");
+  });
+
+  it("picks the newest deploy that carries a validation figure", () => {
+    const runs = [
+      deploy({ runId: "a", completedAt: "2026-11-01T00:00:00.000Z" }),
+      deploy({
+        runId: "b",
+        completedAt: "2026-11-30T00:00:00.000Z",
+        validateTestsRun: undefined,
+        validateCoverage: undefined
+      }),
+      deploy({ runId: "c", completedAt: "2026-11-20T00:00:00.000Z" }),
+      drill({ completedAt: "2026-12-01T00:00:00.000Z" })
+    ];
+    expect(newestValidatedDeploy(runs).runId).toBe("c");
+    expect(newestValidatedDeploy([])).toBeNull();
+    expect(newestValidatedDeploy(undefined)).toBeNull();
+  });
+
+  it("says why the home figures differ only when the tests or the coverage do", () => {
+    const run = { validateTestsRun: 1766, validateCoverage: 99.1 };
+    const whole =
+      "The home page shows 1,766 Apex tests at 99% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent.";
+    expect(homeDiffersText(run, { apexPassed: 1766, coverage: 99 })).toBe(
+      whole
+    );
+    expect(
+      homeDiffersText(
+        { validateTestsRun: 1766, validateCoverage: 99.04 },
+        { apexPassed: 1766, coverage: 99 }
+      )
+    ).toBe("");
+    expect(
+      homeDiffersText(
+        { validateTestsRun: 1700, validateCoverage: 99.04 },
+        { apexPassed: 1766 }
+      )
+    ).toBe(
+      "The home page shows 1,766 Apex tests, because it reads the test run after the last successful deploy."
+    );
+    expect(homeDiffersText(run, undefined)).toBe("");
+    expect(homeDiffersText(null, { apexPassed: 1766, coverage: 99 })).toBe("");
+    expect(homeDiffersText(run, { apexPassed: 1766, coverage: 120 })).toBe("");
   });
 
   it("formats a whole total and refuses anything else", () => {
@@ -345,15 +390,15 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, '[data-id="validate-note"]'))).not.toContain(
       "differ"
     );
-    getBuildCounts.emit({ apexPassed: 1805 });
+    getBuildCounts.emit({ apexPassed: 1805, coverage: 99 });
     await flushPromises();
-    expect(text(q(element, '[data-id="validate-note"]'))).toContain(
-      "They differ from the Apex total on the home page and the docs page, which counts the last successful deploy."
+    expect(text(q(element, '[data-id="home-differs"]'))).toBe(
+      "The home page shows 1,805 Apex tests at 99% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent."
     );
-    getBuildCounts.emit({ apexPassed: 1687 });
+    getBuildCounts.emit({ apexPassed: 1687, coverage: 99 });
     await flushPromises();
-    expect(text(q(element, '[data-id="validate-note"]'))).not.toContain(
-      "differ"
+    expect(text(q(element, '[data-id="home-differs"]'))).toBe(
+      "The home page shows 1,687 Apex tests at 99% coverage, because it reads the test run after the last successful deploy, which reports coverage to the whole percent."
     );
     const checks = Array.from(row.querySelectorAll('[data-id="check"]')).map(
       text
@@ -367,6 +412,32 @@ describe("c-governance-evidence", () => {
     expect(run.getAttribute("href")).toBe(RUN_URL);
     expect(text(run)).toBe("Open the run for commit a1b2c3d on GitHub");
     expect(run.getAttribute("aria-label")).toBeNull();
+  });
+
+  it("compares only the newest deploy with the home page, so an older count says nothing", async () => {
+    const element = await render({
+      governedTotal: 2,
+      runs: [
+        deploy({
+          runId: "old",
+          completedAt: "2026-11-01T10:00:00.000Z",
+          validateTestsRun: 1500,
+          validateCoverage: 97.2
+        }),
+        deploy({
+          runId: "new",
+          completedAt: "2026-11-20T21:40:00.000Z",
+          validateTestsRun: 1766,
+          validateCoverage: 99.04
+        })
+      ]
+    });
+    getBuildCounts.emit({ apexPassed: 1766, coverage: 99 });
+    await flushPromises();
+    expect(text(q(element, '[data-id="validate-note"]'))).toContain(
+      "They count that one validation run."
+    );
+    expect(q(element, '[data-id="home-differs"]')).toBeNull();
   });
 
   it("falls back to plain text for a commit or approver that cannot be linked", async () => {

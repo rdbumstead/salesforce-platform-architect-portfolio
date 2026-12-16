@@ -614,7 +614,7 @@ describe("c-hero-banner", () => {
       const element = render();
       getBuildCounts.emit({
         apexPassed: 1234,
-        coverage: 99.1,
+        coverage: 99,
         jestPassed: 567
       });
       await flush();
@@ -623,7 +623,7 @@ describe("c-hero-banner", () => {
       );
       expect(parts.map((part) => part.textContent)).toEqual([
         "1,234 Apex tests passing at the last successful deploy",
-        " · 99.1% of Apex lines covered",
+        " · 99% of Apex lines covered",
         " · 567 Jest tests passing"
       ]);
       expect(parts[0].querySelector(".proof-sep")).toBeNull();
@@ -647,7 +647,7 @@ describe("c-hero-banner", () => {
       getStats.emit({ latestTestsAt: "2026-12-11T23:30:00.000Z" });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the last successful deploy, Dec 11, 2026 · 91.0% of Apex lines covered · 567 Jest tests passing at that deploy"
+        "1,234 Apex tests passing at the last successful deploy, Dec 11, 2026 · 91% of Apex lines covered · 567 Jest tests passing at that deploy"
       );
     });
 
@@ -657,7 +657,7 @@ describe("c-hero-banner", () => {
       getStats.emit({ latestTestsAt: null });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the last successful deploy · 91.0% of Apex lines covered · 567 Jest tests passing"
+        "1,234 Apex tests passing at the last successful deploy · 91% of Apex lines covered · 567 Jest tests passing"
       );
       getStats.error();
       await flush();
@@ -673,7 +673,7 @@ describe("c-hero-banner", () => {
       });
       await flush();
       expect(text(byId(element, "proof-stats"))).toBe(
-        "1,234 Apex tests passing at the last successful deploy · 91.0% of Apex lines covered · 567 Jest tests passing"
+        "1,234 Apex tests passing at the last successful deploy · 91% of Apex lines covered · 567 Jest tests passing"
       );
     });
 

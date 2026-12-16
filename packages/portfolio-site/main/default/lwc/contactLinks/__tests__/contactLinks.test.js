@@ -1,5 +1,5 @@
 /**
- * @description       : Unit tests for contactLinks: what I am looking for and the reply time in
+ * @description       : Unit tests for contactLinks: what I take on and the reply time in
  *                      the exact words, my email address as a mailto link, the resume link, the
  *                      no references line, then the headings, LinkedIn and GitHub from the footer's
  *                      read only when set and safe, this site's code always last, every outside
@@ -54,7 +54,7 @@ describe("c-contact-links", () => {
     }
   });
 
-  it("says what I am looking for and how fast I reply, in my own words", () => {
+  it("says what I take on and how fast I reply, in my own words", () => {
     const element = render();
     const text = (id) =>
       element.shadowRoot.querySelector(`[data-id="${id}"]`).textContent.trim();
@@ -72,7 +72,7 @@ describe("c-contact-links", () => {
       element.shadowRoot
         .querySelector('[data-id="looking-heading"]')
         .textContent.trim()
-    ).toBe("What I am looking for");
+    ).toBe("What I take on");
   });
 
   it("links my email address as mailto and the resume page, both in this tab", () => {
