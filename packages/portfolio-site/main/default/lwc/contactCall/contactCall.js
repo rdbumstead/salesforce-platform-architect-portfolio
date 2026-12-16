@@ -31,7 +31,7 @@ export function contactHref() {
 
 export default class ContactCall extends LightningElement {
   @api heading = "Get in touch";
-  @api text = "Questions about a project, a role or this site?";
+  @api text = "Questions about a project or this site?";
   @api linkLabel = "Contact Ryan";
   @api note = "";
 
