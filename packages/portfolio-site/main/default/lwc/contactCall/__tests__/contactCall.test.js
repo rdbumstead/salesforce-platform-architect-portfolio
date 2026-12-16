@@ -55,7 +55,7 @@ describe("c-contact-call", () => {
     expect(root.querySelector("h2").textContent).toBe("Get in touch");
     expect(root.querySelectorAll("p")).toHaveLength(1);
     expect(root.querySelector("p").textContent).toBe(
-      "Questions about a project, a role or this site?"
+      "Questions about a project or this site?"
     );
     expect(root.querySelector('[data-id="contact-note"]')).toBeNull();
     expect(root.textContent).not.toMatch(/references/i);

@@ -21,7 +21,7 @@
         name="text"
         type="String"
         label="Text"
-        default="Questions about a project, a role or this site?"
+        default="Questions about a project or this site?"
       />
             <property
         name="linkLabel"

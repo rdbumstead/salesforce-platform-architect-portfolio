@@ -70,10 +70,10 @@ export const SCROLL_PAD = 4;
 export const COPY = {
   button: "Ask",
   buttonName: "Ask my portfolio agent",
-  heading: "Ask about my work",
+  heading: "Ask about Ryan's work",
   conversation: "Conversation",
   intro:
-    "Answers come from an AI agent that reads my portfolio data. It can get things wrong, so the pages themselves are the record.",
+    "Answers come from an AI agent that reads Ryan's portfolio data. It can get things wrong, so the pages themselves are the record.",
   label: "Your question",
   suggestionsLabel: "Questions you can ask",
   suggestions: [

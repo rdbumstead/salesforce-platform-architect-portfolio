@@ -3,8 +3,8 @@
  *                      I am looking for and how fast I reply, then the ways to reach me
  *                      directly: my email address as a mailto link, a link to the resume page
  *                      (where Download PDF is the first button, because the PDF is written in
- *                      the browser and is not a file on the site), and a line that references
- *                      are available on request. Under that, "Other ways to reach me" lists the
+ *                      the browser and is not a file on the site). Under that, "Other ways to
+ *                      reach me" lists the
  *                      same links the footer shows, each with one plain line on what it is for:
  *                      LinkedIn and GitHub from FooterController.getLinks (each only when set
  *                      and safe), then this site's code on GitHub, which is always there. Those
@@ -27,7 +27,7 @@ export const LOOKING_HEADING = "What I am looking for";
 
 /** What I am looking for, in my own words. */
 export const LOOKING_TEXT =
-  "Open to Salesforce architect roles, remote or around Toledo, and short contracts.";
+  "Open to short Salesforce contracts for schools and nonprofits, remote or around Toledo.";
 
 /** How long a reply takes. */
 export const REPLY_TEXT = "I reply within two working days.";
@@ -37,10 +37,6 @@ export const EMAIL_ADDRESS = "Ryan@ryanbumstead.com";
 
 /** The resume page, where Download PDF is the first button. */
 export const RESUME_PATH = "resume";
-
-/** The line about references. */
-export const REFERENCES_TEXT =
-  "References are available on request. Ask in your message.";
 
 /** The pane's heading. */
 export const HEADING = "Other ways to reach me";
@@ -69,10 +65,6 @@ export default class ContactLinks extends LightningElement {
 
   get replyText() {
     return REPLY_TEXT;
-  }
-
-  get referencesText() {
-    return REFERENCES_TEXT;
   }
 
   /** The two direct ways to reach me, which stay on this site's own tab. */
