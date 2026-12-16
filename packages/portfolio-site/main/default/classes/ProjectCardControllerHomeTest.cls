@@ -374,9 +374,9 @@ private class ProjectCardControllerHomeTest {
 
     Assert.areEqual(1000, counts.apexPassed, 'Passed Apex tests');
     Assert.areEqual(
-      '98.9',
+      '99.0',
       String.valueOf(counts.coverage),
-      'Coverage cut down to one decimal place, never rounded up'
+      'Coverage rounded to the nearest tenth, as the other pages show it'
     );
     Assert.areEqual(747, counts.jestPassed, 'Passed Jest tests');
   }

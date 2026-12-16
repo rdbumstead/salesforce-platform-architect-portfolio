@@ -69,7 +69,7 @@ export const SCROLL_PAD = 4;
 
 export const COPY = {
   button: "Ask",
-  buttonName: "Ask my portfolio agent",
+  buttonName: "Ask the portfolio agent",
   heading: "Ask about Ryan's work",
   conversation: "Conversation",
   intro:
