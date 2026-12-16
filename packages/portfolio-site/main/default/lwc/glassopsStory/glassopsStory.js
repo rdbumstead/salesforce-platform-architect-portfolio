@@ -31,6 +31,7 @@
 import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import { IS_STATIC } from "c/siteHost";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
@@ -237,13 +238,15 @@ export function latestValue(key, run) {
 }
 
 /**
- * A whole count of zero or more as text, or null for anything else. Written as plain digits, as
- * the Governance page writes its counts.
+ * A whole count of zero or more as text with a thousands separator, or null for anything else,
+ * as the Governance page writes its counts.
  * @param {*} value the count read
  * @returns {string|null} the count, or null
  */
 export function countText(value) {
-  return Number.isInteger(value) && value >= 0 ? String(value) : null;
+  return Number.isInteger(value) && value >= 0
+    ? value.toLocaleString("en-US")
+    : null;
 }
 
 /**
@@ -328,12 +331,15 @@ function dateClause(value) {
 /**
  * The line under the tiles: the tests and coverage of the validation behind the last governed
  * deploy when the read carries them, and on the static site that the figures are as of the last
- * build. Coverage is rounded to one place, as on the Governance page.
+ * build. Coverage is written to one decimal place, as on the Governance page. The sentence that
+ * the home page's Apex total differs is added only when that total is known and is not the
+ * validation's count.
  * @param {object} evidence the getGovernanceEvidence result
  * @param {boolean} isStatic true on the static site
+ * @param {number} [homeApex] the Apex tests passed that the home page shows, when it is known
  * @returns {string|null} the line, or null when there is nothing live to say
  */
-export function liveNoteText(evidence, isStatic) {
+export function liveNoteText(evidence, isStatic, homeApex) {
   if (liveStats(evidence).length === 0) {
     return null;
   }
@@ -350,10 +356,14 @@ export function liveNoteText(evidence, isStatic) {
       coverage >= 0 &&
       coverage <= 100
     ) {
-      line += `, at ${Math.round(coverage * 10) / 10}% org coverage`;
+      line += `, at ${coverage.toFixed(1)}% org coverage`;
     }
+    const differs =
+      Number.isFinite(homeApex) && homeApex !== last.validateTestsRun;
     parts.push(
-      `${line}. The Apex total on the home page counts the latest deploy, so the two numbers differ.`
+      differs
+        ? `${line}. The Apex total on the home page counts the last successful deploy, so the two numbers differ.`
+        : `${line}.`
     );
   }
   if (isStatic) {
@@ -416,6 +426,15 @@ export default class GlassopsStory extends LightningElement {
     this.evidence = data && !error ? data : undefined;
   }
 
+  // The Apex total the home page shows, from the same cacheable read the home hero makes. It
+  // stays undefined until the read returns, and then the differ sentence is left out.
+  homeApex;
+  @wire(getBuildCounts)
+  wiredBuildCounts({ data }) {
+    this.homeApex =
+      data && Number.isFinite(data.apexPassed) ? data.apexPassed : undefined;
+  }
+
   get repoUrl() {
     return REPO_URL;
   }
@@ -464,6 +483,6 @@ export default class GlassopsStory extends LightningElement {
   }
 
   get liveNote() {
-    return liveNoteText(this.evidence, IS_STATIC);
+    return liveNoteText(this.evidence, IS_STATIC, this.homeApex);
   }
 }

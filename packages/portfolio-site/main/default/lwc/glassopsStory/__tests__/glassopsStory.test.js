@@ -31,6 +31,16 @@ import GlassopsStory, {
 import { jumpTo } from "c/sectionJump";
 import { EVIDENCE_RELEASE_URL } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
+
+jest.mock(
+  "@salesforce/apex/ProjectCardController.getBuildCounts",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
 
 jest.mock(
   "@salesforce/apex/GovernanceController.getGovernanceEvidence",
@@ -372,8 +382,26 @@ describe("c-glassops-story", () => {
       }
     ]);
     expect(text(q(element, '[data-id="stats-note"]'))).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage."
     );
+  });
+
+  it("adds the differ sentence once the home page total is read and differs", async () => {
+    const element = create();
+    getGovernanceEvidence.emit(EVIDENCE);
+    getBuildCounts.emit({ apexPassed: 1805 });
+    await flush();
+    expect(text(q(element, '[data-id="stats-note"]'))).toBe(
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the last successful deploy, so the two numbers differ."
+    );
+  });
+
+  it("leaves the differ sentence out when the home page total matches", async () => {
+    const element = create();
+    getGovernanceEvidence.emit(EVIDENCE);
+    getBuildCounts.emit({ apexPassed: 1737 });
+    await flush();
+    expect(text(q(element, '[data-id="stats-note"]'))).not.toContain("differ");
   });
 
   it("draws no live tile and no zero when the read fails", async () => {
@@ -397,7 +425,8 @@ describe("c-glassops-story", () => {
     ]);
     expect(liveStats(null)).toEqual([]);
     expect(countText(2.5)).toBeNull();
-    expect(countText(1737)).toBe("1737");
+    expect(countText(1737)).toBe("1,737");
+    expect(countText(26)).toBe("26");
   });
 
   it("takes the newest deploy that carries validation figures, and none on the Salesforce site", () => {
@@ -416,17 +445,21 @@ describe("c-glassops-story", () => {
   });
 
   it("says on the static site that the figures are as of the last build", () => {
+    expect(liveNoteText(EVIDENCE, true, 1805)).toBe(
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the last successful deploy, so the two numbers differ. Read from my governance record when this site was last built."
+    );
     expect(liveNoteText(EVIDENCE, true)).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed, at 99.1% org coverage. The Apex total on the home page counts the latest deploy, so the two numbers differ. Read from my governance record when this site was last built."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed, at 99.1% org coverage. Read from my governance record when this site was last built."
     );
     expect(liveNoteText({}, true)).toBeNull();
     expect(
       liveNoteText(
         { governedTotal: 26, runs: [deploy({ validateCoverage: 140 })] },
-        false
+        false,
+        1805
       )
     ).toBe(
-      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1737 tests with 0 failed. The Apex total on the home page counts the latest deploy, so the two numbers differ."
+      "The one validation I ran before the last governed deploy, on December 4, 2026, counted 1,737 tests with 0 failed. The Apex total on the home page counts the last successful deploy, so the two numbers differ."
     );
   });
 
@@ -570,7 +603,7 @@ describe("c-glassops-story", () => {
         text(q(element, `[data-step="${key}"] [data-id="panel-latest"]`));
       expect(latest("plan")).toBe("Latest governed deploy Commit 1bd5718.");
       expect(latest("validate")).toBe(
-        "Latest governed deploy 1737 run, 0 failed, 99.1% coverage."
+        "Latest governed deploy 1,737 run, 0 failed, 99.1% coverage."
       );
       expect(latest("gate")).toBe(
         "Latest governed deploy Permit permit-9. 2 of 3 checks passed or were approved."

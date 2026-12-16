@@ -20,6 +20,15 @@ jest.mock(
 );
 
 jest.mock(
+  "@salesforce/apex/ProjectCardController.getBuildCounts",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
   "@salesforce/community/basePath",
   () => ({ __esModule: true, default: "/portfolio" }),
   { virtual: true }

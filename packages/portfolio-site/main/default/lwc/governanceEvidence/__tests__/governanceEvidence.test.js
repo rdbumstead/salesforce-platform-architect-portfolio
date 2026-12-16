@@ -39,10 +39,20 @@ import GovernanceEvidence, {
   EVIDENCE_RELEASE_URL
 } from "c/governanceEvidence";
 import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
+import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import { showMe } from "c/tourShowMe";
 
 jest.mock(
   "@salesforce/apex/GovernanceController.getGovernanceEvidence",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/ProjectCardController.getBuildCounts",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -147,14 +157,15 @@ describe("c-governance-evidence helpers", () => {
 
   it("formats coverage to one decimal and gives nothing for a missing figure", () => {
     expect(coverageText(99.14)).toBe("99.1% coverage");
-    expect(coverageText(100)).toBe("100% coverage");
+    expect(coverageText(100)).toBe("100.0% coverage");
+    expect(coverageText(99)).toBe("99.0% coverage");
     [null, undefined, "80", NaN, -1, 101].forEach((value) => {
       expect(coverageText(value)).toBe("");
     });
   });
 
   it("formats the tests, with and without a failed count, and gives nothing for a missing run count", () => {
-    expect(testsText(1687, 0)).toBe("1687 run, 0 failed");
+    expect(testsText(1687, 0)).toBe("1,687 run, 0 failed");
     expect(testsText(122, 2)).toBe("122 run, 2 failed");
     expect(testsText(122, null)).toBe("122 run");
     expect(testsText(null, 5)).toBe("");
@@ -323,7 +334,7 @@ describe("c-governance-evidence", () => {
     const approver = row.querySelector('[data-id="approver-link"]');
     expect(approver.getAttribute("href")).toBe("https://github.com/seed-owner");
     expect(text(row.querySelector('[data-id="tests"]'))).toBe(
-      "1687 run, 0 failed"
+      "1,687 run, 0 failed"
     );
     expect(text(row.querySelector('[data-id="coverage"]'))).toBe(
       "99.1% coverage"
@@ -331,8 +342,18 @@ describe("c-governance-evidence", () => {
     expect(text(q(element, '[data-id="validate-note"]'))).toContain(
       "from the validation I ran in production before that deploy"
     );
+    expect(text(q(element, '[data-id="validate-note"]'))).not.toContain(
+      "differ"
+    );
+    getBuildCounts.emit({ apexPassed: 1805 });
+    await flushPromises();
     expect(text(q(element, '[data-id="validate-note"]'))).toContain(
-      "which counts the latest deploy"
+      "They differ from the Apex total on the home page and the docs page, which counts the last successful deploy."
+    );
+    getBuildCounts.emit({ apexPassed: 1687 });
+    await flushPromises();
+    expect(text(q(element, '[data-id="validate-note"]'))).not.toContain(
+      "differ"
     );
     const checks = Array.from(row.querySelectorAll('[data-id="check"]')).map(
       text
@@ -401,7 +422,7 @@ describe("c-governance-evidence", () => {
     expect(rows[0].querySelector('[data-id="tests"]')).toBeNull();
     expect(rows[0].querySelector('[data-id="coverage"]')).toBeNull();
     expect(text(rows[1].querySelector('[data-id="tests"]'))).toBe(
-      "1687 run, 0 failed"
+      "1,687 run, 0 failed"
     );
     expect(text(rows[1].querySelector('[data-id="coverage"]'))).toBe(
       "99.1% coverage"
@@ -1027,7 +1048,7 @@ describe("c-governance-evidence", () => {
       const element = await render({ governedTotal: 1, runs: [deploy()] });
       const summary = q(element, '[data-id="run-summary"]');
       expect(text(summary)).toBe(
-        "Nov 20, 2026, 4:40 PM EST Success a1b2c3d Run d1 Approver seed-owner 1687 run, 0 failed 99.1% coverage"
+        "Nov 20, 2026, 4:40 PM EST Success a1b2c3d Run d1 Approver seed-owner 1,687 run, 0 failed 99.1% coverage"
       );
       expect(summary.querySelector("a")).toBeNull();
       expect(text(summary.querySelector('[data-id="status"]'))).toBe("Success");
