@@ -723,20 +723,22 @@ The style audits of 2026-11-15 found the same role drawn several ways: five pres
 
 **Tokens.** Set in the site stylesheet (`sfdc_cms__styles/styles_css/styles.css`, the `:root` block) and mirrored in the `:host` block of `portfolioThemeLayout.css`. `portfolioThemeLayout/__tests__/themeTokens.test.js` fails when the two differ. They do not change with the theme, so the dark blocks leave them out. A size ending in `-sm` is the same role under 768 px, which a component sets in its own media query.
 
-| Token                                                     | Value          | For                                                                                                                  |
-| --------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `--pf-font-page`, `--pf-font-page-sm`                     | 40px, 32px     | The page `h1` (`c/pageIntro`, the docs and message pages, the hero)                                                  |
-| `--pf-weight-page`, `--pf-line-page`                      | 600, 1.15      | The page `h1`                                                                                                        |
-| `--pf-font-section`, `--pf-font-section-sm`               | 32px, 26px     | A section `h2` (`c/sectionHeading`)                                                                                  |
-| `--pf-weight-section`, `--pf-line-section`                | 700, 1.2       | A section `h2`                                                                                                       |
-| `--pf-font-panel`, `--pf-weight-panel`, `--pf-line-panel` | 20px, 700, 1.3 | An `h2` or `h3` that heads a panel or a tool card, at every width                                                    |
-| `--pf-font-card`, `--pf-weight-card`, `--pf-line-card`    | 17px, 600, 1.3 | The title of one card in a grid of cards                                                                             |
-| `--pf-font-body`, `--pf-line-body`                        | 16px, 1.6      | Running text                                                                                                         |
-| `--pf-font-lead`, `--pf-line-lead`                        | 18px, 1.65     | The sentences under a page title                                                                                     |
-| `--pf-font-caption`                                       | 14px           | A caption, hint or note                                                                                              |
-| `--pf-font-meta`                                          | 13px           | Small print, such as a date, a count or the text in a pill                                                           |
-| `--pf-control-height`                                     | 44px           | The touch target every control meets both ways                                                                       |
-| `--pf-radius-pill`                                        | 999px          | The round ends of a pill. Buttons, toggles and fields stay at `--pf-radius-sm` (8px), panels at `--pf-radius` (12px) |
+| Token                                                               | Value               | For                                                                                                                  |
+| ------------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `--pf-font-page`, `--pf-font-page-sm`                               | 48px, 34px          | The page `h1` (`c/pageIntro`, the docs and message pages, the hero)                                                  |
+| `--pf-weight-page`, `--pf-line-page`, `--pf-tracking-page`          | 800, 1.08, -0.025em | The page `h1`                                                                                                        |
+| `--pf-font-section`, `--pf-font-section-sm`                         | 32px, 24px          | A section `h2` (`c/sectionHeading`)                                                                                  |
+| `--pf-weight-section`, `--pf-line-section`, `--pf-tracking-section` | 700, 1.15, -0.02em  | A section `h2`                                                                                                       |
+| `--pf-font-panel`, `--pf-weight-panel`, `--pf-line-panel`           | 20px, 700, 1.3      | An `h2` or `h3` that heads a panel or a tool card, at every width                                                    |
+| `--pf-font-card`, `--pf-weight-card`, `--pf-line-card`              | 17px, 600, 1.3      | The title of one card in a grid of cards                                                                             |
+| `--pf-font-body`, `--pf-line-body`                                  | 16px, 1.6           | Running text                                                                                                         |
+| `--pf-font-lead`, `--pf-line-lead`                                  | 18px, 1.65          | The sentences under a page title                                                                                     |
+| `--pf-font-caption`                                                 | 14px                | A caption, hint or note                                                                                              |
+| `--pf-font-meta`                                                    | 13px                | Small print, such as a date, a count or the text in a pill                                                           |
+| `--pf-control-height`                                               | 44px                | The touch target every control meets both ways                                                                       |
+| `--pf-radius-pill`                                                  | 999px               | The round ends of a pill. Buttons, toggles and fields stay at `--pf-radius-sm` (8px), panels at `--pf-radius` (12px) |
+
+The home hero takes every text size from this scale. The name is the page `h1`, the title line under it is the one display line at the panel size in the accent colour, the value sentence is the lead, and the test counts, notes and profile links are captions. On a phone the name shares its row with the photo, so under 768 px it is the smaller of `--pf-font-page-sm` and 13% of its own column (a container query), which keeps it on one line down to 320 px.
 
 **Controls** in `c/nativeControls`, beside the field and button classes above, which keep their look. Every one is at least 44 px both ways, shows a 2 px `--pf-focus` ring on keyboard focus only (`:focus-visible`) and has a disabled look (the chip fill and `not-allowed`).
 
