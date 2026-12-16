@@ -1,13 +1,14 @@
 @import "c/nativeControls";
 
-/* Home page hero, built on the --pf- site tokens only. */
+/* Home page hero, built on the --pf- site tokens only. Every text size is a type scale token,
+   so the hero has one display line (the title line) and everything else steps down from it. */
 .home {
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
   padding: 24px 0 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
-  font-size: 16px;
+  font-size: var(--pf-font-body, 16px);
   line-height: 1.65;
 }
 
@@ -60,7 +61,7 @@
 .hero-meta {
   margin: 0;
   text-wrap: pretty;
-  font-size: 13px;
+  font-size: var(--pf-font-meta, 13px);
   color: var(--pf-muted);
 }
 
@@ -69,30 +70,30 @@
   white-space: nowrap;
 }
 
-/* The page h1 size and weight (--pf-font-page, --pf-weight-page), as c/pageIntro has. The
-   line height stays a little tighter, so the slots measured below keep their place. */
+/* The page h1 size, weight and tracking, as c/pageIntro has. The line height stays a little
+   looser than --pf-line-page, so the slots measured below keep their place. */
 .hero-name {
   margin: 0;
-  font-size: var(--pf-font-page, 40px);
+  font-size: var(--pf-font-page, 48px);
   line-height: 1.1;
-  font-weight: var(--pf-weight-page, 600);
-  letter-spacing: -0.02em;
+  font-weight: var(--pf-weight-page, 800);
+  letter-spacing: var(--pf-tracking-page, -0.025em);
   color: var(--pf-text);
 }
 
-/* The title line: larger than the body text and in the accent colour. */
-/* One short line, so it takes the hero column's width and never leaves a word alone. */
+/* The title line is the hero's one display line: the panel heading size and weight, in the
+   accent colour. It takes the hero column's width and never leaves a word alone. */
 .hero-line {
   margin: 0;
   text-wrap: pretty;
-  font-size: 21px;
-  line-height: 1.3;
-  font-weight: 600;
+  font-size: var(--pf-font-panel, 20px);
+  line-height: var(--pf-line-panel, 1.3);
+  font-weight: var(--pf-weight-panel, 700);
   color: var(--pf-accent);
 }
 
 /* The title line and the value sentence arrive with the header read. Their slots hold the
-   height they take once filled (measured at 1400 and 390 wide), so the profile
+   height they take once filled (measured at 1400, 559, 420 and 390 wide), so the profile
    links and the sections below do not move when the text lands. A floor, never a cap. */
 .hero-line-slot {
   min-height: 80px;
@@ -100,7 +101,7 @@
 
 @media (min-width: 900px) {
   .hero-line-slot {
-    min-height: 60px;
+    min-height: 72px;
   }
 }
 
@@ -113,7 +114,7 @@
 /* What the title line rests on, right under it, in the muted caption look. */
 .hero-basis {
   margin: var(--pf-space-1) 0 0;
-  font-size: 14px;
+  font-size: var(--pf-font-caption, 14px);
   line-height: 1.45;
   color: var(--pf-muted);
   text-wrap: pretty;
@@ -123,14 +124,18 @@
   min-height: 56px;
 }
 
-/* The value sentence is the hero's display line: larger and heavier than the body text, in the
-   full text colour, so it reads before the proof box does. */
+@media (max-width: 559.98px) {
+  .hero-value-slot {
+    min-height: 81px;
+  }
+}
+
+/* The value sentence is the lead under the title line: the lead size at normal weight in the
+   full text colour, so it supports the title line rather than competing with it. */
 .hero-value {
   margin: 0;
-  font-size: 22px;
-  line-height: 1.35;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: var(--pf-font-lead, 18px);
+  line-height: 1.5;
   text-wrap: pretty;
   color: var(--pf-text);
 }
@@ -151,12 +156,11 @@
   flex-direction: column;
   gap: var(--pf-space-3);
   margin-top: 6px;
-  font-size: 17px;
 }
 
 .proof-intro {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--pf-font-caption, 14px);
   color: var(--pf-muted);
 }
 
@@ -164,7 +168,7 @@
    line below the buttons. */
 .proof-note {
   margin: calc(var(--pf-space-2) * -1) 0 0;
-  font-size: 14px;
+  font-size: var(--pf-font-caption, 14px);
   color: var(--pf-muted);
 }
 
@@ -183,12 +187,13 @@
 
 /* Each count stays whole. The line starts 3ch left of the block's edge, and the clip hides
    that strip, so a separator that wraps to the start of a line is never seen and a line
-   never ends on one. The first count is pushed back to the edge. */
+   never ends on one. The first count is pushed back to the edge. The counts are caption text
+   in the page font, with figures of one width so the numbers line up. */
 .proof-stats {
   margin: 0;
   overflow: hidden;
-  font-family: var(--pf-font-mono);
-  font-size: 13px;
+  font-size: var(--pf-font-caption, 14px);
+  font-variant-numeric: tabular-nums;
   color: var(--pf-text);
 }
 
@@ -210,10 +215,12 @@
   margin-inline-start: 3ch;
 }
 
+/* The dot is centred in its 3ch box, because in the page font its spaces are narrower than 3ch. */
 .proof-sep {
   display: inline-block;
   width: 3ch;
   white-space: pre;
+  text-align: center;
 }
 
 .proof-actions {
@@ -247,7 +254,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 16px;
-  font-size: 14px;
+  font-size: var(--pf-font-caption, 14px);
 }
 
 /* Each icon is drawn so its lowest ink sits on the bottom edge of its viewBox, and the box is
@@ -423,17 +430,19 @@
   .hero-links {
     grid-column: 1 / -1;
   }
+}
+
+/* The page title's small size under 768px, the same breakpoint c/pageIntro uses. On a phone the
+   name shares its row with the photo, so on the narrowest phones it shrinks with its own column
+   (13% of the column's width) rather than wrap. The title line and the value sentence keep
+   their sizes, which are already small enough for a phone. */
+@media (max-width: 767.98px) {
+  .hero-id {
+    container-type: inline-size;
+  }
 
   .hero-name {
-    font-size: 30px;
-  }
-
-  .hero-line {
-    font-size: 19px;
-  }
-
-  .hero-value {
-    font-size: 18px;
+    font-size: min(var(--pf-font-page-sm, 34px), 13cqi);
   }
 }
 
@@ -446,14 +455,15 @@
   }
 }
 
-/* A phone: the line runs to two rows, the sentence to three and the links to two rows. */
+/* A phone: the line and its basis run to five rows, the sentence to four and the links to two
+   rows (measured at 390 wide). */
 @media (max-width: 420px) {
   .hero-line-slot {
-    min-height: 115px;
+    min-height: 118px;
   }
 
   .hero-value-slot {
-    min-height: 79px;
+    min-height: 108px;
   }
 
   .profile-links {
