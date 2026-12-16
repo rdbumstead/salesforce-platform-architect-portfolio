@@ -335,9 +335,9 @@ function adrRecordProblems(adrFiles, records, headings = {}) {
   // escapes in the record are undone before comparing.
   const plain = (text) =>
     text
-      .replace(/&amp;/g, "&")
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&")
       .replace(/ – /g, ": ")
       .trim();
   const expectedLabel = (heading) =>
