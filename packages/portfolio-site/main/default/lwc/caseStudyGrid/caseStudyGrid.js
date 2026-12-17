@@ -54,6 +54,7 @@ import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
 import { PILLARS } from "c/pillarData";
+import { PRODUCTS } from "c/productData";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { artFor, ART_VIEWBOX } from "./caseArt";
 import { watchCountUp, figureAt, canCount } from "c/countUp";
@@ -184,13 +185,23 @@ export function pillarLineOf(row) {
   return own ? `${own} · ${origin}` : origin;
 }
 
+/** Pages the home page tells as a product, so the grid does not tell them a second time. */
+const PRODUCT_PAGES = new Set(
+  PRODUCTS.map((product) => product.page).filter(Boolean)
+);
+
 /**
  * Whether a case study row can show as a card: it has a title and a usable link.
  * @param {object} row a ProjectCardController.CaseStudy
  * @returns {boolean} true when the card shows
  */
 export function isShownCase(row) {
-  return Boolean(row && textOrNull(row.title) && toCaseHref(row.liveUrl));
+  return Boolean(
+    row &&
+    textOrNull(row.title) &&
+    toCaseHref(row.liveUrl) &&
+    !PRODUCT_PAGES.has(pathOf(row.liveUrl))
+  );
 }
 
 export default class CaseStudyGrid extends LightningElement {

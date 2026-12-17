@@ -43,6 +43,7 @@ describe("where the build section sits", () => {
     expect(names).toEqual([
       "c:heroBanner",
       "c:caseStudyGrid",
+      "c:productSection",
       "c:pillarList",
       "c:careerLine",
       "c:credentialsBand",

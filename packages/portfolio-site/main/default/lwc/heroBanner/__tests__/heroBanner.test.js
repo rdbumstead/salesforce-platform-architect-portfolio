@@ -70,7 +70,10 @@ jest.mock(
   () => ({
     __esModule: true,
     trackEvent: jest.fn(),
-    EVENTS: { TOUR_OPENED: "tour_opened" }
+    EVENTS: {
+      TOUR_OPENED: "tour_opened",
+      PRODUCT_LINK_FOLLOWED: "product_link_followed"
+    }
   }),
   { virtual: true }
 );
@@ -193,9 +196,9 @@ describe("c-hero-banner", () => {
       expect(name.previousElementSibling).toBe(byId(element, "hero-meta"));
       expect(id.nextElementSibling).toBe(line.parentElement);
       expect(line.parentElement.nextElementSibling).toBe(value.parentElement);
-      expect(value.parentElement.nextElementSibling).toBe(
-        byId(element, "proof-panel")
-      );
+      const product = byId(element, "hero-product");
+      expect(value.parentElement.nextElementSibling).toBe(product);
+      expect(product.nextElementSibling).toBe(byId(element, "proof-panel"));
     });
 
     it("never shows the resume summary in the hero", async () => {
@@ -512,9 +515,7 @@ describe("c-hero-banner", () => {
     it("says the site runs on Salesforce, with no stats line until counts return", () => {
       const element = render();
       expect(text(byId(element, "proof-why"))).toBe(PROOF_WHY);
-      expect(text(byId(element, "proof-how"))).toBe(
-        "Each case study, stat and timeline entry is a record in it, served through my own API."
-      );
+      expect(byId(element, "proof-how")).toBeNull();
       expect(byId(element, "proof-stats")).toBeNull();
       expect(byId(element, "proof-note")).toBeNull();
     });
@@ -545,25 +546,48 @@ describe("c-hero-banner", () => {
       expect(source).not.toContain("ResumeController.getTimeline");
     });
 
-    it("says why the site is built from my org, ahead of how it works", () => {
+    it("says why the site is built from my org, in one line", () => {
       const element = render();
       expect(text(byId(element, "proof-why"))).toBe(
         "I built this site from my own Salesforce org so you can check every claim."
       );
       const intro = byId(element, "proof-intro");
       expect(Array.from(intro.children).map((el) => el.dataset.id)).toEqual([
-        "proof-why",
-        "proof-how"
+        "proof-why"
       ]);
     });
 
-    it("hides how the site works on a phone only, and keeps the why line and the buttons", () => {
+    it("names the product under the value sentence, after the title line, and links its page", () => {
+      const element = render();
+      const line = byId(element, "hero-product");
+      expect(text(line)).toBe(
+        "I also build and maintain GlassOps, an open source release pipeline for Salesforce."
+      );
+      expect(byId(element, "hero-product-link").getAttribute("href")).toBe(
+        "/portfolio/glassops"
+      );
+      expect(
+        byId(element, "hero-value").compareDocumentPosition(line) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it("sends one event for a click on the product in the hero line", () => {
+      const element = render();
+      trackEvent.mockClear();
+      byId(element, "hero-product-link").click();
+      expect(trackEvent.mock.calls).toEqual([
+        [
+          "product_link_followed",
+          { product: "glassops", featured: true, place: "hero" }
+        ]
+      ]);
+    });
+
+    it("keeps the why line and the buttons at every width", () => {
       const css = require("fs").readFileSync(
         require("path").join(__dirname, "..", "heroBanner.css"),
         "utf8"
-      );
-      expect(css).toMatch(
-        /@media \(max-width: 559\.98px\) \{\s*\.proof-how \{\s*display: none;/
       );
       expect(css).not.toMatch(/\.proof-intro \{\s*display: none/);
       const element = render();
@@ -685,10 +709,10 @@ describe("c-hero-banner", () => {
       expect(css).not.toMatch(/\.proof-panel/);
     });
 
-    it("keeps every word of the proof sentence in the hero", () => {
+    it("gives the proof sentence's place to the product line", () => {
       const element = render();
-      expect(text(element.shadowRoot.querySelector(".hero"))).toContain(
-        "Each case study, stat and timeline entry is a record in it, served through my own API."
+      expect(text(element.shadowRoot.querySelector(".hero"))).not.toContain(
+        "Each case study, stat and timeline entry is a record in it"
       );
     });
 
@@ -769,6 +793,7 @@ describe("c-hero-banner contents pills", () => {
       const element = render();
       expect(labels(element)).toEqual([
         "Case studies",
+        "Product",
         "Six pillars",
         "Experience",
         "Certifications",
@@ -792,6 +817,7 @@ describe("c-hero-banner contents pills", () => {
       expect(byId(element, "hero-contents").contents).toBe(HOME_CONTENTS);
       expect(labels(element)).toEqual([
         "Case studies",
+        "Product",
         "Six pillars",
         "Experience",
         "Certifications",
@@ -820,13 +846,14 @@ describe("c-hero-banner contents pills", () => {
     it("builds the pills from the full list in one place", () => {
       expect(homeContents(true)).toBe(HOME_CONTENTS);
       expect(homeContents(false)).not.toContain("testimonials");
-      expect(homeContents(false).split("|")).toHaveLength(5);
+      expect(homeContents(false).split("|")).toHaveLength(6);
     });
   });
 
   it("names every home section once, in page order", () => {
     expect(HOME_CONTENTS.split("|").map((part) => part.split("=")[1])).toEqual([
       "case-studies",
+      "products",
       "pillars",
       "experience",
       "certifications",

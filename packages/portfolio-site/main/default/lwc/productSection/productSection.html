@@ -1,0 +1,117 @@
+<template>
+  <template lwc:if={hasProducts}>
+    <section class="products" aria-labelledby="products-heading">
+      <h2
+        id="products-heading"
+        class="section-heading"
+        data-section="products"
+        data-id="products-heading"
+      >
+        {heading}
+      </h2>
+      <p class="intro" data-id="products-intro">{intro}</p>
+      <template lwc:if={view}>
+        <article
+          class="feature"
+          data-id="product-feature"
+          data-product={view.key}
+        >
+          <div class="story">
+            <p class="kind">{view.kind}</p>
+            <h3 class="name">{view.name}</h3>
+            <p class="line">{view.line}</p>
+            <template lwc:if={figure}>
+              <p class="figure" data-id="product-figure">
+                <span class="figure-number">{figure}</span>&#32;
+                <span class="figure-label">{figureLabel}</span>
+              </p>
+            </template>
+            <div class="links">
+              <template lwc:if={view.hasPage}>
+                <a
+                  class="nc-button feature-button"
+                  href={view.pageHref}
+                  aria-label={view.pageLabel}
+                  data-id="product-page-link"
+                  data-product={view.key}
+                  onclick={handlePageClick}
+                  >Read how I built it <span aria-hidden="true">→</span></a
+                >
+              </template>
+              <a class="link" href={view.repo} aria-label={view.repoLabel}
+                >View the code</a
+              >
+              <a
+                class="link"
+                href={view.releasesHref}
+                aria-label={view.releasesLabel}
+                >See the releases</a
+              >
+            </div>
+          </div>
+          <div class="record">
+            <template lwc:if={view.hasFacts}>
+              <dl class="facts" data-id="product-facts">
+                <template for:each={view.rows} for:item="row">
+                  <div key={row.key} class="fact">
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
+                  </div>
+                </template>
+              </dl>
+            </template>
+            <p
+              class="basis"
+              data-id="product-basis"
+              data-state={view.factState}
+            >
+              {view.basis}
+            </p>
+          </div>
+        </article>
+      </template>
+      <template lwc:if={hasOthers}>
+        <ul class="rows" data-id="product-rows">
+          <template for:each={others} for:item="item">
+            <li
+              key={item.key}
+              class="row"
+              data-id="product-row"
+              data-product={item.key}
+            >
+              <div class="row-words">
+                <h3 class="row-name">{item.name}</h3>
+                <p class="row-line">{item.line}</p>
+              </div>
+              <template lwc:if={item.status}>
+                <p class="row-status" data-id="product-status">{item.status}</p>
+              </template>
+              <div class="row-links">
+                <template lwc:if={item.hasPage}>
+                  <a
+                    class="link"
+                    href={item.pageHref}
+                    aria-label={item.pageLabel}
+                    data-id="product-page-link"
+                    data-product={item.key}
+                    onclick={handlePageClick}
+                    >Read how I built it <span aria-hidden="true">→</span></a
+                  >
+                </template>
+                <a class="link" href={item.repo} aria-label={item.repoLabel}
+                  >View the code</a
+                >
+                <a
+                  class="link"
+                  href={item.releasesHref}
+                  aria-label={item.releasesLabel}
+                  >See the releases</a
+                >
+              </div>
+            </li>
+          </template>
+        </ul>
+      </template>
+    </section>
+  </template>
+</template>
