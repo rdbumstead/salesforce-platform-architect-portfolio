@@ -58,7 +58,10 @@ function setUp(dir, { outcome = 'read', answer = {}, results = RESULTS, leftOut 
     path.join(answerDir, 'answer.json'),
     JSON.stringify({ version: 1, pr: 12, head: HEAD, run: 345, attempt: 1, outcome, reason: 'why', ...answer })
   );
-  if (results) fs.writeFileSync(path.join(answerDir, 'results.json'), JSON.stringify(results));
+  if (results) {
+    fs.mkdirSync(path.join(answerDir, 'op.site-export.out'));
+    fs.writeFileSync(path.join(answerDir, 'op.site-export.out', 'results.json'), JSON.stringify(results));
+  }
   const request = path.join(dir, 'request', 'request.json');
   fs.mkdirSync(path.dirname(request));
   fs.writeFileSync(request, JSON.stringify({ version: 1, expandDocs: false, reads: [], leftOut }));
@@ -123,6 +126,12 @@ test('a missing results file or results of the wrong shape stop the preview', (t
   assert.throws(() => prepare(wrong.options), /shape/);
 });
 
+test('an unsigned results.json beside the answer is never read', (t) => {
+  const unsigned = setUp(fs.mkdtempSync(path.join(tempDir(t), 'unsigned-')), { results: null });
+  fs.writeFileSync(path.join(unsigned.answerDir, 'results.json'), JSON.stringify(RESULTS));
+  assert.throws(() => prepare(unsigned.options), /results\.json is missing/);
+});
+
 test('result keys are data, so a __proto__ key changes no prototype', () => {
   const results = JSON.parse('{"version":1,"results":{"__proto__":{"polluted":true}},"notServed":[],"skipped":[]}');
   const merged = mergeResults(results, ['__proto__'], JSON.parse('{"__proto__":{"sample":true}}'));
@@ -158,8 +167,8 @@ test('a file with a second hard link is neither read nor written', (t) => {
   fs.rmSync(path.join(web, '.data'), { recursive: true });
   const outside = path.join(dir, 'secret.json');
   fs.writeFileSync(outside, '{}');
-  fs.rmSync(path.join(answerDir, 'results.json'));
-  fs.linkSync(outside, path.join(answerDir, 'results.json'));
+  fs.rmSync(path.join(answerDir, 'op.site-export.out', 'results.json'));
+  fs.linkSync(outside, path.join(answerDir, 'op.site-export.out', 'results.json'));
   assert.throws(() => prepare(options), /another hard link/);
 });
 

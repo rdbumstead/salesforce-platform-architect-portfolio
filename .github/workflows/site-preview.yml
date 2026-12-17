@@ -29,13 +29,14 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # GlassOps v1.6.0, pinned by digest and never by tag, the same image as deploy.yml. Read PERMITs
-  # first shipped in rc.2. Since rc.8 the read login is guarded through its inspector, so a read
-  # login without View Setup can pass the guard.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:59a3bc5ed38d387996e1637c1fcdc1fa25cf8028781b809e5fd2f6062b6fc029
+  # GlassOps v1.7.0-rc.1, pinned by digest. This read alone runs the release candidate, because
+  # rc.1 signs what a read op writes in its own output folder, so the preview can check the
+  # results before it uses them. deploy.yml and every other workflow keep the image they pin today
+  # (59a3bc5e).
+  # site.yml's preview job pins the same image to check the signature.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.0-rc.1@sha256:441dfdc3d48d0d51176f496964b8fa6b3c2481cee4a61058ecd4ddfb8376cad9
   GLASSOPS_CONFIG: .github/glassops/site-read.yaml
   READS_FILE: .glassops/site-read/reads.json
-  RESULTS_FILE: .glassops/site-read/results.json
   # The pull request run and attempt this answer is for, as GitHub wrote them in the event.
   PR_RUN: ${{ github.event.workflow_run.id }}
   PR_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
@@ -189,9 +190,11 @@ jobs:
         run: node web/build/preview-reads.mjs check "$RUNNER_TEMP/request/request.json" "$READS_FILE"
 
       # The container runs as root, so .glassops/ is root owned. Later steps only read it.
-      # The gate alone gets the sign in token's request URL and token, for cosign inside the
-      # container. GlassOps keeps both out of every sf call and out of the read itself. The event
-      # file is mounted so the gate can check the pull request against what GitHub wrote.
+      # The gate and the op both get the sign in token's request URL and token, for cosign inside
+      # the container: the gate signs the PERMIT and the op signs the read statement. GlassOps
+      # keeps both out of every sf call and strips them from the read script's environment. The
+      # event file is mounted so the gate and the op can check the pull request run against what
+      # GitHub wrote.
       - name: GlassOps gate, read and evidence
         id: read
         env:
@@ -211,14 +214,14 @@ jobs:
              -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
              -e GITHUB_EVENT_PATH -v "$GITHUB_EVENT_PATH:$GITHUB_EVENT_PATH:ro"
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
-          GATE=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+          SIGN=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
 
           set +e
-          "${GATE[@]}" gate --read site-export --pr "$PR" --pr-head "$PR_HEAD" --param "reads=$READS_FILE" --config "$GLASSOPS_CONFIG"
+          "${SIGN[@]}" gate --read site-export --pr "$PR" --pr-head "$PR_HEAD" --param "reads=$READS_FILE" --config "$GLASSOPS_CONFIG"
           GATE_EXIT=$?
           OP_EXIT=none
           if [ $GATE_EXIT -eq 0 ]; then
-             "${G[@]}" op site-export --config "$GLASSOPS_CONFIG"
+             "${SIGN[@]}" op site-export --config "$GLASSOPS_CONFIG"
              OP_EXIT=$?
           fi
           "${G[@]}" evidence pack --config "$GLASSOPS_CONFIG" --out .glassops/evidence/site-read
@@ -254,10 +257,17 @@ jobs:
           PR: ${{ needs.request.outputs.pr }}
         run: |
           node web/build/preview-reads.mjs answer --out "$RUNNER_TEMP/answer/answer.json" --pr "$PR" --head "$PR_HEAD" --run "$PR_RUN" --attempt "$PR_ATTEMPT" --request success --production true --read success --outcome read
-          cp "$RESULTS_FILE" "$RUNNER_TEMP/answer/results.json"
+          R=.glassops/results
+          cp "$R/op.site-export.results.json" "$RUNNER_TEMP/answer/"
+          cp "$R/op.site-export.results.sigstore.json" "$RUNNER_TEMP/answer/"
+          cp -R "$R/op.site-export.out" "$RUNNER_TEMP/answer/op.site-export.out"
+          cp .glassops/permit.json "$RUNNER_TEMP/answer/permit.json"
 
       # Only reads whose key is in main's fixtures, plus the org's own documents, so the results
-      # hold what main's pages already show. Kept one day for the pull request run.
+      # hold what main's pages already show. The answer holds answer.json, the PERMIT, the signed
+      # statement and its bundle, and the read's output folder with results.json inside it. The
+      # out folder is copied by hand because evidence pack copies the statement and bundle only.
+      # The pull request run checks the signature before it uses anything. Kept one day.
       - name: Upload the read results
         if: steps.read.outputs.outcome == 'read'
         uses: actions/upload-artifact@v4

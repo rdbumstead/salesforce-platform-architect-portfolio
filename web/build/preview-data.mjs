@@ -9,7 +9,9 @@
  *
  *   node build/preview-data.mjs prepare --answer <dir> --request <file> --web <dir>
  *                                       --pr <n> --head <sha> --run <id> --attempt <n>
- *     Checks the answer is for this pull request, head, run and attempt. On a read it writes
+ *     Checks the answer is for this pull request, head, run and attempt. On a read it takes the
+ *     results from <answer>/op.site-export.out/results.json, which build/verify-read.mjs and
+ *     `glassops evidence verify-results` have already checked, and writes
  *     <web>/.data/reads.json and manifest.json, and copies the sample resume snapshot to
  *     <web>/functions/_generated, because the real one holds unverified items. A read that was
  *     left out, or that the org does not serve yet, takes this pull request's sample data.
@@ -26,6 +28,12 @@ import { fileURLToPath } from 'node:url';
 const SHA = /^[0-9a-f]{40}$/;
 const WHOLE = /^[1-9][0-9]{0,11}$/;
 export const TRUSTED_PATH = '.github/workflows/site-preview.yml';
+/**
+ * Where the signed results sit inside the answer folder. GlassOps writes them in the read's own
+ * output folder, so the signed statement covers them. An unsigned results.json beside the answer
+ * is never read.
+ */
+export const SIGNED_RESULTS = 'op.site-export.out/results.json';
 export const MAX_ANSWER_BYTES = 16384;
 export const MAX_RESULTS_BYTES = 64 * 1048576;
 export const MAX_FILE_BYTES = 64 * 1048576;
@@ -175,7 +183,7 @@ export function prepare(options, now = () => new Date()) {
   const { outcome, reason } = checkAnswer(answer, expected);
   if (outcome !== 'read') return { outcome, reason };
 
-  const results = parseJson(readChecked(answerDir, 'results.json', MAX_RESULTS_BYTES), 'The results');
+  const results = parseJson(readChecked(answerDir, SIGNED_RESULTS, MAX_RESULTS_BYTES), 'The results');
   let leftOut = [];
   if (options.request) {
     const requestFile = path.resolve(options.request);
