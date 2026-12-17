@@ -9,6 +9,9 @@ import { LWC_DIR, SHIM_DIR } from '../build/site-plugin.mjs';
 import {
   adoptedCss,
   BRANDING_HOOKS,
+  GAP_AFTER_INTRO,
+  GAP_AFTER_RAIL,
+  SPACER_BREAKPOINT,
   pageLayoutCss,
   readBranding,
   rootHooksCss,
@@ -137,7 +140,8 @@ test('the section boxes nest as section, row, column, column body and keep the b
 test('the layout hooks come from the branding set and a missing key stops the build', () => {
   const values = readBranding();
   const css = rootHooksCss(values);
-  assert.match(css, /--dxp-s-component-wrapper-spacer-size: 1\.5rem;/);
+  assert.match(css, /--dxp-s-component-wrapper-spacer-size: 4\.5rem;/);
+  assert.match(css, /--dxp-s-component-wrapper-spacer-size-mobile: 3\.5rem;/);
   assert.match(css, /--dxp-s-section-columns-max-width: 1280px;/);
   assert.match(css, /--dxp-s-section-columns-max-width-mobile: none;/);
   assert.match(css, /--dxp-s-body-line-height: 1\.65;/);
@@ -159,6 +163,25 @@ test('the section css gives the gutter, the width cap and the gap, and changes a
   assert.ok(!css.includes('.column-content > *'), 'the gap is a class, so the last component can go without');
   assert.match(css, /@media \(max-width: 64em\)/);
   assert.match(css, /max-width: var\(--dxp-s-section-columns-max-width-mobile\)/);
+});
+
+test('the page intro and the pillar rail keep their own gaps and the empty rule still wins', () => {
+  const css = sectionCss();
+  assert.match(css, /c-page-intro\.component-wrapper-spacer \{\s*margin-bottom: 3rem;/);
+  assert.match(css, /c-pillar-rail\.component-wrapper-spacer \{\s*margin-bottom: 1\.5rem;/);
+  const mediaStart = css.indexOf('@media (max-width: 64em)');
+  assert.ok(css.indexOf('c-page-intro.component-wrapper-spacer') < mediaStart, 'the two gaps are not inside the media query');
+  assert.equal(GAP_AFTER_INTRO, '3rem');
+  assert.equal(GAP_AFTER_RAIL, '1.5rem');
+  assert.equal(SPACER_BREAKPOINT, '64em');
+});
+
+test('the section rhythm is 72 px wide and 56 px narrow, read from the branding set', () => {
+  const values = readBranding();
+  assert.equal(values.ComponentSpacerSizeDesktop, '4.5rem');
+  assert.equal(values.ComponentSpacerSizeMobile, '3.5rem');
+  assert.equal(parseFloat(values.ComponentSpacerSizeDesktop) * 16, 72);
+  assert.equal(parseFloat(values.ComponentSpacerSizeMobile) * 16, 56);
 });
 
 test('every slds class the component templates use is defined in the adopted sheet', () => {

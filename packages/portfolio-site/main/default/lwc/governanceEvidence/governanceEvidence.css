@@ -22,6 +22,11 @@
   scroll-margin-top: 88px;
 }
 
+/* The layout's gap is the whole space above this box, so the open panel adds no top padding. */
+.evidence.pf-panel_open {
+  padding-top: 0;
+}
+
 .evidence {
   color: var(--pf-body);
   font-family: var(--pf-font-sans);

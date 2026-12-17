@@ -56,6 +56,22 @@ export const SECTION_SPACING = {
   '--dxp-s-section-content-spacing-inline-start-mobile': '1rem'
 };
 
+/**
+ * The two gaps that are not the section rhythm. The page intro sits 48 px above the first
+ * section on every width, and the pillar rail, which is navigation and not a section, sits
+ * 24 px above what follows. The rhythm itself (72 px on a wide screen, 56 px on a narrow one)
+ * is the ComponentSpacerSize pair in the branding set.
+ */
+export const GAP_AFTER_INTRO = '3rem';
+export const GAP_AFTER_RAIL = '1.5rem';
+
+/**
+ * The widths the layout switches its spacer token at. The sheet below uses the same 64em as
+ * the section padding and the column stacking, which is wider than the 767.98px the rest of
+ * the site uses for its phone layout.
+ */
+export const SPACER_BREAKPOINT = '64em';
+
 /** The branding set's values. */
 export function readBranding(siteDir = SITE_DIR) {
   const folder = path.join(siteDir, 'sfdc_cms__brandingSet');
@@ -116,12 +132,22 @@ export function sectionCss() {
   margin-bottom: var(--dxp-s-component-wrapper-spacer-size);
 }
 
+/* The page intro and the pillar rail keep their own gaps on every width. These sit after the
+   spacer rules in specificity, so the media query below does not move them. */
+c-page-intro.component-wrapper-spacer {
+  margin-bottom: ${GAP_AFTER_INTRO};
+}
+
+c-pillar-rail.component-wrapper-spacer {
+  margin-bottom: ${GAP_AFTER_RAIL};
+}
+
 /* mount.js marks a block that renders nothing, so it leaves no gap behind it. */
 .component-wrapper-spacer[data-empty] {
   margin-bottom: 0;
 }
 
-@media (max-width: 64em) {
+@media (max-width: ${SPACER_BREAKPOINT}) {
   .comm-section-container {
     padding: var(--dxp-s-section-content-spacing-block-start-mobile) var(--dxp-s-section-content-spacing-inline-end-mobile)
       var(--dxp-s-section-content-spacing-block-end-mobile) var(--dxp-s-section-content-spacing-inline-start-mobile);
