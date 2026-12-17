@@ -47,10 +47,10 @@ export const RHYTHM = {
 };
 
 /**
- * The window width at which the layout switches its spacer token to the narrow value. The
- * layout writes it as a max-width of 64em, so 1024 px and below is narrow.
+ * The widest window that takes the narrow gap. The layout switches the spacer token at a
+ * max-width of 47.99em, so 767 px and below is narrow and 768 px is wide.
  */
-export const NARROW_MAX_WIDTH = 1024;
+export const NARROW_MAX_WIDTH = 767;
 
 /** The gap a pair should have, from the tag of the section above it and the window width. */
 export function expectedGap(fromTag, width, narrowMax = NARROW_MAX_WIDTH) {

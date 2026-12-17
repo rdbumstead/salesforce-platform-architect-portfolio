@@ -295,6 +295,8 @@ const STEPS = [
       { site: "npm run check:overflow", cwd: "web" },
       { site: "npm run check:showcase", cwd: "web" },
       { site: "npm run check:alignment", cwd: "web" },
+      { site: "npm run check:sentences", cwd: "web" },
+      { site: "npm run check:sections", cwd: "web" },
       {
         local: "node build/check-showcase.mjs --figures production",
         cwd: "web"

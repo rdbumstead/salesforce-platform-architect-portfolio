@@ -169,11 +169,11 @@ const SITE_WORKFLOW = path.join(
   "workflows",
   "site.yml"
 );
-// The overflow, showcase and alignment checks run in one step, in a shell loop over a list of
+// The page checks run in one step, in a shell loop over a list of
 // names. The test reads the names from that step, so a name added, dropped or renamed there is
 // seen here without a copy of the list.
 const PAGE_CHECKS_STEP =
-  "Page checks side by side (overflow, showcase, alignment)";
+  "Page checks side by side (overflow, showcase, alignment, sentences, sections)";
 const SITE_CHECK_STEPS = [
   "Unit tests and export coverage",
   "Build from fixtures",
@@ -409,13 +409,15 @@ test("an LWC change selects the Static site step and never the layout step", () 
   );
 });
 
-test("the layout step runs showcase and alignment on the fixtures and on production figures, then the schema height check", () => {
+test("the layout step runs the page checks, showcase and alignment on production figures, then the schema height check", () => {
   const step = STEPS.find((s) => s.name === "Static site layout");
   const commands = step.commands.map((c) => c.site || c.local);
   assert.deepStrictEqual(commands, [
     "npm run check:overflow",
     "npm run check:showcase",
     "npm run check:alignment",
+    "npm run check:sentences",
+    "npm run check:sections",
     "node build/check-showcase.mjs --figures production",
     "node build/check-alignment.mjs --figures production",
     "node build/check-schema-height.mjs"

@@ -173,7 +173,17 @@ test('the page intro and the pillar rail keep their own gaps and the empty rule 
   assert.ok(css.indexOf('c-page-intro.component-wrapper-spacer') < mediaStart, 'the two gaps are not inside the media query');
   assert.equal(GAP_AFTER_INTRO, '3rem');
   assert.equal(GAP_AFTER_RAIL, '1.5rem');
-  assert.equal(SPACER_BREAKPOINT, '64em');
+  assert.equal(SPACER_BREAKPOINT, '47.99em');
+});
+
+test('the section rhythm switches at the phone width, not at the 64em layout switch', () => {
+  const css = sectionCss();
+  const layoutStart = css.indexOf('@media (max-width: 64em)');
+  const phoneStart = css.indexOf('@media (max-width: 47.99em)');
+  const narrowGap = css.indexOf('margin-bottom: var(--dxp-s-component-wrapper-spacer-size-mobile)');
+  assert.ok(layoutStart >= 0 && phoneStart > layoutStart, 'both media queries are written');
+  assert.ok(narrowGap > phoneStart, 'the narrow gap sits in the phone query');
+  assert.equal(css.split('--dxp-s-component-wrapper-spacer-size-mobile').length - 1, 1);
 });
 
 test('the section rhythm is 72 px wide and 56 px narrow, read from the branding set', () => {

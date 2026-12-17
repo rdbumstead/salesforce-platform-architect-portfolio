@@ -66,11 +66,12 @@ export const GAP_AFTER_INTRO = '3rem';
 export const GAP_AFTER_RAIL = '1.5rem';
 
 /**
- * The widths the layout switches its spacer token at. The sheet below uses the same 64em as
- * the section padding and the column stacking, which is wider than the 767.98px the rest of
- * the site uses for its phone layout.
+ * The width the layout switches the section rhythm at: 72 px from 768 px wide and 56 px below,
+ * the same phone width the rest of the site uses. The section padding and the column stacking
+ * keep their own switch at LAYOUT_BREAKPOINT.
  */
-export const SPACER_BREAKPOINT = '64em';
+export const SPACER_BREAKPOINT = '47.99em';
+export const LAYOUT_BREAKPOINT = '64em';
 
 /** The branding set's values. */
 export function readBranding(siteDir = SITE_DIR) {
@@ -147,7 +148,7 @@ c-pillar-rail.component-wrapper-spacer {
   margin-bottom: 0;
 }
 
-@media (max-width: ${SPACER_BREAKPOINT}) {
+@media (max-width: ${LAYOUT_BREAKPOINT}) {
   .comm-section-container {
     padding: var(--dxp-s-section-content-spacing-block-start-mobile) var(--dxp-s-section-content-spacing-inline-end-mobile)
       var(--dxp-s-section-content-spacing-block-end-mobile) var(--dxp-s-section-content-spacing-inline-start-mobile);
@@ -169,6 +170,18 @@ c-pillar-rail.component-wrapper-spacer {
   .columns-content:not([data-tablet="row"]) > .comm-column {
     flex: 0 0 auto;
   }
+}
+
+/* A section the view keeps in a row on a tablet still stacks on a phone, and the section
+   rhythm drops to its narrow gap. */
+@media (max-width: ${SPACER_BREAKPOINT}) {
+  .columns-content {
+    flex-direction: column;
+  }
+
+  .columns-content > .comm-column {
+    flex: 0 0 auto;
+  }
 
   .component-wrapper-spacer {
     margin-bottom: var(--dxp-s-component-wrapper-spacer-size-mobile);
@@ -176,17 +189,6 @@ c-pillar-rail.component-wrapper-spacer {
 
   .component-wrapper-spacer[data-empty] {
     margin-bottom: 0;
-  }
-}
-
-/* A section the view keeps in a row on a tablet still stacks on a phone. */
-@media (max-width: 47.99em) {
-  .columns-content {
-    flex-direction: column;
-  }
-
-  .columns-content > .comm-column {
-    flex: 0 0 auto;
   }
 }
 `;
