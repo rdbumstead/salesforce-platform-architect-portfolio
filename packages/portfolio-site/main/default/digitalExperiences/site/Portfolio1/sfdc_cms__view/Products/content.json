@@ -1,0 +1,86 @@
+{
+  "type": "sfdc_cms__view",
+  "title": "Products",
+  "contentBody": {
+    "component": {
+      "children": [
+        {
+          "children": [
+            {
+              "attributes": {
+                "backgroundImageConfig": "",
+                "backgroundImageOverlay": "rgba(0,0,0,0)",
+                "componentSpacerSize": "",
+                "layoutDirectionDesktop": "row",
+                "layoutDirectionMobile": "column",
+                "layoutDirectionTablet": "column",
+                "maxContentWidth": "",
+                "sectionColumnGutterWidth": "",
+                "sectionConfig": "{\"UUID\":\"3b7e2d14-6c58-4f0a-9e31-b5a4d2c87f60\",\"columns\":[{\"UUID\":\"e2c94a7b-1d35-4862-8f7c-09b6a5d3e841\",\"columnName\":\"Column 1\",\"columnKey\":\"col1\",\"columnWidth\":\"12\",\"seedComponents\":null}]}",
+                "sectionMinHeight": "",
+                "sectionVerticalAlign": "flex-start"
+              },
+              "children": [
+                {
+                  "children": [
+                    {
+                      "attributes": {
+                        "heading": "Products I maintain",
+                        "lead": "I design Salesforce systems for a living. These are the open source tools I build, release and support beside that work. Each version and date below is read from its GitHub releases when this page is built."
+                      },
+                      "definition": "c:pageIntro",
+                      "id": "6f0d8b23-4e17-4a95-b6c8-2d73f1e90a54",
+                      "type": "component"
+                    },
+                    {
+                      "definition": "c:productIndex",
+                      "id": "a85c3e70-92fb-4d16-8043-c71e6b2f5d98",
+                      "type": "component"
+                    }
+                  ],
+                  "id": "e2c94a7b-1d35-4862-8f7c-09b6a5d3e841",
+                  "name": "col1",
+                  "title": "Column 1",
+                  "type": "region"
+                }
+              ],
+              "definition": "community_layout:section",
+              "id": "3b7e2d14-6c58-4f0a-9e31-b5a4d2c87f60",
+              "type": "component"
+            }
+          ],
+          "id": "71d4f6a9-08c2-4be3-a5d7-3f9e1c6b8240",
+          "name": "content",
+          "title": "Content",
+          "type": "region"
+        },
+        {
+          "children": [
+            {
+              "attributes": {
+                "customHeadTags": "<link rel=\"canonical\" href=\"https://ryanbumstead.com/products\" />\n<meta property=\"og:title\" content=\"Products | Ryan Bumstead\" />\n<meta property=\"og:description\" content=\"The open source Salesforce tools Ryan Bumstead builds, releases and supports.\" />\n<meta property=\"og:url\" content=\"https://ryanbumstead.com/products\" />\n<meta name=\"twitter:title\" content=\"Products | Ryan Bumstead\" />\n<meta name=\"twitter:description\" content=\"The open source Salesforce tools Ryan Bumstead builds, releases and supports.\" />",
+                "description": "The open source Salesforce tools Ryan Bumstead builds, releases and supports.",
+                "pageTitle": "Products | Ryan Bumstead",
+                "recordId": "{!recordId}"
+              },
+              "definition": "community_builder:seoAssistant",
+              "id": "c40b7a5e-d823-4f61-97ae-58e2d0b1f36c",
+              "type": "component"
+            }
+          ],
+          "id": "0e95b3d8-7a6c-4c24-b1f0-d46a8e37c592",
+          "name": "sfdcHiddenRegion",
+          "title": "sfdcHiddenRegion",
+          "type": "region"
+        }
+      ],
+      "definition": "community_layout:sldsFlexibleLayout",
+      "id": "98a2e6f1-5bd7-4037-8c4e-f2b79d1a6035",
+      "type": "component"
+    },
+    "dataProviders": [],
+    "themeLayoutType": "MTKkiMoYojf79mPK59EBOir53DGAQ9",
+    "viewType": "custom-products"
+  },
+  "urlName": "products"
+}

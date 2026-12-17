@@ -84,6 +84,7 @@ const PAGES = [
   { key: "home", label: "Home", url: "" },
   { key: "resume", label: "Resume", url: "resume" },
   { key: "skills", label: "Skills", url: "skills" },
+  { key: "products", label: "Products", url: "products", afterMenu: true },
   { key: "docs", label: "Docs", url: DOCS_URL, afterMenu: true },
   {
     key: "testimonials",

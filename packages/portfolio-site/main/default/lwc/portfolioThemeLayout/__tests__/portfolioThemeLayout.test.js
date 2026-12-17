@@ -225,6 +225,7 @@ const EXPECTED_HREFS = [
   "/portfolio/api-lab",
   "/portfolio/api-lab/reference",
   "/portfolio/ai-lab",
+  "/portfolio/products",
   "/portfolio/docs",
   "/portfolio/testimonials",
   "/portfolio/contact"
@@ -235,6 +236,7 @@ const NAV_LABELS = [
   "Resume",
   "Skills",
   "Work",
+  "Products",
   "Docs",
   "Testimonials",
   "Contact"
@@ -532,7 +534,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(items[items.length - 3].querySelector("a").textContent).toBe(
         "Docs"
       );
-      expect(items[items.length - 4].classList.contains("pillars")).toBe(true);
+      expect(items[items.length - 5].classList.contains("pillars")).toBe(true);
     });
 
     it("keeps Testimonials out of the main menu with none approved and with two", async () => {
@@ -1441,7 +1443,7 @@ describe("c-portfolio-theme-layout", () => {
       );
     }
 
-    it("puts Docs right after the How it's built menu, linking /docs", () => {
+    it("puts Docs after the How it's built menu and Products, linking /docs", () => {
       const element = render();
       expect(DOCS_URL).toBe("docs");
       const link = docsLink(element);
@@ -1449,7 +1451,9 @@ describe("c-portfolio-theme-layout", () => {
       expect(link.textContent).toBe("Docs");
       expect(link.getAttribute("href")).toBe("/portfolio/docs");
       const menu = element.shadowRoot.querySelector(".nav-item.pillars");
-      expect(menu.nextElementSibling.contains(link)).toBe(true);
+      expect(menu.nextElementSibling.nextElementSibling.contains(link)).toBe(
+        true
+      );
       expect(link.getAttribute("aria-current")).toBeNull();
     });
 

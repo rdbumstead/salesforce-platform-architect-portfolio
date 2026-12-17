@@ -39,11 +39,6 @@
                       "type": "component"
                     },
                     {
-                      "definition": "c:productBand",
-                      "id": "5d1c7e92-3a46-4b8f-9c20-7e4f1a6b8d35",
-                      "type": "component"
-                    },
-                    {
                       "definition": "c:careerLine",
                       "id": "7b2e4c19-5d8a-4f36-9a01-c3e8d6f2b475",
                       "type": "component"
