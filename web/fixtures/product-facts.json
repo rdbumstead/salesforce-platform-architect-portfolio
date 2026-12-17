@@ -1,5 +1,5 @@
 {
-  "readAt": "2026-12-17T12:53:14Z",
+  "readAt": "2026-12-17T23:25:24Z",
   "stale": false,
   "products": {
     "glassops": {
@@ -8,8 +8,8 @@
       "finalReleases": 10,
       "archived": false,
       "status": "active",
-      "deployDigest": "sha256:59a3bc5ed38d387996e1637c1fcdc1fa25cf8028781b809e5fd2f6062b6fc029",
-      "deployTag": "v1.6.0"
+      "deployDigest": "sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32",
+      "deployTag": null
     }
   }
 }
