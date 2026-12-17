@@ -207,7 +207,7 @@ test("the read request is checked by main's script before the gate", () => {
 
 /** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.7.0@sha256:38ca9be67c4edd0cdf95a094b4f8da0c795164485baa6086b47a447f5921da60";
+  "ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
@@ -219,7 +219,7 @@ test("the GlassOps image is pinned by digest, the same in the read and in the ch
   assert.strictEqual(preview.env.GLASSOPS_CONFIG, CONFIG_FILE);
 });
 
-test("every workflow pins the same 1.7.0 image, so the read, the check, the gate and the deploy never mix images", () => {
+test("every workflow pins the same image, so the read, the check, the gate and the deploy never mix images", () => {
   const dir = path.join(ROOT, ".github/workflows");
   const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
   const pins = files.flatMap((f) =>

@@ -29,10 +29,10 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # GlassOps v1.7.0, pinned by digest, the same image as deploy.yml. 1.7.0 signs what a read op
+  # GlassOps v1.7.1-rc.1, pinned by digest, the same image as deploy.yml. 1.7.0 signs what a read op
   # writes in its own output folder, so the preview can check the results before it uses them.
   # site.yml's preview job pins the same image to check the signature.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.0@sha256:38ca9be67c4edd0cdf95a094b4f8da0c795164485baa6086b47a447f5921da60
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32
   GLASSOPS_CONFIG: .github/glassops/site-read.yaml
   READS_FILE: .glassops/site-read/reads.json
   # The pull request run and attempt this answer is for, as GitHub wrote them in the event.
