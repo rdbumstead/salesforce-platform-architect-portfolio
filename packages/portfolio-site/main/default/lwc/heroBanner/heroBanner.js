@@ -58,9 +58,9 @@ import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
+import { productView } from "c/productData";
 import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
-import { IS_STATIC } from "c/siteHost";
 import { isReduced, onMotionChange } from "c/motionPreference";
 import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
 
@@ -69,7 +69,7 @@ import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
  * the data-section mark on that section's heading in its own component.
  */
 export const HOME_CONTENTS =
-  "Case studies=case-studies|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
+  "Case studies=case-studies|Product=products|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
 
 /** The section name of the "What people say" pill, which shows only while that section does. */
 export const TESTIMONIALS_SECTION = "testimonials";
@@ -88,17 +88,9 @@ export function homeContents(hasTestimonials) {
     .join("|");
 }
 
-/** Why the site is built from my org, ahead of how it works. Shown at every width. */
+/** Why the site is built from my org. Shown at every width. */
 export const PROOF_WHY =
   "I built this site from my own Salesforce org so you can check every claim.";
-
-/** How it works on the Salesforce site, where every section reads live. */
-export const PROOF_LIVE =
-  "Each case study, stat and timeline entry is a record in it, served through my own API.";
-
-/** How it works on the static site, whose sections were read when it was built. */
-export const PROOF_STATIC =
-  "Each case study, stat and timeline entry is a record in it, read through an allowlisted API into static pages.";
 
 /** Under the test counts: whose figures they are, and where each run is shown. */
 export const STATS_NOTE_LEAD =
@@ -190,7 +182,7 @@ export default class HeroBanner extends LightningElement {
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
   proofWhy = PROOF_WHY;
-  proofHow = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
+  product = productView("glassops");
   statsNoteLead = STATS_NOTE_LEAD;
   hasTestimonials = false;
   art = heroArt();

@@ -427,22 +427,27 @@ describe("c-case-study-grid", () => {
       getHomeCaseStudies.emit([
         { ...CARDS[0], liveUrl: "/nonprofit-solutions" },
         { ...CARDS[1], clientLine: "Education provider · design demo" },
-        CARDS[2],
-        {
-          key: "g",
-          title: "Shipping Salesforce changes through a gated pipeline",
-          clientLine: "Open source toolkit · personal project",
-          liveUrl: "/glassops",
-          figureKey: "glassops"
-        }
+        CARDS[2]
       ]);
       await flush();
       expect(line(element, 0)).toBe("Solution Architecture · client work");
       expect(line(element, 1)).toBe("Business Architecture · client work");
       expect(line(element, 2)).toBe("Delivery · built and run myself");
-      expect(line(element, 3)).toBe(
-        "The GlassOps story · built and run myself"
-      );
+    });
+
+    it("leaves out a page the home page tells as a product", async () => {
+      const element = render();
+      getHomeCaseStudies.emit([
+        CARDS[0],
+        {
+          key: "g",
+          title: "Shipping Salesforce changes through a gated pipeline",
+          liveUrl: "/glassops",
+          figureKey: "glassops"
+        }
+      ]);
+      await flush();
+      expect(cards(element)).toHaveLength(1);
     });
 
     it("gives a card with no pillar no Pillar prefix", async () => {
@@ -984,7 +989,7 @@ describe("c-case-study-grid art strip", () => {
       {
         key: "g",
         title: "Pipeline",
-        liveUrl: "/glassops",
+        liveUrl: "/pipeline",
         figureKey: "glassops"
       },
       {
@@ -1018,7 +1023,7 @@ describe("c-case-study-grid art strip", () => {
       {
         key: "g",
         title: "Pipeline",
-        liveUrl: "/glassops",
+        liveUrl: "/pipeline",
         figureKey: "glassops"
       }
     ]);

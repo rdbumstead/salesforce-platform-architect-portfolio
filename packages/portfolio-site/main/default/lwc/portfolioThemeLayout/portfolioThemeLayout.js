@@ -72,6 +72,7 @@ import {
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
 import { CASES } from "c/caseNext";
+import { PRODUCTS } from "c/productData";
 import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
 
 // The route of the architecture docs page, a header link of its own right after the menu.
@@ -84,7 +85,6 @@ const PAGES = [
   { key: "home", label: "Home", url: "" },
   { key: "resume", label: "Resume", url: "resume" },
   { key: "skills", label: "Skills", url: "skills" },
-  { key: "products", label: "Products", url: "products", afterMenu: true },
   { key: "docs", label: "Docs", url: DOCS_URL, afterMenu: true },
   {
     key: "testimonials",
@@ -1262,8 +1262,15 @@ export default class PortfolioThemeLayout extends LightningElement {
         });
       }
     );
+    const isProduct = (item) =>
+      PRODUCTS.some((product) => product.page === item.key);
     return [
-      { key: "cases", label: CASE_GROUP_LABEL, items: cases },
+      {
+        key: "cases",
+        label: CASE_GROUP_LABEL,
+        items: cases.filter((item) => !isProduct(item))
+      },
+      { key: "products", label: "Product", items: cases.filter(isProduct) },
       { key: "more", label: PILLAR_GROUP_LABEL, items: more }
     ];
   }

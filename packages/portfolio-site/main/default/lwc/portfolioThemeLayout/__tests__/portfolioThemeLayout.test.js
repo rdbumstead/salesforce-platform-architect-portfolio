@@ -225,7 +225,6 @@ const EXPECTED_HREFS = [
   "/portfolio/api-lab",
   "/portfolio/api-lab/reference",
   "/portfolio/ai-lab",
-  "/portfolio/products",
   "/portfolio/docs",
   "/portfolio/testimonials",
   "/portfolio/contact"
@@ -236,7 +235,6 @@ const NAV_LABELS = [
   "Resume",
   "Skills",
   "Work",
-  "Products",
   "Docs",
   "Testimonials",
   "Contact"
@@ -534,7 +532,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(items[items.length - 3].querySelector("a").textContent).toBe(
         "Docs"
       );
-      expect(items[items.length - 5].classList.contains("pillars")).toBe(true);
+      expect(items[items.length - 4].classList.contains("pillars")).toBe(true);
     });
 
     it("keeps Testimonials out of the main menu with none approved and with two", async () => {
@@ -600,7 +598,7 @@ describe("c-portfolio-theme-layout", () => {
       remove.mockRestore();
     });
 
-    it("lists every page once, in two groups, and no page twice", () => {
+    it("lists every page once, in three groups, and no page twice", () => {
       const element = render();
       // The tour row is a way in to the first stop, not a page of its own.
       const keys = Array.from(
@@ -624,10 +622,10 @@ describe("c-portfolio-theme-layout", () => {
             "work-home",
             "nonprofit-solutions",
             "business-architecture",
-            "delivery",
-            "glassops"
+            "delivery"
           ]
         ],
+        ["Product", ["glassops"]],
         ["More pillars", ["api-lab", "api-reference", "ai-lab"]]
       ]);
     });
@@ -670,7 +668,7 @@ describe("c-portfolio-theme-layout", () => {
         return li.classList.contains("menu-note") ? "note" : "group";
       };
       const order = Array.from(menu.children).map(kind);
-      expect(order).toEqual(["tour", "note", "group", "group"]);
+      expect(order).toEqual(["tour", "note", "group", "group", "group"]);
     });
 
     it("marks the coming pillars and no other page", () => {
@@ -1443,7 +1441,7 @@ describe("c-portfolio-theme-layout", () => {
       );
     }
 
-    it("puts Docs after the How it's built menu and Products, linking /docs", () => {
+    it("puts Docs right after the How it's built menu, linking /docs", () => {
       const element = render();
       expect(DOCS_URL).toBe("docs");
       const link = docsLink(element);
@@ -1451,9 +1449,7 @@ describe("c-portfolio-theme-layout", () => {
       expect(link.textContent).toBe("Docs");
       expect(link.getAttribute("href")).toBe("/portfolio/docs");
       const menu = element.shadowRoot.querySelector(".nav-item.pillars");
-      expect(menu.nextElementSibling.nextElementSibling.contains(link)).toBe(
-        true
-      );
+      expect(menu.nextElementSibling.contains(link)).toBe(true);
       expect(link.getAttribute("aria-current")).toBeNull();
     });
 

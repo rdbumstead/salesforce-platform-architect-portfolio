@@ -164,6 +164,30 @@
   color: var(--pf-text);
 }
 
+/* The product line is the second thing a visitor reads: body size under the lead, never larger
+   than the title line or the value sentence, so the architect's line stays first. */
+.hero-product {
+  margin: calc(var(--pf-space-1) * -1) 0 0;
+  font-size: var(--pf-font-body, 16px);
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--pf-text);
+}
+
+.product-link,
+.product-link:link,
+.product-link:visited {
+  color: var(--pf-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.product-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
 /* The button look, link colours included, comes from c/nativeControls (a.nc-button matches
    :link and :visited itself). These anchors set layout only (ADR-037). */
 .hero-button {
@@ -450,6 +474,7 @@
 
   .hero-line-slot,
   .hero-value-slot,
+  .hero-product,
   .hero-proof,
   .hero-links {
     grid-column: 1 / -1;
@@ -467,15 +492,6 @@
 
   .hero-name {
     font-size: min(var(--pf-font-page-sm, 34px), 13cqi);
-  }
-}
-
-/* Phones: how the site works is hidden, because on a phone it takes about four rows of text and
-   pushes the first project down. The line on why it is built from my org, the test line, its note
-   and both buttons stay. */
-@media (max-width: 559.98px) {
-  .proof-how {
-    display: none;
   }
 }
 

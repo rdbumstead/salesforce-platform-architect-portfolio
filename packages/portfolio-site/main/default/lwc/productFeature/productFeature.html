@@ -1,0 +1,59 @@
+<template>
+  <section class="products" aria-labelledby="products-heading">
+    <h2
+      id="products-heading"
+      class="section-heading"
+      data-section="products"
+      data-id="products-heading"
+    >
+      The product I maintain
+    </h2>
+    <p class="intro">
+      A case study shows one build. This is the tool I keep releasing, and this
+      site's own production deploys run on it.
+    </p>
+    <article class="feature" data-id="product-feature" data-product={view.key}>
+      <div class="story">
+        <p class="kind">{view.kind}</p>
+        <h3 class="name">{view.name}</h3>
+        <p class="line">{view.line}</p>
+        <template lwc:if={figure}>
+          <p class="figure" data-id="product-figure">
+            <span class="figure-number">{figure}</span>&#32;
+            <span class="figure-label">{figureLabel}</span>
+          </p>
+        </template>
+        <div class="links">
+          <a
+            class="nc-button feature-button"
+            href={view.pageHref}
+            aria-label={view.pageLabel}
+            >Read how I built it <span aria-hidden="true">→</span></a
+          >
+          <a class="link" href={view.repo} aria-label={view.repoLabel}
+            >View the code</a
+          >
+          <a
+            class="link"
+            href={view.releasesHref}
+            aria-label={view.releasesLabel}
+            >See the releases</a
+          >
+        </div>
+      </div>
+      <div class="record">
+        <template lwc:if={view.hasFacts}>
+          <dl class="facts" data-id="product-facts">
+            <template for:each={rows} for:item="row">
+              <div key={row.key} class="fact">
+                <dt>{row.label}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            </template>
+          </dl>
+        </template>
+        <p class="basis" data-id="product-basis">{view.basis}</p>
+      </div>
+    </article>
+  </section>
+</template>

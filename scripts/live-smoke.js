@@ -113,7 +113,6 @@ const ROUTES = [
   },
   { path: "/resume", components: ["c-resume-builder"] },
   { path: "/skills", components: ["c-skill-network"] },
-  { path: "/products", components: ["c-product-index"] },
   {
     path: "/api-lab",
     components: ["c-api-tester"],
@@ -247,7 +246,6 @@ const AXE_ROUTES = [
   "/",
   "/resume",
   "/skills",
-  "/products",
   "/docs",
   "/api-lab",
   "/business-architecture",
