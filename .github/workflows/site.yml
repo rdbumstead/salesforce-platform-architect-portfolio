@@ -439,7 +439,7 @@ jobs:
       BRANCH: pr-${{ github.event.pull_request.number }}
       # The same GlassOps image site-preview.yml reads with, used here only to check the signature
       # on the read results.
-      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.0@sha256:38ca9be67c4edd0cdf95a094b4f8da0c795164485baa6086b47a447f5921da60
+      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32
     steps:
       - name: Checkout
         uses: actions/checkout@v4
