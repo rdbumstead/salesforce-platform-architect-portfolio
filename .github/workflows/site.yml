@@ -210,6 +210,8 @@ jobs:
           SF_TARGET_ORG: site-build
           SITE_PREVIEW: "false"
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+          # The product facts read uses it for GitHub's higher rate limit, on api.github.com only.
+          GITHUB_TOKEN: ${{ github.token }}
         run: node build/build.mjs --export
 
       - name: Build from fixtures
