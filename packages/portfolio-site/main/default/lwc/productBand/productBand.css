@@ -1,0 +1,39 @@
+@import "c/sectionHeading";
+/* Direction A's home band, on the --pf- site tokens only. The layout owns the gap around it. */
+:host {
+  display: block;
+}
+
+.products {
+  max-width: var(--portfolio-content-width, 1024px);
+  margin: 0 auto;
+  color: var(--pf-text);
+  font-family: var(--pf-font-sans);
+  font-size: var(--pf-font-body, 16px);
+  line-height: var(--pf-line-body, 1.6);
+}
+
+.intro {
+  margin: var(--pf-space-1) 0 var(--pf-space-4);
+  color: var(--pf-muted);
+  text-wrap: pretty;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 720px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.item {
+  min-width: 0;
+}

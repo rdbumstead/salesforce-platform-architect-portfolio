@@ -69,7 +69,7 @@ import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
  * the data-section mark on that section's heading in its own component.
  */
 export const HOME_CONTENTS =
-  "Case studies=case-studies|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
+  "Case studies=case-studies|Six pillars=pillars|Products=products|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
 
 /** The section name of the "What people say" pill, which shows only while that section does. */
 export const TESTIMONIALS_SECTION = "testimonials";

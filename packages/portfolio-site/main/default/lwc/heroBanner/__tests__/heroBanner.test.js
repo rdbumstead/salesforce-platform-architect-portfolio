@@ -770,6 +770,7 @@ describe("c-hero-banner contents pills", () => {
       expect(labels(element)).toEqual([
         "Case studies",
         "Six pillars",
+        "Products",
         "Experience",
         "Certifications",
         "Get in touch"
@@ -793,6 +794,7 @@ describe("c-hero-banner contents pills", () => {
       expect(labels(element)).toEqual([
         "Case studies",
         "Six pillars",
+        "Products",
         "Experience",
         "Certifications",
         "What people say",
@@ -820,7 +822,7 @@ describe("c-hero-banner contents pills", () => {
     it("builds the pills from the full list in one place", () => {
       expect(homeContents(true)).toBe(HOME_CONTENTS);
       expect(homeContents(false)).not.toContain("testimonials");
-      expect(homeContents(false).split("|")).toHaveLength(5);
+      expect(homeContents(false).split("|")).toHaveLength(6);
     });
   });
 
@@ -828,6 +830,7 @@ describe("c-hero-banner contents pills", () => {
     expect(HOME_CONTENTS.split("|").map((part) => part.split("=")[1])).toEqual([
       "case-studies",
       "pillars",
+      "products",
       "experience",
       "certifications",
       "testimonials",

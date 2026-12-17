@@ -23,6 +23,14 @@ export const LIGHTNING_DIR = path.join(WEB_DIR, 'src/modules/lightning');
 
 const VIRTUAL = '\0site:';
 
+/**
+ * The release facts the product cards show (build/product-facts.mjs). PRODUCT_FACTS names
+ * another file, so a stale or failed read can be drawn and checked.
+ */
+export const PRODUCT_FACTS_FILE = process.env.PRODUCT_FACTS
+  ? path.resolve(process.env.PRODUCT_FACTS)
+  : path.join(WEB_DIR, 'fixtures/product-facts.json');
+
 const SHIMS = {
   'lightning/navigation': 'navigation.js',
   'lightning/platformResourceLoader': 'resource-loader.js',
@@ -100,6 +108,7 @@ export function sitePlugin(options = {}) {
         return this.resolve(source, path.join(WEB_DIR, 'package.json'), { skipSelf: true });
       }
       if (SHIMS[source]) return path.join(SHIM_DIR, SHIMS[source]);
+      if (source === 'c/productFacts') return `${VIRTUAL}product-facts`;
       if (source === ADOPTED_STYLES) return `${VIRTUAL}adopted-styles`;
       if (source === '@salesforce/apex') return `${VIRTUAL}apex-core`;
       if (source.startsWith('@salesforce/apex/')) return `${VIRTUAL}apex:${source.slice(17)}`;
@@ -131,6 +140,10 @@ export function sitePlugin(options = {}) {
     load(id) {
       if (!id.startsWith(VIRTUAL)) return null;
       const spec = id.slice(VIRTUAL.length);
+      if (spec === 'product-facts') {
+        const facts = JSON.parse(fs.readFileSync(PRODUCT_FACTS_FILE, 'utf8'));
+        return `const FACTS = ${JSON.stringify(facts)};\nexport function readFacts() { return FACTS; }`;
+      }
       if (spec === 'adopted-styles') return `export default ${codeString(adoptedCss())};`;
       const apexShim = JSON.stringify(slash(path.join(SHIM_DIR, 'apex.js')));
       if (spec === 'apex-core') {

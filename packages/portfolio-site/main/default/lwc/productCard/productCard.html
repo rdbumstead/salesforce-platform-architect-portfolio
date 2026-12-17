@@ -1,0 +1,40 @@
+<template>
+  <template lwc:if={view}>
+    <article class="card" data-id="product-card" data-product={view.key}>
+      <div class="head">
+        <p class="kind">{view.kind}</p>
+        <template lwc:if={isTop}>
+          <h2 class="name">{view.name}</h2>
+        </template>
+        <template lwc:else>
+          <h3 class="name">{view.name}</h3>
+        </template>
+      </div>
+      <p class="line">{view.line}</p>
+      <template lwc:if={view.hasFacts}>
+        <dl class="facts" data-id="product-facts">
+          <template for:each={view.rows} for:item="row">
+            <div key={row.key} class="fact">
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          </template>
+        </dl>
+      </template>
+      <p class="basis" data-id="product-basis">{view.basis}</p>
+      <div class="links">
+        <template lwc:if={view.hasPage}>
+          <a class="link" href={view.pageHref} aria-label={view.pageLabel}
+            >Read how I built it <span aria-hidden="true">→</span></a
+          >
+        </template>
+        <a class="link" href={view.repo} aria-label={view.repoLabel}
+          >View the code</a
+        >
+        <a class="link" href={view.releasesHref} aria-label={view.releasesLabel}
+          >See the releases</a
+        >
+      </div>
+    </article>
+  </template>
+</template>
