@@ -93,40 +93,64 @@
 }
 
 /* The title line and the value sentence arrive with the header read. Their slots hold the
-   height they take once filled (measured at 1400, 559, 420 and 390 wide), so the profile
-   links and the sections below do not move when the text lands. A floor, never a cap. */
+   height they take once filled, so the profile links and the sections below do not move when
+   the text lands. A floor, never a cap. The heights are the rows the text takes at each width,
+   measured from 320 to 1600 wide in steps of 4 (the line is 26px a row, the sentence 27px a
+   row). Each step below is the width where a row drops out. From the narrowest phones up:
+   the line takes 3 rows under 352, then 2 rows to 671, then 1 row to 899, then 2 rows
+   again to 1151 beside the art, then 1 row. The sentence takes 5 rows under 336, 4 rows to
+   415, 3 rows to 623, then 2 rows to 899, then 3 rows to 1083 beside the art, then 2 rows. */
 .hero-line-slot {
-  min-height: 80px;
+  min-height: 52px;
+}
+
+.hero-value-slot {
+  min-height: 81px;
+}
+
+@media (min-width: 624px) {
+  .hero-value-slot {
+    min-height: 54px;
+  }
+}
+
+@media (min-width: 672px) {
+  .hero-line-slot {
+    min-height: 26px;
+  }
 }
 
 @media (min-width: 900px) {
   .hero-line-slot {
-    min-height: 72px;
+    min-height: 52px;
   }
-}
 
-@media (max-width: 559.98px) {
-  .hero-line-slot {
-    min-height: 100px;
-  }
-}
-
-/* What the title line rests on, right under it, in the muted caption look. */
-.hero-basis {
-  margin: var(--pf-space-1) 0 0;
-  font-size: var(--pf-font-caption, 14px);
-  line-height: 1.45;
-  color: var(--pf-muted);
-  text-wrap: pretty;
-}
-
-.hero-value-slot {
-  min-height: 56px;
-}
-
-@media (max-width: 559.98px) {
   .hero-value-slot {
     min-height: 81px;
+  }
+}
+
+@media (min-width: 1084px) {
+  .hero-value-slot {
+    min-height: 54px;
+  }
+}
+
+@media (min-width: 1152px) {
+  .hero-line-slot {
+    min-height: 26px;
+  }
+}
+
+@media (max-width: 415.98px) {
+  .hero-value-slot {
+    min-height: 108px;
+  }
+}
+
+@media (max-width: 351.98px) {
+  .hero-line-slot {
+    min-height: 78px;
   }
 }
 
@@ -455,17 +479,8 @@
   }
 }
 
-/* A phone: the line and its basis run to five rows, the sentence to four and the links to two
-   rows (measured at 390 wide). */
+/* A phone: the links run to two rows (measured at 390 wide). */
 @media (max-width: 420px) {
-  .hero-line-slot {
-    min-height: 118px;
-  }
-
-  .hero-value-slot {
-    min-height: 108px;
-  }
-
   .profile-links {
     min-height: 88px;
     align-content: flex-start;

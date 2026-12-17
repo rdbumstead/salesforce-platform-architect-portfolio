@@ -15,12 +15,9 @@ import { createElement } from "@lwc/engine-dom";
 import HeroBanner, {
   HOME_CONTENTS,
   PROOF_WHY,
-  homeContents,
-  numberWord,
-  titleBasisText
+  homeContents
 } from "c/heroBanner";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
-import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
@@ -34,15 +31,6 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/ResumeController.getHeader",
-  () => {
-    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
-    return { default: createApexTestWireAdapter(jest.fn()) };
-  },
-  { virtual: true }
-);
-
-jest.mock(
-  "@salesforce/apex/ResumeController.getTimeline",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -531,55 +519,30 @@ describe("c-hero-banner", () => {
       expect(byId(element, "proof-note")).toBeNull();
     });
 
-    it("says what the title line rests on, right under it, and only while the title line shows", async () => {
+    it("holds only the title line in its slot, with no basis line under it", async () => {
       const element = render();
-      expect(byId(element, "hero-basis")).toBeNull();
       getHeader.emit(HEADER);
       await flush();
-      const basis = text(byId(element, "hero-basis"));
-      expect(basis).toBe(titleBasisText(0));
-      expect(basis).toContain("Application Architect work since 2021");
-      expect(basis).not.toContain("Architect level certification");
+      expect(byId(element, "hero-basis")).toBeNull();
+      expect(element.shadowRoot.querySelector(".hero-basis")).toBeNull();
+      expect(element.shadowRoot.textContent).not.toContain(
+        "Based on my freelance"
+      );
       const slot = byId(element, "hero-line").parentElement;
       expect(Array.from(slot.children).map((el) => el.dataset.id)).toEqual([
-        "hero-line",
-        "hero-basis"
+        "hero-line"
       ]);
       getHeader.emit({ ...HEADER, heroLine: "" });
       await flush();
-      expect(byId(element, "hero-basis")).toBeNull();
+      expect(byId(element, "hero-line")).toBeNull();
     });
 
-    it("names the certifications the section shows, as a word up to ten", async () => {
-      const element = render();
-      getHeader.emit(HEADER);
-      getTimeline.emit({
-        certifications: [
-          { id: "c1", name: "Certified One" },
-          { id: "c2", name: "Certified Two" },
-          { id: "c3", name: "  " },
-          { id: "c4", name: "Certified Four" }
-        ]
-      });
-      await flush();
-      expect(text(byId(element, "hero-basis"))).toBe(
-        "Based on my freelance Application Architect work since 2021, the case studies below and my three certifications."
+    it("no longer reads the timeline, which only the basis line used", () => {
+      const source = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "heroBanner.js"),
+        "utf8"
       );
-      getTimeline.error();
-      await flush();
-      expect(text(byId(element, "hero-basis"))).toBe(
-        "Based on my freelance Application Architect work since 2021, the case studies below and my certifications."
-      );
-    });
-
-    it("writes the count as a word to ten and as digits above", () => {
-      expect(numberWord(0)).toBe("zero");
-      expect(numberWord(7)).toBe("seven");
-      expect(numberWord(10)).toBe("ten");
-      expect(numberWord(11)).toBe("11");
-      expect(titleBasisText(1)).toContain("my one certification.");
-      expect(titleBasisText(12)).toContain("my 12 certifications.");
-      expect(titleBasisText(undefined)).toContain("and my certifications.");
+      expect(source).not.toContain("ResumeController.getTimeline");
     });
 
     it("says why the site is built from my org, ahead of how it works", () => {

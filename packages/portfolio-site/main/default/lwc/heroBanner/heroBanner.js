@@ -53,13 +53,11 @@
 import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
-import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
 import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
-import { countCertifications } from "c/credentialsBand";
 import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
 import { IS_STATIC } from "c/siteHost";
@@ -88,47 +86,6 @@ export function homeContents(hasTestimonials) {
       (part) => hasTestimonials || part.split("=")[1] !== TESTIMONIALS_SECTION
     )
     .join("|");
-}
-
-const NUMBER_WORDS = [
-  "zero",
-  "one",
-  "two",
-  "three",
-  "four",
-  "five",
-  "six",
-  "seven",
-  "eight",
-  "nine",
-  "ten"
-];
-
-/**
- * A whole number as a word up to ten, and as digits above ten.
- * @param {number} value a whole number from 0
- * @returns {string} the word or the digits
- */
-export function numberWord(value) {
-  return value >= 0 && value <= 10
-    ? NUMBER_WORDS[value]
-    : Number(value).toLocaleString("en-US");
-}
-
-/**
- * What the title line rests on. Shown with the title line and only while it shows. The
- * certification count is the one the certifications section draws. With no count the sentence
- * says "my certifications" and states no number.
- * @param {number} certifications how many certifications the section shows
- * @returns {string} the sentence
- */
-export function titleBasisText(certifications) {
-  const count = Number.isInteger(certifications) ? certifications : 0;
-  let named = "my certifications";
-  if (count > 0) {
-    named = `my ${numberWord(count)} ${count === 1 ? "certification" : "certifications"}`;
-  }
-  return `Based on my freelance Application Architect work since 2021, the case studies below and ${named}.`;
 }
 
 /** Why the site is built from my org, ahead of how it works. Shown at every width. */
@@ -232,7 +189,6 @@ export default class HeroBanner extends LightningElement {
   location = "Greater Toledo, Ohio";
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
-  certificationCount = 0;
   proofWhy = PROOF_WHY;
   proofHow = IS_STATIC ? PROOF_STATIC : PROOF_LIVE;
   statsNoteLead = STATS_NOTE_LEAD;
@@ -273,17 +229,6 @@ export default class HeroBanner extends LightningElement {
   wiredHeader({ data }) {
     // An error or an empty header renders nothing extra: never a placeholder sentence.
     this.header = data || undefined;
-  }
-
-  // The certifications the Certifications section draws, from the same read it makes, so the
-  // title line's count is the section's count.
-  @wire(getTimeline)
-  wiredTimeline({ data }) {
-    this.certificationCount = countCertifications(data);
-  }
-
-  get titleBasis() {
-    return titleBasisText(this.certificationCount);
   }
 
   // The day the newest deploy with a test result completed, from the numbers panel's own read.
