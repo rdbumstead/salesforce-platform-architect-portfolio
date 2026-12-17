@@ -13,15 +13,38 @@
       <ol class="list" data-id="pillar-list">
         <template for:each={items} for:item="item">
           <li key={item.key} class="item" data-id="pillar">
-            <a class="pillar-link" href={item.href} data-id="pillar-link">
-              <span class="body">
-                <span class="name">{item.name}</span>
-                <span class="summary">{item.summary}</span>
-              </span>
-              <span class="minutes" data-id="pillar-minutes"
-                >{item.minutesText}</span
-              >
-            </a>
+            <div class="card">
+              <a class="pillar-link" href={item.href} data-id="pillar-link">
+                <span class="body">
+                  <span class="name">{item.name}</span>
+                  <span class="summary">{item.summary}</span>
+                </span>
+                <span class="minutes" data-id="pillar-minutes"
+                  >{item.minutesText}</span
+                >
+              </a>
+              <template lwc:if={item.hasSubs}>
+                <template for:each={item.subs} for:item="sub">
+                  <a
+                    key={sub.key}
+                    class="pillar-link sub-link"
+                    href={sub.href}
+                    data-id="pillar-sub-link"
+                  >
+                    <span class="body">
+                      <span class="lead" data-id="pillar-sub-lead"
+                        >{sub.lead}</span
+                      >
+                      <span class="name">{sub.name}</span>
+                      <span class="summary">{sub.summary}</span>
+                    </span>
+                    <span class="minutes" data-id="pillar-sub-minutes"
+                      >{sub.minutesText}</span
+                    >
+                  </a>
+                </template>
+              </template>
+            </div>
           </li>
         </template>
       </ol>

@@ -9,7 +9,8 @@
  *                                  [--no-docs] [--routes /,/contact]
  *
  * With no --base it serves --dist itself. Every .html file under dist is a route, and every
- * document the docs page lists is a route too. Each page loads at each width in the light
+ * document the docs page lists is a route too. Each state in page-states.mjs is checked as a
+ * route of its own, such as Testimonials with no reviews. Each page loads at each width in the light
  * scheme, every details element is opened, and the rendered text is grouped by its nearest
  * block ancestor across shadow roots, the way a reader sees it. A hit is a sentence end
  * (. ! ? :) after a lowercase letter, a digit, a closing bracket or a percent sign, followed
@@ -23,6 +24,7 @@ import {
   docKeysFromFixtures,
   serveDist
 } from "./check-overflow.mjs";
+import { withStates, targetLabel, gotoTarget } from "./page-states.mjs";
 
 const WEB_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -247,7 +249,7 @@ export async function runCheck(options) {
   let served;
   const base = options.base || (served = await serveDist(options.dist)).base;
   const routes = options.routes || routesFromDist(options.dist);
-  const targets = [...routes];
+  const targets = withStates(routes);
   if (options.docs && !options.routes) {
     docKeysFromFixtures().forEach((key) =>
       targets.push(`${DOCS_ROUTE}?doc=${encodeURIComponent(key)}`)
@@ -264,10 +266,9 @@ export async function runCheck(options) {
         colorScheme: "light"
       });
       const page = await context.newPage();
-      for (const route of targets) {
-        await page
-          .goto(`${base}${route}`, { waitUntil: "networkidle" })
-          .catch(() => {});
+      for (const target of targets) {
+        const route = targetLabel(target);
+        await gotoTarget(page, base, target, { waitUntil: "networkidle" });
         if (route.includes("?doc="))
           await page
             .waitForSelector(".doc-body", { timeout: 4000 })

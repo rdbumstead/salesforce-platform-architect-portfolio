@@ -8,6 +8,9 @@
  *                                 [--widths 1400,390] [--schemes light] [--json file]
  *                                 [--no-docs] [--routes /,/contact] [--table]
  *
+ * Each state in page-states.mjs is checked as a route of its own, such as Testimonials with
+ * no reviews.
+ *
  * It looks at the children of every .column-content, in the order they sit. For each pair
  * of neighbours it measures the visible gap: from the bottom of the last painted thing in
  * one to the top of the first painted thing in the next. Painted means text, an image or
@@ -28,6 +31,7 @@ import {
   routesFromDist,
   serveDist
 } from "./check-overflow.mjs";
+import { withStates, targetLabel, gotoTarget } from "./page-states.mjs";
 
 const WEB_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -278,7 +282,7 @@ export async function runCheck(options) {
   let served;
   const base = options.base || (served = await serveDist(options.dist)).base;
   const routes = options.routes || routesFromDist(options.dist);
-  const targets = [...routes];
+  const targets = withStates(routes);
   if (options.docs && !options.routes) {
     docKeysFromFixtures().forEach((key) =>
       targets.push(`${DOCS_ROUTE}?doc=${encodeURIComponent(key)}`)
@@ -300,10 +304,9 @@ export async function runCheck(options) {
           reducedMotion: "reduce"
         });
         const page = await context.newPage();
-        for (const route of targets) {
-          await page
-            .goto(`${base}${route}`, { waitUntil: "networkidle" })
-            .catch(() => {});
+        for (const target of targets) {
+          const route = targetLabel(target);
+          await gotoTarget(page, base, target, { waitUntil: "networkidle" });
           if (route.includes("?doc="))
             await page
               .waitForSelector(".doc-body", { timeout: 4000 })

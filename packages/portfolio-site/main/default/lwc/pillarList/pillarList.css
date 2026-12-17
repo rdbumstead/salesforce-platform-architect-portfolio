@@ -56,30 +56,59 @@
   min-width: 0;
 }
 
-/* One row is one link, so the whole row is the target, 44px tall at least. */
+/* The card holds a pillar's link and any stop joined to it, and fills its grid cell so the two
+   cards in a row match in height. */
+.card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
+}
+
+.card:hover {
+  border-color: var(--pf-accent);
+}
+
+/* Each link is a whole row of the card, so the whole row is the target, 44px tall at least. */
 .pillar-link {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--pf-space-3);
   align-items: start;
   box-sizing: border-box;
-  height: 100%;
+  flex: 1 1 auto;
   min-height: 44px;
   padding: var(--pf-space-3) var(--pf-space-4);
-  border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius);
   background-color: var(--pf-surface);
   color: var(--pf-text);
   text-decoration: none;
 }
 
-.pillar-link:hover {
-  border-color: var(--pf-accent);
-}
-
 .pillar-link:focus-visible {
   outline: 2px solid var(--pf-focus);
   outline-offset: 2px;
+}
+
+/* A joined stop sits under its pillar's link inside the same card, set off by a dashed rule,
+   the way the pillar rail joins its sub pill to the parent pill. */
+.sub-link {
+  flex: 0 0 auto;
+  border-top: 1px dashed var(--pf-border);
+  border-radius: 0 0 var(--pf-radius) var(--pf-radius);
+}
+
+.lead {
+  color: var(--pf-muted);
+  font-family: var(--pf-font-mono);
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .body {

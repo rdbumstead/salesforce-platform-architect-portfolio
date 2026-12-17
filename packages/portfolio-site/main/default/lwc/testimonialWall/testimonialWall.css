@@ -34,6 +34,12 @@
   margin: 0.75rem 0;
 }
 
+/* The empty notice is the whole section, so it adds no outer margin. The layout's gap is the
+   only space between this section and its neighbours. */
+.wall-empty .no-reviews {
+  margin: 0;
+}
+
 .cards {
   list-style: none;
   margin: 0;
