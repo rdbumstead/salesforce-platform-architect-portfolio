@@ -10,13 +10,6 @@
       "status": "active",
       "deployDigest": "sha256:59a3bc5ed38d387996e1637c1fcdc1fa25cf8028781b809e5fd2f6062b6fc029",
       "deployTag": "v1.6.0"
-    },
-    "setup-salesforce-cli": {
-      "tag": "v3.0.0",
-      "publishedAt": "2026-01-20T04:19:52Z",
-      "finalReleases": 8,
-      "archived": false,
-      "status": "quiet"
     }
   }
 }

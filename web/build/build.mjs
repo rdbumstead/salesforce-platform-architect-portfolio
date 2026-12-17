@@ -39,6 +39,7 @@ import { writePages, readHeadMarkup } from './pages.mjs';
 import { writeTextPages } from './text-pages.mjs';
 import { readKey } from '../src/shims/site-data.js';
 import { WEB_DIR } from './site-plugin.mjs';
+import { factsForBuild } from './product-facts.mjs';
 import { writeLabPaths } from './lab-paths.mjs';
 import { copyRecorded } from './recorded.mjs';
 import { prerender } from './prerender.mjs';
@@ -207,7 +208,12 @@ export async function build(args = new Set()) {
 
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
-  const bundled = await bundle(routes, { outDir: DIST_DIR, resourceUrls, minify: !args.has('--no-minify') });
+  // A build from real data reads the product facts from GitHub and falls back to the last good
+  // copy. A fixture build uses the committed copy and makes no call.
+  const sample = args.has('--fixtures') || (!args.has('--export') && !readData(DATA_DIR));
+  const productFacts = await factsForBuild({ sample });
+  fs.writeFileSync(path.join(DIST_DIR, 'product-facts.json'), `${JSON.stringify(productFacts, null, 2)}\n`);
+  const bundled = await bundle(routes, { outDir: DIST_DIR, resourceUrls, productFacts, minify: !args.has('--no-minify') });
   const { reads, manifest, plans } = await loadData(args, routes, bundled.reachable);
 
   const missing = [];

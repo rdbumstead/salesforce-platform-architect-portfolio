@@ -1,50 +1,58 @@
 /**
- * Reads the release facts the product cards show, from GitHub, when the site is built.
+ * Reads the release facts the product section shows, from GitHub, when the site is built.
  *
- * PROTOTYPE (SPAP-208). No product fact is typed anywhere in the site. The words on a card live in
- * c/productData and every version, date and count comes from this read. Only the repositories in
- * PRODUCTS are read, and only the fields below are kept. Each one is checked against a strict
+ * PROTOTYPE (SPAP-208). No product fact is typed anywhere in the site. The words live in
+ * c/productList and every version, date and count comes from this read. Only the repositories on
+ * that list are read, and only the fields below are kept. Each one is checked against a strict
  * shape, so nothing written in a release can reach a page as text.
  *
- *   node build/product-facts.mjs --write-fixtures       read GitHub and save web/fixtures
- *   node build/product-facts.mjs --out <file> [--previous <file or https address>]
+ *   node build/product-facts.mjs --write-fixtures   read GitHub and save the committed copy
  *
- * When GitHub cannot be read the last good file is used and marked stale, with its own read date.
- * With no last good file there are no facts, and a card then shows no version at all.
+ * A failed read never stops a build by itself. It uses the newest good copy, marked stale and with
+ * its own read date, from the live site's /product-facts.json or the committed copy in
+ * web/fixtures. The build fails only when that copy is more than MAX_AGE_DAYS old.
  * GITHUB_TOKEN is used when it is set, for the higher rate limit. It is never printed.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readProductList, repoOf } from './product-list.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(here, '../..');
-export const FIXTURE_FILE = path.join(REPO_DIR, 'web/fixtures/product-facts.json');
-const DEPLOY_WORKFLOW = path.join(REPO_DIR, '.github/workflows/deploy.yml');
 
-/** The only repositories this file reads. image is set where the project ships a container. */
-export const PRODUCTS = Object.freeze([
-  { key: 'glassops', repo: 'glassops-platform/glassops', image: 'glassops-platform/glassops' },
-  { key: 'setup-salesforce-cli', repo: 'rdbumstead/setup-salesforce-action' }
-]);
+/** The committed copy. PRODUCT_FACTS names another file, so any state can be drawn and checked. */
+export const FIXTURE_FILE = process.env.PRODUCT_FACTS
+  ? path.resolve(process.env.PRODUCT_FACTS)
+  : path.join(REPO_DIR, 'web/fixtures/product-facts.json');
+
+/** Where the live site keeps the facts its last build used. */
+export const LIVE_COPY = 'https://ryanbumstead.com/product-facts.json';
+
+const DEPLOY_WORKFLOW = path.join(REPO_DIR, '.github/workflows/deploy.yml');
 
 /** A product with a final release inside this many days is active. */
 export const ACTIVE_DAYS = 90;
+
+/** A copy older than this fails the build. */
+export const MAX_AGE_DAYS = 30;
 
 const FINAL_TAG = /^v?\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 const DAY = 24 * 60 * 60 * 1000;
 
+const isoNow = (now) => `${now.toISOString().slice(0, 19)}Z`;
+
 function must(value, shape, what) {
   if (typeof value !== 'string' || !shape.test(value)) throw new Error(`${what} is not in the expected shape`);
   return value;
 }
 
-/** Active, quiet or archived, worked out from the read and never typed. */
-export function statusOf({ archived, publishedAt }, readAt) {
+/** Active, quiet or archived, worked out from the dates and never typed. */
+export function statusOf({ archived, publishedAt }, at) {
   if (archived) return 'archived';
-  return Date.parse(readAt) - Date.parse(publishedAt) <= ACTIVE_DAYS * DAY ? 'active' : 'quiet';
+  return Date.parse(at) - Date.parse(publishedAt) <= ACTIVE_DAYS * DAY ? 'active' : 'quiet';
 }
 
 async function getJson(url, headers, get) {
@@ -102,53 +110,97 @@ export async function versionOfDigest(image, digest, { get = fetch } = {}) {
   return null;
 }
 
-/** Every product's facts. Any failed read throws, so a card never mixes old and new facts. */
-export async function readProductFacts({ get = fetch, token = process.env.GITHUB_TOKEN, now = new Date() } = {}) {
-  const readAt = `${now.toISOString().slice(0, 19)}Z`;
+/** Every listed product's facts. Any failed read throws, so the page never mixes old and new. */
+export async function readProductFacts({ get = fetch, token = process.env.GITHUB_TOKEN, now = new Date(), list } = {}) {
+  const readAt = isoNow(now);
   const products = {};
-  for (const { key, repo, image } of PRODUCTS) {
-    const facts = await readRepo(repo, { get, token });
+  for (const item of list || (await readProductList())) {
+    const facts = await readRepo(repoOf(item), { get, token });
     facts.status = statusOf(facts, readAt);
-    if (image) {
+    if (item.image) {
       facts.deployDigest = pinnedDigest();
-      facts.deployTag = facts.deployDigest ? await versionOfDigest(image, facts.deployDigest, { get }) : null;
+      facts.deployTag = facts.deployDigest ? await versionOfDigest(item.image, facts.deployDigest, { get }) : null;
     }
-    products[key] = facts;
+    products[item.key] = facts;
   }
   return { readAt, stale: false, products };
 }
 
-async function previousFacts(source, get = fetch) {
-  if (!source) return null;
+/**
+ * An earlier copy, held to the same shapes as a fresh read and cut to the same fields, or null.
+ * The status is worked out again, because a copy can outlive the one it was saved with.
+ */
+export function checkCopy(data, now = new Date()) {
   try {
-    const data = /^https:/.test(source)
-      ? await getJson(source, {}, get)
-      : JSON.parse(fs.readFileSync(source, 'utf8'));
-    return data && data.products && ISO_TIME.test(data.readAt) ? data : null;
+    const readAt = must(data.readAt, ISO_TIME, 'read date');
+    if (Date.parse(readAt) > now.getTime() + DAY) return null;
+    const products = {};
+    for (const [key, saved] of Object.entries(data.products)) {
+      if (!/^[a-z0-9-]{1,60}$/.test(key)) return null;
+      if (!Number.isInteger(saved.finalReleases) || saved.finalReleases < 1) return null;
+      const facts = {
+        tag: must(saved.tag, FINAL_TAG, 'tag'),
+        publishedAt: must(saved.publishedAt, ISO_TIME, 'release date'),
+        finalReleases: saved.finalReleases,
+        archived: saved.archived === true
+      };
+      facts.status = statusOf(facts, isoNow(now));
+      if (saved.deployDigest && saved.deployTag) {
+        facts.deployDigest = must(saved.deployDigest, DIGEST, 'digest');
+        facts.deployTag = must(saved.deployTag, FINAL_TAG, 'deploy tag');
+      }
+      products[key] = facts;
+    }
+    return Object.keys(products).length ? { readAt, stale: true, products } : null;
   } catch (error) {
     return null;
   }
 }
 
-/** A fresh read, else the last good one marked stale, else no facts at all. It never throws. */
-export async function factsOrFallback(options = {}) {
+/**
+ * A fresh read, else the newest good copy marked stale. It throws only when every copy is
+ * missing, broken or older than MAX_AGE_DAYS.
+ */
+export async function loadFacts(options = {}) {
+  const { get = fetch, now = new Date(), live = LIVE_COPY, seed = FIXTURE_FILE, log = console.log } = options;
   try {
-    return await readProductFacts(options);
+    return await readProductFacts({ ...options, get, now });
   } catch (error) {
-    console.log(`The product facts could not be read: ${error.message}`);
-    const last = await previousFacts(options.previous, options.get);
-    return last ? { ...last, stale: true } : { readAt: null, stale: true, products: {} };
+    log(`The product facts could not be read from GitHub: ${error.message}`);
   }
+  const copies = [];
+  try {
+    copies.push(checkCopy(await getJson(live, {}, get), now));
+  } catch (error) {
+    log(`The live site's copy of the product facts could not be read: ${error.message}`);
+  }
+  try {
+    copies.push(checkCopy(JSON.parse(fs.readFileSync(seed, 'utf8')), now));
+  } catch (error) {
+    log(`The committed copy of the product facts could not be read: ${error.message}`);
+  }
+  const [newest] = copies.filter(Boolean).sort((a, b) => Date.parse(b.readAt) - Date.parse(a.readAt));
+  if (!newest) throw new Error('There are no product facts: GitHub could not be read and no earlier copy is usable.');
+  const age = (now.getTime() - Date.parse(newest.readAt)) / DAY;
+  if (age > MAX_AGE_DAYS) {
+    throw new Error(
+      `The newest product facts are from ${newest.readAt}, more than ${MAX_AGE_DAYS} days ago. ` +
+        'Fix the GitHub read, or run node build/product-facts.mjs --write-fixtures and commit the result.'
+    );
+  }
+  log(`Using the product facts read at ${newest.readAt}.`);
+  return newest;
+}
+
+/** The committed copy as it stands for a sample build, else the facts loadFacts settles on. */
+export async function factsForBuild({ sample = false, ...options } = {}) {
+  if (sample || process.env.PRODUCT_FACTS) return JSON.parse(fs.readFileSync(FIXTURE_FILE, 'utf8'));
+  return loadFacts(options);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
-  const after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-  const file = args.includes('--write-fixtures') ? FIXTURE_FILE : after('--out');
-  if (!file) throw new Error('Give --write-fixtures or --out <file>.');
-  const facts = args.includes('--write-fixtures')
-    ? await readProductFacts()
-    : await factsOrFallback({ previous: after('--previous') });
-  fs.writeFileSync(file, `${JSON.stringify(facts, null, 2)}\n`);
+  if (!process.argv.includes('--write-fixtures')) throw new Error('Run with --write-fixtures.');
+  const facts = await readProductFacts();
+  fs.writeFileSync(FIXTURE_FILE, `${JSON.stringify(facts, null, 2)}\n`);
   console.log(JSON.stringify(facts, null, 2));
 }

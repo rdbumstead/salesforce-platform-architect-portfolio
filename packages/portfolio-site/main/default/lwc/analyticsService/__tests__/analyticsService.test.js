@@ -105,7 +105,7 @@ const ANALYTICS_LIST_NAMES = ["analytics_events_opened"];
 const REDIRECT_NAMES = ["redirect_arrived"];
 
 // Appended for the home showcase.
-const SHOWCASE_NAMES = ["case_studies_seen"];
+const SHOWCASE_NAMES = ["case_studies_seen", "product_link_followed"];
 
 describe("c/analyticsService", () => {
   afterEach(() => {

@@ -74,7 +74,8 @@ export const EVENTS = Object.freeze({
   STORAGE_PANEL_OPENED: "storage_panel_opened", // none
   ANALYTICS_EVENTS_OPENED: "analytics_events_opened", // count: events listed when it opened
   REDIRECT_ARRIVED: "redirect_arrived", // source: sf, a visitor the Salesforce site sent here
-  CASE_STUDIES_SEEN: "case_studies_seen" // total: the projects shown, featured: how many are in the featured tier
+  CASE_STUDIES_SEEN: "case_studies_seen", // total: the projects shown, featured: how many are in the featured tier
+  PRODUCT_LINK_FOLLOWED: "product_link_followed" // product: the product key, featured: true or false, place: hero or section
 });
 
 /** The document event the site's head script listens for and passes to gtag. */

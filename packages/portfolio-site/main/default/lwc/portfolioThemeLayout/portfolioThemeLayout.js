@@ -72,7 +72,7 @@ import {
 } from "c/motionPreference";
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
 import { CASES } from "c/caseNext";
-import { PRODUCTS } from "c/productData";
+import { PRODUCTS, PRODUCTS_LABEL } from "c/productData";
 import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
 
 // The route of the architecture docs page, a header link of its own right after the menu.
@@ -1264,13 +1264,16 @@ export default class PortfolioThemeLayout extends LightningElement {
     );
     const isProduct = (item) =>
       PRODUCTS.some((product) => product.page === item.key);
+    const products = cases.filter(isProduct);
     return [
       {
         key: "cases",
         label: CASE_GROUP_LABEL,
         items: cases.filter((item) => !isProduct(item))
       },
-      { key: "products", label: "Product", items: cases.filter(isProduct) },
+      ...(products.length
+        ? [{ key: "products", label: PRODUCTS_LABEL, items: products }]
+        : []),
       { key: "more", label: PILLAR_GROUP_LABEL, items: more }
     ];
   }

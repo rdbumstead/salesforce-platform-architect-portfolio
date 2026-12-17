@@ -200,6 +200,26 @@ test("withProjectCount cuts and pads the saved home read", () => {
   assert.throws(() => withProjectCount("<html></html>", 3), /site-data/);
 });
 
+test("withProjectCount keeps a product row in the read and out of the count", () => {
+  const key = "ProjectCardController.getHomeCaseStudies";
+  const rows = [
+    { key: "a", title: "One", liveUrl: "https://ryanbumstead.com/delivery" },
+    {
+      key: "p",
+      title: "Tool",
+      liveUrl: "https://ryanbumstead.com/glassops#top"
+    }
+  ];
+  const data = JSON.stringify({ reads: { [key]: rows } });
+  const html = `<script type="application/json" id="site-data">${data}</script>`;
+  const out = withProjectCount(html, 3, ["glassops"]);
+  const body = out.split('id="site-data">')[1].split("</script>")[0];
+  assert.deepEqual(
+    JSON.parse(body).reads[key].map((row) => row.key),
+    ["a", "a-copy1", "a-copy2", "p"]
+  );
+});
+
 test("the report names the count, width, scheme and rule", () => {
   assert.equal(formatReport([]), "No showcase problems found.");
   const line = formatReport([

@@ -43,6 +43,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { serveDist } from "./check-overflow.mjs";
+import { readProductList } from "./product-list.mjs";
 import {
   ageNote,
   figuresPath,
@@ -64,11 +65,18 @@ export const DESKTOP = { width: 1280, height: 800 };
 export const FOLD_TITLE_LIMIT = Math.round(DESKTOP.height * 1.3);
 const READ_KEY = "ProjectCardController.getHomeCaseStudies";
 
+/** Whether a saved row is a product, which the home page tells in its own section. */
+export function isProductRow(row, pages) {
+  const at = String((row && row.liveUrl) || "").replace(/[?#].*$/, "");
+  return pages.some((page) => at.endsWith(`/${page}`));
+}
+
 /**
- * The page's html with the home read cut or padded to `count` projects. Padding repeats the
- * saved rows with new keys and titles, so the page reads a list of exactly that length.
+ * The page's html with the home read cut or padded to `count` projects the grid draws. Padding
+ * repeats the saved rows with new keys and titles. A row for a product in `pages` stays in the
+ * read and is not counted, so the count still fails when the grid draws a product too.
  */
-export function withProjectCount(html, count) {
+export function withProjectCount(html, count, pages = []) {
   const open = '<script type="application/json" id="site-data">';
   const start = html.indexOf(open);
   if (start < 0) throw new Error("The page has no site-data script");
@@ -76,15 +84,21 @@ export function withProjectCount(html, count) {
   const to = html.indexOf("</script>", from);
   const data = JSON.parse(html.slice(from, to));
   const reads = data.reads || data;
-  const saved = reads[READ_KEY];
-  if (!Array.isArray(saved) || saved.length === 0)
-    throw new Error("The page has no saved home read");
-  reads[READ_KEY] = Array.from({ length: count }, (_, i) => {
+  const all = reads[READ_KEY];
+  const products = Array.isArray(all)
+    ? all.filter((row) => isProductRow(row, pages))
+    : [];
+  const saved = Array.isArray(all)
+    ? all.filter((row) => !isProductRow(row, pages))
+    : [];
+  if (saved.length === 0) throw new Error("The page has no saved home read");
+  const rows = Array.from({ length: count }, (_, i) => {
     const row = saved[i % saved.length];
     return i < saved.length
       ? row
       : { ...row, key: `${row.key}-copy${i}`, title: `${row.title} ${i + 1}` };
   });
+  reads[READ_KEY] = [...rows, ...products];
   return html.slice(0, from) + JSON.stringify(data) + html.slice(to);
 }
 
@@ -413,13 +427,16 @@ export async function runCheck(options) {
   const figures = options.figures ? readFigures(options.figures) : null;
   const html = figures ? withProductionFigures(saved, figures) : saved;
   const counts = countsFor(options.counts, figures);
+  const pages = (await readProductList())
+    .map((item) => item.page)
+    .filter(Boolean);
   const browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || undefined
   });
   const results = [];
   try {
     for (const count of counts) {
-      const variant = withProjectCount(html, count);
+      const variant = withProjectCount(html, count, pages);
       for (const width of options.widths) {
         for (const scheme of options.schemes) {
           const height = width === DESKTOP.width ? DESKTOP.height : 844;

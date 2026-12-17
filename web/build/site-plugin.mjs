@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { modeOf } from './calls.mjs';
 import { adoptedCss } from './layout.mjs';
 import { codeString } from './code-string.mjs';
+import { PRODUCT_LIST_FILE } from './product-list.mjs';
+import { FIXTURE_FILE as PRODUCT_FACTS_FILE } from './product-facts.mjs';
 import customLabels from '../../scripts/custom-labels.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -22,14 +24,6 @@ export const SHIM_DIR = path.join(WEB_DIR, 'src/shims');
 export const LIGHTNING_DIR = path.join(WEB_DIR, 'src/modules/lightning');
 
 const VIRTUAL = '\0site:';
-
-/**
- * The release facts the product cards show (build/product-facts.mjs). PRODUCT_FACTS names
- * another file, so a stale or failed read can be drawn and checked.
- */
-export const PRODUCT_FACTS_FILE = process.env.PRODUCT_FACTS
-  ? path.resolve(process.env.PRODUCT_FACTS)
-  : path.join(WEB_DIR, 'fixtures/product-facts.json');
 
 const SHIMS = {
   'lightning/navigation': 'navigation.js',
@@ -109,6 +103,7 @@ export function sitePlugin(options = {}) {
       }
       if (SHIMS[source]) return path.join(SHIM_DIR, SHIMS[source]);
       if (source === 'c/productFacts') return `${VIRTUAL}product-facts`;
+      if (source === 'c/productList') return `${VIRTUAL}product-list`;
       if (source === ADOPTED_STYLES) return `${VIRTUAL}adopted-styles`;
       if (source === '@salesforce/apex') return `${VIRTUAL}apex-core`;
       if (source.startsWith('@salesforce/apex/')) return `${VIRTUAL}apex:${source.slice(17)}`;
@@ -141,9 +136,10 @@ export function sitePlugin(options = {}) {
       if (!id.startsWith(VIRTUAL)) return null;
       const spec = id.slice(VIRTUAL.length);
       if (spec === 'product-facts') {
-        const facts = JSON.parse(fs.readFileSync(PRODUCT_FACTS_FILE, 'utf8'));
+        const facts = options.productFacts || JSON.parse(fs.readFileSync(PRODUCT_FACTS_FILE, 'utf8'));
         return `const FACTS = ${JSON.stringify(facts)};\nexport function readFacts() { return FACTS; }`;
       }
+      if (spec === 'product-list') return fs.readFileSync(PRODUCT_LIST_FILE, 'utf8');
       if (spec === 'adopted-styles') return `export default ${codeString(adoptedCss())};`;
       const apexShim = JSON.stringify(slash(path.join(SHIM_DIR, 'apex.js')));
       if (spec === 'apex-core') {

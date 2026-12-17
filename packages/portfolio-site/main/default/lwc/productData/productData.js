@@ -1,9 +1,8 @@
 /**
- * @description       : PROTOTYPE (SPAP-208). The words for each product I maintain, and the one way
- *                      to turn its release facts into card text. No version, date or count is
- *                      written here. They come from c/productFacts, and a card with no facts says
- *                      so and shows no number. A product earns a place by being public, having a
- *                      final release and being mine to maintain.
+ * @description       : PROTOTYPE (SPAP-208). Joins the product list with its release facts and
+ *                      turns both into the text the page shows. The words come from c/productList
+ *                      and every version, date and count from c/productFacts. A product with no
+ *                      facts shows no number and says why.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -12,30 +11,23 @@
  **/
 import basePath from "@salesforce/community/basePath";
 import { readFacts } from "c/productFacts";
-
-const SOURCE = [
-  {
-    key: "glassops",
-    name: "GlassOps",
-    kind: "Release pipeline for Salesforce",
-    line: "Checks a change, records why it may ship, deploys only under that record and then reads the org back to confirm the result.",
-    page: "glassops",
-    repo: "https://github.com/glassops-platform/glassops"
-  },
-  {
-    key: "setup-salesforce-cli",
-    name: "Setup Salesforce CLI",
-    kind: "GitHub Action",
-    line: "Installs the Salesforce CLI in a workflow, signs it in and caches it, so a pipeline starts from a known state.",
-    page: "",
-    repo: "https://github.com/rdbumstead/setup-salesforce-action"
-  }
-];
+import { PRODUCT_LIST } from "c/productList";
 
 /** The products in order. */
 export const PRODUCTS = Object.freeze(
-  SOURCE.map((item) => Object.freeze(item))
+  PRODUCT_LIST.map((item) => Object.freeze({ ...item }))
 );
+
+/** The one product told in full, or null when the list marks none. */
+export const FEATURED = PRODUCTS.find((item) => item.featured === true) || null;
+
+/** The products shown as rows, in list order. */
+export const OTHERS = Object.freeze(
+  PRODUCTS.filter((item) => item !== FEATURED)
+);
+
+/** The name of the group, used by the hero pill and the Work menu. */
+export const PRODUCTS_LABEL = PRODUCTS.length > 1 ? "Products" : "Product";
 
 const MONTHS = [
   "Jan",
@@ -59,9 +51,35 @@ export const STATUS_WORDS = Object.freeze({
   archived: "Archived"
 });
 
-/** The line a card shows when there are no facts to show. */
-export const NO_FACTS =
-  "No version is shown because the release list could not be read.";
+/**
+ * Where a product's release facts stand. FRESH and DATED carry facts. ORG is the copy of the site
+ * that runs on Salesforce, which has no build step and so never reads GitHub. MISSING is a
+ * product added since the last good read, on a build that could not read GitHub.
+ */
+export const FACT_STATES = Object.freeze({
+  FRESH: "fresh",
+  DATED: "dated",
+  ORG: "org",
+  MISSING: "missing"
+});
+
+/** The line that takes the place of the facts in the two states with none. */
+export const NO_FACTS_TEXT = Object.freeze({
+  [FACT_STATES.ORG]:
+    "This copy of my site runs on Salesforce and does not read GitHub. See the releases for the current version.",
+  [FACT_STATES.MISSING]:
+    "GitHub could not be read at the last build, so no version is shown yet."
+});
+
+function stateOf(facts, hasFacts) {
+  if (!facts) {
+    return FACT_STATES.ORG;
+  }
+  if (!hasFacts) {
+    return FACT_STATES.MISSING;
+  }
+  return facts.stale ? FACT_STATES.DATED : FACT_STATES.FRESH;
+}
 
 /**
  * The UTC day of a timestamp, written "Dec 17, 2026", or an empty string.
@@ -77,7 +95,7 @@ export function dayOf(value) {
 }
 
 /**
- * One product as a card shows it.
+ * One product as the page shows it.
  * @param {string} key the product key
  * @param {object|null} facts the facts, from c/productFacts by default
  * @returns {object|null} the view, or null for an unknown key
@@ -90,6 +108,8 @@ export function productView(key, facts = readFacts()) {
   const found = facts && facts.products ? facts.products[key] : undefined;
   const hasFacts = Boolean(found && found.tag);
   const day = facts ? dayOf(facts.readAt) : "";
+  const factState = stateOf(facts, hasFacts);
+  const isOld = factState === FACT_STATES.DATED;
   const rows = hasFacts
     ? [
         { key: "version", label: "Latest release", value: found.tag },
@@ -98,24 +118,30 @@ export function productView(key, facts = readFacts()) {
           key: "count",
           label: "Final releases",
           value: String(found.finalReleases)
-        },
-        { key: "status", label: "Status", value: STATUS_WORDS[found.status] }
+        }
       ]
     : [];
-  const fresh = `Read from GitHub on ${day}.`;
-  const old = `GitHub could not be read at the last build, so these facts are from ${day}.`;
-  const factsBasis = facts && facts.stale ? old : fresh;
+  if (hasFacts && found.deployTag) {
+    rows.push({
+      key: "deploys",
+      label: "This site deploys with",
+      value: found.deployTag
+    });
+  }
+  const basis = isOld
+    ? `As of ${day}. GitHub could not be read at the last build.`
+    : `Read from GitHub on ${day}.`;
+  const status = hasFacts ? STATUS_WORDS[found.status] : "";
   return {
     ...product,
     hasPage: Boolean(product.page),
     pageHref: product.page ? `${basePath || ""}/${product.page}` : "",
     releasesHref: `${product.repo}/releases`,
     hasFacts,
+    factState,
     rows,
-    basis: hasFacts ? factsBasis : NO_FACTS,
-    version: hasFacts ? found.tag : "",
-    released: hasFacts ? dayOf(found.publishedAt) : "",
-    deployVersion: (hasFacts && found.deployTag) || "",
+    basis: hasFacts ? basis : NO_FACTS_TEXT[factState],
+    status: status && isOld ? `${status} as of ${day}` : status,
     pageLabel: `Read how I built it: ${product.name}`,
     repoLabel: `View the code: ${product.name}`,
     releasesLabel: `See the releases: ${product.name}`

@@ -70,7 +70,10 @@ jest.mock(
   () => ({
     __esModule: true,
     trackEvent: jest.fn(),
-    EVENTS: { TOUR_OPENED: "tour_opened" }
+    EVENTS: {
+      TOUR_OPENED: "tour_opened",
+      PRODUCT_LINK_FOLLOWED: "product_link_followed"
+    }
   }),
   { virtual: true }
 );
@@ -567,6 +570,18 @@ describe("c-hero-banner", () => {
         byId(element, "hero-value").compareDocumentPosition(line) &
           Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
+    });
+
+    it("sends one event for a click on the product in the hero line", () => {
+      const element = render();
+      trackEvent.mockClear();
+      byId(element, "hero-product-link").click();
+      expect(trackEvent.mock.calls).toEqual([
+        [
+          "product_link_followed",
+          { product: "glassops", featured: true, place: "hero" }
+        ]
+      ]);
     });
 
     it("keeps the why line and the buttons at every width", () => {

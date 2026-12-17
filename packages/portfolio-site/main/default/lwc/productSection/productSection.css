@@ -1,6 +1,7 @@
 @import "c/sectionHeading";
 @import "c/nativeControls";
-/* Direction C's one product, on the --pf- site tokens only. The layout owns the gap around it. */
+/* The featured card and the rows under it, on the --pf- site tokens only. The layout owns the
+   gap around the section. */
 :host {
   display: block;
 }
@@ -133,6 +134,71 @@
   line-height: 1.4;
   color: var(--pf-muted);
   text-wrap: pretty;
+}
+
+/* Every product that is not featured: one compact row each. */
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.feature + .rows {
+  margin-top: var(--pf-space-4);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-space-1);
+  padding: var(--pf-space-3) 0;
+  border-top: 1px solid var(--pf-border);
+  overflow-wrap: anywhere;
+}
+
+.row:last-child {
+  border-bottom: 1px solid var(--pf-border);
+}
+
+@media (min-width: 720px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 10rem) auto;
+    align-items: center;
+    gap: var(--pf-space-4);
+  }
+}
+
+.row-words {
+  min-width: 0;
+}
+
+.row-name {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--pf-text);
+}
+
+.row-line {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--pf-muted);
+  text-wrap: pretty;
+}
+
+.row-status {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.row-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--pf-space-4);
 }
 
 .links {

@@ -58,18 +58,27 @@ import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
-import { productView } from "c/productData";
+import { FEATURED, PRODUCTS, PRODUCTS_LABEL, productView } from "c/productData";
 import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
+import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced, onMotionChange } from "c/motionPreference";
 import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
 
 /**
  * The home page's contents pills under the hero, as Label=section pairs. Each section name is
- * the data-section mark on that section's heading in its own component.
+ * the data-section mark on that section's heading in its own component. The product pill
+ * follows the product list.
  */
-export const HOME_CONTENTS =
-  "Case studies=case-studies|Product=products|Six pillars=pillars|Experience=experience|Certifications=certifications|What people say=testimonials|Get in touch=contact";
+export const HOME_CONTENTS = [
+  "Case studies=case-studies",
+  ...(PRODUCTS.length ? [`${PRODUCTS_LABEL}=products`] : []),
+  "Six pillars=pillars",
+  "Experience=experience",
+  "Certifications=certifications",
+  "What people say=testimonials",
+  "Get in touch=contact"
+].join("|");
 
 /** The section name of the "What people say" pill, which shows only while that section does. */
 export const TESTIMONIALS_SECTION = "testimonials";
@@ -182,7 +191,7 @@ export default class HeroBanner extends LightningElement {
   tourHref = firstStopHref();
   tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
   proofWhy = PROOF_WHY;
-  product = productView("glassops");
+  product = FEATURED && FEATURED.heroText ? productView(FEATURED.key) : null;
   statsNoteLead = STATS_NOTE_LEAD;
   hasTestimonials = false;
   art = heroArt();
@@ -246,6 +255,14 @@ export default class HeroBanner extends LightningElement {
             item && typeof item.sentence === "string" && item.sentence.trim()
         )
       : false;
+  }
+
+  handleProductClick() {
+    trackEvent(EVENTS.PRODUCT_LINK_FOLLOWED, {
+      product: this.product.key,
+      featured: true,
+      place: "hero"
+    });
   }
 
   get heroLine() {

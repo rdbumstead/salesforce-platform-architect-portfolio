@@ -198,7 +198,7 @@ describe("c-case-study-grid", () => {
     const root = element.shadowRoot;
     expect(text(root.querySelector("h2"))).toBe("Case studies");
     expect(text(root.querySelector(".section-intro"))).toBe(
-      "Client work first, then the tools I built and run myself."
+      "Client work first, then this site and the features I built for it."
     );
     expect(
       cards(element).map((card) => text(card.querySelector("h3, h4")))

@@ -2,6 +2,6 @@
 <LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
     <isExposed>false</isExposed>
-    <masterLabel>Product Card</masterLabel>
-    <description>One product with its release facts and links</description>
+    <masterLabel>Product List</masterLabel>
+    <description>The products the home page shows, in order</description>
 </LightningComponentBundle>

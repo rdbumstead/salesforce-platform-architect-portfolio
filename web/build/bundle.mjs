@@ -68,7 +68,8 @@ export function entrySource(route) {
 
 /**
  * @param {object[]} routes from routes.mjs
- * @param {object} options outDir (dist), minify, entryDir, resourceUrls (name to served URL)
+ * @param {object} options outDir (dist), minify, entryDir, resourceUrls (name to served URL),
+ * productFacts (from product-facts.mjs)
  * @returns {Promise<{scripts: Map<string, string[]>, apexCalls: Set<string>, resources: Set<string>, reachable: Map<string, Set<string>>}>}
  * reachable holds, per route, every module id the route can load, dynamic imports included.
  */
@@ -108,7 +109,7 @@ export async function bundle(routes, options = {}) {
   const build = await rollup({
     input,
     plugins: [
-      sitePlugin({ apexCalls, resources, resourceUrls: options.resourceUrls }),
+      sitePlugin({ apexCalls, resources, resourceUrls: options.resourceUrls, productFacts: options.productFacts }),
       graphPlugin,
       lwc({
         rootDir: LWC_DIR,
