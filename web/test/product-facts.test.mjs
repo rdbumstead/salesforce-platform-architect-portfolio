@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { checkCopy, loadFacts, readProductFacts, statusOf, MAX_AGE_DAYS } from '../build/product-facts.mjs';
+import { checkCopy, loadFacts, pinnedDigest, readProductFacts, statusOf, MAX_AGE_DAYS } from '../build/product-facts.mjs';
 import { readProductList, repoOf } from '../build/product-list.mjs';
 import { rollup } from 'rollup';
 import { sitePlugin } from '../build/site-plugin.mjs';
@@ -75,6 +75,46 @@ test('a copy with a broken field or a date in the future is refused', () => {
   assert.equal(checkCopy(copy(1, { finalReleases: '2' }), NOW), null);
   assert.equal(checkCopy(copy(-3), NOW), null);
   assert.equal(checkCopy(null, NOW), null);
+});
+
+/** Records every call with its headers, and answers each the way its service would. */
+function recorder(digest, { githubDown = false } = {}) {
+  const calls = [];
+  const get = async (url, init = {}) => {
+    calls.push({ url, headers: init.headers || {} });
+    const reply = (body) => ({ ok: true, json: async () => body, headers: { get: () => digest } });
+    if (url.startsWith('https://api.github.com/')) {
+      if (githubDown) return { ok: false, status: 503 };
+      if (url.includes('/releases/latest')) return reply({ tag_name: 'v1.0.0', published_at: iso(1) });
+      if (url.includes('/releases?')) return reply([{ tag_name: 'v1.0.0', draft: false, prerelease: false }]);
+      return reply({ archived: false });
+    }
+    if (url.startsWith('https://ghcr.io/token')) return reply({ token: 'registry-token' });
+    if (url.includes('/tags/list')) return reply({ tags: ['v1.0.0'] });
+    if (url.includes('/manifests/')) return reply({});
+    return { ok: false, status: 404 };
+  };
+  return { calls, get };
+}
+
+const hasToken = (call, token) => Object.values(call.headers).some((value) => String(value).includes(token));
+
+test('the GitHub token goes to api.github.com only, never to the registry or the live copy', async () => {
+  const token = 'token-that-must-stay-on-github';
+  const list = [{ key: 'tool', repo: 'https://github.com/a/tool', image: 'a/tool' }];
+  const { calls, get } = recorder(pinnedDigest());
+  await readProductFacts({ get, token, now: NOW, list });
+  assert.ok(calls.some((call) => call.url.startsWith('https://ghcr.io/')), 'the registry was not called');
+  calls.forEach((call) =>
+    assert.equal(hasToken(call, token), call.url.startsWith('https://api.github.com/'), `token handling for ${call.url}`)
+  );
+
+  const down = recorder(pinnedDigest(), { githubDown: true });
+  await loadFacts({ ...options(down.get, seedFile(copy(1))), token, list });
+  assert.ok(down.calls.some((call) => call.url === 'https://site.test/product-facts.json'), 'the live copy was not read');
+  down.calls
+    .filter((call) => !call.url.startsWith('https://api.github.com/'))
+    .forEach((call) => assert.equal(hasToken(call, token), false, `token sent to ${call.url}`));
 });
 
 test('a copy has its status worked out again', () => {
