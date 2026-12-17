@@ -205,15 +205,36 @@ test("the read request is checked by main's script before the gate", () => {
   );
 });
 
-test("the GlassOps image is pinned by digest", () => {
-  assert.match(
-    preview.env.GLASSOPS_IMAGE,
-    /^ghcr\.io\/glassops-platform\/glassops@sha256:[0-9a-f]{64}$/
-  );
+/** The release candidate that signs read results. The read and the check that reads it agree. */
+const SIGNED_READ_IMAGE =
+  "ghcr.io/glassops-platform/glassops:1.7.0-rc.1@sha256:441dfdc3d48d0d51176f496964b8fa6b3c2481cee4a61058ecd4ddfb8376cad9";
+
+test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
+  const pinned =
+    /^ghcr\.io\/glassops-platform\/glassops(:[0-9][0-9A-Za-z.-]*)?@sha256:[0-9a-f]{64}$/;
+  assert.match(preview.env.GLASSOPS_IMAGE, pinned);
+  assert.match(site.jobs.preview.env.GLASSOPS_IMAGE, pinned);
+  assert.strictEqual(preview.env.GLASSOPS_IMAGE, SIGNED_READ_IMAGE);
+  assert.strictEqual(site.jobs.preview.env.GLASSOPS_IMAGE, SIGNED_READ_IMAGE);
   assert.strictEqual(preview.env.GLASSOPS_CONFIG, CONFIG_FILE);
 });
 
-test("the read job alone can sign, and only the gate call gets the sign in token", () => {
+test("the release candidate is pinned only where the preview reads and checks", () => {
+  const dir = path.join(ROOT, ".github/workflows");
+  const withCandidate = fs
+    .readdirSync(dir)
+    .filter((f) => /\.ya?ml$/.test(f))
+    .filter((f) => read(`.github/workflows/${f}`).includes("441dfdc3d48d0d51"));
+  assert.deepStrictEqual(withCandidate.sort(), [
+    "site-preview.yml",
+    "site.yml"
+  ]);
+});
+
+// The gate signs the PERMIT and the op signs the read statement, both with Sigstore, so both get
+// the sign in token through one SIGN array. GlassOps strips it from the read script's own
+// environment. evidence pack signs nothing and keeps the plain array.
+test("the read job alone can sign, and the gate and op calls both get the sign in token", () => {
   const signers = Object.entries(preview.jobs)
     .filter(([, job]) => job.permissions && job.permissions["id-token"])
     .map(([name]) => name);
@@ -223,10 +244,11 @@ test("the read job alone can sign, and only the gate call gets the sign in token
     .split("\n")
     .filter((line) => line.includes("ACTIONS_ID_TOKEN_REQUEST_TOKEN"));
   assert.strictEqual(withToken.length, 1);
-  assert.match(withToken[0], /^\s*GATE=/);
-  assert.match(run, /"\$\{GATE\[@\]\}" gate --read site-export /);
-  assert.match(run, /"\$\{G\[@\]\}" op site-export /);
-  assert.doesNotMatch(run, /"\$\{GATE\[@\]\}" op /);
+  assert.match(withToken[0], /^\s*SIGN=/);
+  assert.match(run, /"\$\{SIGN\[@\]\}" gate --read site-export /);
+  assert.match(run, /"\$\{SIGN\[@\]\}" op site-export /);
+  assert.doesNotMatch(run, /"\$\{G\[@\]\}" (gate|op) /);
+  assert.match(run, /"\$\{G\[@\]\}" evidence pack /);
 });
 
 test("the read logins live in the read job alone, with no deploy credential anywhere", () => {
@@ -363,8 +385,9 @@ test("the request file and the results file are the same in the workflow and the
     "node",
     "web/build/read-export.mjs",
     "{reads}",
-    preview.env.RESULTS_FILE
+    "{output}/results.json"
   ]);
+  assert.strictEqual(preview.env.RESULTS_FILE, undefined);
   assert.deepStrictEqual(Object.keys(op.params), ["reads"]);
   assert.strictEqual(op.params.reads.data, true);
   assert.strictEqual(op.params.reads.format, "json");
@@ -495,4 +518,93 @@ test("the smoke runs on whichever job deployed", () => {
     smoke.env.SITE_BASE,
     "${{ needs.preview.outputs.url || needs.build.outputs.url }}"
   );
+});
+
+// GlassOps rc.1 signs what the read op writes in its own output folder. evidence pack copies the
+// statement and bundle but not that folder, so the answer step copies all of it, plus the PERMIT
+// the check needs. results.json never travels outside the signed folder.
+test("the answer carries the signed statement, its bundle, the out folder and the PERMIT", () => {
+  const run = step(preview, "read", "Write the answer").run;
+  assert.match(
+    run,
+    /cp "\$R\/op\.site-export\.results\.json" "\$RUNNER_TEMP\/answer\/"/
+  );
+  assert.match(
+    run,
+    /cp "\$R\/op\.site-export\.results\.sigstore\.json" "\$RUNNER_TEMP\/answer\/"/
+  );
+  assert.match(
+    run,
+    /cp -R "\$R\/op\.site-export\.out" "\$RUNNER_TEMP\/answer\/op\.site-export\.out"/
+  );
+  assert.match(
+    run,
+    /cp \.glassops\/permit\.json "\$RUNNER_TEMP\/answer\/permit\.json"/
+  );
+  assert.doesNotMatch(run, /answer\/results\.json/);
+});
+
+// I decided a read that fails its signature or run binding check fails the preview.
+// Nothing between the download and the data placement may soften that.
+test("the preview checks the signed read before it places any production data", () => {
+  const names = steps(site, "preview").map((s) => s.name);
+  const order = [
+    "Download the preview read",
+    "Check what the answer claims",
+    "Verify the signed read",
+    "Check the run binding",
+    "Place the preview data"
+  ].map((n) => names.indexOf(n));
+  assert.ok(
+    order.every((i) => i >= 0),
+    `missing a step in ${names.join(", ")}`
+  );
+  assert.deepStrictEqual(
+    [...order].sort((a, b) => a - b),
+    order
+  );
+
+  const verify = step(site, "preview", "Verify the signed read");
+  const binding = step(site, "preview", "Check the run binding");
+  [verify, binding].forEach((s) => {
+    assert.match(s.if, /steps\.claim\.outputs\.signed == 'true'/);
+    assert.strictEqual(s["continue-on-error"], undefined);
+  });
+  assert.match(
+    verify.run,
+    /git show origin\/main:\.github\/glassops\/site-read\.yaml/
+  );
+  assert.match(
+    verify.run,
+    /docker run --rm -e GITHUB_ACTIONS -e GITHUB_REPOSITORY /
+  );
+  assert.match(
+    verify.run,
+    /evidence verify-results \/answer\/op\.site-export\.results\.json/
+  );
+  assert.match(
+    verify.run,
+    /--permit \/answer\/permit\.json --pr "\$PR" --pr-head "\$HEAD"/
+  );
+  assert.match(verify.run, /exit 1/);
+  assert.doesNotMatch(verify.run, /--network/);
+  assert.strictEqual(
+    binding.run,
+    'node build/verify-read.mjs check --answer "$RUNNER_TEMP/site-read"'
+  );
+  assert.strictEqual(
+    step(site, "preview", "Check what the answer claims").run,
+    'node build/verify-read.mjs outcome --answer "$RUNNER_TEMP/site-read"'
+  );
+});
+
+// Site Preview Read runs main's copy. Until main signs its results there is nothing to check, so
+// the preview takes the fixtures instead of failing a check it could never pass.
+test("a preview before main signs its read results builds from the fixtures", () => {
+  const find = step(site, "preview", "Find the preview read").run;
+  assert.match(
+    find,
+    /git show origin\/main:\.github\/glassops\/site-read\.yaml 2>\/dev\/null \| grep -qF '"\{output\}\/results\.json"'/
+  );
+  assert.match(find, /bootstrap=true/);
 });

@@ -9,7 +9,8 @@
  *
  *   node web/build/read-export.mjs <checked request> <results>
  *
- * The results file holds { version, orgId, readAt, results, notServed, skipped }. Exit 0 when
+ * The results go in the read's own output folder (`{output}/results.json` in
+ * .github/glassops/site-read.yaml), so the signed statement covers them. The file holds { version, orgId, readAt, results, notServed, skipped }. Exit 0 when
  * every allowed read was answered or was not served yet, 1 when a read failed, 2 on a bad
  * request or a bad path.
  */
@@ -20,17 +21,24 @@ import { connect, exportCall, graphqlCall, keyOf, unverifiedIds, NOT_YET_SERVED 
 import { dropUnverified } from './verified.mjs';
 import { MAX_REQUEST_BYTES, mainRules, screenReads, validateChecked, withinDepth } from './preview-reads.mjs';
 
-export const RESULTS_DIR = '.glassops/site-read';
+export const RESULTS_FOLDER = 'op.site-export.out';
+export const RESULTS_NAME = 'results.json';
 const PARALLEL = 4;
 const DOCS = { call: 'SourceController.getDocs', params: {} };
 const DOC_KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
 
-/** The results path must be a plain file name under .glassops/site-read in the working folder. */
+/**
+ * The results path must be a file named results.json directly inside a folder named
+ * op.site-export.out. GlassOps makes that folder for the read and signs what is in it, so
+ * anything written elsewhere is not covered by the statement. The path may be absolute or
+ * relative to the working folder.
+ */
 export function resultsPathProblem(file, cwd = process.cwd()) {
   if (typeof file !== 'string' || !file) return 'No results path was given.';
   const resolved = path.resolve(cwd, file);
-  const dir = path.resolve(cwd, RESULTS_DIR);
-  if (path.dirname(resolved) !== dir) return `The results path must be a file directly under ${RESULTS_DIR}.`;
+  if (path.basename(resolved) !== RESULTS_NAME || path.basename(path.dirname(resolved)) !== RESULTS_FOLDER) {
+    return `The results path must be ${RESULTS_NAME} directly inside a folder named ${RESULTS_FOLDER}.`;
+  }
   return null;
 }
 

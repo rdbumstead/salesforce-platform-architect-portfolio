@@ -435,6 +435,9 @@ jobs:
     env:
       HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
       BRANCH: pr-${{ github.event.pull_request.number }}
+      # The same GlassOps image site-preview.yml reads with, used here only to check the signature
+      # on the read results.
+      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.0-rc.1@sha256:441dfdc3d48d0d51176f496964b8fa6b3c2481cee4a61058ecd4ddfb8376cad9
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -474,6 +477,14 @@ jobs:
             echo "bootstrap=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # Site Preview Read runs main's copy, so until main signs its read results the answer
+          # has nothing this job can check. That preview builds from the fixtures rather than
+          # fail the signature check it could never pass.
+          if ! git show origin/main:.github/glassops/site-read.yaml 2>/dev/null | grep -qF '"{output}/results.json"'; then
+            echo "::notice title=Site preview::Main does not sign its read results yet, so this preview builds from the fixtures with sample data."
+            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           node build/preview-data.mjs find --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
 
       - name: Download the preview read
@@ -484,6 +495,39 @@ jobs:
           path: ${{ runner.temp }}/site-read
           run-id: ${{ steps.find.outputs.run }}
           github-token: ${{ github.token }}
+
+      # A read answer carries a statement GlassOps signed inside the read job on main, covering
+      # the read's output folder. These three steps check it before any production data is used,
+      # and any failure stops the job: unverified production data never renders, and there is no
+      # fallback to the fixtures. An answer with no read in it has no statement and gets the
+      # fixtures, so it cannot bring production data in either.
+      - name: Check what the answer claims
+        id: claim
+        if: steps.find.outputs.bootstrap != 'true'
+        working-directory: web
+        run: node build/verify-read.mjs outcome --answer "$RUNNER_TEMP/site-read"
+
+      # The identity and issuer come from main's copy of the config, never this pull request's.
+      # The default network is kept because cosign loads the Sigstore trusted root over HTTPS.
+      - name: Verify the signed read
+        if: steps.find.outputs.bootstrap != 'true' && steps.claim.outputs.signed == 'true'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git show origin/main:.github/glassops/site-read.yaml > "$RUNNER_TEMP/site-read.yaml"
+          if ! docker run --rm -e GITHUB_ACTIONS -e GITHUB_REPOSITORY \
+               -v "$RUNNER_TEMP/site-read:/answer:ro" -v "$RUNNER_TEMP/site-read.yaml:/config/site-read.yaml:ro" \
+               "$GLASSOPS_IMAGE" --config /config/site-read.yaml evidence verify-results /answer/op.site-export.results.json \
+               --permit /answer/permit.json --pr "$PR" --pr-head "$HEAD"; then
+            echo "::error title=Site preview::The signed read failed the signature check, so no production data is used."
+            exit 1
+          fi
+
+      - name: Check the run binding
+        if: steps.find.outputs.bootstrap != 'true' && steps.claim.outputs.signed == 'true'
+        working-directory: web
+        run: node build/verify-read.mjs check --answer "$RUNNER_TEMP/site-read"
 
       - name: Place the preview data
         id: data
