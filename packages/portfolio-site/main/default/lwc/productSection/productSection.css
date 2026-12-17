@@ -201,6 +201,11 @@
   gap: 0 var(--pf-space-4);
 }
 
+/* With no facts above it, the line starts level with the story beside it. */
+.basis:first-child {
+  margin-top: 0;
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

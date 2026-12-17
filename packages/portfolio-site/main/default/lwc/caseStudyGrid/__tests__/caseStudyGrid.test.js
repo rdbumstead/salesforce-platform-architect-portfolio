@@ -198,7 +198,7 @@ describe("c-case-study-grid", () => {
     const root = element.shadowRoot;
     expect(text(root.querySelector("h2"))).toBe("Case studies");
     expect(text(root.querySelector(".section-intro"))).toBe(
-      "Client work first, then this site and the features I built for it."
+      "Client work first, then this site and its features."
     );
     expect(
       cards(element).map((card) => text(card.querySelector("h3, h4")))
@@ -874,10 +874,9 @@ describe("c-case-study-grid live data marker", () => {
     const marker = html.match(/<c-data-source\s([^>]*)>\s*<\/c-data-source>/);
     expect(marker).not.toBeNull();
     expect(marker[1]).toMatch(
-      /source-keys="ProjectCardController_HomeCaseStudies"/
+      /source-keys="ProjectCardController_HomeCaseStudies"\s+hide-counts/
     );
     expect(marker[1]).not.toMatch(/objects=/);
-    expect(marker[1]).not.toMatch(/hide-counts/);
   });
 });
 
