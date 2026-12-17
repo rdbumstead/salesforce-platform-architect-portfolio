@@ -7,6 +7,11 @@
   display: block;
 }
 
+/* The layout's gap is the whole space above this box, so the open panel adds no top padding. */
+.checklist.pf-panel_open {
+  padding-top: 0;
+}
+
 .checklist {
   color: var(--pf-body);
   font-family: var(--pf-font-sans);

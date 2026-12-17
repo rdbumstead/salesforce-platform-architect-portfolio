@@ -25,9 +25,11 @@
   margin-top: var(--pf-space-4);
 }
 
-/* The layout spacer above this block is the whole gap to the body, so the first panel adds none. */
+/* The layout spacer above this block is the whole gap to the body, so the first panel adds none,
+   neither margin nor the open panel's top padding. */
 .extra:first-child {
   margin-top: 0;
+  padding-top: 0;
 }
 
 .extra-heading {

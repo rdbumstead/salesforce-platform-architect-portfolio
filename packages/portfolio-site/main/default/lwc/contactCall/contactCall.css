@@ -19,16 +19,9 @@
   box-sizing: border-box;
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: 32px 0 0;
-}
-
-/* The layout and the footer already leave the space under the last section, 60 px under 900 px
-   and 96 px from 900 px, so the panel adds none below it. Under 900 px the other home sections
-   keep 16 px above their content, so this one does too. */
-@media (max-width: 899.98px) {
-  .contact-call {
-    padding-top: 16px;
-  }
+  /* The layout's gap is the whole space above the panel, and the layout and the footer already
+     leave the space under it, so the panel adds none on either side. */
+  padding: 0;
 }
 
 /* The call to action: a rounded surface with a soft accent glow from the top right corner, and

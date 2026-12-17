@@ -13,7 +13,7 @@
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
   padding: var(--pf-space-6) 0 var(--pf-space-6);
-  margin-bottom: var(--pf-space-5);
+  margin-bottom: 0;
   border-bottom: 1px solid var(--pf-border);
   background: radial-gradient(
     closest-side at 80% 45%,

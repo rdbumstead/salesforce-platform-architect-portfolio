@@ -17,15 +17,9 @@
   line-height: var(--pf-line-body, 1.6);
 }
 
-/* Every home section has the same top and bottom padding. */
+/* The layout's gap is the whole space between home sections, so a section adds no padding. */
 .section {
-  padding: 24px 0 32px;
-}
-
-@media (max-width: 899px) {
-  .section {
-    padding: 16px 0;
-  }
+  padding: 0;
 }
 
 .intro {

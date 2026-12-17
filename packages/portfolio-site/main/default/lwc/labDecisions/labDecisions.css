@@ -9,7 +9,7 @@
 .lab-decisions {
   box-sizing: border-box;
   margin: 0;
-  padding: var(--pf-space-4) 0;
+  padding: 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
 }
@@ -19,6 +19,10 @@
   font-size: var(--pf-font-lead, 18px);
   font-weight: 600;
   color: var(--pf-text);
+}
+
+.decision:last-child {
+  margin-bottom: 0;
 }
 
 .decision {

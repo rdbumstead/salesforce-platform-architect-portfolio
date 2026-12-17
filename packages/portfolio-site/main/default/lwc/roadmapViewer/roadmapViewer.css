@@ -14,6 +14,11 @@
   display: block;
 }
 
+/* The layout's gap is the whole space above this box, so the open panel adds no top padding. */
+.roadmap.pf-panel_open {
+  padding-top: 0;
+}
+
 .roadmap {
   font-family: var(--pf-font-sans);
   overflow-wrap: anywhere;
