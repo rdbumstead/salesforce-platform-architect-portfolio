@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import { documentReads, readForPreview, resultsPathProblem, runPreviewReads } from '../build/read-export.mjs';
 import { LEFT_OUT, canonicalRequest, checkRequest, mainRules } from '../build/preview-reads.mjs';
 
@@ -111,11 +112,19 @@ test('a call the org does not serve yet is listed, any other failure throws', as
   await assert.rejects(runPreviewReads({}, [{ call: 'ResumeController.getHeader', params: {} }], failing), /INVALID_SESSION_ID/);
 });
 
-test('the results go only directly under .glassops/site-read', () => {
+test('the results go only in results.json directly inside op.site-export.out', () => {
   const cwd = process.platform === 'win32' ? 'C:\\work' : '/work';
-  assert.equal(resultsPathProblem('.glassops/site-read/results.json', cwd), null);
-  assert.match(resultsPathProblem('results.json', cwd), /directly under/);
-  assert.match(resultsPathProblem('.glassops/site-read/../results.json', cwd), /directly under/);
-  assert.match(resultsPathProblem('.glassops/site-read/x/results.json', cwd), /directly under/);
+  const abs = (...parts) => path.resolve(cwd, ...parts);
+  assert.equal(resultsPathProblem('.glassops/results/op.site-export.out/results.json', cwd), null);
+  assert.equal(resultsPathProblem(abs('.glassops/results/op.site-export.out/results.json'), cwd), null);
+  assert.equal(resultsPathProblem('op.site-export.out/results.json', cwd), null);
+  assert.match(resultsPathProblem('results.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('.glassops/site-read/results.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('op.site-export.out/other.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('op.site-export.out/sub/results.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('op.site-export.out/../results.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('op.other.out/results.json', cwd), /directly inside/);
+  assert.match(resultsPathProblem('op.site-export.out', cwd), /directly inside/);
   assert.match(resultsPathProblem('', cwd), /No results path/);
+  assert.match(resultsPathProblem(undefined, cwd), /No results path/);
 });

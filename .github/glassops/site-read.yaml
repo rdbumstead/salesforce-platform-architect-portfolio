@@ -55,7 +55,9 @@ policy:
 operations:
   # The read itself. The run list is fixed here and the only value is the request file, a data
   # param the PERMIT binds by SHA-256. GlassOps hands the script a private copy of that file,
-  # so a file swapped after the gate never reaches it.
+  # so a file swapped after the gate never reaches it. {output} is the read's own output folder,
+  # op.site-export.out under the results folder. The results are written inside it, so the signed
+  # statement covers them. Anything written elsewhere is not signed and is never used.
   site-export:
     target: prod
     login: site-build
@@ -64,6 +66,6 @@ operations:
       - node
       - web/build/read-export.mjs
       - "{reads}"
-      - .glassops/site-read/results.json
+      - "{output}/results.json"
     params:
       reads: { data: true, max_bytes: 262144, format: json }
