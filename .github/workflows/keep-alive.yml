@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.6.0, pinned by digest and never by tag, the same image as deploy.yml.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops@sha256:59a3bc5ed38d387996e1637c1fcdc1fa25cf8028781b809e5fd2f6062b6fc029
+  # GlassOps v1.7.1-rc.1, pinned by digest, the same image as deploy.yml.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32
   GLASSOPS_CONFIG: .github/glassops/heartbeat.yaml
 
 jobs:

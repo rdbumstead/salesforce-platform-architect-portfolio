@@ -207,7 +207,7 @@ test("the read request is checked by main's script before the gate", () => {
 
 /** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.7.0@sha256:38ca9be67c4edd0cdf95a094b4f8da0c795164485baa6086b47a447f5921da60";
+  "ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
@@ -219,19 +219,30 @@ test("the GlassOps image is pinned by digest, the same in the read and in the ch
   assert.strictEqual(preview.env.GLASSOPS_CONFIG, CONFIG_FILE);
 });
 
-test("1.7.0 is pinned only where the preview reads and checks, and no release candidate is left", () => {
+test("every workflow pins the same image, so the read, the check, the gate and the deploy never mix images", () => {
   const dir = path.join(ROOT, ".github/workflows");
   const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
-  const withRelease = files.filter((f) =>
-    read(`.github/workflows/${f}`).includes("38ca9be67c4edd0c")
+  const pins = files.flatMap((f) =>
+    (
+      read(`.github/workflows/${f}`).match(
+        /ghcr\.io\/glassops-platform\/glassops[:@][^\s"']*/g
+      ) || []
+    ).map((image) => ({ file: f, image }))
   );
-  assert.deepStrictEqual(withRelease.sort(), ["site-preview.yml", "site.yml"]);
-  const withCandidate = files.filter((f) =>
-    /glassops:[0-9.]+-rc\.|441dfdc3d48d0d51/.test(
-      read(`.github/workflows/${f}`)
-    )
+  assert.deepStrictEqual(
+    pins.filter((pin) => pin.image !== SIGNED_READ_IMAGE),
+    []
   );
-  assert.deepStrictEqual(withCandidate, []);
+  assert.deepStrictEqual([...new Set(pins.map((pin) => pin.file))].sort(), [
+    "deploy.yml",
+    "drill.yml",
+    "keep-alive.yml",
+    "ops.yml",
+    "pr.yml",
+    "site-preview.yml",
+    "site.yml",
+    "smoke.yml"
+  ]);
 });
 
 // The gate signs the PERMIT and the op signs the read statement, both with Sigstore, so both get

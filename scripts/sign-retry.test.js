@@ -571,8 +571,9 @@ test("every workflow runs the same GlassOps image", () => {
   const digests = new Set();
   for (const file of fs.readdirSync(path.join(ROOT, ".github", "workflows"))) {
     const text = read(path.join(".github", "workflows", file));
+    // A pin may name its tag before the digest (glassops:1.7.0@sha256:...). The digest decides.
     for (const match of text.matchAll(
-      /ghcr\.io\/glassops-platform\/glassops@(sha256:[0-9a-f]{64})/g
+      /ghcr\.io\/glassops-platform\/glassops(?::[0-9A-Za-z.-]+)?@(sha256:[0-9a-f]{64})/g
     )) {
       digests.add(match[1]);
     }
