@@ -219,19 +219,30 @@ test("the GlassOps image is pinned by digest, the same in the read and in the ch
   assert.strictEqual(preview.env.GLASSOPS_CONFIG, CONFIG_FILE);
 });
 
-test("1.7.0 is pinned only where the preview reads and checks, and no release candidate is left", () => {
+test("every workflow pins the same 1.7.0 image, so the read, the check, the gate and the deploy never mix images", () => {
   const dir = path.join(ROOT, ".github/workflows");
   const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
-  const withRelease = files.filter((f) =>
-    read(`.github/workflows/${f}`).includes("38ca9be67c4edd0c")
+  const pins = files.flatMap((f) =>
+    (
+      read(`.github/workflows/${f}`).match(
+        /ghcr\.io\/glassops-platform\/glassops[:@][^\s"']*/g
+      ) || []
+    ).map((image) => ({ file: f, image }))
   );
-  assert.deepStrictEqual(withRelease.sort(), ["site-preview.yml", "site.yml"]);
-  const withCandidate = files.filter((f) =>
-    /glassops:[0-9.]+-rc\.|441dfdc3d48d0d51/.test(
-      read(`.github/workflows/${f}`)
-    )
+  assert.deepStrictEqual(
+    pins.filter((pin) => pin.image !== SIGNED_READ_IMAGE),
+    []
   );
-  assert.deepStrictEqual(withCandidate, []);
+  assert.deepStrictEqual([...new Set(pins.map((pin) => pin.file))].sort(), [
+    "deploy.yml",
+    "drill.yml",
+    "keep-alive.yml",
+    "ops.yml",
+    "pr.yml",
+    "site-preview.yml",
+    "site.yml",
+    "smoke.yml"
+  ]);
 });
 
 // The gate signs the PERMIT and the op signs the read statement, both with Sigstore, so both get
