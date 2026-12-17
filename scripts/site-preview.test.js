@@ -205,9 +205,9 @@ test("the read request is checked by main's script before the gate", () => {
   );
 });
 
-/** The release candidate that signs read results. The read and the check that reads it agree. */
+/** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.7.0-rc.1@sha256:441dfdc3d48d0d51176f496964b8fa6b3c2481cee4a61058ecd4ddfb8376cad9";
+  "ghcr.io/glassops-platform/glassops:1.7.0@sha256:38ca9be67c4edd0cdf95a094b4f8da0c795164485baa6086b47a447f5921da60";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
@@ -219,16 +219,19 @@ test("the GlassOps image is pinned by digest, the same in the read and in the ch
   assert.strictEqual(preview.env.GLASSOPS_CONFIG, CONFIG_FILE);
 });
 
-test("the release candidate is pinned only where the preview reads and checks", () => {
+test("1.7.0 is pinned only where the preview reads and checks, and no release candidate is left", () => {
   const dir = path.join(ROOT, ".github/workflows");
-  const withCandidate = fs
-    .readdirSync(dir)
-    .filter((f) => /\.ya?ml$/.test(f))
-    .filter((f) => read(`.github/workflows/${f}`).includes("441dfdc3d48d0d51"));
-  assert.deepStrictEqual(withCandidate.sort(), [
-    "site-preview.yml",
-    "site.yml"
-  ]);
+  const files = fs.readdirSync(dir).filter((f) => /\.ya?ml$/.test(f));
+  const withRelease = files.filter((f) =>
+    read(`.github/workflows/${f}`).includes("38ca9be67c4edd0c")
+  );
+  assert.deepStrictEqual(withRelease.sort(), ["site-preview.yml", "site.yml"]);
+  const withCandidate = files.filter((f) =>
+    /glassops:[0-9.]+-rc\.|441dfdc3d48d0d51/.test(
+      read(`.github/workflows/${f}`)
+    )
+  );
+  assert.deepStrictEqual(withCandidate, []);
 });
 
 // The gate signs the PERMIT and the op signs the read statement, both with Sigstore, so both get
