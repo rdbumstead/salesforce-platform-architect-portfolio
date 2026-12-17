@@ -9,7 +9,7 @@
           <ul class="options">
             <template for:each={decision.options} for:item="option">
               <li key={option.key} class="option" data-id="option">
-                <span class="option-name">{option.name}.</span>
+                <span class="option-name">{option.label}</span>
                 <span class="option-why">{option.why}</span>
               </li>
             </template>

@@ -248,25 +248,30 @@ jobs:
           SITE_ALLOWED_EMAILS: "@ryanbumstead.com"
         run: node build/leak-scan.mjs dist
 
-      # The overflow, showcase and alignment checks run side by side, each on its own copy of dist
-      # and its own free port, and the step waits for all three. Every check still runs on every
-      # build, and a failure in any of them fails the step. On a pull request that blocks the
-      # publish. On main and the scheduled build it only warns, so a layout cue never stops fresh
-      # data from publishing, as before. Each log prints in its own group once all three end.
+      # The page checks run side by side, each on its own copy of dist and its own free port, and
+      # the step waits for all of them. Every check still runs on every build, and a failure in
+      # any of them fails the step. On a pull request that blocks the publish. On main and the
+      # scheduled build it only warns, so a layout cue never stops fresh data from publishing, as
+      # before. Each log prints in its own group once they all end.
       #   overflow: a table, diagram or code block on any route scrolls sideways with no cue, at
       #   390 and 1280 in both schemes.
       #   showcase: the home showcase breaks its layout rules with 3, 4, 5 or 8 projects, at 360 to
       #   1280 in both schemes.
       #   alignment: multiline text is centred or right aligned where it should start at the left,
       #   or text is cut off by its container, on every route at 360 to 1280 in both schemes.
-      - name: Page checks side by side (overflow, showcase, alignment)
+      #   sentences: one sentence runs straight into the next with no space, on every route at
+      #   1280 and 390.
+      #   sections: a gap between two sections is off the section rhythm (72 px from 768 wide,
+      #   56 px below, 48 after the page intro, 24 after the pillar rail), on every route at 1400
+      #   and 390.
+      - name: Page checks side by side (overflow, showcase, alignment, sentences, sections)
         working-directory: web
         continue-on-error: ${{ github.event_name != 'pull_request' }}
         run: |
           export CHROME_PATH="$(command -v google-chrome)"
           out="$RUNNER_TEMP/page-checks"
           mkdir -p "$out"
-          checks="overflow showcase alignment"
+          checks="overflow showcase alignment sentences sections"
           for name in $checks; do
             cp -r dist "$out/dist-$name"
             rm -f "$out/$name.code"

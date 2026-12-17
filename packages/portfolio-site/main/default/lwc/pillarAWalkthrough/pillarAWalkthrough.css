@@ -12,6 +12,13 @@
   display: block;
 }
 
+/* The layout's gap is the whole space above each of these boxes, so the open panel adds no top
+   padding. Each one is placed on its own. */
+.story-section.pf-panel_open,
+.walkthrough.pf-panel_open {
+  padding-top: 0;
+}
+
 .walkthrough {
   scroll-margin-top: 88px;
   color: var(--pf-body);
@@ -54,6 +61,11 @@
 
 .step {
   margin-bottom: var(--pf-space-2);
+}
+
+/* The last step gives no space of its own, because the layout's gap is the whole space below. */
+.step:last-child {
+  margin-bottom: 0;
 }
 
 /* The business outcome a step serves, under the step. */

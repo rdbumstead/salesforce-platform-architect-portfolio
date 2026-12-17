@@ -29,15 +29,7 @@
 .section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  padding: 8px 0 32px;
-}
-
-/* On a phone the sections sit 56px apart: 16px of padding on each side of the 24px layout
-   spacer. */
-@media (max-width: 899px) {
-  .section {
-    padding: 16px 0;
-  }
+  padding: 0;
 }
 
 /* The hero's View source is one screen up, so a phone shows one. The data source chip stays. */

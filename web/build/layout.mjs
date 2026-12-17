@@ -56,6 +56,23 @@ export const SECTION_SPACING = {
   '--dxp-s-section-content-spacing-inline-start-mobile': '1rem'
 };
 
+/**
+ * The two gaps that are not the section rhythm. The page intro sits 48 px above the first
+ * section on every width, and the pillar rail, which is navigation and not a section, sits
+ * 24 px above what follows. The rhythm itself (72 px on a wide screen, 56 px on a narrow one)
+ * is the ComponentSpacerSize pair in the branding set.
+ */
+export const GAP_AFTER_INTRO = '3rem';
+export const GAP_AFTER_RAIL = '1.5rem';
+
+/**
+ * The width the layout switches the section rhythm at: 72 px from 768 px wide and 56 px below,
+ * the same phone width the rest of the site uses. The section padding and the column stacking
+ * keep their own switch at LAYOUT_BREAKPOINT.
+ */
+export const SPACER_BREAKPOINT = '47.99em';
+export const LAYOUT_BREAKPOINT = '64em';
+
 /** The branding set's values. */
 export function readBranding(siteDir = SITE_DIR) {
   const folder = path.join(siteDir, 'sfdc_cms__brandingSet');
@@ -116,12 +133,22 @@ export function sectionCss() {
   margin-bottom: var(--dxp-s-component-wrapper-spacer-size);
 }
 
+/* The page intro and the pillar rail keep their own gaps on every width. These sit after the
+   spacer rules in specificity, so the media query below does not move them. */
+c-page-intro.component-wrapper-spacer {
+  margin-bottom: ${GAP_AFTER_INTRO};
+}
+
+c-pillar-rail.component-wrapper-spacer {
+  margin-bottom: ${GAP_AFTER_RAIL};
+}
+
 /* mount.js marks a block that renders nothing, so it leaves no gap behind it. */
 .component-wrapper-spacer[data-empty] {
   margin-bottom: 0;
 }
 
-@media (max-width: 64em) {
+@media (max-width: ${LAYOUT_BREAKPOINT}) {
   .comm-section-container {
     padding: var(--dxp-s-section-content-spacing-block-start-mobile) var(--dxp-s-section-content-spacing-inline-end-mobile)
       var(--dxp-s-section-content-spacing-block-end-mobile) var(--dxp-s-section-content-spacing-inline-start-mobile);
@@ -143,6 +170,18 @@ export function sectionCss() {
   .columns-content:not([data-tablet="row"]) > .comm-column {
     flex: 0 0 auto;
   }
+}
+
+/* A section the view keeps in a row on a tablet still stacks on a phone, and the section
+   rhythm drops to its narrow gap. */
+@media (max-width: ${SPACER_BREAKPOINT}) {
+  .columns-content {
+    flex-direction: column;
+  }
+
+  .columns-content > .comm-column {
+    flex: 0 0 auto;
+  }
 
   .component-wrapper-spacer {
     margin-bottom: var(--dxp-s-component-wrapper-spacer-size-mobile);
@@ -150,17 +189,6 @@ export function sectionCss() {
 
   .component-wrapper-spacer[data-empty] {
     margin-bottom: 0;
-  }
-}
-
-/* A section the view keeps in a row on a tablet still stacks on a phone. */
-@media (max-width: 47.99em) {
-  .columns-content {
-    flex-direction: column;
-  }
-
-  .columns-content > .comm-column {
-    flex: 0 0 auto;
   }
 }
 `;

@@ -22,7 +22,7 @@
 .wall {
   background-color: var(--pf-bg);
   color: var(--pf-text);
-  margin: 0 0 2rem;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 

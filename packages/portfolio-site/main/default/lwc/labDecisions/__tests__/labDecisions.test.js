@@ -75,6 +75,20 @@ describe("c-lab-decisions", () => {
       });
   });
 
+  it("keeps a real space between each option's name and its reason", () => {
+    ["api", "ai"].forEach((lab) => {
+      const element = render(lab);
+      const options = element.shadowRoot.querySelectorAll('[data-id="option"]');
+      expect(options.length).toBeGreaterThan(0);
+      options.forEach((option) => {
+        expect(option.textContent).toMatch(/[a-z0-9)]\. \S/);
+        expect(option.textContent).not.toMatch(/[a-z0-9)]\.[A-Z]/);
+        const name = option.querySelector(".option-name");
+        expect(name.textContent.endsWith(". ")).toBe(true);
+      });
+    });
+  });
+
   it("shows nothing for a lab it does not know", () => {
     expect(render("other").shadowRoot.querySelector("section")).toBeNull();
   });

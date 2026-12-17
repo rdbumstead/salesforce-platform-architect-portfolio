@@ -27,6 +27,16 @@
   margin-bottom: var(--pf-space-5);
 }
 
+/* The layout's gap is the whole space around the story, so its first section adds no top padding
+   and its last box adds no bottom margin. */
+.story > .story-section:first-child {
+  padding-top: 0;
+}
+
+.story > :last-child {
+  margin-bottom: 0;
+}
+
 /* A contents pill scrolls a section to here, under the sticky header. */
 [data-section] {
   scroll-margin-top: 88px;
@@ -232,9 +242,22 @@
   margin-bottom: var(--pf-space-5);
 }
 
+/* The summary keeps its 44 px tap target, and its text sits at the bottom of that box so the
+   layout's gap below it is the whole visible space. The panel's top padding gives up the same
+   12 px, so the text stays where it was. */
+.permit-check.pf-panel_open {
+  padding-top: calc(var(--pf-space-6) - 12px);
+}
+
+@media (min-width: 768px) {
+  .permit-check.pf-panel_open {
+    padding-top: calc(var(--pf-space-6) + var(--pf-space-4) - 12px);
+  }
+}
+
 .permit-summary {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: var(--pf-space-3);
   min-height: 44px;

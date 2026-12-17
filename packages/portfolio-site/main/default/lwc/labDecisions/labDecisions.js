@@ -112,6 +112,9 @@ export default class LabDecisions extends LightningElement {
       sourceLabel: `Record: ${decision.source}`,
       options: decision.options.map((option, index) => ({
         ...option,
+        // The full stop and the space after it live in the text itself. Two spans on separate
+        // lines in a template run together, because the compiler drops the space between tags.
+        label: `${option.name}. `,
         key: `${decision.key}-${index}`
       }))
     }));
