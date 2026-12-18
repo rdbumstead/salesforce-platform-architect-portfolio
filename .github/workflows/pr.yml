@@ -63,6 +63,7 @@ jobs:
       - name: API Budget Scripts
         run: |
           node --test scripts/api-reserve.test.js
+          node --test scripts/api-reading.test.js
           node --test scripts/export-needs-production.test.js
           node --test scripts/preview-new-fields.test.js
 
@@ -202,6 +203,7 @@ jobs:
       # when less than 40% of its daily API requests are left or no scratch org is left today,
       # so the public site keeps the rest. Rerun the check once requests free up.
       - name: Check the API Reserve
+        id: reserve
         run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "PR validation"
 
       - name: Create Scratch Org
@@ -536,6 +538,16 @@ jobs:
                || echo "::warning::Could not delete scratch org $ORG. It expires in 1 day."
           done
 
+      # Reads production's API count again, while the Dev Hub login still holds, so the job
+      # summary shows what this run used since the reserve check. It only reports and never fails
+      # the job (SPAP-215).
+      - name: Read the API Count at the End
+        if: always() && steps.reserve.outputs.remaining != ''
+        continue-on-error: true
+        env:
+          SINCE: ${{ steps.reserve.outputs.remaining }}
+        run: node scripts/api-reading.js --target-org portfolio --label "PR validation" --since "$SINCE"
+
       - name: Remove Dev Hub Key
         if: always()
         run: rm -f "$RUNNER_TEMP/devhub.key"
@@ -577,6 +589,7 @@ jobs:
       # The same reserve check as scratch-org-test, so the shadow never takes the public site's
       # share of production's API requests or the last scratch org of the day.
       - name: Check the API Reserve
+        id: reserve
         run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "GlassOps shadow"
 
       # One container runs the whole pipeline, so the scratch login that env create writes to the
@@ -626,6 +639,14 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work" -w /work "$SHADOW_IMAGE" \
             env delete --config "$SHADOW_CONFIG" --ci local \
             || echo "::warning::Could not delete the shadow scratch org. It expires in 1 day."
+
+      # The same end reading as scratch-org-test. It only reports (SPAP-215).
+      - name: Read the API Count at the End
+        if: always() && steps.reserve.outputs.remaining != ''
+        continue-on-error: true
+        env:
+          SINCE: ${{ steps.reserve.outputs.remaining }}
+        run: node scripts/api-reading.js --target-org portfolio --label "GlassOps shadow" --since "$SINCE"
 
   pr-status:
     if: always()
