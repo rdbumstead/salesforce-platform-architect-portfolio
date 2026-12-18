@@ -47,12 +47,12 @@ concurrency:
   queue: max
 
 env:
-  # v1.7.1-rc.1, pinned by digest. Every workflow that runs GlassOps uses the
+  # v1.7.1, pinned by digest. Every workflow that runs GlassOps uses the
   # same image, because an operations PERMIT from rc.3 on carries a login field that an older
   # reader refuses. The validate_passed gate check is on for tier prod, so a failed validate of
   # the plan for prod is a signed deny. The Apex tests after a deploy also run through it
   # (glassops test).
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1-rc.1@sha256:cfeca5ac64ced274faea01d5d17468eb104dd2d86c9c41d8bbaed98ff0a4ad32
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1@sha256:f236a064410f43216613b8c9abb426e27f9369af46cec7390b6bc17d519d7ddf
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # The operations the glassops job signs one PERMIT for before the deploy, and the file it
   # writes. The events, docs-cache and code-cache jobs download that file and run their
