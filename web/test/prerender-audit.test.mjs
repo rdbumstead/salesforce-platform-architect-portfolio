@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { compare, readRuns, table } from '../build/prerender-audit.mjs';
+import { LCP_LIMIT_MS, compare, overLimit, readRuns, table } from '../build/prerender-audit.mjs';
 
 function lhr(url, { lcp, fcp, cls = 0, accessibility = 1 }) {
   return {
@@ -69,6 +69,30 @@ test('results renamed with their round number still read', () => {
   const runs = readRuns(dir);
   assert.equal(runs.get('/').length, 1);
   assert.equal(runs.get('/')[0].lcp, 900);
+});
+
+function changeOf(offLcp, onLcp) {
+  const off = readRuns(folder([lhr('http://127.0.0.1:8788/', { lcp: offLcp, fcp: 500 })]));
+  const on = readRuns(folder([lhr('http://127.0.0.1:8789/', { lcp: onLcp, fcp: 500 })]));
+  return compare(off, on);
+}
+
+test('a route whose LCP rises 201 ms is over the limit', () => {
+  const rows = changeOf(3000, 3201);
+  assert.equal(LCP_LIMIT_MS, 200);
+  assert.equal(overLimit(rows).length, 1);
+  assert.equal(overLimit(rows)[0].page, '/');
+});
+
+test('a route whose LCP rises 199 ms, or exactly 200, is within the limit', () => {
+  assert.equal(overLimit(changeOf(3000, 3199)).length, 0);
+  assert.equal(overLimit(changeOf(3000, 3200)).length, 0);
+  assert.equal(overLimit(changeOf(3000, 2500)).length, 0, 'a fall is never over');
+});
+
+test('a page with no runs on a side is not counted as over the limit', () => {
+  const off = readRuns(folder([lhr('http://127.0.0.1:8788/skills', { lcp: 1000, fcp: 500 })]));
+  assert.equal(overLimit(compare(off, new Map())).length, 0);
 });
 
 test('a missing folder reads as no runs', () => {

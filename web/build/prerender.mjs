@@ -1,14 +1,25 @@
 /**
  * Prerenders every public page after the build.
  *
- *   node build/prerender.mjs [dist]
+ *   node build/prerender.mjs [dist] [--mode text|full]
  *
  * It serves the built site on a private local port, opens each public route in headless
- * Chrome, waits until the page has finished mounting, and writes the rendered markup into
- * that route's HTML inside site-root. Crawlers, link previews and AI assistants read the
- * first HTML response, so they now get the sections and not only the head and the summary.
- * The page still mounts the live components on load. src/shims/mount.js builds them out of
- * sight and swaps them in once all of them are in place.
+ * Chrome, waits until the page has finished mounting, and writes what it rendered into that
+ * route's HTML inside site-root. Crawlers, link previews and AI assistants read the first
+ * HTML response, so they now get the sections and not only the head and the summary. The page
+ * still mounts the live components on load.
+ *
+ * Two modes. The default, text, writes one hidden block, <div data-prerender-text hidden>, ahead
+ * of the static summary. It holds the text of every section as plain headings, paragraphs,
+ * lists, tables and links, with no style, no script, no shadow root and no attribute but a
+ * link's href. The page a visitor sees is the page the build wrote, so the first paint, the
+ * requests and the layout do not change, and mount() removes the block when the live page
+ * opens. The full mode (--mode full or PRERENDER_MODE=full) is the earlier prerender, which
+ * writes the finished markup with its shadow roots and style sheets. It costs mobile LCP, so
+ * I keep it only for the audit to compare against. The rest of this comment is about it.
+ *
+ * Full mode, in the live page: src/shims/mount.js builds the live components out of sight and
+ * swaps them in once all of them are in place.
  *
  * Shadow DOM: the components run in native shadow roots. The browser is asked to create
  * every root serializable, and the root is read with getHTML, which writes each one as a
@@ -32,6 +43,9 @@ import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { TEXT_BLOCK_ATTR } from './static-summary.mjs';
+
+export const MODES = ['text', 'full'];
 
 const SITE_ROOT_BLOCK = /<div id="site-root">([\s\S]*?)<noscript>[\s\S]*?<\/noscript><\/div>/;
 
@@ -101,6 +115,167 @@ export function inject(html, markup) {
     const kept = summary.trim().replace(/^<([a-z][a-z0-9]*)/i, '<$1 hidden');
     return `<div id="site-root" data-prerendered="true">${markup}${kept}</div>`;
   });
+}
+
+// ---- Text mode -------------------------------------------------------------------------
+
+const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr']);
+const RAW_TEXT_TAGS = new Set(['script', 'style', 'textarea', 'title']);
+
+/** The elements the block keeps. Every other element is dropped and only its text is read. */
+const KEPT_TAGS = new Set(
+  'h1 h2 h3 h4 h5 h6 p ul ol li a table caption thead tbody tfoot tr th td strong em dl dt dd blockquote pre code figure figcaption'.split(' ')
+);
+
+/** Elements whose content is never page text. */
+const SKIPPED_TAGS = new Set(['script', 'style', 'noscript', 'svg', 'link', 'meta', 'title', 'head', 'input', 'select', 'textarea', 'option', 'iframe', 'object', 'canvas', 'img']);
+
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+
+function unescapeText(text) {
+  return String(text).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, body) => {
+    if (body[0] === '#') {
+      const code = body[1].toLowerCase() === 'x' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all;
+    }
+    const named = NAMED_ENTITIES[body.toLowerCase()];
+    return named === undefined ? all : named;
+  });
+}
+
+const escapeText = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const escapeAttribute = (text) => escapeText(text).replace(/"/g, '&quot;');
+
+/** A small HTML reader for the browser's own serialization, which is always well formed. */
+export function parseMarkup(source) {
+  const root = { tag: '#root', attrs: {}, children: [] };
+  const stack = [root];
+  const open = /<([a-zA-Z][^\s/>]*)((?:[^>"']|"[^"]*"|'[^']*')*)>/y;
+  const attribute = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  const addText = (text) => {
+    if (text) stack[stack.length - 1].children.push({ text });
+  };
+  let i = 0;
+  while (i < source.length) {
+    const lt = source.indexOf('<', i);
+    if (lt === -1) {
+      addText(source.slice(i));
+      break;
+    }
+    addText(source.slice(i, lt));
+    i = lt;
+    if (source.startsWith('<!--', lt)) {
+      const end = source.indexOf('-->', lt + 4);
+      i = end === -1 ? source.length : end + 3;
+      continue;
+    }
+    const close = /^<\/([a-zA-Z][^\s/>]*)[^>]*>/.exec(source.slice(lt, lt + 300));
+    if (close) {
+      const name = close[1].toLowerCase();
+      const at = stack.map((node) => node.tag).lastIndexOf(name);
+      if (at > 0) stack.length = at;
+      i = lt + close[0].length;
+      continue;
+    }
+    open.lastIndex = lt;
+    const tag = open.exec(source);
+    if (!tag) {
+      addText('<');
+      i = lt + 1;
+      continue;
+    }
+    const name = tag[1].toLowerCase();
+    const attrs = {};
+    for (const match of tag[2].matchAll(attribute)) {
+      attrs[match[1].toLowerCase()] = unescapeText(match[2] ?? match[3] ?? match[4] ?? '');
+    }
+    const node = { tag: name, attrs, children: [] };
+    stack[stack.length - 1].children.push(node);
+    i = lt + tag[0].length;
+    if (RAW_TEXT_TAGS.has(name)) {
+      const end = source.toLowerCase().indexOf(`</${name}`, i);
+      const stop = end === -1 ? source.length : end;
+      node.children.push({ text: source.slice(i, stop) });
+      i = stop;
+    } else if (!VOID_TAGS.has(name)) {
+      stack.push(node);
+    }
+  }
+  return root;
+}
+
+/** A link target the block may keep: web, mail and phone links and relative paths. */
+function safeHref(value) {
+  const href = String(value || '').replace(/[\u0000-\u0020\u007f]+/g, '');
+  if (!href) return '';
+  const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(href);
+  return scheme && !['http', 'https', 'mailto', 'tel'].includes(scheme[1].toLowerCase()) ? '' : href;
+}
+
+function textOf(nodes, env) {
+  return nodes.map((node) => textOfNode(node, env)).join('');
+}
+
+function textOfNode(node, env) {
+  if (node.text !== undefined) return escapeText(unescapeText(node.text));
+  const { tag, attrs } = node;
+  // Hidden content is not page text. A drawing's aria-hidden text still is, so only hidden counts.
+  if (SKIPPED_TAGS.has(tag) || 'hidden' in attrs) return '';
+  if (tag === 'template') return '';
+  if (tag === 'slot') {
+    const assigned = env ? env.assign(attrs.name || '') : [];
+    return ` ${assigned.length ? textOf(assigned, env.outer) : textOf(node.children, env)} `;
+  }
+  const shadow = node.children.find((child) => child.tag === 'template' && 'shadowrootmode' in child.attrs);
+  let inner;
+  if (shadow) {
+    // Content a page passes to a component shows where the component's own slot sits.
+    const light = node.children.filter((child) => child !== shadow);
+    const assign = (name) => light.filter((child) => (name ? child.attrs && child.attrs.slot === name : child.text !== undefined || !child.attrs.slot));
+    inner = textOf(shadow.children, { assign, outer: env });
+  } else {
+    inner = textOf(node.children, env);
+  }
+  if (!KEPT_TAGS.has(tag)) return ` ${inner} `;
+  if (!inner.trim()) return '';
+  if (tag === 'a') {
+    const href = safeHref(attrs.href);
+    return href ? `<a href="${escapeAttribute(href)}">${inner}</a>` : inner;
+  }
+  return `<${tag}>${inner}</${tag}>`;
+}
+
+/**
+ * The text block's content for a rendered page. It takes the markup the browser wrote for
+ * site-root, with its declarative shadow roots, and returns the text as plain semantic HTML.
+ * Content that a page hands to a component is placed where the component's slot is. Text is
+ * escaped. A link keeps its href only when that is a web, mail, phone or relative target.
+ */
+export function textBlock(markup) {
+  return textOf(parseMarkup(markup).children, null).replace(/\s+/g, ' ').replace(/> </g, '><').trim();
+}
+
+/** The words in a text block, for the log and for the audit. */
+export function countWords(block) {
+  return block
+    .replace(/<[^>]+>/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+const TEXT_BLOCK_PATTERN = new RegExp(`<div ${TEXT_BLOCK_ATTR} hidden>[\\s\\S]*?</div>`);
+
+/**
+ * Puts the text block first inside site-root. Everything else on the page stays as the build
+ * wrote it, the summary and the no script note included. A block already there is replaced.
+ * Throws when the page has no site-root block.
+ */
+export function injectText(html, block) {
+  const start = '<div id="site-root">';
+  if (!html.includes(start)) throw new Error('The page has no site-root block to prerender into.');
+  const bare = html.replace(TEXT_BLOCK_PATTERN, '');
+  // A function replacement, so a dollar sign in the text is never read as a pattern.
+  return bare.replace(start, () => `${start}<div ${TEXT_BLOCK_ATTR} hidden>${block}</div>`);
 }
 
 function loadDriver() {
@@ -194,7 +369,17 @@ async function settled(page) {
   if (steady < 3) throw new Error('The page markup kept changing and never settled.');
 }
 
-export async function prerender({ distDir, routes, log = () => {} }) {
+/** Runs in the page: the markup of site-root with its shadow roots, with no sheet markers. */
+function readRawMarkup() {
+  return document.getElementById('site-root').getHTML({ serializableShadowRoots: true });
+}
+
+/**
+ * Prerenders each public route. mode is text (the default) or full, and PRERENDER_MODE sets it
+ * when the caller gives none.
+ */
+export async function prerender({ distDir, routes, log = () => {}, mode = process.env.PRERENDER_MODE || 'text' }) {
+  if (!MODES.includes(mode)) throw new Error(`Unknown prerender mode "${mode}". Use text or full.`);
   const driver = loadDriver();
   const { server, origin } = await serve(distDir);
   const browser = await driver.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
@@ -218,6 +403,17 @@ export async function prerender({ distDir, routes, log = () => {} }) {
       try {
         await page.goto(`${origin}${route.path}`, { waitUntil: 'load' });
         await settled(page);
+        if (mode === 'text') {
+          const block = textBlock(await page.evaluate(readRawMarkup));
+          const words = countWords(block);
+          if (problems.length) throw new Error(problems.join(' | '));
+          if (!words) throw new Error('the page rendered no text');
+          const file = path.join(distDir, route.file);
+          fs.writeFileSync(file, injectText(fs.readFileSync(file, 'utf8'), block));
+          results.push({ path: route.path, bytes: block.length, words });
+          log(`Prerendered ${route.path} as text (${words} words, ${block.length} characters).`);
+          continue;
+        }
         const read = await page.evaluate(readMarkup, inline);
         const shared = inline ? { markup: read.markup, files: [] } : shareSheets(distDir, read.markup, read.sheets);
         const markup = shared.markup;
@@ -241,10 +437,13 @@ export async function prerender({ distDir, routes, log = () => {} }) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const distDir = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)));
+  const args = process.argv.slice(2);
+  const at = args.indexOf('--mode');
+  const mode = at < 0 ? undefined : args.splice(at, 2)[1];
+  const distDir = path.resolve(args[0] || fileURLToPath(new URL('../dist', import.meta.url)));
   const { readRoutes } = await import('./routes.mjs');
   const started = Date.now();
-  prerender({ distDir, routes: readRoutes().routes, log: console.log })
+  prerender({ distDir, routes: readRoutes().routes, log: console.log, ...(mode ? { mode } : {}) })
     .then((results) => console.log(`Prerendered ${results.length} pages in ${Date.now() - started} ms.`))
     .catch((error) => {
       console.error(error.message);
