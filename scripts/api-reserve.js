@@ -381,6 +381,7 @@ module.exports = {
   fromCliResult,
   readWithToken,
   readWithCli,
+  defaultRun,
   decide,
   main
 };
