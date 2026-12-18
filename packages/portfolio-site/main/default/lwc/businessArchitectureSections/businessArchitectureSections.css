@@ -43,6 +43,22 @@
   text-wrap: balance;
 }
 
+/* The h3 parts inside Approach. A modest step down from the section heading, in the heading
+   colour, with the section's own gap above and below. */
+.story-subheading {
+  margin: var(--pf-space-2) 0 0;
+  color: var(--pf-text);
+  font-family: var(--pf-font-sans);
+  font-size: var(--pf-font-body, 16px);
+  font-weight: 600;
+  line-height: var(--pf-line-body, 1.6);
+  text-wrap: balance;
+}
+
+.story-subheading:first-of-type {
+  margin-top: 0;
+}
+
 .story-text {
   margin: 0;
   text-wrap: pretty;

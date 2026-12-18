@@ -1,5 +1,6 @@
 /**
- * @description       : The Pillar A sections of the Business Architecture page. The section
+ * @description       : The business architecture sections of the Business Architecture page,
+ *                      drawn by the businessArchitectureSections component. The section
  *                      property picks which one this placement draws: context, approach,
  *                      outcome, or walkthrough, which is the default. The walkthrough is how one
  *                      partner inquiry moves through the Employer Hub, as eight numbered steps
@@ -68,8 +69,13 @@ export const CONTEXT_PROBLEM =
 export const CONTEXT_SERVICES =
   "The departments offer much the same services, a job posting, a career event or training, each to the employers in its own industries.";
 
-export const APPROACH_LEAD =
-  "The Employer Hub gives each partner one home, routes every request to the right team and reports the results. The process maps, the walkthrough of one partner inquiry and the data model below show how.";
+export const APPROACH_HUB =
+  "The Employer Hub gives each partner one home, routes every request to the right team and reports the results.";
+
+export const APPROACH_MAPS =
+  "The process maps, the walkthrough of one partner inquiry and the data model below show how.";
+
+export const APPROACH_LEAD = `${APPROACH_HUB} ${APPROACH_MAPS}`;
 
 export const OUTCOME_PROPOSED =
   "I proposed this design, and a demo of it, to a current client. The decision is with the client, and this page reports no adoption or result.";
@@ -77,7 +83,7 @@ export const OUTCOME_PROPOSED =
 export const OUTCOME_DESIGN =
   "It is designed so partners get one front door, departments see each other's work with a partner, and leadership reports on the whole relationship.";
 
-export default class PillarAWalkthrough extends LightningElement {
+export default class BusinessArchitectureSections extends LightningElement {
   _offSectionJump;
   _section = "walkthrough";
 
@@ -114,8 +120,12 @@ export default class PillarAWalkthrough extends LightningElement {
     return CONTEXT_SERVICES;
   }
 
-  get approachLead() {
-    return APPROACH_LEAD;
+  get approachHub() {
+    return APPROACH_HUB;
+  }
+
+  get approachMaps() {
+    return APPROACH_MAPS;
   }
 
   get outcomeProposed() {

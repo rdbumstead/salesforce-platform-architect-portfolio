@@ -1,13 +1,15 @@
 /**
- * @description       : Unit tests for pillarAWalkthrough.
+ * @description       : Unit tests for businessArchitectureSections.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/26/2026
  **/
 import { createElement } from "@lwc/engine-dom";
-import PillarAWalkthrough, {
+import BusinessArchitectureSections, {
+  APPROACH_HUB,
   APPROACH_LEAD,
+  APPROACH_MAPS,
   CONTEXT_PROBLEM,
   CONTEXT_SERVICES,
   OUTCOME_DESIGN,
@@ -16,7 +18,7 @@ import PillarAWalkthrough, {
   STEP_OUTCOMES,
   STEP_OUTCOME_LEADS,
   WALKTHROUGH_STEPS
-} from "c/pillarAWalkthrough";
+} from "c/businessArchitectureSections";
 import { jumpTo } from "c/sectionJump";
 
 jest.mock(
@@ -26,8 +28,8 @@ jest.mock(
 );
 
 function build(section) {
-  const element = createElement("c-pillar-a-walkthrough", {
-    is: PillarAWalkthrough
+  const element = createElement("c-business-architecture-sections", {
+    is: BusinessArchitectureSections
   });
   if (section !== undefined) {
     element.section = section;
@@ -43,7 +45,7 @@ function text(element, id) {
     .trim();
 }
 
-describe("c-pillar-a-walkthrough", () => {
+describe("c-business-architecture-sections", () => {
   afterEach(() => {
     while (document.body.firstChild) {
       document.body.removeChild(document.body.firstChild);
@@ -140,10 +142,40 @@ describe("c-pillar-a-walkthrough", () => {
     expect(element.shadowRoot.querySelector("h2").textContent.trim()).toBe(
       "Approach"
     );
-    expect(text(element, "approach-lead")).toBe(APPROACH_LEAD);
+    expect(text(element, "approach-hub")).toBe(APPROACH_HUB);
+    expect(text(element, "approach-maps")).toBe(APPROACH_MAPS);
+    expect(APPROACH_LEAD).toBe(`${APPROACH_HUB} ${APPROACH_MAPS}`);
     expect(section.getAttribute("aria-labelledby")).toBe(
       element.shadowRoot.querySelector("h2").id
     );
+  });
+
+  it("scans Approach by h3 subheadings that sit under its h2", () => {
+    const element = build("approach");
+    const section = element.shadowRoot.querySelector("section");
+    const headings = [...section.querySelectorAll("h2, h3")];
+    expect(headings.map((h) => h.tagName)).toEqual(["H2", "H3", "H3"]);
+    expect(headings.slice(1).map((h) => h.textContent.trim())).toEqual([
+      "What the Employer Hub does",
+      "Where to see how it works"
+    ]);
+    const hub = section.querySelector('[data-id="approach-hub"]');
+    const maps = section.querySelector('[data-id="approach-maps"]');
+    expect(
+      headings[1].compareDocumentPosition(hub) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      headings[2].compareDocumentPosition(maps) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("draws no h3 in Context, Outcome or the walkthrough", () => {
+    for (const name of ["context", "outcome", "walkthrough"]) {
+      const element = build(name);
+      expect(element.shadowRoot.querySelector("h3")).toBeNull();
+    }
   });
 
   it("draws Outcome as what was proposed and claims no adoption or result", () => {

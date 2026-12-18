@@ -148,7 +148,7 @@ const ROUTES = [
     components: [
       "c-project-asset-gallery",
       "c-schema-visualizer",
-      "c-pillar-a-walkthrough"
+      "c-business-architecture-sections"
     ]
   },
   {
