@@ -26,7 +26,9 @@ import GlassopsStory, {
   countText,
   lastTestedDeploy,
   liveStats,
-  liveNoteText
+  liveNoteText,
+  pinnedVersion,
+  pinSentence
 } from "c/glassopsStory";
 import { jumpTo } from "c/sectionJump";
 import { EVIDENCE_RELEASE_URL } from "c/governanceEvidence";
@@ -245,12 +247,12 @@ describe("c-glassops-story", () => {
     const element = create();
     const bullet = q(element, '[data-id="releases"]');
     const words = text(bullet);
-    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0", "v1.5.0"].map(
-      (version) => words.indexOf(version)
+    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0"].map((version) =>
+      words.indexOf(version)
     );
     order.forEach((at) => expect(at).toBeGreaterThan(-1));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0/);
+    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0|v1\.5\.0/);
     const link = bullet.querySelector('[data-id="releases-link"]');
     expect(link.getAttribute("href")).toBe(
       "https://github.com/glassops-platform/glassops/releases"
@@ -335,7 +337,10 @@ describe("c-glassops-story", () => {
     expect(outcome).not.toContain("Seven built in rules");
     expect(outcome).toContain("24 days");
     expect(outcome).toContain("740 test functions");
-    expect(outcome).toContain("pinned to v1.5.0");
+    expect(outcome).toContain(
+      "This site pins one release by its digest, which also runs the site's Apex tests"
+    );
+    expect(outcome).not.toContain("pinned to v1.5.0");
     expect(outcome).not.toContain("v1.4.0");
     expect(outcome).toContain("a failed validation is a signed deny");
   });
@@ -728,6 +733,68 @@ describe("c-glassops-story", () => {
         "utf8"
       );
       expect(css).toMatch(/\[data-section\]\s*\{[^}]*scroll-margin-top: 88px/);
+    });
+  });
+
+  describe("the pinned version", () => {
+    const facts = (deployTag) => ({ products: { glassops: { deployTag } } });
+
+    it("reads a final version from the build's facts", () => {
+      expect(pinnedVersion(facts("v1.7.1"))).toBe("v1.7.1");
+      expect(pinSentence("v1.7.1")).toBe(
+        "This site is pinned to v1.7.1, which also runs the site's Apex tests after each deploy and packs each run's evidence."
+      );
+    });
+
+    it("leaves the version out where there is no read or the pin is a prerelease", () => {
+      expect(pinnedVersion(null)).toBeNull();
+      expect(pinnedVersion(facts(null))).toBeNull();
+      expect(pinnedVersion(facts("v1.7.1-rc.1"))).toBeNull();
+      expect(pinnedVersion(facts("<b>v9</b>"))).toBeNull();
+      expect(pinSentence(null)).toBe(
+        "This site pins one release by its digest, which also runs the site's Apex tests after each deploy and packs each run's evidence."
+      );
+    });
+
+    it("draws the version the build read on the releases line", () => {
+      let Story;
+      let make;
+      jest.isolateModules(() => {
+        jest.doMock("c/productFacts", () => ({
+          readFacts: () => facts("v1.7.1")
+        }));
+        for (const name of [
+          "@salesforce/apex/ProjectCardController.getBuildCounts",
+          "@salesforce/apex/GovernanceController.getGovernanceEvidence"
+        ]) {
+          jest.doMock(
+            name,
+            () => {
+              const {
+                createApexTestWireAdapter
+              } = require("@salesforce/sfdx-lwc-jest");
+              return { default: createApexTestWireAdapter(jest.fn()) };
+            },
+            { virtual: true }
+          );
+        }
+        make = require("@lwc/engine-dom").createElement;
+        Story = require("c/glassopsStory").default;
+      });
+      const element = make("c-glassops-story-pinned", { is: Story });
+      document.body.appendChild(element);
+      const words = text(q(element, '[data-id="releases"]'));
+      expect(words).toContain("This site is pinned to v1.7.1, which also runs");
+      expect(words).not.toContain("pins one release by its digest");
+    });
+
+    it("types no pinned version into the template", () => {
+      const html = readFileSync(
+        join(__dirname, "..", "glassopsStory.html"),
+        "utf8"
+      );
+      expect(html).not.toMatch(/pinned to v\d/);
+      expect(html).toContain("{pinSentence}");
     });
   });
 });

@@ -36,6 +36,7 @@ import { IS_STATIC } from "c/siteHost";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { shortSha } from "c/smartChecklist";
+import { readFacts } from "c/productFacts";
 import {
   EVIDENCE_RELEASE_URL,
   commitUrl,
@@ -250,6 +251,34 @@ export function countText(value) {
     : null;
 }
 
+const FINAL_VERSION = /^v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const PIN_REST =
+  "which also runs the site's Apex tests after each deploy and packs each run's evidence.";
+
+/**
+ * The final GlassOps release this site's deploy pins, from the build's read of the deploy
+ * workflow, or null. The Salesforce site has no read, and a prerelease pin has no final
+ * version, so both get null.
+ * @param {object|null} facts the release facts, as c/productFacts gives them
+ * @returns {string|null} the version, such as v1.7.1
+ */
+export function pinnedVersion(facts = readFacts()) {
+  const tag = facts?.products?.glassops?.deployTag;
+  return typeof tag === "string" && FINAL_VERSION.test(tag) ? tag : null;
+}
+
+/**
+ * The releases line's sentence about the pin. It names the version only when the build read
+ * one, so the page never states a release the deploy no longer runs.
+ * @param {string|null} version the pinned version, or null
+ * @returns {string} the sentence
+ */
+export function pinSentence(version) {
+  return version
+    ? `This site is pinned to ${version}, ${PIN_REST}`
+    : `This site pins one release by its digest, ${PIN_REST}`;
+}
+
 /**
  * The newest governed deploy whose read carries the tests of its validation, or null. Those
  * figures come only from the public validation file, so the Salesforce site, whose read carries
@@ -447,6 +476,10 @@ export default class GlassopsStory extends LightningElement {
 
   get releasesUrl() {
     return RELEASES_URL;
+  }
+
+  get pinSentence() {
+    return pinSentence(pinnedVersion());
   }
 
   get governanceUrl() {
