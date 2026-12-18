@@ -188,6 +188,7 @@
         "pillarBStory/*",
         "storyDecisions/*",
         "glassopsStory/*",
+        "outcomeFigures/*",
         "governanceStory/*",
         "governanceEvidence/*",
         "pillarData/*",

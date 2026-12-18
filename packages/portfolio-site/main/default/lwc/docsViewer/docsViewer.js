@@ -25,8 +25,10 @@ import MARKED_LIBRARY from "@salesforce/resourceUrl/Marked_Library";
 import MERMAID_DIAGRAMS from "@salesforce/resourceUrl/Mermaid_Diagrams";
 import getDocs from "@salesforce/apex/SourceController.getDocs";
 import getDoc from "@salesforce/apex/SourceController.getDoc";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { REPO_URL } from "c/footer";
+import { testFigures } from "c/outcomeFigures";
 import { renderMarkdown } from "./docsRenderer";
 
 const DOC_KEY_PATTERN = /^[a-z0-9-]{1,40}$/;
@@ -269,6 +271,16 @@ export default class DocsViewer extends LightningElement {
     if (this._painted) {
       this._pendingHash = this._pendingHash || this.currentHash();
     }
+    this._painted = null;
+    this.paint();
+  }
+
+  // The last deploy's test figures for a figure marker in a document. They stay empty until the
+  // read returns, and the document is drawn again when it does.
+  figures = {};
+  @wire(getStats)
+  wiredStats({ data, error }) {
+    this.figures = data && !error ? testFigures(data) : {};
     this._painted = null;
     this.paint();
   }
@@ -613,6 +625,7 @@ export default class DocsViewer extends LightningElement {
         const result = renderMarkdown(this.marked, this.doc.content, {
           doc: document,
           baseUrl: this.githubUrl,
+          figures: this.figures,
           diagrams: { base: MERMAID_DIAGRAMS, entries: this.diagrams },
           docHrefForPath: (path, hash) => {
             return known.has(path) ? docHref(known.get(path), hash) : null;

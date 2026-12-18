@@ -22,6 +22,7 @@ import DocsViewer, {
 } from "c/docsViewer";
 import getDocs from "@salesforce/apex/SourceController.getDocs";
 import getDoc from "@salesforce/apex/SourceController.getDoc";
+import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
 import { CurrentPageReference } from "lightning/navigation";
 import { trackEvent } from "c/analyticsService";
 import {
@@ -29,6 +30,7 @@ import {
   githubSlug,
   resolveHref,
   renderMarkdown,
+  applyFigures,
   indexHeadings,
   dropOwnContents,
   takeFrontMatter
@@ -72,6 +74,15 @@ jest.mock(
 
 jest.mock(
   "@salesforce/apex/SourceController.getDoc",
+  () => {
+    const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
+    return { default: createApexTestWireAdapter(jest.fn()) };
+  },
+  { virtual: true }
+);
+
+jest.mock(
+  "@salesforce/apex/PortfolioStatsController.getStats",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };
@@ -1196,5 +1207,83 @@ describe("separator dots in guide text", () => {
     expect(holder.querySelector("li").textContent).toBe(
       `Tabs read LWC ·${nbsp}HTML ·${nbsp}Apex class.`
     );
+  });
+});
+
+describe("c-docs-viewer figure markers", () => {
+  const MARKER =
+    "<!-- figure: At the last successful deploy, on {testsDate}, {testsPassed} Apex tests passed with {coverage}% org wide coverage. -->";
+  const DOC_TEXT = `# Guardrails\n\n## Coverage\n\n**Why it matters:** Untested code fails in production. High coverage catches bugs before customers see them. ${MARKER}\n`;
+  const APPROVED =
+    "Why it matters: Untested code fails in production. High coverage catches bugs before customers see them.";
+  const plain = (el) =>
+    shadow(el)
+      .querySelector(".doc-body")
+      .textContent.replace(/\s+/g, " ")
+      .trim();
+
+  it("fills the marker from the stats the wire carries", async () => {
+    const el = await openDoc("guardrails", DOC_TEXT);
+    getStats.emit({
+      latestTestsPassed: 7777,
+      latestCoverage: 63.7,
+      latestTestsAt: "2026-12-11T15:16:01.000Z"
+    });
+    await flush();
+    const body = plain(el);
+    expect(body).toContain(
+      `${APPROVED} At the last successful deploy, on December 11, 2026, 7,777 Apex tests passed with 63.7% org wide coverage.`
+    );
+    expect(body).not.toMatch(/figure:|<!--|[{}]/);
+    getStats.emit({
+      latestTestsPassed: 4242,
+      latestCoverage: 80,
+      latestTestsAt: "2026-11-02T00:00:00.000Z"
+    });
+    await flush();
+    expect(plain(el)).toContain("on November 2, 2026, 4,242 Apex tests");
+    expect(plain(el)).not.toContain("7,777");
+  });
+
+  it.each([
+    ["no read yet", undefined],
+    ["an empty read", {}],
+    ["a missing field", { latestTestsPassed: 7777, latestCoverage: 63.7 }],
+    [
+      "a zero count",
+      {
+        latestTestsPassed: 0,
+        latestCoverage: 63.7,
+        latestTestsAt: "2026-12-11T15:16:01.000Z"
+      }
+    ]
+  ])(
+    "removes the marker and keeps the approved lines for %s",
+    async (_n, data) => {
+      const el = await openDoc("guardrails", DOC_TEXT);
+      if (data !== undefined) {
+        getStats.emit(data);
+        await flush();
+      }
+      const body = plain(el);
+      expect(body).toContain(APPROVED);
+      expect(body).not.toMatch(
+        /figure:|<!--|[{}]|At the last successful deploy/
+      );
+    }
+  );
+
+  it("removes the marker when the read fails", async () => {
+    const el = await openDoc("guardrails", DOC_TEXT);
+    getStats.error();
+    await flush();
+    expect(plain(el)).not.toMatch(/figure:|<!--|[{}]/);
+    expect(plain(el)).toContain(APPROVED);
+  });
+
+  it("applyFigures leaves a document with no marker byte for byte", () => {
+    const text = "# T\n\nNo marker here, only <!-- a plain comment --> text.\n";
+    expect(applyFigures(text, { testsPassed: 1 })).toBe(text);
+    expect(applyFigures(undefined, {})).toBe("");
   });
 });
