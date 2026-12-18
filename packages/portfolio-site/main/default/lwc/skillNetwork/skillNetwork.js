@@ -149,6 +149,9 @@ const SKILL_NETWORK_QUERY = gql`
                 Date_Completed__c {
                   value
                 }
+                Preview_Probe__c {
+                  value
+                }
               }
             }
           }
@@ -706,7 +709,12 @@ function buildModel(data, certificationLinks, today) {
     if (!projects.has(projectId)) {
       projects.set(projectId, {
         id: projectId,
-        name: fieldValue(row.Project__r, "Name") || "Project",
+        name: [
+          fieldValue(row.Project__r, "Name") || "Project",
+          fieldValue(row.Project__r, "Preview_Probe__c")
+        ]
+          .filter(Boolean)
+          .join(" "),
         startDate: fieldValue(row.Project__r, "Start_Date__c"),
         endDate: fieldValue(row.Project__r, "Date_Completed__c")
       });
