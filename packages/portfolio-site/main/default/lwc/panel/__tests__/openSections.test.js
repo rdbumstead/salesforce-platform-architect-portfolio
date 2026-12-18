@@ -15,7 +15,11 @@ const html = (name) =>
   readFileSync(join(__dirname, "..", "..", name, `${name}.html`), "utf8");
 
 const OPEN = [
-  ["pillarAWalkthrough", 'class="walkthrough pf-panel pf-panel_open"', 1],
+  [
+    "businessArchitectureSections",
+    'class="walkthrough pf-panel pf-panel_open"',
+    1
+  ],
   ["pillarBStory", 'class="story-section pf-panel pf-panel_open"', 7],
   ["storyDecisions", 'class="extra pf-panel pf-panel_open"', 3],
   ["byTheNumbers", 'class="numbers pf-panel pf-panel_open"', 1],
