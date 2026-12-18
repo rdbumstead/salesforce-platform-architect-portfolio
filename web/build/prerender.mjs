@@ -212,6 +212,28 @@ function safeHref(value) {
   return scheme && !['http', 'https', 'mailto', 'tel'].includes(scheme[1].toLowerCase()) ? '' : href;
 }
 
+/**
+ * The most words one table keeps. On the nonprofit page one decision table held half of the
+ * page's words, and the extra bytes cost LCP in the audit. Past this size I keep the first rows
+ * that fit and drop the rest, on every page. A table whose first row is itself longer keeps that row.
+ */
+export const TABLE_WORD_LIMIT = 200;
+
+/** A table cut to TABLE_WORD_LIMIT words by whole rows, with its first row always kept. */
+export function trimTable(html, limit = TABLE_WORD_LIMIT) {
+  if (countWords(html) <= limit) return html;
+  let used = 0;
+  let kept = 0;
+  const cut = html.replace(/<tr>[\s\S]*?<\/tr>/g, (row) => {
+    const words = countWords(row);
+    if (kept > 0 && used + words > limit) return '';
+    used += words;
+    kept += 1;
+    return row;
+  });
+  return cut.replace(/<(thead|tbody|tfoot)><\/\1>/g, '');
+}
+
 function textOf(nodes, env) {
   return nodes.map((node) => textOfNode(node, env)).join('');
 }
@@ -242,7 +264,8 @@ function textOfNode(node, env) {
     const href = safeHref(attrs.href);
     return href ? `<a href="${escapeAttribute(href)}">${inner}</a>` : inner;
   }
-  return `<${tag}>${inner}</${tag}>`;
+  const html = `<${tag}>${inner}</${tag}>`;
+  return tag === 'table' ? trimTable(html) : html;
 }
 
 /**

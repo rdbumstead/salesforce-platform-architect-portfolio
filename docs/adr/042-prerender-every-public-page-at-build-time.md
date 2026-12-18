@@ -5,7 +5,7 @@
 - **Decision:** Accepted, amended 2026-12-17. The first decision was a full markup prerender. I replaced it with a hidden text block.
 - **Build:** Built (SPAP-98). The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`, and it is not switched on. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
 
-It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on after the prerender audit passes three runs in a row, with the text mode, on every audited route. On the first local measurement of the text mode, seven of the eight routes passed and `/nonprofit-solutions` did not (see Measured), so the flag stays off until that is understood.
+It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on after the prerender audit passes three runs in a row, with the text mode, on every audited route. The first local measurement of the text mode passed seven of the eight routes and missed on `/nonprofit-solutions`, which led me to cap the size of a table in the block. After that, all eight routes pass locally (see Measured). The flag stays off until the audit passes three runs.
 
 ## Context
 
@@ -17,7 +17,7 @@ The first version of this ADR wrote the finished markup of each page into the HT
 
 **Every public page is rendered in headless Chrome after the build, and the text of its sections is written into the page's HTML as one hidden block. What a visitor sees is unchanged, and the block goes when the live page opens. The step runs only with `--prerender`, so a build without a browser still works.**
 
-1. **One hidden block.** `<div data-prerender-text hidden>` goes first inside `site-root`, ahead of the static summary. It holds the rendered text of every section, read from the page including its shadow roots, as headings, paragraphs, lists, tables and links. It has no style or link element, no script, no template, no shadow root, no id, no class and no event handler. A link keeps only its `href`, and only when that is a web, mail, phone or relative target. The text is escaped. Content a page hands to a component is placed where the component's slot sits. Hidden elements are left out.
+1. **One hidden block.** `<div data-prerender-text hidden>` goes first inside `site-root`, ahead of the static summary. It holds the rendered text of every section, read from the page including its shadow roots, as headings, paragraphs, lists, tables and links. It has no style or link element, no script, no template, no shadow root, no id, no class and no event handler. A link keeps only its `href`, and only when that is a web, mail, phone or relative target. A table of more than 200 words keeps its first rows up to that size, on every page, because one decision table held half of the words on `/nonprofit-solutions`. The text is escaped. Content a page hands to a component is placed where the component's slot sits. Hidden elements are left out.
 2. **The visible page is the page the build wrote.** Apart from the block, the page is byte for byte what it was, so the first paint, the requests and the layout do not change. The hydration stays a plain replace, as before this decision, and a page built without the mode mounts exactly as it did.
 3. **The block is removed on load.** `mount()` replaces everything in `site-root`, which takes the block with the summary, and it also removes any `[data-prerender-text]` node that is left before it marks the page ready. A visitor, a screen reader and in page search never see a second copy of the text.
 4. **The data is the build's data.** The step serves `dist` on a private port and refuses every other host. Nothing reaches Salesforce. The local feature answer says every switch is live, so the forms are drawn the way the production host draws them.
@@ -40,7 +40,7 @@ Hidden text is a risk I accepted knowingly. A search engine can discount text a 
 
 Method: Lighthouse 12.6.1 command line, mobile defaults, simulated throttling, performance and accessibility, the blocked analytics URLs of `config/lighthouserc.cjs`, the fixture build served by `wrangler pages dev` on 127.0.0.1 over HTTP/1.1 with brotli. The plain build and the text build ran on two ports, side by side, alternating, with the order swapped each round. Five rounds per route, nine on `/nonprofit-solutions` because the change sat near the line. The absolute numbers are this machine's, not Cloudflare's, which serves HTTP/2 and was not tested.
 
-Words in the first response, counted from the HTML with script, style and no script removed, plain build against text build: `/` 124 to 1,575, `/resume` 68 to 825, `/skills` 67 to 390, `/api-lab` 67 to 535, `/business-architecture` 77 to 1,288, `/nonprofit-solutions` 72 to 3,538, `/glassops` 72 to 1,973, `/governance` 68 to 2,638. The fixture's `/skills` page shows no skills at the moment it is read ("Showing 0 of 6 skills"), so its 390 is under the 400 word mark because of the sample data, not the block.
+Words in the first response, counted from the HTML with script, style and no script removed, plain build against text build: `/` 124 to 1,575, `/resume` 68 to 825, `/skills` 67 to 390, `/api-lab` 67 to 535, `/business-architecture` 77 to 1,288, `/nonprofit-solutions` 72 to 3,538 before the table cap, `/glassops` 72 to 1,973, `/governance` 68 to 2,638. The fixture's `/skills` page shows no skills at the moment it is read ("Showing 0 of 6 skills"), so its 390 is under the 400 word mark because of the sample data, not the block.
 
 | Route                           | LCP plain | LCP text | Change | CLS plain, text | Accessibility, lowest of both |
 | ------------------------------- | --------- | -------- | ------ | --------------- | ----------------------------- |
@@ -53,7 +53,18 @@ Words in the first response, counted from the HTML with script, style and no scr
 | /glassops                       | 3464      | 3347     | -116   | 0.0000, 0.0000  | 100                           |
 | /governance                     | 3297      | 3459     | +161   | 0.0010, 0.0000  | 100                           |
 
-`/nonprofit-solutions` misses the 200 ms line by 76 ms over nine rounds (+351 over the first five). It has the largest block, 27 KB of text, and the page grows from 7.8 to 14.0 KB brotli, so the extra bytes are the likely cause, but I have not shown that. The other seven routes pass. Layout shift on the text side is never worse than the plain side, and accessibility is 100 on every run.
+That table is the first run, before the table limit. `/nonprofit-solutions` missed the 200 ms line by 76 ms over nine rounds (+351 over the first five). Its block was 27 KB, and the page grew from 7.8 to 14.0 KB brotli. A breakdown showed that one 12 row decision table held 1,337 of the page's 3,470 words in the block, and no other page has a table over 209 words. The other seven routes passed.
+
+I then capped every table in the block at 200 words (whole rows, the first row always kept), a rule that does not name a route. `/nonprofit-solutions` fell from 3,470 to 2,312 words in the block (19 KB) and no other page changed, because no other page has a table that long. Second run, same method, nine rounds on `/nonprofit-solutions` and five on the three other routes with large blocks:
+
+| Route                           | LCP plain | LCP text | Change | CLS plain, text | Accessibility, lowest of both |
+| ------------------------------- | --------- | -------- | ------ | --------------- | ----------------------------- |
+| /                               | 3701      | 3681     | -20    | 0.0000, 0.0000  | 100                           |
+| /nonprofit-solutions (9 rounds) | 3459      | 3467     | +8     | 0.0150, 0.0150  | 100                           |
+| /glassops                       | 3452      | 3286     | -166   | 0.0000, 0.0000  | 100                           |
+| /governance                     | 3308      | 3274     | -34    | 0.0010, 0.0010  | 100                           |
+
+The three routes whose pages did not change moved from +129, -116 and +161 in the first run to -20, -166 and -34 in the second, so run to run noise on this machine is about 150 ms and the +8 is not proof that the cap alone fixed the rise. The words in the first response after the cap are `/nonprofit-solutions` 72 to 2,382 and, unchanged, `/` 124 to 1,575. Layout shift on the text side is never worse than the plain side, and accessibility is 100 on every run.
 
 After `data-ready` on the served text build, no `[data-prerender-text]` node remains on `/`, `/resume`, `/skills` and `/nonprofit-solutions`, and with scripts off the block is in the page. The leak scan, the sentence check, the section rhythm check and the overflow check pass on the text build.
 

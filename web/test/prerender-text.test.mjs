@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { countWords, injectText, parseMarkup, textBlock } from '../build/prerender.mjs';
+import { TABLE_WORD_LIMIT, countWords, injectText, parseMarkup, textBlock, trimTable } from '../build/prerender.mjs';
 import { scan } from '../build/leak-scan.mjs';
 import { TEXT_BLOCK_ATTR } from '../build/static-summary.mjs';
 
@@ -134,6 +134,35 @@ test('the reader copes with comments, quoted greater than signs and unclosed voi
   assert.equal(tree.children.length, 1);
   assert.equal(tree.children[0].attrs.title, 'a > b');
   assert.equal(textBlock('<!-- note --><p title="a > b">Text<br>more<img src="x"></p>'), '<p>Text more</p>');
+});
+
+const row = (cells, tag = 'td') => `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join('')}</tr>`;
+const words = (count) => Array.from({ length: count }, (_, i) => `w${i}`).join(' ');
+
+test('a table within the limit is kept whole', () => {
+  const table = `<table><thead>${row(['A', 'B'], 'th')}</thead><tbody>${row([words(40), words(40)])}</tbody></table>`;
+  assert.equal(trimTable(table), table);
+});
+
+test('a long table keeps its header row and the first rows that fit, and drops the rest', () => {
+  const rows = [row([words(60), words(60)]), row([words(60), words(60)]), row([words(60), words(60)])];
+  const head = `<thead>${row(['Option', 'Cost'], 'th')}</thead>`;
+  const cut = trimTable(`<table>${head}<tbody>${rows.join('')}</tbody></table>`);
+  assert.equal(cut, `<table>${head}<tbody>${rows[0]}</tbody></table>`);
+  assert.ok(countWords(cut) <= TABLE_WORD_LIMIT);
+});
+
+test('a first row longer than the limit is still kept, and an emptied section is removed', () => {
+  const big = row([words(TABLE_WORD_LIMIT + 50)]);
+  assert.equal(trimTable(`<table><tbody>${big}${row(['x'])}</tbody></table>`), `<table><tbody>${big}</tbody></table>`);
+  assert.equal(trimTable(`<table><thead>${big}</thead><tbody>${row(['x'])}</tbody></table>`), `<table><thead>${big}</thead></table>`);
+});
+
+test('the limit applies to every table the page text holds, whatever the page', () => {
+  const html = `<c-x><template shadowrootmode="open"><h2>Matrix</h2><table>${row(['H'], 'th')}${row([words(150)])}${row([words(150)])}</table><p>After the table.</p></template></c-x>`;
+  const block = textBlock(html);
+  assert.ok(block.includes('<h2>Matrix</h2>') && block.includes('<p>After the table.</p>'), 'headings and paragraphs around it stay');
+  assert.equal(block.match(/<tr>/g).length, 2, 'the header row and one body row');
 });
 
 test('the leak scan reads the text block as page text and does not skip it', () => {
