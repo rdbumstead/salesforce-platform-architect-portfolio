@@ -49,6 +49,17 @@
         <div class="hero-value-slot">
           <p class="hero-value" data-id="hero-value">{valueSentence}</p>
         </div>
+        <template lwc:if={product}>
+          <p class="hero-product" data-id="hero-product">
+            I also build and maintain&#32;<a
+              class="product-link"
+              href={product.pageHref}
+              data-id="hero-product-link"
+              onclick={handleProductClick}
+              >{product.name}</a
+            >, {product.heroText}.
+          </p>
+        </template>
         <div class="hero-proof" data-id="proof-panel">
           <template lwc:if={statsText}>
             <p class="proof-stats" data-id="proof-stats">
@@ -85,8 +96,7 @@
             >
           </div>
           <p class="proof-intro" data-id="proof-intro">
-            <span data-id="proof-why">{proofWhy}</span>&#32;
-            <span class="proof-how" data-id="proof-how">{proofHow}</span>
+            <span data-id="proof-why">{proofWhy}</span>
           </p>
         </div>
         <div class="hero-links" data-id="hero-links">

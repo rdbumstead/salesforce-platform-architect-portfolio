@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { modeOf } from './calls.mjs';
 import { adoptedCss } from './layout.mjs';
 import { codeString } from './code-string.mjs';
+import { PRODUCT_LIST_FILE } from './product-list.mjs';
+import { FIXTURE_FILE as PRODUCT_FACTS_FILE } from './product-facts.mjs';
 import customLabels from '../../scripts/custom-labels.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +102,8 @@ export function sitePlugin(options = {}) {
         return this.resolve(source, path.join(WEB_DIR, 'package.json'), { skipSelf: true });
       }
       if (SHIMS[source]) return path.join(SHIM_DIR, SHIMS[source]);
+      if (source === 'c/productFacts') return `${VIRTUAL}product-facts`;
+      if (source === 'c/productList') return `${VIRTUAL}product-list`;
       if (source === ADOPTED_STYLES) return `${VIRTUAL}adopted-styles`;
       if (source === '@salesforce/apex') return `${VIRTUAL}apex-core`;
       if (source.startsWith('@salesforce/apex/')) return `${VIRTUAL}apex:${source.slice(17)}`;
@@ -131,6 +135,11 @@ export function sitePlugin(options = {}) {
     load(id) {
       if (!id.startsWith(VIRTUAL)) return null;
       const spec = id.slice(VIRTUAL.length);
+      if (spec === 'product-facts') {
+        const facts = options.productFacts || JSON.parse(fs.readFileSync(PRODUCT_FACTS_FILE, 'utf8'));
+        return `const FACTS = ${JSON.stringify(facts)};\nexport function readFacts() { return FACTS; }`;
+      }
+      if (spec === 'product-list') return fs.readFileSync(PRODUCT_LIST_FILE, 'utf8');
       if (spec === 'adopted-styles') return `export default ${codeString(adoptedCss())};`;
       const apexShim = JSON.stringify(slash(path.join(SHIM_DIR, 'apex.js')));
       if (spec === 'apex-core') {

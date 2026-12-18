@@ -598,7 +598,7 @@ describe("c-portfolio-theme-layout", () => {
       remove.mockRestore();
     });
 
-    it("lists every page once, in two groups, and no page twice", () => {
+    it("lists every page once, in three groups, and no page twice", () => {
       const element = render();
       // The tour row is a way in to the first stop, not a page of its own.
       const keys = Array.from(
@@ -622,10 +622,10 @@ describe("c-portfolio-theme-layout", () => {
             "work-home",
             "nonprofit-solutions",
             "business-architecture",
-            "delivery",
-            "glassops"
+            "delivery"
           ]
         ],
+        ["Product", ["glassops"]],
         ["More pillars", ["api-lab", "api-reference", "ai-lab"]]
       ]);
     });
@@ -668,7 +668,7 @@ describe("c-portfolio-theme-layout", () => {
         return li.classList.contains("menu-note") ? "note" : "group";
       };
       const order = Array.from(menu.children).map(kind);
-      expect(order).toEqual(["tour", "note", "group", "group"]);
+      expect(order).toEqual(["tour", "note", "group", "group", "group"]);
     });
 
     it("marks the coming pillars and no other page", () => {

@@ -34,6 +34,11 @@
                       "type": "component"
                     },
                     {
+                      "definition": "c:productSection",
+                      "id": "2c9f4b7d-61e8-4a30-b5d2-8e07c3f9a641",
+                      "type": "component"
+                    },
+                    {
                       "definition": "c:pillarList",
                       "id": "4f9a6c1e-2b7d-4e53-8a10-6d3c9b5e7f28",
                       "type": "component"
