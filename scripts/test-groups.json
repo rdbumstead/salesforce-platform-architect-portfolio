@@ -184,6 +184,7 @@
         "decisionMatrix/*",
         "outageCompare/*",
         "outageSimulation/*",
+        "businessArchitectureSections/*",
         "pillarAWalkthrough/*",
         "pillarBStory/*",
         "storyDecisions/*",
