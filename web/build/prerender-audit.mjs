@@ -1,7 +1,13 @@
 /**
  * Measures the prerender against the same build without it, on one machine.
  *
- *   node build/prerender-audit.mjs [dist] [--rounds 5] [--out <folder>]
+ *   node build/prerender-audit.mjs [dist] [--rounds 5] [--out <folder>] [--mode text|full]
+ *
+ * --mode picks what the copy is prerendered with, the text block (the default) or the full
+ * markup of the earlier prerender, so either can be compared against the plain build.
+ *
+ * It exits 1 when any route's LCP on the prerendered side is more than 200 ms above the plain
+ * side's, the line ADR-042 sets. The line is LCP_LIMIT_MS and is not an option.
  *
  * Lighthouse cannot reach a pages.dev preview, because Cloudflare Access gives a service
  * token no cookie. So this copies the built site, prerenders the copy (build/prerender.mjs),
@@ -75,6 +81,14 @@ export function compare(offRuns, onRuns) {
     const b = side(on);
     return { page, off: a, on: b, lcpChange: b.lcp - a.lcp, fcpChange: b.fcp - a.fcp };
   });
+}
+
+/** The most LCP may rise with the prerender, in milliseconds. Set by ADR-042. */
+export const LCP_LIMIT_MS = 200;
+
+/** The rows whose LCP rose by more than the limit. A change of exactly the limit passes. */
+export function overLimit(rows, limit = LCP_LIMIT_MS) {
+  return rows.filter((row) => Number.isFinite(row.lcpChange) && row.lcpChange > limit);
 }
 
 /** The comparison as a Markdown table. */
@@ -161,6 +175,8 @@ async function main(argv) {
   };
   const rounds = Number(flag('--rounds', '5'));
   const out = path.resolve(flag('--out', path.join(os.tmpdir(), 'prerender-audit')));
+  const mode = flag('--mode', 'text');
+  if (!['text', 'full'].includes(mode)) throw new Error('--mode needs text or full.');
   const distDir = path.resolve(args[0] || path.join(WEB_DIR, 'dist'));
   const lhci = process.env.LHCI || 'lhci';
   if (!Number.isInteger(rounds) || rounds < 1) throw new Error('--rounds needs a whole number of 1 or more.');
@@ -169,7 +185,7 @@ async function main(argv) {
   fs.rmSync(out, { recursive: true, force: true });
   const onDist = path.join(out, 'site-on');
   fs.cpSync(distDir, onDist, { recursive: true });
-  run(process.execPath, [path.join(WEB_DIR, 'build', 'prerender.mjs'), onDist]);
+  run(process.execPath, [path.join(WEB_DIR, 'build', 'prerender.mjs'), onDist, '--mode', mode]);
 
   const dirs = { off: distDir, on: onDist };
   const logs = Object.fromEntries(SIDES.map((side) => [side.name, path.join(out, `wrangler-${side.name}.log`)]));
@@ -215,8 +231,12 @@ async function main(argv) {
     console.log('::error::A page has no results on one side, so the comparison is incomplete.');
     failed = true;
   }
-  fs.writeFileSync(path.join(out, 'compare.json'), `${JSON.stringify({ rounds, rows }, null, 2)}\n`);
+  fs.writeFileSync(path.join(out, 'compare.json'), `${JSON.stringify({ rounds, mode, rows }, null, 2)}\n`);
   console.log(table(rows));
+  for (const row of overLimit(rows)) {
+    console.log(`::error::${row.page} LCP rose ${Math.round(row.lcpChange)} ms with the ${mode} prerender, over the ${LCP_LIMIT_MS} ms limit.`);
+    failed = true;
+  }
   if (failed) process.exit(1);
 }
 
