@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>false</isExposed>
+    <description
+  >Fills a business outcome line with a live figure, or keeps its approved text when the figure cannot be read.</description>
+</LightningComponentBundle>

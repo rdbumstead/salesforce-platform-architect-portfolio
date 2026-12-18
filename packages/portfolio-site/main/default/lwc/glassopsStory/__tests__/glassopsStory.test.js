@@ -798,3 +798,85 @@ describe("c-glassops-story", () => {
     });
   });
 });
+
+describe("c-glassops-story governed outcome line", () => {
+  const BASE =
+    "Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.";
+  const outcome = (element) => text(qa(element, '[data-id="call-outcome"]')[0]);
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("draws the figure it reads from the wire, and not a typed one", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    expect(outcome(element)).toContain("Each of the 4,242 governed deploys");
+    getGovernanceEvidence.emit({ governedTotal: 17, runs: [] });
+    await flush();
+    expect(outcome(element)).toContain("Each of the 17 governed deploys");
+    expect(outcome(element)).not.toContain("4,242");
+  });
+
+  it("keeps the label and the approved wording around the figure", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    expect(outcome(element)).toBe(
+      "Why it matters: Each of the 4,242 governed deploys so far waited for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory."
+    );
+    const label = qa(element, '[data-id="call-outcome"]')[0].querySelector(
+      ".business-outcome-label"
+    );
+    expect(text(label)).toBe("Why it matters:");
+  });
+
+  it("shows the same number as the governed tile", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    const tile = text(q(element, '[data-stat="governed"] dd'));
+    expect(outcome(element)).toContain(`Each of the ${tile} governed deploys`);
+  });
+
+  it.each([
+    ["no data", undefined],
+    ["an empty read", {}],
+    ["zero", { governedTotal: 0 }],
+    ["a negative", { governedTotal: -3 }],
+    ["a string", { governedTotal: "7" }],
+    ["a fraction", { governedTotal: 3.5 }]
+  ])("draws the approved line for %s", async (_name, data) => {
+    const element = create();
+    if (data !== undefined) {
+      getGovernanceEvidence.emit(data);
+      await flush();
+    }
+    expect(outcome(element)).toBe(`Why it matters: ${BASE}`);
+    expect(outcome(element)).not.toMatch(/[{}]|NaN|undefined/);
+  });
+
+  it("draws the approved line when the read fails", async () => {
+    const element = create();
+    getGovernanceEvidence.error();
+    await flush();
+    expect(outcome(element)).toBe(`Why it matters: ${BASE}`);
+  });
+
+  it("types no digit in the outcome paragraph of the template or the base line", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const html = fs.readFileSync(
+      path.join(__dirname, "..", "glassopsStory.html"),
+      "utf8"
+    );
+    const paragraph = html.match(
+      /<p class="business-outcome" data-id="call-outcome">([\s\S]*?)<\/p>/
+    )[1];
+    expect(paragraph.replace(/&#\d+;|\{\w+\}/g, "")).not.toMatch(/\d/);
+    expect(BASE).not.toMatch(/\d/);
+  });
+});
