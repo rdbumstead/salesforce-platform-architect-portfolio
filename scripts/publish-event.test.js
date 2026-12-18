@@ -611,7 +611,7 @@ test("deploy.yml passes the test run Id from the test step to the events job and
   const events = deploy.slice(start);
   assert.match(
     events,
-    /EVENT_TESTS_RUN_ID: \$\{\{ needs\.deploy\.outputs\.tests_run_id \}\}/
+    /EVENT_TESTS_RUN_ID: \$\{\{ needs\.apex-tests\.outputs\.tests_run_id \}\}/
   );
   assert.match(events, /-e EVENT_COVERAGE -e EVENT_TESTS_RUN_ID/);
 });
