@@ -365,7 +365,15 @@ function main(argv = process.argv.slice(2), deps = {}) {
   }
 }
 
-if (require.main === module) process.exit(main());
+// From the command line, one reading of the daily API count follows, logged in as the same
+// GlassOps step, so the deploy's summary shows what the Apex tests in production and this event used (SPAP-215).
+// It only reports, and the exit code stays this script's own.
+if (require.main === module) {
+  const code = main();
+  require("./api-reading.js")
+    .reading(["--label", "Deploy, after the Apex tests and the event"])
+    .finally(() => process.exit(code));
+}
 
 module.exports = {
   EXIT,
