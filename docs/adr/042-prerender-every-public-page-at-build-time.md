@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted, amended 2026-12-17. The first decision was a full markup prerender. I replaced it with a hidden text block.
-- **Build:** Built (SPAP-98). The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`, and it is not switched on. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
+- **Build:** In progress (SPAP-98). It is built and not switched on. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
 
 It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on after the prerender audit passes three runs in a row, with the text mode, on every audited route. The first local measurement of the text mode passed seven of the eight routes and missed on `/nonprofit-solutions`, which led me to cap the size of a table in the block. After that, all eight routes pass locally (see Measured). The flag stays off until the audit passes three runs.
 
