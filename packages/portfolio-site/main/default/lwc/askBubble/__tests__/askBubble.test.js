@@ -824,6 +824,138 @@ describe("c-ask-bubble agent reply formatting", () => {
     expect(body(element).textContent).not.toContain("javascript");
   });
 
+  describe("bare https addresses", () => {
+    const rel = "noopener noreferrer";
+
+    it("links an allowed address in brackets and keeps the brackets as text", async () => {
+      const element = await showReply(
+        'Latest Release: "v1.8.0" (https://github.com/glassops-platform/glassops/releases/tag/v1.8.0)'
+      );
+      const anchors = $$(element, ".msg .text a");
+      expect(anchors.length).toBe(1);
+      expect(anchors[0].getAttribute("href")).toBe(
+        "https://github.com/glassops-platform/glassops/releases/tag/v1.8.0"
+      );
+      expect(anchors[0].textContent).toBe(
+        "https://github.com/glassops-platform/glassops/releases/tag/v1.8.0"
+      );
+      expect(anchors[0].getAttribute("target")).toBe("_blank");
+      expect(anchors[0].getAttribute("rel")).toBe(rel);
+      expect(body(element).textContent).toBe(
+        'Latest Release: "v1.8.0" (https://github.com/glassops-platform/glassops/releases/tag/v1.8.0)'
+      );
+    });
+
+    it("leaves a closing full stop outside the link", async () => {
+      const element = await showReply("See https://ryanbumstead.com/projects.");
+      const anchors = $$(element, ".msg .text a");
+      expect(anchors.length).toBe(1);
+      expect(anchors[0].textContent).toBe("https://ryanbumstead.com/projects");
+      expect(anchors[0].getAttribute("href")).toBe(
+        "https://ryanbumstead.com/projects"
+      );
+      expect(body(element).textContent).toBe(
+        "See https://ryanbumstead.com/projects."
+      );
+    });
+
+    it("links an address at the end of a bullet line", async () => {
+      const element = await showReply(
+        "- Code: https://github.com/rdbumstead\n- Done"
+      );
+      const anchors = $$(element, ".msg .text li a");
+      expect(anchors.length).toBe(1);
+      expect(anchors[0].getAttribute("href")).toBe(
+        "https://github.com/rdbumstead"
+      );
+      expect(anchors[0].getAttribute("rel")).toBe(rel);
+    });
+
+    it("links two addresses in one line", async () => {
+      const element = await showReply(
+        "Site https://ryanbumstead.com, code https://github.com/rdbumstead!"
+      );
+      const anchors = $$(element, ".msg .text a");
+      expect(anchors.map((a) => a.getAttribute("href"))).toEqual([
+        "https://ryanbumstead.com/",
+        "https://github.com/rdbumstead"
+      ]);
+      expect(anchors.map((a) => a.textContent)).toEqual([
+        "https://ryanbumstead.com",
+        "https://github.com/rdbumstead"
+      ]);
+      expect(body(element).textContent).toBe(
+        "Site https://ryanbumstead.com, code https://github.com/rdbumstead!"
+      );
+    });
+
+    it("keeps a closing bracket that has an opener inside the address", async () => {
+      const element = await showReply(
+        "(https://github.com/a/b_(c)) and https://github.com/x?q=(1)."
+      );
+      expect($$(element, ".msg .text a").map((a) => a.textContent)).toEqual([
+        "https://github.com/a/b_(c)",
+        "https://github.com/x?q=(1)"
+      ]);
+    });
+
+    it("leaves an address on a host outside the allowlist as text", async () => {
+      const element = await showReply(
+        "Try https://evil.example.com/x or https://github.com.evil.io/y"
+      );
+      expect($(element, ".msg .text a")).toBeNull();
+      expect(body(element).textContent).toBe(
+        "Try https://evil.example.com/x or https://github.com.evil.io/y"
+      );
+    });
+
+    it("never links an http: address", async () => {
+      const element = await showReply(
+        "Old http://github.com/x and javascript:alert(1) and data:text/html,hi"
+      );
+      expect($(element, ".msg .text a")).toBeNull();
+      expect(body(element).textContent).toBe(
+        "Old http://github.com/x and javascript:alert(1) and data:text/html,hi"
+      );
+    });
+
+    it("leaves an address with a port or user info as text", async () => {
+      const element = await showReply(
+        "https://github.com:8443/x and https://user:pw@github.com/x and https://ryanbumstead.com@evil.io/"
+      );
+      expect($(element, ".msg .text a")).toBeNull();
+      expect(body(element).textContent).toBe(
+        "https://github.com:8443/x and https://user:pw@github.com/x and https://ryanbumstead.com@evil.io/"
+      );
+    });
+
+    it("keeps a markdown link whose text is an address as one link", async () => {
+      const element = await showReply(
+        "[https://github.com/a](https://github.com/b) and [https://github.com/c](http://evil.io/)"
+      );
+      const anchors = $$(element, ".msg .text a");
+      expect(anchors.length).toBe(1);
+      expect(anchors[0].getAttribute("href")).toBe("https://github.com/b");
+      expect(anchors[0].textContent).toBe("https://github.com/a");
+      expect(body(element).textContent).toBe(
+        "https://github.com/a and https://github.com/c"
+      );
+    });
+
+    it("does not let markup next to an address become an element", async () => {
+      const element = await showReply(
+        "<script>alert(1)</script>https://github.com/x<script>"
+      );
+      expect($(element, ".msg .text script")).toBeNull();
+      const anchors = $$(element, ".msg .text a");
+      expect(anchors.length).toBe(1);
+      expect(anchors[0].getAttribute("href")).toBe("https://github.com/x");
+      expect(body(element).textContent).toBe(
+        "<script>alert(1)</script>https://github.com/x<script>"
+      );
+    });
+  });
+
   it("keeps broken markdown as plain text", async () => {
     const element = await showReply(
       "An **unclosed bold and a [broken](link.\n- **also open"
