@@ -2,7 +2,7 @@
 <GenAiPlugin xmlns="http://soap.sforce.com/2006/04/metadata">
     <canEscalate>false</canEscalate>
     <description
-  >Questions about the projects and case studies on Ryan Bumstead's portfolio: what each one solved, how, and what it changed.</description>
+  >Questions about the projects and case studies on Ryan Bumstead's portfolio, the products he builds such as GlassOps, his public GitHub repositories and their releases and changes, the deploy pipeline and his architecture decisions, including short questions that only name a product, such as "What is GlassOps?".</description>
     <developerName>Portfolio_Projects</developerName>
     <genAiFunctions>
         <functionName>Get_Portfolio_Projects</functionName>
@@ -94,9 +94,16 @@
         <masterLabel>instruction_11</masterLabel>
         <sortOrder>11</sortOrder>
     </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When a question names GlassOps or another product without saying more, call Get Repo Facts with that name as the repository, then answer what the product is and its latest release.</description>
+        <developerName>instruction_12</developerName>
+        <masterLabel>instruction_12</masterLabel>
+        <sortOrder>12</sortOrder>
+    </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Projects and Case Studies</masterLabel>
     <pluginType>Topic</pluginType>
     <scope
-  >Your job is to explain Ryan Bumstead's projects and case studies from his portfolio records, for a recruiter or hiring manager.</scope>
+  >Your job is to explain Ryan Bumstead's projects and case studies, the products he builds such as GlassOps, his public GitHub repositories and their releases, the deploy pipeline and his architecture decisions, from his portfolio records and repository facts, for a recruiter or hiring manager.</scope>
 </GenAiPlugin>
