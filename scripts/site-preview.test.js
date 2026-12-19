@@ -207,7 +207,7 @@ test("the read request is checked by main's script before the gate", () => {
 
 /** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.8.0@sha256:0239eb3b3495ede78012bc0c73b6251af40b53217b58f7f57d2795608058d134";
+  "ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
