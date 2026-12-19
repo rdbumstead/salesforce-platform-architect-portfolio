@@ -207,7 +207,7 @@ test("the read request is checked by main's script before the gate", () => {
 
 /** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.8.0-rc.2@sha256:e362603e0b9bb9597cfd0112dd40f78b1dd1b11611fe9077899dc0fc8c040ae6";
+  "ghcr.io/glassops-platform/glassops:1.8.0@sha256:0239eb3b3495ede78012bc0c73b6251af40b53217b58f7f57d2795608058d134";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
@@ -458,22 +458,34 @@ test("a pull request run of site.yml never signs in and never deploys from the b
   const names = steps(site, "build").map((s) => s.name);
   assert.ok(!names.includes("Does this preview need production data"));
   assert.ok(!names.includes("Check the API reserve for the preview"));
-  [
-    "Lighthouse, three mobile runs per main page",
-    "Accessibility gate, 100 on every audited page"
-  ].forEach((name) =>
-    assert.match(
-      step(site, "build", name).if,
-      /steps\.fixtures\.outcome == 'success'/,
-      name
-    )
+  // The page checks and Lighthouse run in their own jobs on the saved build. On a pull
+  // request they only start from a dist that passed the leak scan, and neither job can sign in.
+  assert.match(
+    site.jobs["page-checks"].if,
+    /needs\.build\.outputs\.dist == 'true'/
   );
+  assert.match(
+    site.jobs.lighthouse.if,
+    /github\.event_name == 'pull_request' && needs\.build\.outputs\.dist == 'true'/
+  );
+  ["page-checks", "lighthouse"].forEach((name) => {
+    const job = site.jobs[name];
+    assert.deepStrictEqual(job.needs, ["build"], name);
+    assert.strictEqual(job.environment, undefined, name);
+    assert.strictEqual(job.permissions, undefined, name);
+    assert.doesNotMatch(
+      JSON.stringify(job),
+      /setup-salesforce-action|secrets\.|id-token/,
+      name
+    );
+  });
 });
 
 test("the Site preview job holds no login and builds with production data only on a read", () => {
   const job = site.jobs.preview;
   assert.strictEqual(job.name, "Site preview");
-  assert.deepStrictEqual(job.needs, ["build"]);
+  // A failed page check or accessibility gate skips the preview, as it did inside the build job.
+  assert.deepStrictEqual(job.needs, ["build", "page-checks", "lighthouse"]);
   assert.strictEqual(job.environment.name, "site-preview");
   assert.deepStrictEqual(job.permissions, {
     contents: "read",

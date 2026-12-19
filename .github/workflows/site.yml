@@ -23,7 +23,9 @@ name: Static Site (Cloudflare Pages)
 # *.pages.dev address.
 #
 # A pull request run holds no Salesforce login. The build job runs the tests, builds from the
-# sample fixtures, runs every check and the Lighthouse accessibility gate on that build, and
+# sample fixtures, runs the checks that need no browser and saves the built site. The Page
+# checks job and the Lighthouse job then run every page check and the Lighthouse accessibility
+# gate on that build, beside each other, and the preview waits for both. The build job also
 # uploads the list of reads its preview needs (build/read-plan.mjs). Site Preview Read starts
 # from main when this run is requested. It reads production under a GlassOps read PERMIT as a
 # read only user and uploads the results as data. The Site preview job then builds this pull
@@ -39,6 +41,13 @@ on:
         type: boolean
         required: false
         default: true
+    outputs:
+      # True when the Cloudflare deploy step succeeded. Deploy to Production reads it so its live
+      # smoke still runs when a check job after the deploy failed, such as a setup failure in the
+      # page checks or Lighthouse job.
+      deployed:
+        description: "True when the build job's Cloudflare deploy succeeded."
+        value: ${{ jobs.build.outputs.deployed }}
   push:
     branches: [main]
     paths:
@@ -133,6 +142,10 @@ jobs:
     outputs:
       url: ${{ steps.deploy.outputs.deployment-url }}
       deployed: ${{ steps.deploy.outcome == 'success' }}
+      # True when the leak scan passed and the built site was saved for the page checks and the
+      # pull request Lighthouse job. It is false when the scan failed, so a site that failed the
+      # scan is never uploaded.
+      dist: ${{ steps.leak.outcome == 'success' && steps.dist.outcome == 'success' }}
     env:
       HAS_BUILD_USER: ${{ secrets.SFDX_SITE_BUILD_USERNAME != '' }}
       HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -150,7 +163,7 @@ jobs:
       # Read, as a read only user, under a read PERMIT.
       - name: Setup Salesforce CLI as the site build user
         if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
           client_id: ${{ secrets.SFDX_CLIENT_ID }}
@@ -242,6 +255,7 @@ jobs:
         run: node build/recorded.mjs
 
       - name: Leak scan
+        id: leak
         working-directory: web
         env:
           SITE_DENYLIST: ${{ secrets.SITE_DENYLIST }}
@@ -250,22 +264,114 @@ jobs:
           SITE_ALLOWED_EMAILS: "@ryanbumstead.com"
         run: node build/leak-scan.mjs dist
 
-      # The page checks run side by side, each on its own copy of dist and its own free port, and
-      # the step waits for all of them. Every check still runs on every build, and a failure in
-      # any of them fails the step. On a pull request that blocks the publish. On main and the
-      # scheduled build it only warns, so a layout cue never stops fresh data from publishing, as
-      # before. Each log prints in its own group once they all end.
-      #   overflow: a table, diagram or code block on any route scrolls sideways with no cue, at
-      #   390 and 1280 in both schemes.
-      #   showcase: the home showcase breaks its layout rules with 3, 4, 5 or 8 projects, at 360 to
-      #   1280 in both schemes.
-      #   alignment: multiline text is centred or right aligned where it should start at the left,
-      #   or text is cut off by its container, on every route at 360 to 1280 in both schemes.
-      #   sentences: one sentence runs straight into the next with no space, on every route at
-      #   1280 and 390.
-      #   sections: a gap between two sections is off the section rhythm (72 px from 768 wide,
-      #   56 px below, 48 after the page intro, 24 after the pillar rail), on every route at 1400
-      #   and 390.
+      # The page checks moved to the Page checks job below, which runs on a copy of dist that the
+      # Upload the built site step saves after the deploy.
+
+      # The project is made once by hand (see the runbook). Until it exists, or while the token
+      # cannot see it, the deploy is skipped with a notice instead of failing every run. A pull
+      # request never deploys from this job. The Site preview job deploys its preview.
+      - name: Check the Pages project
+        id: project
+        if: env.HAS_PAGES_TOKEN == 'true' && github.event_name != 'pull_request'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if ! npx wrangler pages project list 2>/dev/null | grep -qw "$PAGES_PROJECT"; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The Pages project $PAGES_PROJECT does not exist or the token cannot see it, so the deploy is skipped."
+          elif [ "$BRANCH" = "main" ] && [ "$HAS_BUILD_USER" != "true" ]; then
+            # A build from the sample fixtures never goes to production. It deploys as a pull
+            # request preview only, so ryanbumstead.pages.dev shows real data or nothing.
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::This is a fixture build with sample data, so it is not deployed to production."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: web
+          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ env.BRANCH }} --commit-hash=${{ github.sha }} --commit-dirty=true
+
+      # Saves the site that passed the leak scan for the Page checks job and, on a pull request,
+      # the Lighthouse job. It runs after the deploy and does not need the deploy to succeed, so
+      # the page checks still run when the deploy fails, as they did when they ran in this job. A
+      # failed upload never holds up the deploy. It never runs after a failed leak scan.
+      - name: Upload the built site
+        id: dist
+        if: ${{ !cancelled() && steps.leak.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-dist-${{ github.run_attempt }}
+          path: web/dist
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Summary
+        if: always()
+        env:
+          URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: |
+          {
+            echo "## Static site"
+            if [ -f web/.build/report.json ]; then
+              node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''));if((r.sampleReads||[]).length)console.log('- Sample data for '+r.sampleReads.length+' read(s) that production cannot serve yet. The preview shows those from the fixtures.')"
+            fi
+            if [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The page checks run side by side, each on its own copy of dist and its own free port, and
+  # the step waits for all of them. Every check still runs on every build that passed the leak
+  # scan, whether or not the deploy that followed it worked, and a failure in any of them fails
+  # the step. On a pull request that blocks the preview. On main and the scheduled build it only
+  # warns, so a layout cue never stops fresh data from publishing, as before. Each log prints in
+  # its own group once they all end.
+  #   overflow: a table, diagram or code block on any route scrolls sideways with no cue, at
+  #   390 and 1280 in both schemes.
+  #   showcase: the home showcase breaks its layout rules with 3, 4, 5 or 8 projects, at 360 to
+  #   1280 in both schemes.
+  #   alignment: multiline text is centred or right aligned where it should start at the left,
+  #   or text is cut off by its container, on every route at 360 to 1280 in both schemes.
+  #   sentences: one sentence runs straight into the next with no space, on every route at
+  #   1280 and 390.
+  #   sections: a gap between two sections is off the section rhythm (72 px from 768 wide,
+  #   56 px below, 48 after the page intro, 24 after the pillar rail), on every route at 1400
+  #   and 390.
+  # The job holds no environment, no secrets and no Salesforce login. It runs on the build's
+  # saved dist and the repository, nothing else.
+  page-checks:
+    name: Page checks
+    needs: [build]
+    if: ${{ !cancelled() && needs.build.outputs.dist == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Install web build dependencies
+        run: npm ci --prefix web --no-audit --no-fund
+
+      - name: Download the built site
+        uses: actions/download-artifact@v4
+        with:
+          name: site-dist-${{ github.run_attempt }}
+          path: web/dist
+
       - name: Page checks side by side (overflow, showcase, alignment, sentences, sections)
         working-directory: web
         continue-on-error: ${{ github.event_name != 'pull_request' }}
@@ -297,64 +403,48 @@ jobs:
           done
           exit $failed
 
-      # The project is made once by hand (see the runbook). Until it exists, or while the token
-      # cannot see it, the deploy is skipped with a notice instead of failing every run. A pull
-      # request never deploys from this job. The Site preview job deploys its preview.
-      - name: Check the Pages project
-        id: project
-        if: env.HAS_PAGES_TOKEN == 'true' && github.event_name != 'pull_request'
-        working-directory: web
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-        run: |
-          if ! npx wrangler pages project list 2>/dev/null | grep -qw "$PAGES_PROJECT"; then
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::The Pages project $PAGES_PROJECT does not exist or the token cannot see it, so the deploy is skipped."
-          elif [ "$BRANCH" = "main" ] && [ "$HAS_BUILD_USER" != "true" ]; then
-            # A build from the sample fixtures never goes to production. It deploys as a pull
-            # request preview only, so ryanbumstead.pages.dev shows real data or nothing.
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::This is a fixture build with sample data, so it is not deployed to production."
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          fi
+  # Lighthouse runs here because it drives the runner's Google Chrome, which the Playwright
+  # image does not have. The first step only collects and reports. The gate after it fails a
+  # pull request on accessibility. On main it runs after a successful deploy, and on a pull
+  # request after a build that passed the leak scan, beside the page checks. Like the page
+  # checks, it holds no environment, no secrets and no Salesforce login.
+  # Every *.ryanbumstead.pages.dev address sits behind Cloudflare Access, and Access gives a
+  # service token no cookie (strict service token authentication, which this Zero Trust
+  # organization cannot turn off), so Lighthouse cannot reach a preview. On a pull request
+  # it audits the fixture build on the runner instead, served by `wrangler pages dev`,
+  # which runs the Pages Functions and _headers. Accessibility does not depend on the host,
+  # but the performance and LCP numbers are the runner's. The smoke job still checks the
+  # real preview. On main it audits ryanbumstead.com after the deploy, which is not behind
+  # Access, so those are Cloudflare's numbers.
+  lighthouse:
+    name: Lighthouse and accessibility gate
+    needs: [build]
+    if: ${{ !cancelled() && (needs.build.outputs.deployed == 'true' || (github.event_name == 'pull_request' && needs.build.outputs.dist == 'true')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Deploy to Cloudflare Pages
-        id: deploy
-        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
-        uses: cloudflare/wrangler-action@v3
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: web
-          command: pages deploy dist --project-name=${{ env.PAGES_PROJECT }} --branch=${{ env.BRANCH }} --commit-hash=${{ github.sha }} --commit-dirty=true
+          node-version: "26"
 
-      - name: Summary
-        if: always()
-        env:
-          URL: ${{ steps.deploy.outputs.deployment-url }}
-        run: |
-          {
-            echo "## Static site"
-            if [ -f web/.build/report.json ]; then
-              node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''));if((r.sampleReads||[]).length)console.log('- Sample data for '+r.sampleReads.length+' read(s) that production cannot serve yet. The preview shows those from the fixtures.')"
-            fi
-            if [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
-          } >> "$GITHUB_STEP_SUMMARY"
+      # Only a pull request serves the built site, so only a pull request needs its dependencies
+      # (wrangler) and its dist. On main Lighthouse audits the live site.
+      - name: Install web build dependencies
+        if: github.event_name == 'pull_request'
+        run: npm ci --prefix web --no-audit --no-fund
 
-      # Lighthouse stays in this job because it drives the runner's Google Chrome, which the
-      # Playwright image does not have. This step only collects and reports. The gate after it
-      # fails a pull request on accessibility.
-      # Every *.ryanbumstead.pages.dev address sits behind Cloudflare Access, and Access gives a
-      # service token no cookie (strict service token authentication, which this Zero Trust
-      # organization cannot turn off), so Lighthouse cannot reach a preview. On a pull request
-      # it audits this job's fixture build on the runner instead, served by `wrangler pages dev`,
-      # which runs the Pages Functions and _headers. Accessibility does not depend on the host,
-      # but the performance and LCP numbers are the runner's. The smoke job still checks the
-      # real preview. On main it audits ryanbumstead.com after the deploy, which is not behind
-      # Access, so those are Cloudflare's numbers.
+      - name: Download the built site
+        if: github.event_name == 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: site-dist-${{ github.run_attempt }}
+          path: web/dist
+
       - name: Lighthouse, three mobile runs per main page
-        if: always() && (steps.deploy.outcome == 'success' || (github.event_name == 'pull_request' && steps.fixtures.outcome == 'success'))
         continue-on-error: true
         env:
           TARGET_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:8788' || 'https://ryanbumstead.com' }}
@@ -394,7 +484,7 @@ jobs:
       # than pass quietly. When a run ended on another page, its scores are not the site's, so
       # the gate says so before it asserts anything.
       - name: Accessibility gate, 100 on every audited page
-        if: always() && github.event_name == 'pull_request' && steps.fixtures.outcome == 'success'
+        if: always() && github.event_name == 'pull_request'
         env:
           TARGET_URL: http://127.0.0.1:8788
         run: |
@@ -418,7 +508,7 @@ jobs:
   # from the fixtures and says so.
   preview:
     name: Site preview
-    needs: [build]
+    needs: [build, page-checks, lighthouse]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
@@ -439,7 +529,7 @@ jobs:
       BRANCH: pr-${{ github.event.pull_request.number }}
       # The same GlassOps image site-preview.yml reads with, used here only to check the signature
       # on the read results.
-      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.8.0-rc.2@sha256:e362603e0b9bb9597cfd0112dd40f78b1dd1b11611fe9077899dc0fc8c040ae6
+      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.8.0@sha256:0239eb3b3495ede78012bc0c73b6251af40b53217b58f7f57d2795608058d134
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -581,7 +671,7 @@ jobs:
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
@@ -695,7 +785,7 @@ jobs:
     steps:
       - name: Setup Salesforce CLI as the site build user
         if: env.HAS_BUILD_USER == 'true' && env.STATUS != ''
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
           client_id: ${{ secrets.SFDX_CLIENT_ID }}
