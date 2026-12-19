@@ -1,0 +1,338 @@
+@import "c/pill";
+
+/*
+ * The styles of one governed deploy or drill row. Colours, fonts, radii and spacing come only from the --pf- design
+ * tokens, so a row follows the light and dark themes. Each row is a native details element. Its
+ * summary line reads on its own, and the chain opens under it. An outcome is a c/pill with a word
+ * in it, so it never rests on colour alone. Long ids and hashes break anywhere, so a row never
+ * grows wider than a phone. Under 768 px an evidence link is at least 40 px tall, with 8 px
+ * between stacked links. Wider, it is at least 24 px tall.
+ */
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.run-fold {
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background-color: var(--pf-subtle);
+  min-width: 0;
+}
+
+.run-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  min-height: var(--pf-control-height, 44px);
+  padding: var(--pf-space-3) var(--pf-space-4);
+  cursor: pointer;
+  list-style: none;
+}
+
+.run-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron says the row opens. It points down when closed and up when open. */
+.run-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.run-fold[open] > .run-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.run-summary:focus {
+  outline: none;
+}
+
+.run-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.run-facts {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-1) var(--pf-space-3);
+  min-width: 0;
+  font-size: var(--pf-font-meta, 14px);
+  overflow-wrap: anywhere;
+}
+
+.run-fact {
+  color: var(--pf-body);
+}
+
+.run-exception {
+  font-weight: 600;
+  color: var(--pf-text);
+}
+
+.run-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pf-space-3);
+  padding: 0 var(--pf-space-4) var(--pf-space-4);
+}
+
+.run-time {
+  font-weight: 600;
+  color: var(--pf-text);
+}
+
+.mono {
+  font-family: var(--pf-font-mono);
+  font-size: 0.8125rem;
+}
+
+/* The chain for one deploy or one drill. */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: var(--pf-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--pf-space-1);
+  min-width: 0;
+  padding: var(--pf-space-3);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius);
+  background-color: var(--pf-surface);
+}
+
+.step-stopped {
+  border-style: dashed;
+}
+
+.step-number {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+.step-gate .step-number {
+  color: var(--pf-accent);
+}
+
+.step-name {
+  font-size: var(--pf-font-card, 17px);
+  font-weight: var(--pf-weight-card, 600);
+  color: var(--pf-text);
+}
+
+.step-text {
+  font-size: var(--pf-font-meta, 14px);
+  line-height: 1.45;
+}
+
+.step-record {
+  max-width: 100%;
+  padding: 2px var(--pf-space-2);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-chip);
+  color: var(--pf-chip-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.step-record.mono {
+  font-size: 12px;
+}
+
+.step-gate .step-record {
+  border: 1px solid var(--pf-accent);
+  background-color: var(--pf-surface);
+  color: var(--pf-text);
+}
+
+.step-fact {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  margin: 0;
+  font-size: var(--pf-font-meta, 14px);
+  overflow-wrap: anywhere;
+}
+
+.step-fact-label {
+  color: var(--pf-muted);
+}
+
+.step-links {
+  display: flex;
+  flex-direction: column;
+  margin: auto 0 0;
+  padding: var(--pf-space-1) 0 0;
+  list-style: none;
+  max-width: 100%;
+}
+
+.step-missing {
+  padding-top: var(--pf-space-1);
+  font-size: var(--pf-font-meta, 14px);
+  font-style: italic;
+  color: var(--pf-muted);
+}
+
+.checks {
+  margin: var(--pf-space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2) var(--pf-space-4);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+}
+
+.check-rule {
+  overflow-wrap: anywhere;
+}
+
+.outcome {
+  flex: 0 0 auto;
+}
+
+.outcome-pass {
+  color: var(--pf-ok);
+}
+
+.outcome-fail {
+  background-color: var(--pf-error);
+  color: var(--pf-error-text);
+}
+
+.outcome-skipped {
+  background-color: var(--pf-warn);
+  color: var(--pf-warn-text);
+}
+
+/*
+ * An exception note sits inside its run card with an accent rule on the left, so it reads as a
+ * note on that run and not as another run. Its label says who wrote it.
+ */
+.exception {
+  margin: var(--pf-space-3) 0 0;
+  padding: var(--pf-space-3);
+  border-left: 3px solid var(--pf-accent);
+  border-radius: var(--pf-radius-sm);
+  background-color: var(--pf-surface);
+  min-width: 0;
+}
+
+.exception-label {
+  margin: 0 0 var(--pf-space-2);
+  font-weight: 700;
+  color: var(--pf-text);
+}
+
+.exception-parts {
+  margin: 0;
+}
+
+.exception-part + .exception-part {
+  margin-top: var(--pf-space-2);
+}
+
+.exception-part dt {
+  margin: 0;
+  font-size: var(--pf-font-caption, 14px);
+  font-weight: 600;
+  color: var(--pf-muted);
+}
+
+.exception-part dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--pf-body);
+}
+
+.evidence-link:link,
+.evidence-link:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: var(--pf-accent);
+  text-decoration: underline;
+}
+
+.note-link.evidence-link:link,
+.note-link.evidence-link:visited {
+  display: inline;
+  min-height: 0;
+}
+
+.evidence-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.note {
+  margin: 0 0 var(--pf-space-3);
+  font-size: var(--pf-font-caption, 14px);
+  color: var(--pf-muted);
+}
+
+.assistive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 767.98px) {
+  .run-summary {
+    padding: var(--pf-space-3);
+  }
+
+  .run-body {
+    padding: 0 var(--pf-space-3) var(--pf-space-3);
+  }
+
+  .steps {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .evidence-link:link,
+  .evidence-link:visited {
+    min-height: 40px;
+  }
+
+  .note-link.evidence-link:link,
+  .note-link.evidence-link:visited {
+    min-height: 0;
+  }
+
+  .step-links li + li {
+    margin-top: var(--pf-space-2);
+  }
+}
