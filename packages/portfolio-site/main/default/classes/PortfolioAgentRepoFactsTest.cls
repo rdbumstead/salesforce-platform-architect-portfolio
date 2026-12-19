@@ -179,10 +179,13 @@ private class PortfolioAgentRepoFactsTest {
   }
 
   @IsTest
-  static void aMissingOrBrokenCopyGivesAnEmptyAnswer() {
+  static void aBrokenCopyGivesAnEmptyAnswer() {
     PortfolioAgentRepoFacts.jsonOverride = 'not json';
     Assert.areEqual(0, repositories(facts(null, null)).size(), 'Broken copy');
+  }
 
+  @IsTest
+  static void aBlankCopyGivesAnEmptyAnswer() {
     PortfolioAgentRepoFacts.jsonOverride = '';
     Assert.areEqual(0, repositories(facts(null, null)).size(), 'Blank copy');
   }

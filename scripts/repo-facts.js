@@ -38,17 +38,27 @@ const OUTPUT = path.join(
 );
 
 /**
- * Markdown links and images reduced to their text. An image with no alt text vanishes.
- * HTML tags go, and so does any angle bracket left over, so nested input such as
- * "<<b>script>" cannot leave a tag behind.
+ * HTML tags removed until none are left, then any stray angle bracket, so nested
+ * input such as "<<b>script>" cannot leave a tag behind.
  */
+function stripTags(text) {
+  let current = text;
+  let previous;
+  do {
+    previous = current;
+    current = current.replace(/<[^<>]*>/g, "");
+  } while (current !== previous);
+  return current.replace(/[<>]/g, "");
+}
+
+/** Markdown links and images reduced to their text. An image with no alt text vanishes. */
 function stripMarkdown(text) {
-  return String(text || "")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]*)\]\[[^\]]*\]/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/[<>]/g, "")
+  return stripTags(
+    String(text || "")
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/\[([^\]]*)\]\[[^\]]*\]/g, "$1")
+  )
     .replace(/(\*\*|__|`)/g, "")
     .replace(/[ \t]+/g, " ")
     .trim();
