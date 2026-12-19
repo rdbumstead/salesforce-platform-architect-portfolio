@@ -7,6 +7,9 @@
     <genAiFunctions>
         <functionName>Get_Portfolio_Projects</functionName>
     </genAiFunctions>
+    <genAiFunctions>
+        <functionName>Get_Repo_Facts</functionName>
+    </genAiFunctions>
     <genAiPluginInstructions>
         <description
     >Call Get Portfolio Projects before you answer any question about projects or case studies.</description>
@@ -69,6 +72,27 @@
         <developerName>instruction_8</developerName>
         <masterLabel>instruction_8</masterLabel>
         <sortOrder>8</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Call Get Repo Facts before you answer a question about GlassOps, the deploy pipeline, a release or an architecture decision. Pass the repository name when the question names one, for example glassops, and pass the main words of the question as the keyword.</description>
+        <developerName>instruction_9</developerName>
+        <masterLabel>instruction_9</masterLabel>
+        <sortOrder>9</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When you use Get Repo Facts, say the date the information is from, using the readAtLine it returns. Give the source address that goes with each fact you state, and never give an address the action did not return.</description>
+        <developerName>instruction_10</developerName>
+        <masterLabel>instruction_10</masterLabel>
+        <sortOrder>10</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each starting with a dash and a space. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
+        <developerName>instruction_11</developerName>
+        <masterLabel>instruction_11</masterLabel>
+        <sortOrder>11</sortOrder>
     </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Projects and Case Studies</masterLabel>

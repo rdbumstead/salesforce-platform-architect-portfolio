@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<GenAiFunction xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description
+  >Returns what Ryan Bumstead's public GitHub repositories say about themselves: the README summary, the latest release and the matching architecture decisions, each with its source address and the date the information was read. Read only.</description>
+    <invocationTarget>PortfolioAgentRepoFacts</invocationTarget>
+    <invocationTargetType>apex</invocationTargetType>
+    <isConfirmationRequired>false</isConfirmationRequired>
+    <isIncludeInProgressIndicator>true</isIncludeInProgressIndicator>
+    <masterLabel>Get Repo Facts</masterLabel>
+    <progressIndicatorMessage
+  >Reading the repository facts</progressIndicatorMessage>
+</GenAiFunction>

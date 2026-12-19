@@ -439,6 +439,14 @@ After a merge I run a read only check of what it started instead of working it o
 - **Unknown is not a pass.** An unreadable answer, an outcome it does not recognise, an expired login or an alias that points at another org all read unknown. Metadata of other types is not compared, so a deploy that changed it needs the deploy's own component list as cover, and the line says so.
 - **Limits.** It only reads. It confirms the org Id first (`--expect-org-id`, production by default), runs the API reserve check before the first query and uses about six Salesforce API requests for one deploy. The alias defaults to `spap-portfolio` and `--target-org` changes it. It never touches an approval gate, and it does not judge whether page copy is true. Its tests run on saved responses in `scripts/fixtures/verify-release`, and `--record <file>` saves a new set with the org Id, emails and tokens removed.
 
+### 3.18 Refreshing the Repository Copy the Ask Agent Reads
+
+The Ask agent answers questions about GlassOps, my pipeline, my releases and my architecture decisions from a copy of my two public repositories, not from GitHub at run time. The copy is the static resource `Portfolio_Repo_Facts`, so only text I chose reaches the agent.
+
+- **Refresh it.** I run `node scripts/repo-facts.js --write`. A `GITHUB_TOKEN` is optional and only raises the rate limit. The script reads each repository's default branch head, the opening of its README, its latest final release and, for the portfolio, the title and decision of each ADR. It takes nothing from issues, pull requests or comments, and it leaves out ADR 043 on purpose.
+- **Review the diff.** The file is JSON, so the diff in the pull request shows every changed sentence. I read it as text the public agent may repeat, and I drop an entry I would not say myself.
+- **Ship it.** I commit the file in a pull request like any other change. The agent only sees it after the deploy, and it tells the visitor the date the copy was read.
+
 ## 4. Disaster Recovery
 
 ### 4.1 Scenario: Deployment Failure

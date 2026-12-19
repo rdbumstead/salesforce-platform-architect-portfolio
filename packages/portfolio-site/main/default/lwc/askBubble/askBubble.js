@@ -38,6 +38,10 @@
  *                      focus rests on the conversation, not the question box, so the keyboard
  *                      comes up only when the visitor taps the box. When an answer arrives the
  *                      conversation shows the question from its label down.
+ *
+ *                      An agent answer is drawn as paragraphs, bullet lists and numbered lists,
+ *                      with bold and a few safe links, by replyFormat.js. A visitor's own words
+ *                      stay plain text.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -49,6 +53,7 @@ import basePath from "@salesforce/community/basePath";
 import { IS_STATIC } from "c/siteHost";
 import { contactHref } from "c/contactCall";
 import { turnstileToken } from "./turnstile";
+import { parseReply } from "./replyFormat";
 
 export const ASK_PATH = "/ask";
 export const STATE_KEY = "portfolio-ask-state";
@@ -364,6 +369,9 @@ export default class AskBubble extends LightningElement {
       isYou: entry.who === "you",
       isFallback: entry.kind === "fallback",
       isCheck: entry.kind === "check",
+      // An agent answer is drawn as blocks. A visitor's words stay plain text.
+      isReply: entry.who !== "you" && !entry.kind,
+      blocks: entry.who !== "you" && !entry.kind ? parseReply(entry.text) : [],
       // Only the newest message can be tried again, and not while a question is out.
       canRetry: entry.kind === "check" && index === last && !this.busy,
       className: entry.who === "you" ? "msg msg_you" : "msg msg_agent",
