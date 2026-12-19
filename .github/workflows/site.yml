@@ -150,7 +150,7 @@ jobs:
       # Read, as a read only user, under a read PERMIT.
       - name: Setup Salesforce CLI as the site build user
         if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
           client_id: ${{ secrets.SFDX_CLIENT_ID }}
@@ -322,7 +322,7 @@ jobs:
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
@@ -581,7 +581,7 @@ jobs:
       - name: Deploy to Cloudflare Pages
         id: deploy
         if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ env.CLOUDFLARE_ACCOUNT_ID }}
@@ -695,7 +695,7 @@ jobs:
     steps:
       - name: Setup Salesforce CLI as the site build user
         if: env.HAS_BUILD_USER == 'true' && env.STATUS != ''
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
           client_id: ${{ secrets.SFDX_CLIENT_ID }}
