@@ -35,9 +35,9 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.7.1, pinned by digest, the same image as deploy.yml. Only the
+  # GlassOps v1.8.0, pinned by digest, the same image as deploy.yml. Only the
   # report-failure job uses it.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.7.1@sha256:f236a064410f43216613b8c9abb426e27f9369af46cec7390b6bc17d519d7ddf
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.8.0@sha256:0239eb3b3495ede78012bc0c73b6251af40b53217b58f7f57d2795608058d134
   GLASSOPS_CONFIG: .github/glassops/smoke-report.yaml
 
 jobs:

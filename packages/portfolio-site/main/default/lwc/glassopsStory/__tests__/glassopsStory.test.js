@@ -26,7 +26,11 @@ import GlassopsStory, {
   countText,
   lastTestedDeploy,
   liveStats,
-  liveNoteText
+  liveNoteText,
+  pinnedVersion,
+  pinSentence,
+  PERMIT_CHECKS_BASE,
+  TOOL_SIZE_BASE
 } from "c/glassopsStory";
 import { jumpTo } from "c/sectionJump";
 import { EVIDENCE_RELEASE_URL } from "c/governanceEvidence";
@@ -245,12 +249,12 @@ describe("c-glassops-story", () => {
     const element = create();
     const bullet = q(element, '[data-id="releases"]');
     const words = text(bullet);
-    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0", "v1.5.0"].map(
-      (version) => words.indexOf(version)
+    const order = ["v1.0.0", "v1.0.1", "v1.0.2", "v1.1.0"].map((version) =>
+      words.indexOf(version)
     );
     order.forEach((at) => expect(at).toBeGreaterThan(-1));
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0/);
+    expect(words).not.toMatch(/v1\.2\.0|v1\.3\.0|v1\.4\.0|v1\.5\.0/);
     const link = bullet.querySelector('[data-id="releases-link"]');
     expect(link.getAttribute("href")).toBe(
       "https://github.com/glassops-platform/glassops/releases"
@@ -330,12 +334,16 @@ describe("c-glassops-story", () => {
     expect(outcome).toContain("122 relevant tests with 0 failures");
     expect(outcome).toContain("23 compared pull request runs");
     expect(outcome).toContain("agreement on a failing change was not shown");
-    expect(outcome).toContain("Ten checks feed every deploy permit");
-    expect(outcome).toContain("nine of them can deny it");
+    expect(outcome).toContain(
+      "The checks that feed every deploy permit run from the org Id guard to a passed validation"
+    );
+    expect(outcome).toContain("The tool is written in Go");
     expect(outcome).not.toContain("Seven built in rules");
     expect(outcome).toContain("24 days");
-    expect(outcome).toContain("740 test functions");
-    expect(outcome).toContain("pinned to v1.5.0");
+    expect(outcome).toContain(
+      "This site pins one release by its digest, which also runs the site's Apex tests"
+    );
+    expect(outcome).not.toContain("pinned to v1.5.0");
     expect(outcome).not.toContain("v1.4.0");
     expect(outcome).toContain("a failed validation is a signed deny");
   });
@@ -729,5 +737,265 @@ describe("c-glassops-story", () => {
       );
       expect(css).toMatch(/\[data-section\]\s*\{[^}]*scroll-margin-top: 88px/);
     });
+  });
+
+  describe("the tool counts", () => {
+    const facts = {
+      readAt: "2026-12-18T13:32:58Z",
+      stale: false,
+      products: {
+        glassops: {
+          counts: {
+            tag: "v9.9.9",
+            checks: 11,
+            canDeny: 8,
+            goLines: 12345,
+            goTestLines: 67890,
+            testFunctions: 4321
+          }
+        }
+      }
+    };
+
+    let made = 0;
+    function createWith(readFacts) {
+      let Story;
+      let make;
+      jest.isolateModules(() => {
+        jest.doMock("c/productFacts", () => ({ readFacts: () => readFacts }));
+        for (const name of [
+          "@salesforce/apex/ProjectCardController.getBuildCounts",
+          "@salesforce/apex/GovernanceController.getGovernanceEvidence"
+        ]) {
+          jest.doMock(
+            name,
+            () => {
+              const {
+                createApexTestWireAdapter
+              } = require("@salesforce/sfdx-lwc-jest");
+              return { default: createApexTestWireAdapter(jest.fn()) };
+            },
+            { virtual: true }
+          );
+        }
+        make = require("@lwc/engine-dom").createElement;
+        Story = require("c/glassopsStory").default;
+      });
+      const element = make(`c-glassops-story-counts-${(made += 1)}`, {
+        is: Story
+      });
+      document.body.appendChild(element);
+      return element;
+    }
+
+    it("draws every count with the day it was read when the build read them", () => {
+      const element = createWith(facts);
+      const gate = text(q(element, '[data-step="gate"]'));
+      expect(gate).toContain(
+        "The policy rules. Every deploy permit draws on 11 checks, from the org Id guard to a passed validation, and 8 of them can deny it, as of December 18, 2026."
+      );
+      const outcome = text(q(element, '[data-id="outcome-facts"]'));
+      expect(outcome).toContain(
+        "carries a signed permit. Every deploy permit draws on 11 checks"
+      );
+      expect(text(q(element, '[data-id="tool-size"]'))).toBe(
+        "The tool is 12,345 lines of Go with 67,890 lines of tests across 4,321 test functions, as of December 18, 2026."
+      );
+    });
+
+    it("draws the wording with no number when the build has no counts", () => {
+      const noCounts = {
+        readAt: facts.readAt,
+        products: { glassops: { tag: "v1.0.0" } }
+      };
+      [null, noCounts].forEach((value) => {
+        const element = createWith(value);
+        const words = text(element.shadowRoot);
+        expect(words).toContain(PERMIT_CHECKS_BASE);
+        expect(words).toContain(TOOL_SIZE_BASE);
+        expect(text(q(element, '[data-id="tool-size"]'))).not.toMatch(/\d/);
+        expect(text(q(element, '[data-step="gate"]'))).toContain(
+          "The policy rules. " + PERMIT_CHECKS_BASE
+        );
+      });
+    });
+
+    it("draws the wording with no number when one count is unusable", () => {
+      const broken = {
+        ...facts,
+        products: {
+          glassops: {
+            counts: { ...facts.products.glassops.counts, goLines: 0 }
+          }
+        }
+      };
+      const element = createWith(broken);
+      expect(text(q(element, '[data-id="tool-size"]'))).toBe(TOOL_SIZE_BASE);
+      expect(text(q(element, '[data-step="gate"]'))).toContain("11 checks");
+    });
+
+    it("types none of the counts into the template or the script", () => {
+      const html = readFileSync(
+        join(__dirname, "..", "glassopsStory.html"),
+        "utf8"
+      );
+      const script = readFileSync(
+        join(__dirname, "..", "glassopsStory.js"),
+        "utf8"
+      );
+      [html, script].forEach((source) => {
+        ["17,100", "24,800", "740", "Ten checks", "nine of them"].forEach(
+          (typed) => {
+            expect(source).not.toContain(typed);
+          }
+        );
+      });
+      expect(html).toContain("{toolSize}");
+      expect(html).toContain("{approvalOutcome}");
+    });
+  });
+
+  describe("the pinned version", () => {
+    const facts = (deployTag) => ({ products: { glassops: { deployTag } } });
+
+    it("reads a final version from the build's facts", () => {
+      expect(pinnedVersion(facts("v1.7.1"))).toBe("v1.7.1");
+      expect(pinSentence("v1.7.1")).toBe(
+        "This site is pinned to v1.7.1, which also runs the site's Apex tests after each deploy and packs each run's evidence."
+      );
+    });
+
+    it("leaves the version out where there is no read or the pin is a prerelease", () => {
+      expect(pinnedVersion(null)).toBeNull();
+      expect(pinnedVersion(facts(null))).toBeNull();
+      expect(pinnedVersion(facts("v1.7.1-rc.1"))).toBeNull();
+      expect(pinnedVersion(facts("<b>v9</b>"))).toBeNull();
+      expect(pinSentence(null)).toBe(
+        "This site pins one release by its digest, which also runs the site's Apex tests after each deploy and packs each run's evidence."
+      );
+    });
+
+    it("draws the version the build read on the releases line", () => {
+      let Story;
+      let make;
+      jest.isolateModules(() => {
+        jest.doMock("c/productFacts", () => ({
+          readFacts: () => facts("v1.7.1")
+        }));
+        for (const name of [
+          "@salesforce/apex/ProjectCardController.getBuildCounts",
+          "@salesforce/apex/GovernanceController.getGovernanceEvidence"
+        ]) {
+          jest.doMock(
+            name,
+            () => {
+              const {
+                createApexTestWireAdapter
+              } = require("@salesforce/sfdx-lwc-jest");
+              return { default: createApexTestWireAdapter(jest.fn()) };
+            },
+            { virtual: true }
+          );
+        }
+        make = require("@lwc/engine-dom").createElement;
+        Story = require("c/glassopsStory").default;
+      });
+      const element = make("c-glassops-story-pinned", { is: Story });
+      document.body.appendChild(element);
+      const words = text(q(element, '[data-id="releases"]'));
+      expect(words).toContain("This site is pinned to v1.7.1, which also runs");
+      expect(words).not.toContain("pins one release by its digest");
+    });
+
+    it("types no pinned version into the template", () => {
+      const html = readFileSync(
+        join(__dirname, "..", "glassopsStory.html"),
+        "utf8"
+      );
+      expect(html).not.toMatch(/pinned to v\d/);
+      expect(html).toContain("{pinSentence}");
+    });
+  });
+});
+
+describe("c-glassops-story governed outcome line", () => {
+  const BASE =
+    "Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.";
+  const outcome = (element) => text(qa(element, '[data-id="call-outcome"]')[0]);
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("draws the figure it reads from the wire, and not a typed one", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    expect(outcome(element)).toContain("Each of the 4,242 governed deploys");
+    getGovernanceEvidence.emit({ governedTotal: 17, runs: [] });
+    await flush();
+    expect(outcome(element)).toContain("Each of the 17 governed deploys");
+    expect(outcome(element)).not.toContain("4,242");
+  });
+
+  it("keeps the label and the approved wording around the figure", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    expect(outcome(element)).toBe(
+      "Why it matters: Each of the 4,242 governed deploys so far waited for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory."
+    );
+    const label = qa(element, '[data-id="call-outcome"]')[0].querySelector(
+      ".business-outcome-label"
+    );
+    expect(text(label)).toBe("Why it matters:");
+  });
+
+  it("shows the same number as the governed tile", async () => {
+    const element = create();
+    getGovernanceEvidence.emit({ governedTotal: 4242, runs: [] });
+    await flush();
+    const tile = text(q(element, '[data-stat="governed"] dd'));
+    expect(outcome(element)).toContain(`Each of the ${tile} governed deploys`);
+  });
+
+  it.each([
+    ["no data", undefined],
+    ["an empty read", {}],
+    ["zero", { governedTotal: 0 }],
+    ["a negative", { governedTotal: -3 }],
+    ["a string", { governedTotal: "7" }],
+    ["a fraction", { governedTotal: 3.5 }]
+  ])("draws the approved line for %s", async (_name, data) => {
+    const element = create();
+    if (data !== undefined) {
+      getGovernanceEvidence.emit(data);
+      await flush();
+    }
+    expect(outcome(element)).toBe(`Why it matters: ${BASE}`);
+    expect(outcome(element)).not.toMatch(/[{}]|NaN|undefined/);
+  });
+
+  it("draws the approved line when the read fails", async () => {
+    const element = create();
+    getGovernanceEvidence.error();
+    await flush();
+    expect(outcome(element)).toBe(`Why it matters: ${BASE}`);
+  });
+
+  it("types no digit in the outcome paragraph of the template or the base line", () => {
+    const fs = require("fs");
+    const path = require("path");
+    const html = fs.readFileSync(
+      path.join(__dirname, "..", "glassopsStory.html"),
+      "utf8"
+    );
+    const paragraph = html.match(
+      /<p class="business-outcome" data-id="call-outcome">([\s\S]*?)<\/p>/
+    )[1];
+    expect(paragraph.replace(/&#\d+;|\{\w+\}/g, "")).not.toMatch(/\d/);
+    expect(BASE).not.toMatch(/\d/);
   });
 });

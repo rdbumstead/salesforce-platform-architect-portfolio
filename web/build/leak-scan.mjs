@@ -9,7 +9,9 @@
  *     matched as a whole word in any text value, so a short term such as an acronym does not
  *     catch the middle of an ordinary word or a surname
  *   - the same denylist, matched against the text of every page (the head, the static summary and
- *     any other markup, with the data block left to the data checks above) and against every .txt
+ *     any other markup, with the data block left to the data checks above, and the hidden text
+ *     block of the text prerender, data-prerender-text, which is read like any other page text and
+ *     never skipped) and against every .txt
  *     file in the build, llms.txt included
  * A fixture build skips the denylist with a notice, because it holds sample data only.
  */

@@ -36,6 +36,7 @@ import { IS_STATIC } from "c/siteHost";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { onShowMe, revealAnchor } from "c/tourShowMe";
 import { shortSha } from "c/smartChecklist";
+import { readFacts } from "c/productFacts";
 import {
   EVIDENCE_RELEASE_URL,
   commitUrl,
@@ -45,6 +46,27 @@ import {
   safeRunUrl,
   testsText
 } from "c/governanceEvidence";
+import {
+  GOVERNED_OUTCOME_TEMPLATE,
+  PERMIT_CHECKS_TEMPLATE,
+  TOOL_SIZE_TEMPLATE,
+  governedFigure,
+  outcomeText,
+  toolFigures
+} from "c/outcomeFigures";
+
+// The approved line, drawn whenever the governed total cannot be read.
+export const GOVERNED_OUTCOME_BASE =
+  "Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.";
+
+// The approved lines, drawn whenever the tool counts cannot be read. They carry no number.
+export const PERMIT_CHECKS_BASE =
+  "The checks that feed every deploy permit run from the org Id guard to a passed validation, and the permit records each one.";
+export const TOOL_SIZE_BASE =
+  "The tool is written in Go and ships with its own tests.";
+
+// The gate panel opens with this and adds the permit checks line, which the build reads.
+export const GATE_CHECKS_LEAD = "The policy rules.";
 
 export const REPO_URL = "https://github.com/glassops-platform/glassops";
 export const DOCS_URL = "https://glassops-platform.github.io/glassops/";
@@ -86,7 +108,7 @@ export const STEPS = Object.freeze([
     text: "Runs the policy rules and signs an allow or a deny",
     record: "signed permit",
     checks:
-      "The policy rules. Ten checks feed every deploy permit, from the org Id guard to a passed validation, and nine of them can deny it.",
+      "The policy rules. The checks that feed every deploy permit run from the org Id guard to a passed validation, and the permit records each one.",
     hands:
       "A signed permit or a signed deny. The permit names the target org, the commit, the plan and the config.",
     answers: "Was this the change that was reviewed?"
@@ -248,6 +270,34 @@ export function countText(value) {
   return Number.isInteger(value) && value >= 0
     ? value.toLocaleString("en-US")
     : null;
+}
+
+const FINAL_VERSION = /^v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+const PIN_REST =
+  "which also runs the site's Apex tests after each deploy and packs each run's evidence.";
+
+/**
+ * The final GlassOps release this site's deploy pins, from the build's read of the deploy
+ * workflow, or null. The Salesforce site has no read, and a prerelease pin has no final
+ * version, so both get null.
+ * @param {object|null} facts the release facts, as c/productFacts gives them
+ * @returns {string|null} the version, such as v1.7.1
+ */
+export function pinnedVersion(facts = readFacts()) {
+  const tag = facts?.products?.glassops?.deployTag;
+  return typeof tag === "string" && FINAL_VERSION.test(tag) ? tag : null;
+}
+
+/**
+ * The releases line's sentence about the pin. It names the version only when the build read
+ * one, so the page never states a release the deploy no longer runs.
+ * @param {string|null} version the pinned version, or null
+ * @returns {string} the sentence
+ */
+export function pinSentence(version) {
+  return version
+    ? `This site is pinned to ${version}, ${PIN_REST}`
+    : `This site pins one release by its digest, ${PIN_REST}`;
 }
 
 /**
@@ -449,6 +499,10 @@ export default class GlassopsStory extends LightningElement {
     return RELEASES_URL;
   }
 
+  get pinSentence() {
+    return pinSentence(pinnedVersion());
+  }
+
   get governanceUrl() {
     return `${basePath || ""}/governance`;
   }
@@ -457,12 +511,36 @@ export default class GlassopsStory extends LightningElement {
     return `${this.governanceUrl}${PERMIT_CHECK_HASH}`;
   }
 
+  get permitChecks() {
+    return outcomeText(
+      PERMIT_CHECKS_BASE,
+      PERMIT_CHECKS_TEMPLATE,
+      toolFigures(readFacts())
+    );
+  }
+
+  get toolSize() {
+    return outcomeText(
+      TOOL_SIZE_BASE,
+      TOOL_SIZE_TEMPLATE,
+      toolFigures(readFacts())
+    );
+  }
+
+  get approvalOutcome() {
+    return `Each governed deploy needs my approval in a protected environment and carries a signed permit. ${this.permitChecks}`;
+  }
+
   get steps() {
     const run = latestDeploy(this.evidence && this.evidence.runs);
     return STEPS.map((step, index) => {
       const open = step.key === this.openKey;
       return {
         ...step,
+        checks:
+          step.key === GATE_KEY
+            ? `${GATE_CHECKS_LEAD} ${this.permitChecks}`
+            : step.checks,
         label:
           step.key === GATE_KEY
             ? `${index + 1} · the decision`
@@ -478,6 +556,14 @@ export default class GlassopsStory extends LightningElement {
 
   get stats() {
     return [...liveStats(this.evidence), ...FIXED_STATS];
+  }
+
+  get governedOutcome() {
+    return outcomeText(
+      GOVERNED_OUTCOME_BASE,
+      GOVERNED_OUTCOME_TEMPLATE,
+      governedFigure(this.evidence)
+    );
   }
 
   get liveNote() {

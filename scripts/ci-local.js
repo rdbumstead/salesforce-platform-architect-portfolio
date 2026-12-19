@@ -88,11 +88,13 @@ const STEPS = [
     name: "API budget scripts",
     paths: [
       "scripts/api-reserve*",
+      "scripts/api-reading*",
       "scripts/export-needs-production*",
       "scripts/preview-new-fields*"
     ],
     commands: [
       { ci: "node --test scripts/api-reserve.test.js" },
+      { ci: "node --test scripts/api-reading.test.js" },
       { ci: "node --test scripts/export-needs-production.test.js" },
       { ci: "node --test scripts/preview-new-fields.test.js" }
     ]

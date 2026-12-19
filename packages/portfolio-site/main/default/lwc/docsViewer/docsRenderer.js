@@ -26,6 +26,7 @@
  * @Created           : 10/24/2026
  **/
 
+import { fillFigures } from "c/outcomeFigures";
 import { diagramHash } from "./diagramHash";
 
 const ENTITIES = Object.freeze({
@@ -46,6 +47,7 @@ const OWN_CONTENTS = /^table of contents$/i;
 const STACK_COLUMNS = 4;
 const FRONT_LINE = /^(Project|Version|Owner|Date|Status):\s*(.+)$/;
 const FRONT_ORDER = ["Project", "Version", "Owner", "Date", "Status"];
+const FIGURE_MARKER = /[ \t]*<!--\s*figure:\s*([\s\S]*?)\s*-->/g;
 
 /**
  * Keeps each " · " separator with the word after it, with a no break space, so a wrapped line
@@ -736,15 +738,30 @@ class Builder {
 }
 
 /**
+ * Replaces each figure marker, an HTML comment that starts with "figure:" and holds one
+ * sentence with {tokens}, by that sentence when every token has a usable figure. Otherwise the
+ * marker is removed, so the line reads as it was approved. No comment text reaches the page.
+ * @param {string} markdown the document text
+ * @param {object} figures the raw figures by token name
+ * @returns {string} the document text
+ */
+export function applyFigures(markdown, figures) {
+  return String(markdown ?? "").replace(FIGURE_MARKER, (match, sentence) => {
+    const filled = fillFigures(sentence, figures);
+    return filled === null ? "" : ` ${filled}`;
+  });
+}
+
+/**
  * Renders a markdown document.
  * @param {object} marked the Marked_Library namespace (only lexer is used)
  * @param {string} markdown the document text
- * @param {object} ctx { doc: Document, baseUrl: string, docHrefForPath(path, hash) }
+ * @param {object} ctx { doc: Document, baseUrl: string, docHrefForPath(path, hash), figures }
  * @returns {{ title: string, fragment: DocumentFragment, headings: Array, aliases: Map }}
  */
 export function renderMarkdown(marked, markdown, ctx) {
   const tokens = dropOwnContents(
-    marked.lexer(String(markdown ?? ""), { gfm: true })
+    marked.lexer(applyFigures(markdown, ctx.figures), { gfm: true })
   );
   const { headings, aliases } = indexHeadings(tokens);
   const builder = new Builder(ctx.doc, ctx, aliases);
