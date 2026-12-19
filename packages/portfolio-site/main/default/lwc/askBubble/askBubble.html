@@ -106,6 +106,86 @@
                     >{copy.fallbackAfter}</span
                   >
                 </template>
+                <template lwc:elseif={entry.isReply}>
+                  <div class="text text_rich">
+                    <template for:each={entry.blocks} for:item="block">
+                      <div key={block.key} class="block">
+                        <template lwc:if={block.isParagraph}>
+                          <p class="para">
+                            <template for:each={block.segments} for:item="part">
+                              <span key={part.key} class="part"
+                                ><template lwc:if={part.isLink}
+                                  ><a
+                                    href={part.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    >{part.text}</a
+                                  ></template
+                                ><template lwc:elseif={part.isBold}
+                                  ><strong>{part.text}</strong></template
+                                ><template lwc:else>{part.text}</template></span
+                              >
+                            </template>
+                          </p>
+                        </template>
+                        <template lwc:elseif={block.isBullets}>
+                          <ul class="list">
+                            <template for:each={block.items} for:item="item">
+                              <li key={item.key} class="list-item">
+                                <template
+                                  for:each={item.segments}
+                                  for:item="part"
+                                >
+                                  <span key={part.key} class="part"
+                                    ><template lwc:if={part.isLink}
+                                      ><a
+                                        href={part.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        >{part.text}</a
+                                      ></template
+                                    ><template lwc:elseif={part.isBold}
+                                      ><strong>{part.text}</strong></template
+                                    ><template lwc:else
+                                      >{part.text}</template
+                                    ></span
+                                  >
+                                </template>
+                              </li>
+                            </template>
+                          </ul>
+                        </template>
+                        <template lwc:else>
+                          <ol class="list">
+                            <template for:each={block.items} for:item="item">
+                              <li key={item.key} class="list-item">
+                                <template
+                                  for:each={item.segments}
+                                  for:item="part"
+                                >
+                                  <span key={part.key} class="part"
+                                    ><template lwc:if={part.isLink}
+                                      ><a
+                                        href={part.href}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        >{part.text}</a
+                                      ></template
+                                    ><template lwc:elseif={part.isBold}
+                                      ><strong>{part.text}</strong></template
+                                    ><template lwc:else
+                                      >{part.text}</template
+                                    ></span
+                                  >
+                                </template>
+                              </li>
+                            </template>
+                          </ol>
+                        </template>
+                      </div>
+                    </template>
+                  </div>
+                </template>
                 <template lwc:else>
                   <span class="text">{entry.text}</span>
                 </template>
