@@ -1,0 +1,107 @@
+// Tests for scripts/repo-facts.js. Run: node --test scripts/repo-facts.test.js
+// No network. The inputs are recorded samples under scripts/fixtures/repo-facts.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
+const facts = require("./repo-facts.js");
+
+const dir = path.join(__dirname, "fixtures", "repo-facts");
+const readme = fs.readFileSync(path.join(dir, "readme.md"), "utf8");
+const releases = JSON.parse(
+  fs.readFileSync(path.join(dir, "releases.json"), "utf8")
+);
+const adr = fs.readFileSync(path.join(dir, "adr.md"), "utf8");
+
+test("stripMarkdown reduces links and images to text", () => {
+  assert.strictEqual(
+    facts.stripMarkdown("a [link](https://x.y) and ![alt](a.png) **bold**"),
+    "a link and alt bold"
+  );
+});
+
+test("readmeSummary keeps the opening up to the second heading as plain text", () => {
+  const summary = facts.readmeSummary(readme);
+  assert.match(summary, /^Live App: https:\/\/example.com, a static build/);
+  assert.match(summary, /Project Status: Live since October/);
+  assert.match(summary, /sample that shows the pipeline end to end/);
+  assert.doesNotMatch(summary, /badge|IMPORTANT|\]\(|code that must not/);
+  assert.doesNotMatch(summary, /second heading|after the second/);
+});
+
+test("readmeSummary stops at the limit on a sentence end", () => {
+  const long = `# T\n\n${"One sentence here. ".repeat(200)}`;
+  const summary = facts.readmeSummary(long, 100);
+  assert.ok(summary.length <= 100);
+  assert.ok(summary.endsWith("."));
+});
+
+test("cutAtSentence falls back to a word when no sentence ends", () => {
+  const cut = facts.cutAtSentence("word ".repeat(50), 12);
+  assert.ok(cut.length <= 12);
+  assert.ok(!cut.endsWith(" "));
+});
+
+test("pickRelease takes the newest final release and cuts the notes", () => {
+  const release = facts.pickRelease(releases, 80);
+  assert.strictEqual(release.tag, "v1.4.0");
+  assert.strictEqual(release.date, "2026-11-20");
+  assert.strictEqual(release.url, "https://example.com/releases/v1.4.0");
+  assert.ok(release.notes.length <= 80);
+  assert.ok(release.notes.endsWith("."));
+  assert.doesNotMatch(release.notes, /\]\(/);
+});
+
+test("pickRelease gives null when only drafts and prereleases exist", () => {
+  assert.strictEqual(facts.pickRelease([releases[0], releases[3]]), null);
+  assert.strictEqual(facts.pickRelease([]), null);
+  assert.strictEqual(facts.pickRelease(undefined), null);
+});
+
+test("adrFact gives the title, the first decision sentence and the url", () => {
+  const fact = facts.adrFact(adr, "099-sample.md", "https://example.com/adr");
+  assert.deepStrictEqual(fact, {
+    title: "ADR-099: Sample Decision",
+    decision: "I chose the small option.",
+    url: "https://example.com/adr/099-sample.md"
+  });
+});
+
+test("adrFact gives null when there is no Decision section", () => {
+  assert.strictEqual(
+    facts.adrFact("# T\n\n## Context\n\nText.", "x.md", "https://e.com"),
+    null
+  );
+});
+
+test("ADR 043 is excluded and others are not", () => {
+  assert.strictEqual(
+    facts.isExcludedAdr("043-provider-router-for-tailored-letters.md"),
+    true
+  );
+  assert.strictEqual(facts.isExcludedAdr("044-glassops.md"), false);
+  assert.strictEqual(facts.isExcludedAdr("004-static.md"), false);
+});
+
+test("buildRepo assembles one record", () => {
+  const repo = facts.buildRepo({
+    name: "o/r",
+    url: "https://github.com/o/r",
+    commit: "abc",
+    readAt: "2026-12-19",
+    readme,
+    releases,
+    adrs: []
+  });
+  assert.deepStrictEqual(Object.keys(repo), [
+    "name",
+    "url",
+    "commit",
+    "readAt",
+    "summary",
+    "latestRelease",
+    "decisions"
+  ]);
+  assert.strictEqual(repo.latestRelease.tag, "v1.4.0");
+  assert.deepStrictEqual(repo.decisions, []);
+});

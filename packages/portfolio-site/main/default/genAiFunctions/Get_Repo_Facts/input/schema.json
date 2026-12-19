@@ -1,0 +1,21 @@
+{
+  "required": [],
+  "unevaluatedProperties": false,
+  "properties": {
+    "repository": {
+      "title": "Repository",
+      "description": "Optional. A repository name such as glassops or portfolio. Leave blank for both repositories.",
+      "lightning:type": "lightning__textType",
+      "lightning:isPII": false,
+      "copilotAction:isUserInput": false
+    },
+    "keyword": {
+      "title": "Keyword",
+      "description": "Optional. Words from the question, such as release or pipeline, to pick the decisions that mention them.",
+      "lightning:type": "lightning__textType",
+      "lightning:isPII": false,
+      "copilotAction:isUserInput": false
+    }
+  },
+  "lightning:type": "lightning__objectType"
+}
