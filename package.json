@@ -11,7 +11,7 @@
     "lint": "eslint \"**/{aura,lwc}/**/*.js\" --config config/eslint.config.mjs",
     "prettier": "prettier --config config/.prettierrc --write \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
     "prettier:verify": "prettier --config config/.prettierrc --check \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
-    "scan:secrets": "secretlint --secretlintrc config/.secretlintrc.json --secretlintignore config/.secretlintignore --maskSecrets \"packages/**/*.{cls,trigger,js,xml,yaml,yml}\" \"docs/**/*.md\" \"scripts/**/*.js\"",
+    "scan:secrets": "secretlint --secretlintrc config/.secretlintrc.json --secretlintignore config/.secretlintignore --maskSecrets \"packages/**/*.{cls,trigger,js,xml,yaml,yml}\" \"docs/**/*.md\" \"scripts/**/*.js\" \".github/workflows/*.yml\" \".github/glassops/*.yaml\" \"web/src/**/*.{js,mjs,cjs,json,md}\" \"web/functions/**/*.{js,mjs,cjs,json,md}\" \"web/test/**/*.{js,mjs,cjs,json,md}\" \"web/fixtures/**/*.{js,mjs,cjs,json,md}\" \"web/tailor-eval/**/*.{js,mjs,cjs,json,md}\" \"web/public/**/*.{js,mjs,cjs,json,md}\" \"*.{js,cjs,mjs,json,md,yml,yaml}\"",
     "scan": "sf code-analyzer run --config-file config/code-analyzer.yml --target packages --output-file scan-results.html --severity-threshold 2",
     "scan:security": "snyk test",
     "test": "npm run test:unit",
