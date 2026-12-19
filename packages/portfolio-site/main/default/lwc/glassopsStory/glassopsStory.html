@@ -312,11 +312,7 @@
         </li>
       </ul>
       <ul class="outcome-facts" data-id="outcome-facts">
-        <li>
-          Each governed deploy needs my approval in a protected environment and
-          carries a signed permit. Ten checks feed every deploy permit, from the
-          org Id guard to a passed validation, and nine of them can deny it.
-        </li>
+        <li>{approvalOutcome}</li>
       </ul>
       <details class="fold" data-id="outcome-more">
         <summary class="fold-summary" data-id="outcome-more-summary">
@@ -337,10 +333,7 @@
               >how to check a permit yourself</a
             >.
           </li>
-          <li>
-            The tool is about 17,100 lines of Go with about 24,800 lines of
-            tests across 740 test functions.
-          </li>
+          <li data-id="tool-size">{toolSize}</li>
         </ul>
       </details>
     </section>
