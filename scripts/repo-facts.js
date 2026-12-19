@@ -37,13 +37,18 @@ const OUTPUT = path.join(
   "Portfolio_Repo_Facts.json"
 );
 
-/** Markdown links and images reduced to their text. An image with no alt text vanishes. */
+/**
+ * Markdown links and images reduced to their text. An image with no alt text vanishes.
+ * HTML tags go, and so does any angle bracket left over, so nested input such as
+ * "<<b>script>" cannot leave a tag behind.
+ */
 function stripMarkdown(text) {
   return String(text || "")
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]*)\]\[[^\]]*\]/g, "$1")
     .replace(/<[^>]+>/g, "")
+    .replace(/[<>]/g, "")
     .replace(/(\*\*|__|`)/g, "")
     .replace(/[ \t]+/g, " ")
     .trim();

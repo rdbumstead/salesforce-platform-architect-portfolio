@@ -20,6 +20,12 @@ test("stripMarkdown reduces links and images to text", () => {
   );
 });
 
+test("stripMarkdown leaves no tag behind from nested input", () => {
+  const out = facts.stripMarkdown("x <<b>script>alert(1)<</b>/script> y");
+  assert.doesNotMatch(out, /[<>]/);
+  assert.doesNotMatch(out, /<script/i);
+});
+
 test("readmeSummary keeps the opening up to the second heading as plain text", () => {
   const summary = facts.readmeSummary(readme);
   assert.match(
