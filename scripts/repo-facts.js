@@ -22,7 +22,8 @@ const REPOS = [
   { name: "rdbumstead/salesforce-platform-architect-portfolio", adrs: true },
   { name: "glassops-platform/glassops", adrs: false }
 ];
-const EXCLUDED_ADRS = [/^043-/];
+// ADR files left out of the copy. Only the tailoring files and ADR 043 may name a model provider.
+const SKIPPED_ADRS = [/^016-/, /^043-/];
 const SUMMARY_MAX = 1200;
 const NOTES_MAX = 1500;
 const OUTPUT = path.join(
@@ -53,6 +54,21 @@ function isBadgeLine(line) {
   return /^\s*(\[?!\[[^\]]*\]\([^)]*\)(\]\([^)]*\))?\s*)+$/.test(line);
 }
 
+/**
+ * True for a line that is only links, or a short label followed by a link, such as
+ * "Live App: [site](https://...)". These are navigation, not prose.
+ */
+function isLinkLine(line) {
+  const text = String(line || "").trim();
+  if (!/\]\(|https?:\/\//.test(text)) return false;
+  if (/^(\*\*)?[^:\n]{1,30}:(\*\*)?\s*(\[|https?:\/\/)/.test(text)) return true;
+  const rest = text
+    .replace(/\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[\s,;:|*_\-]+/g, "");
+  return rest === "";
+}
+
 /** Cuts text at the last sentence end inside the limit, or at a word when none fits. */
 function cutAtSentence(text, max) {
   const value = String(text || "").trim();
@@ -78,6 +94,7 @@ function readmeSummary(markdown, max = SUMMARY_MAX) {
   const paragraphs = [];
   let current = [];
   let inFence = false;
+  let inCallout = false;
   const flush = () => {
     if (current.length) paragraphs.push(current.join(" "));
     current = [];
@@ -95,11 +112,33 @@ function readmeSummary(markdown, max = SUMMARY_MAX) {
       if (headings >= 2) break;
       continue;
     }
-    if (/^\s*>\s*\[!\w+\]\s*$/.test(raw)) {
+    if (/^\s*(---|\*\*\*|___)\s*$/.test(raw)) {
       flush();
       continue;
     }
-    if (isBadgeLine(raw) || /^\s*(---|\*\*\*|___)\s*$/.test(raw)) {
+    // Before the first prose paragraph, skip callout quotes, badges and link lines.
+    if (/^\s*>\s*\[!\w+\]\s*$/.test(raw)) {
+      inCallout = true;
+      flush();
+      continue;
+    }
+    if (inCallout && /^\s*>/.test(raw)) {
+      if (paragraphs.length === 0) continue;
+    } else {
+      inCallout = false;
+    }
+    if (
+      paragraphs.length === 0 &&
+      current.length === 0 &&
+      (isBadgeLine(raw) || isLinkLine(raw))
+    ) {
+      continue;
+    }
+    if (
+      isBadgeLine(raw) ||
+      isLinkLine(raw) ||
+      /^\s*>\s*\[!\w+\]\s*$/.test(raw)
+    ) {
       flush();
       continue;
     }
@@ -165,7 +204,7 @@ function adrFact(markdown, fileName, baseUrl) {
 
 /** True when an ADR file name is one this copy must not hold. */
 function isExcludedAdr(fileName) {
-  return EXCLUDED_ADRS.some((pattern) => pattern.test(fileName));
+  return SKIPPED_ADRS.some((pattern) => pattern.test(fileName));
 }
 
 /** One repository's record from what the API returned. */
@@ -268,6 +307,8 @@ if (require.main === module) {
 module.exports = {
   stripMarkdown,
   isBadgeLine,
+  isLinkLine,
+  SKIPPED_ADRS,
   cutAtSentence,
   readmeSummary,
   pickRelease,

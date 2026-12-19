@@ -22,11 +22,21 @@ test("stripMarkdown reduces links and images to text", () => {
 
 test("readmeSummary keeps the opening up to the second heading as plain text", () => {
   const summary = facts.readmeSummary(readme);
-  assert.match(summary, /^Live App: https:\/\/example.com, a static build/);
-  assert.match(summary, /Project Status: Live since October/);
-  assert.match(summary, /sample that shows the pipeline end to end/);
-  assert.doesNotMatch(summary, /badge|IMPORTANT|\]\(|code that must not/);
+  assert.match(
+    summary,
+    /^The outcome: I built a logosample that shows the pipeline end to end/
+  );
+  assert.doesNotMatch(
+    summary,
+    /Live App|Project Status|Documentation|badge|IMPORTANT|TIP|\]\(|code that must not/
+  );
   assert.doesNotMatch(summary, /second heading|after the second/);
+});
+
+test("readmeSummary keeps a plain quoted tagline", () => {
+  const md =
+    "# T\n\n[![b](https://e.com/b.svg)](https://e.com)\n\n> **Governance first.**\n\n## Next\n\nNo.";
+  assert.strictEqual(facts.readmeSummary(md), "Governance first.");
 });
 
 test("readmeSummary stops at the limit on a sentence end", () => {
@@ -74,11 +84,34 @@ test("adrFact gives null when there is no Decision section", () => {
   );
 });
 
-test("ADR 043 is excluded and others are not", () => {
+test("isLinkLine spots link only lines and label then link lines", () => {
+  assert.strictEqual(
+    facts.isLinkLine("**Live App:** [x](https://e.com), a site"),
+    true
+  );
+  assert.strictEqual(
+    facts.isLinkLine("[a](https://a.com) | [b](https://b.com)"),
+    true
+  );
+  assert.strictEqual(
+    facts.isLinkLine("I wrote about [this](https://e.com) at length."),
+    false
+  );
+});
+
+test("ADR 016 and 043 are both on the skip list", () => {
+  assert.strictEqual(facts.SKIPPED_ADRS.length, 2);
+  assert.strictEqual(
+    facts.isExcludedAdr("016-cloudflare-worker-as-edge-ai-proxy.md"),
+    true
+  );
   assert.strictEqual(
     facts.isExcludedAdr("043-provider-router-for-tailored-letters.md"),
     true
   );
+});
+
+test("other ADRs are not excluded", () => {
   assert.strictEqual(facts.isExcludedAdr("044-glassops.md"), false);
   assert.strictEqual(facts.isExcludedAdr("004-static.md"), false);
 });

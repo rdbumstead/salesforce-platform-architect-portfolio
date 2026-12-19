@@ -6,7 +6,7 @@
       "url": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
       "commit": "d29be7ef46b30a893048fdc17984033fa9878044",
       "readAt": "2026-12-19",
-      "summary": "Live App: https://ryanbumstead.com, a static build of the site on Cloudflare Pages, built from the Salesforce org's records (ADR-041, cut over on 2026-11-09). The Experience Cloud site stays up as the rollback target and sends each visitor on to the same page at ryanbumstead.com\n\nProject Status: Live since October 2026. 6 enterprise docs and 45 ADRs. This README describes what runs in production.\n\nThe outcome: I moved the public front end of a Salesforce portfolio to static pages on Cloudflare Pages, built from the same Lightning Web Components, with Salesforce kept as the system of record. Production Lighthouse mobile LCP went from 7.5 to 10.6 s on Experience Cloud to 2.2 to 2.9 s on Cloudflare across six routes. Accessibility is held at 100 by a pull request gate. These are lab results, the median of three runs a route, from an audit on 2026-11-12 (Technical Guide §2.11 names the tool, the emulation and the environment). They are not Core Web Vitals field data.\n\nNon-Salesforce Reader? This is a public website whose content lives in a Salesforce org. Every case study, stat and timeline entry is a record in that org.",
+      "summary": "The outcome: I moved the public front end of a Salesforce portfolio to static pages on Cloudflare Pages, built from the same Lightning Web Components, with Salesforce kept as the system of record. Production Lighthouse mobile LCP went from 7.5 to 10.6 s on Experience Cloud to 2.2 to 2.9 s on Cloudflare across six routes. Accessibility is held at 100 by a pull request gate. These are lab results, the median of three runs a route, from an audit on 2026-11-12 (Technical Guide §2.11 names the tool, the emulation and the environment). They are not Core Web Vitals field data.\n\nNon-Salesforce Reader? This is a public website whose content lives in a Salesforce org. Every case study, stat and timeline entry is a record in that org. The live site is a static build that reads them through an allowlisted API when it is built. Its forms, labs and live readings call Salesforce at request time through the site's own functions, each behind a kill switch. It writes cover letters with an AI model and is deployed by an automated pipeline with quality gates.",
       "latestRelease": null,
       "decisions": [
         {
@@ -83,11 +83,6 @@
           "title": "ADR-015: Strategy Pattern for Generative AI",
           "decision": "Implement the Strategy Pattern via the IAIGenerationService Apex interface.",
           "url": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/blob/main/docs/adr/015-strategy-pattern-for-generative-ai.md"
-        },
-        {
-          "title": "ADR-016: Cloudflare Worker as Edge AI Proxy",
-          "decision": "Utilize a Cloudflare Worker to proxy Gemini requests and provide an edge caching layer.",
-          "url": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio/blob/main/docs/adr/016-cloudflare-worker-as-edge-ai-proxy.md"
         },
         {
           "title": "ADR-017: System API Security & Dual-Sided Auth Pattern",
