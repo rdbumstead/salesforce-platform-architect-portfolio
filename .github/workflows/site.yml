@@ -715,8 +715,6 @@ jobs:
       deployment: false
     env:
       SITE_BASE: ${{ needs.preview.outputs.url || needs.build.outputs.url }}
-      CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
-      CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
       PLAYWRIGHT_VERSION: "1.64.0"
     steps:
       - name: Checkout
@@ -733,6 +731,10 @@ jobs:
       # Failure event for it.
       - name: Smoke the deployed site
         timeout-minutes: 12
+        # The Access service token sits on this step alone, so the install above runs without it.
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
           set +e
           NODE_PATH="$RUNNER_TEMP/pw/node_modules" SMOKE_JSON=smoke.json node scripts/live-smoke.js > smoke.out
