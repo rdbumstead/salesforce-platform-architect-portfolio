@@ -46,6 +46,15 @@ import {
   safeRunUrl,
   testsText
 } from "c/governanceEvidence";
+import {
+  GOVERNED_OUTCOME_TEMPLATE,
+  governedFigure,
+  outcomeText
+} from "c/outcomeFigures";
+
+// The approved line, drawn whenever the governed total cannot be read.
+export const GOVERNED_OUTCOME_BASE =
+  "Each governed deploy waits for my approval, and the record that the change was allowed is a signed permit that names the commit, not a CI log, a chat thread or somebody's memory.";
 
 export const REPO_URL = "https://github.com/glassops-platform/glassops";
 export const DOCS_URL = "https://glassops-platform.github.io/glassops/";
@@ -511,6 +520,14 @@ export default class GlassopsStory extends LightningElement {
 
   get stats() {
     return [...liveStats(this.evidence), ...FIXED_STATS];
+  }
+
+  get governedOutcome() {
+    return outcomeText(
+      GOVERNED_OUTCOME_BASE,
+      GOVERNED_OUTCOME_TEMPLATE,
+      governedFigure(this.evidence)
+    );
   }
 
   get liveNote() {

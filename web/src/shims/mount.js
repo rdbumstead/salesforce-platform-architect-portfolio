@@ -33,8 +33,20 @@ const STAGE_HIDDEN =
   "position:relative;height:0;overflow:hidden;visibility:hidden";
 const STAGE_OPEN = "display:contents";
 
+/**
+ * The build's text prerender writes one hidden block with this attribute, ahead of the static
+ * summary. The live page replaces site-root's contents, and this removes any such node that is
+ * left, wherever it sits, so the page never keeps a second copy of its text.
+ */
+const TEXT_BLOCK = "[data-prerender-text]";
+
+function dropPrerenderText() {
+  document.querySelectorAll(TEXT_BLOCK).forEach((node) => node.remove());
+}
+
 /** Marks the page ready. The build's prerender step waits for it. */
 function markReady(root) {
+  dropPrerenderText();
   root.setAttribute("data-ready", "true");
 }
 

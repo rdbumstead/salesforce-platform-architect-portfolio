@@ -21,6 +21,13 @@ export const HOME_SUMMARY = [
 export const SUMMARY_ID = "static-summary";
 
 /**
+ * The attribute of the hidden text block the prerender writes ahead of the summary, holding the
+ * text of every section as plain HTML. The summary and this block both live in `site-root`, so
+ * `mount()` removes them together, and the hydration code removes any node that carries it.
+ */
+export const TEXT_BLOCK_ATTR = "data-prerender-text";
+
+/**
  * Hides the block for browsers that run scripts. A text extractor ignores the rule and reads
  * the block. A browser too old to know the feature shows the block until the page mounts.
  */
