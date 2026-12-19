@@ -191,6 +191,7 @@
         "outcomeFigures/*",
         "governanceStory/*",
         "governanceEvidence/*",
+        "governanceRunRow/*",
         "pillarData/*",
         "smartChecklist/*",
         "projectAssetGallery/*"
