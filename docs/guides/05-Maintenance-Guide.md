@@ -358,6 +358,21 @@ GlassOps makes the production deploy in delta mode. These are the notes for runn
 
   The next delta run plans from the commit I chose, and its `prod.yaml` is the policy that judges the next policy change, so I pick a commit whose policy I trust.
 
+- **Rotating the deploy key.** In this order, so no deploy runs with a secret that matches no key:
+  1. Make a new key pair with `ssh-keygen -t ed25519 -N "" -C "deployed tags" -f tag-push-key-2`. In PowerShell, write `ssh-keygen --% -t ed25519 ...` instead, because PowerShell can drop the empty `""` passphrase.
+  2. Add it as a write deploy key with `gh repo deploy-key add tag-push-key-2.pub -R rdbumstead/salesforce-platform-architect-portfolio --allow-write --title "Deployed tags 2"`.
+  3. Overwrite the secret with `Get-Content tag-push-key-2 -Raw | gh secret set TAG_PUSH_KEY --env glassops-deploy -R rdbumstead/salesforce-platform-architect-portfolio`.
+  4. In Settings, Deploy keys, delete the old key. Then delete both new key files.
+
+  The ruleset needs no change, because its bypass is every deploy key, not one key.
+
+- **If the deploy key leaks.**
+  1. In Settings, Deploy keys, delete the leaked key at once. From then on it can move nothing.
+  2. Do rotation steps 1 to 3 to add a new key and overwrite the secret. Between steps 1 and 2 a deploy still succeeds but its tag push is refused, so the tag stays put and the next deploy plans those changes again from the old tag. Nothing is lost.
+  3. Check that no tag moved while the key was out. Run `git fetch --force origin "refs/tags/glassops/deployed/*:refs/tags/glassops/deployed/*" "refs/tags/agent/deployed/*:refs/tags/agent/deployed/*"`, then compare each tag's commit with the commit of the last successful Deploy to Production run. If one moved without a deploy, put it back with Repairing the tag above. With `prior_policy` on, a moved `glassops/deployed/prod` changes which policy judges the next policy change, so this check matters.
+
+  Two rules keep the lock working. This stays the only deploy key with write access, because any write deploy key passes the ruleset. And I never just delete `TAG_PUSH_KEY` while the ruleset is Active, because `push-tag.js` then falls back to the job token, which the ruleset refuses, so every tag push would fail.
+
 - **Loosening a production rule.** With `policy.prior_policy` on, a deploy that changes `prod.yaml` has to pass both the new policy and the policy at the tag. Tightening a rule takes one deploy. Loosening one takes two, and there is no override:
   1. Put the edit to `prod.yaml` in a pull request that also changes something under `packages/` and still passes the old rules. For example, lower `coverage_min` in a pull request whose Apex already meets the old floor, or that has no Apex.
   2. Approve its deploy as usual. When it succeeds the tag moves to it, and the looser rule applies from the next deploy.
