@@ -30,7 +30,7 @@ export const TOKENS = Object.freeze([
 
 /** The template for the permit checks on the GlassOps page, read from the tool's source. */
 export const PERMIT_CHECKS_TEMPLATE =
-  "{checks} checks feed every deploy permit, from the org Id guard to a passed validation, and {canDeny} of them can deny it, as of {countsDate}.";
+  "Every deploy permit draws on {checks} checks, from the org Id guard to a passed validation, and {canDeny} of them can deny it, as of {countsDate}.";
 
 /** The template for the size of the tool on the GlassOps page, read from the tool's source. */
 export const TOOL_SIZE_TEMPLATE =

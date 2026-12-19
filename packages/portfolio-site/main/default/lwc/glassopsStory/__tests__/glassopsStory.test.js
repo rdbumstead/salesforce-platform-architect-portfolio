@@ -792,11 +792,11 @@ describe("c-glassops-story", () => {
       const element = createWith(facts);
       const gate = text(q(element, '[data-step="gate"]'));
       expect(gate).toContain(
-        "The policy rules. 11 checks feed every deploy permit, from the org Id guard to a passed validation, and 8 of them can deny it, as of December 18, 2026."
+        "The policy rules. Every deploy permit draws on 11 checks, from the org Id guard to a passed validation, and 8 of them can deny it, as of December 18, 2026."
       );
       const outcome = text(q(element, '[data-id="outcome-facts"]'));
       expect(outcome).toContain(
-        "carries a signed permit. 11 checks feed every deploy permit"
+        "carries a signed permit. Every deploy permit draws on 11 checks"
       );
       expect(text(q(element, '[data-id="tool-size"]'))).toBe(
         "The tool is 12,345 lines of Go with 67,890 lines of tests across 4,321 test functions, as of December 18, 2026."

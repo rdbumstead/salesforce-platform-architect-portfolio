@@ -142,7 +142,7 @@ describe("tool counts", () => {
     expect(
       outcomeText("base", PERMIT_CHECKS_TEMPLATE, toolFigures(FACTS))
     ).toBe(
-      "7 checks feed every deploy permit, from the org Id guard to a passed validation, and 5 of them can deny it, as of December 18, 2026."
+      "Every deploy permit draws on 7 checks, from the org Id guard to a passed validation, and 5 of them can deny it, as of December 18, 2026."
     );
     expect(outcomeText("base", TOOL_SIZE_TEMPLATE, toolFigures(FACTS))).toBe(
       "The tool is 1,111 lines of Go with 2,222 lines of tests across 333 test functions, as of December 18, 2026."
