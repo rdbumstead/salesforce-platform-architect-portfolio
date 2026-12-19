@@ -185,6 +185,12 @@ function siteDoc() {
   return yaml.load(fs.readFileSync(SITE_WORKFLOW, "utf8"));
 }
 
+// The checks are split across the build, page-checks and lighthouse jobs, so a check is found in
+// whichever job runs it, and a check dropped from every job still fails these tests.
+function siteSteps() {
+  return Object.values(siteDoc().jobs).flatMap((job) => job.steps || []);
+}
+
 /**
  * The page check names a combined step loops over, from its `checks="..."` line, and the
  * command each one runs. The step must run `node "build/check-$name.mjs"` in the loop, or the
@@ -251,10 +257,10 @@ const siteCommands = STEPS.flatMap((step) =>
 );
 
 test("every site.yml check step command has a Static site command in ci-local.js", () => {
-  const steps = siteDoc().jobs.build.steps;
+  const steps = siteSteps();
   SITE_CHECK_STEPS.forEach((name) => {
     const step = steps.find((s) => s.name === name);
-    assert.ok(step, `site.yml has no build step named ${name}`);
+    assert.ok(step, `site.yml has no step named ${name}`);
     assert.strictEqual(step["working-directory"], "web");
     siteStepCommands(step).forEach((command) => {
       const mirror = siteCommands.find(
@@ -270,9 +276,7 @@ test("every site.yml check step command has a Static site command in ci-local.js
 });
 
 test("every Static site command is still in a site.yml check step", () => {
-  const steps = siteDoc().jobs.build.steps.filter((s) =>
-    SITE_CHECK_STEPS.includes(s.name)
-  );
+  const steps = siteSteps().filter((s) => SITE_CHECK_STEPS.includes(s.name));
   const all = steps.flatMap(siteStepCommands);
   assert.deepStrictEqual(
     siteCommands
@@ -283,10 +287,8 @@ test("every Static site command is still in a site.yml check step", () => {
 });
 
 test("the page checks step runs the same check files the npm check scripts run", () => {
-  const step = siteDoc().jobs.build.steps.find(
-    (s) => s.name === PAGE_CHECKS_STEP
-  );
-  assert.ok(step, `site.yml has no build step named ${PAGE_CHECKS_STEP}`);
+  const step = siteSteps().find((s) => s.name === PAGE_CHECKS_STEP);
+  assert.ok(step, `site.yml has no step named ${PAGE_CHECKS_STEP}`);
   // The step name lists the checks too, so a renamed or dropped check shows in both places.
   const named = /\(([^)]*)\)\s*$/.exec(step.name)[1].split(/,\s*/);
   const looped = pageCheckCommands(step.run).map(

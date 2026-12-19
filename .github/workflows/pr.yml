@@ -206,6 +206,16 @@ jobs:
         id: reserve
         run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "PR validation"
 
+      # Starts the GlassOps image pull in the background while the scratch org is built, so the
+      # first docker run finds the image already on the runner. The image is pinned by digest,
+      # so the pull fetches exactly what docker run would. It changes nothing a later step
+      # reads. A docker run that starts before the pull ends, or after a pull that failed,
+      # pulls the image itself, so no step waits for this one and none depends on it.
+      - name: Pull the GlassOps Image in the Background
+        run: |
+          nohup docker pull --quiet "$GLASSOPS_IMAGE" > "$RUNNER_TEMP/glassops-pull.log" 2>&1 &
+          echo "Pull of the GlassOps image started in the background."
+
       - name: Create Scratch Org
         id: create_org
         run: |
@@ -344,6 +354,96 @@ jobs:
             echo "::error::The scratch agent release did not pass (glassops run agent exit $AGENT_EXIT: 1 the script failed, its exit code is in the line above, 2 GlassOps refused the step or could not log in)."
             exit 1
           fi
+
+      # Trial A for running the post deploy Apex tests beside the docs and code cache refreshes.
+      # It runs only on a PR labelled deploy:overlap-trial. It runs every local test again in the
+      # same scratch org while the two cache rehearsals loop against it, so the tests that insert
+      # Source_Cache__c rows at real paths and the github Circuit_Breaker_State__c row meet the
+      # same upserts the cache job makes. It passes only when the overlapped run ran as many tests
+      # as the run above with none failed, every cache round passed, there were at least five
+      # rounds of each, and no output names a row lock. The production deploy only moves the
+      # tests beside the caches once this has passed on three separate runs.
+      - name: Overlap Trial, Apex Tests Beside the Cache Refreshes
+        if: env.ORG_TYPE == 'scratch' && contains(github.event.pull_request.labels.*.name, 'deploy:overlap-trial')
+        env:
+          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
+          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
+        run: |
+          ORG_JSON=$(sf org display --target-org ci-org --json)
+          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
+          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
+          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
+          unset ORG_JSON
+          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_USERNAME" ] || [ -z "$CI_ORG_INSTANCE_URL" ]; then
+            echo "::error::Could not read the scratch org's Id, username or instance URL, so the trial cannot run."
+            exit 1
+          fi
+          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL
+          export REFRESH_CACHE_REHEARSAL=1
+          T="$RUNNER_TEMP/overlap"
+          mkdir -p "$T"
+
+          # The baseline is the sequential run above. .glassops/ is root owned, so the copy goes
+          # to the runner's temp folder. The overlapped run then writes the same test.json, which
+          # no later step reads.
+          BASE_RAN=$(jq -r '.facts["test.ran"] // empty' .glassops/results/test.json 2>/dev/null || true)
+          if [ -z "$BASE_RAN" ]; then
+            echo "::error::The sequential test run left no test.ran figure, so there is no baseline."
+            exit 1
+          fi
+          cp .glassops/results/test.json "$T/baseline-test.json"
+          echo "Baseline: $BASE_RAN tests from the sequential run."
+
+          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local \
+            > "$T/test.log" 2>&1 &
+          TEST_PID=$!
+
+          ROUND=0
+          CACHE_FAILED=0
+          while kill -0 "$TEST_PID" 2>/dev/null || [ "$ROUND" -lt 5 ]; do
+            ROUND=$((ROUND + 1))
+            for STEP in docs-cache code-cache; do
+              set +e
+              docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+                -e REFRESH_CACHE_REHEARSAL \
+                -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+                run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/overlap-$STEP-$ROUND" --ci local \
+                > "$T/$STEP-$ROUND.log" 2>&1
+              STEP_EXIT=$?
+              set -e
+              STILL=$(kill -0 "$TEST_PID" 2>/dev/null && echo "during the tests" || echo "after the tests")
+              echo "Round $ROUND $STEP: exit $STEP_EXIT, $STILL"
+              if [ "$STEP_EXIT" -ne 0 ]; then CACHE_FAILED=$((CACHE_FAILED + 1)); fi
+            done
+          done
+
+          set +e
+          wait "$TEST_PID"
+          TEST_EXIT=$?
+          set -e
+          if cmp -s .glassops/results/test.json "$T/baseline-test.json"; then
+            echo "::error::The overlapped run left the sequential run's result in place, so it wrote no result of its own."
+            exit 1
+          fi
+          RAN=$(jq -r '.facts["test.ran"] // empty' .glassops/results/test.json 2>/dev/null || true)
+          FAILED=$(jq -r '.facts["test.failed"] // empty' .glassops/results/test.json 2>/dev/null || true)
+          echo "Overlapped run: exit $TEST_EXIT, ran ${RAN:-none}, failed ${FAILED:-none}, baseline $BASE_RAN, cache rounds $ROUND of each, cache failures $CACHE_FAILED."
+
+          LOCKS=$(cat "$T"/*.log .glassops/results/test.json 2>/dev/null \
+            | grep -ciE 'UNABLE_TO_LOCK_ROW|row lock|lock(ed)? row|unable to obtain exclusive access' || true)
+          PASS=true
+          if [ "$TEST_EXIT" -ne 0 ]; then echo "::error::The overlapped test run exited $TEST_EXIT."; PASS=false; fi
+          if [ "$RAN" != "$BASE_RAN" ]; then echo "::error::The overlapped run ran ${RAN:-no} tests, the sequential run $BASE_RAN."; PASS=false; fi
+          if [ "$FAILED" != "0" ]; then echo "::error::The overlapped run reported ${FAILED:-no} failed tests."; PASS=false; fi
+          if [ "$CACHE_FAILED" -ne 0 ]; then echo "::error::$CACHE_FAILED cache rounds failed during the trial."; PASS=false; fi
+          if [ "${LOCKS:-0}" -ne 0 ]; then echo "::error::$LOCKS output lines name a row lock."; PASS=false; fi
+          if [ "$PASS" != true ]; then
+            grep -hiE 'UNABLE_TO_LOCK_ROW|row lock|lock(ed)? row|unable to obtain exclusive access' "$T"/*.log 2>/dev/null | head -20 || true
+            exit 1
+          fi
+          echo "Overlap trial passed: $RAN tests, 0 failed, $ROUND rounds of each cache refresh, no row lock."
 
       # Validates the PR's delta against production, check only, through GlassOps, the tool that
       # makes the production deploy after the merge (ADR-044). It plans the delta against

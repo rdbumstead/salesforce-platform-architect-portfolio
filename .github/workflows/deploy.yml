@@ -735,10 +735,10 @@ jobs:
         if: steps.execute.outputs.deployed == 'true'
         run: node scripts/publish-site.js --target-org portfolio
 
-  # Changes nothing in production by itself. It reads what the glassops or manual job did, then
-  # after a real deploy runs the tests. The events job records the run from its outputs, and a
-  # failed or rejected deploy still gets a Failure event there. Its only login is the one
-  # glassops test makes inside its container.
+  # Changes nothing in production by itself. It reads what the glassops or manual job did and
+  # reports whether metadata was deployed. The apex-tests and jest-tests jobs below run the
+  # tests after a real deploy, and the events job records the run from their outputs. A failed
+  # or rejected deploy still gets a Failure event there.
   deploy:
     needs: [plan, glassops, manual]
     if: always() && !cancelled()
@@ -746,23 +746,9 @@ jobs:
     timeout-minutes: 60
     outputs:
       deployed: ${{ steps.execute.outputs.deployed }}
-      tests_run: ${{ steps.tests.outputs.tests_run }}
-      tests_passed: ${{ steps.tests.outputs.tests_passed }}
-      tests_run_id: ${{ steps.tests.outputs.tests_run_id }}
-      coverage: ${{ steps.tests.outputs.coverage }}
-      jest_run: ${{ steps.jest.outputs.jest_run }}
-      jest_passed: ${{ steps.jest.outputs.jest_passed }}
-      jest_coverage: ${{ steps.jest.outputs.jest_coverage }}
+    # The one step reads job results from its env and runs no repository file, so this job
+    # needs no checkout and no Node. The test jobs check out what they run.
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version: "26"
-
       # Writes deployed=true only when metadata was actually deployed, so a skipped deploy
       # records no Success event and runs no tests. A failed plan, glassops or manual job fails
       # this step, so the events job records a Failure.
@@ -810,6 +796,27 @@ jobs:
               exit 1 ;;
           esac
 
+  # Runs the local tests in production after a real deploy, for the Pillar E card, in a job of
+  # its own so the cache refreshes and the site build no longer wait for them. It needs the
+  # deploy job and runs only when that job succeeded and deployed, the same condition the step
+  # had inside it. It changes nothing in production and holds no signing right. Its only login
+  # is the one glassops test makes inside its container. The events job waits for it and reads
+  # the counts from its outputs.
+  apex-tests:
+    needs: [deploy]
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      tests_run: ${{ steps.tests.outputs.tests_run }}
+      tests_passed: ${{ steps.tests.outputs.tests_passed }}
+      tests_run_id: ${{ steps.tests.outputs.tests_run_id }}
+      coverage: ${{ steps.tests.outputs.coverage }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       # Runs the local tests in production after a real deploy, for the Pillar E card, through
       # glassops test. It never deploys, so it needs no PERMIT. It logs in with the prod target
       # in prod.yaml and checks the org Id before it runs anything. A failed test is reported
@@ -820,7 +827,6 @@ jobs:
       # them out before the count is published.
       - name: Run Apex Tests
         id: tests
-        if: steps.execute.outputs.deployed == 'true'
         continue-on-error: true
         env:
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
@@ -863,13 +869,35 @@ jobs:
              echo "::warning::$((RAN - PASSED)) Apex tests failed in production after the deploy."
           fi
 
-      # Runs the Jest suite on the merged commit after the Apex tests, for the numbers panel.
+  # Runs the Jest suite on the merged commit after a real deploy, for the numbers panel, in a
+  # job of its own beside the Apex tests. It needs the deploy job and has the same condition as
+  # apex-tests. It never logs in to production, and npm ci stays out of every job that can
+  # sign. The events job waits for it and reads the figures from its outputs.
+  jest-tests:
+    needs: [deploy]
+    if: needs.deploy.outputs.deployed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      jest_run: ${{ steps.jest.outputs.jest_run }}
+      jest_passed: ${{ steps.jest.outputs.jest_passed }}
+      jest_coverage: ${{ steps.jest.outputs.jest_coverage }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      # Runs the Jest suite on the merged commit, for the numbers panel.
       # A failed test is reported here and on the run record, and does not undo the deploy.
       # The second "--" hands the reporter options through sfdx-lwc-jest to Jest itself. The
       # json-summary reporter gives the line coverage the Delivery page shows as Jest coverage.
       - name: Run Jest Tests
         id: jest
-        if: steps.execute.outputs.deployed == 'true'
         continue-on-error: true
         run: |
           npm ci
@@ -910,7 +938,7 @@ jobs:
   # that signs, and it installs no packages, so no package code shares a job that can sign. A
   # failure here warns and changes nothing in production. Only the record is missing.
   events:
-    needs: [glassops, deploy]
+    needs: [glassops, deploy, apex-tests, jest-tests]
     if: always() && !cancelled() && (needs.deploy.result == 'failure' || (needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true'))
     runs-on: ubuntu-latest
     # The signing wait adds up to 60 minutes to the 15 this job needed.
@@ -946,17 +974,21 @@ jobs:
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
           GITHUB_TOKEN: ${{ github.token }}
-          EVENT_STATUS: ${{ needs.deploy.result == 'success' && 'Success' || 'Failure' }}
+          # A test job that ends as failure or cancelled ran into a job level problem (a lost
+          # runner, the time cap, a setup step), because its test step carries continue-on-error.
+          # When the tests were steps of the deploy job, that failed the deploy and recorded a
+          # Failure, so it still does, instead of a Success with empty figures.
+          EVENT_STATUS: ${{ needs.deploy.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.apex-tests.result) && contains(fromJSON('["success","skipped"]'), needs.jest-tests.result) && 'Success' || 'Failure' }}
           EVENT_RUN_ID: ${{ github.run_id }}
           EVENT_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EVENT_SHA: ${{ github.sha }}
-          EVENT_TESTS_RUN: ${{ needs.deploy.outputs.tests_run }}
-          EVENT_TESTS_PASSED: ${{ needs.deploy.outputs.tests_passed }}
-          EVENT_TESTS_RUN_ID: ${{ needs.deploy.outputs.tests_run_id }}
-          EVENT_COVERAGE: ${{ needs.deploy.outputs.coverage }}
-          EVENT_JEST_RUN: ${{ needs.deploy.outputs.jest_run }}
-          EVENT_JEST_PASSED: ${{ needs.deploy.outputs.jest_passed }}
-          EVENT_JEST_COVERAGE: ${{ needs.deploy.outputs.jest_coverage }}
+          EVENT_TESTS_RUN: ${{ needs.apex-tests.outputs.tests_run }}
+          EVENT_TESTS_PASSED: ${{ needs.apex-tests.outputs.tests_passed }}
+          EVENT_TESTS_RUN_ID: ${{ needs.apex-tests.outputs.tests_run_id }}
+          EVENT_COVERAGE: ${{ needs.apex-tests.outputs.coverage }}
+          EVENT_JEST_RUN: ${{ needs.jest-tests.outputs.jest_run }}
+          EVENT_JEST_PASSED: ${{ needs.jest-tests.outputs.jest_passed }}
+          EVENT_JEST_COVERAGE: ${{ needs.jest-tests.outputs.jest_coverage }}
           # Set only when GlassOps deployed this run under a PERMIT, so a full or destructive run
           # by hand never counts as a governed deploy. The script drops the approver and the
           # checks when there is no PERMIT.
@@ -1029,8 +1061,10 @@ jobs:
   # Checks the live site read only after a deploy that changed production. It waits for the
   # site job, so on a push it reads the static site built from this deploy, and a new route is
   # live before it is checked. A failed site build skips it, since the live site is then the
-  # old one and the run is already failed. On a run by hand the site job skips and this one
-  # still runs. A failure fails this run and writes a smoke Failure row, and undoes nothing.
+  # old one and the run is already failed. A site run that deployed and then failed in a later
+  # job, such as the page checks or Lighthouse failing to set up, still runs it, because the new
+  # site is live and the site output deployed says so. On a run by hand the site job skips and
+  # this one still runs. A failure fails this run and writes a smoke Failure row, and undoes nothing.
   # The same check can be run by hand from the Live Smoke Test workflow.
   # A condition without a status check gets an implicit success(), which is false when any job
   # further up, such as a skipped glassops job, did not succeed. always() and !cancelled() leave
@@ -1041,7 +1075,7 @@ jobs:
   # smoke.yml.
   smoke:
     needs: [deploy, site]
-    if: always() && !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && needs.site.result != 'failure'
+    if: always() && !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' && (needs.site.result != 'failure' || needs.site.outputs.deployed == 'true')
     permissions:
       contents: read
       actions: read
@@ -1313,13 +1347,15 @@ jobs:
   # the cache refreshes, the static site and the smoke have all run.
   deploy-status:
     if: always()
-    needs: [glassops, deploy, smoke]
+    needs: [glassops, deploy, apex-tests, jest-tests, smoke]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Generate Deployment Summary
         env:
           AGENT: ${{ needs.glassops.outputs.agent }}
+          APEX_RESULT: ${{ needs.apex-tests.result }}
+          JEST_RESULT: ${{ needs.jest-tests.result }}
         run: |
           echo "## Deployment Status" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -1338,6 +1374,20 @@ jobs:
             *) echo "**Live smoke test**: Not run" >> $GITHUB_STEP_SUMMARY ;;
           esac
 
+          # The test steps carry continue-on-error, so a test job ends as failure or cancelled
+          # only when the job itself broke before it could report its figures.
+          TESTS_FAILED=false
+          for pair in "Apex tests:$APEX_RESULT" "Jest tests:$JEST_RESULT"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            case "$result" in
+              success) echo "**$name job**: Finished, the figures are in the event" >> $GITHUB_STEP_SUMMARY ;;
+              skipped|"") echo "**$name job**: Not run" >> $GITHUB_STEP_SUMMARY ;;
+              *) echo "**$name job**: Ended as $result before it reported, so the event was recorded as a Failure" >> $GITHUB_STEP_SUMMARY
+                 TESTS_FAILED=true ;;
+            esac
+          done
+
           if [ "${{ needs.deploy.result }}" = "success" ] && [ "${{ needs.deploy.outputs.deployed }}" = "true" ]; then
              echo "**Result**: Deployment Successful" >> $GITHUB_STEP_SUMMARY
           elif [ "${{ needs.deploy.result }}" = "success" ]; then
@@ -1348,5 +1398,9 @@ jobs:
           fi
           if [ "$AGENT_FAILED" = true ]; then
              echo "::error::The agent release failed. The rest of the deploy went ahead. See the Release the Agent step in the glassops job."
+             exit 1
+          fi
+          if [ "$TESTS_FAILED" = true ]; then
+             echo "::error::A post deploy test job broke before it reported. The deploy went ahead. See the apex-tests and jest-tests jobs."
              exit 1
           fi
