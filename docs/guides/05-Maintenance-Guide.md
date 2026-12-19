@@ -358,6 +358,13 @@ GlassOps makes the production deploy in delta mode. These are the notes for runn
 
   The next delta run plans from the commit I chose, and its `prod.yaml` is the policy that judges the next policy change, so I pick a commit whose policy I trust.
 
+- **Loosening a production rule.** With `policy.prior_policy` on, a deploy that changes `prod.yaml` has to pass both the new policy and the policy at the tag. Tightening a rule takes one deploy. Loosening one takes two, and there is no override:
+  1. Put the edit to `prod.yaml` in a pull request that also changes something under `packages/` and still passes the old rules. For example, lower `coverage_min` in a pull request whose Apex already meets the old floor, or that has no Apex.
+  2. Approve its deploy as usual. When it succeeds the tag moves to it, and the looser rule applies from the next deploy.
+  3. Ship the change that needed the looser rule.
+
+  A pull request that changes only `prod.yaml` doesn't do it. `deploy.yml` doesn't start for a change under `.github/`, and a deploy whose plan finds no metadata ends before the tag moves, so the old policy stays in force. Turning `prior_policy` off works the same way, and the commit that turns it off is judged once by the old policy. The PERMIT records `gate.prior_policy`, the tag commit it judged against and the `policy.prior` check, or a denial named `prior.<rule>`. My Approve click stays the only approval, and no override is recorded because none exists. If a broken rule blocks every deploy, so no compliant change can carry the fix, the way out is Repairing the tag above, onto a commit whose policy I trust. The next PERMIT then names a prior policy commit that differs from the last deploy's, which shows the move.
+
 - **Break glass.** The hand run `full` mode deploys every package, and the hand run `destructive` mode deletes the components named under `manifest/destructive/` (§3.2). Both use raw `sf` commands and skip the plan, gate and PERMIT. They run in the `manual` job, which waits in the `glassops-deploy` environment for the same Approve click and takes runs from `main` only. Use `full` when production has drifted from source or a delta cannot carry the change, and `destructive` for a component deleted in source whose deploy has already run. Use delta for every normal change. Neither mode moves the tag.
 
 ### 3.14 Moving From Developer to Engineer and Retiring the Developer Value
