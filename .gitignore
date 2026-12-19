@@ -47,11 +47,17 @@ typings/
 # Security & Secrets
 # ---------------------------------------------------------------------
 # Environment variables
+# Wildcard rather than a list, so a variant nobody thought of is still ignored.
+# The old list named five and left .env.ci, .env.test, .env.preview and
+# .env.scratch committable. Example files stay allowed so a template can be shared.
 .env
-.env.local
-.env.development
-.env.staging
-.env.production
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+
+# Package registry auth lives here
+.npmrc
 
 # Private keys and certificates
 server.key
