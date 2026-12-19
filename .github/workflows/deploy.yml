@@ -363,15 +363,19 @@ jobs:
           fi
 
       # deploy moves the tag in the checkout, but the container has no git credentials, so its
-      # own push only warns. This step pushes it with the checkout's credentials. It runs after a
-      # deploy that verify failed too, because production changed either way.
+      # own push only warns. This step pushes it with the deploy key in TAG_PUSH_KEY, which the
+      # Deployed tags ruleset lets through, or with the checkout's token while no key is set
+      # (scripts/push-tag.js). It runs after a deploy that verify failed too, because production
+      # changed either way.
       - name: Push the Deployed Tag
         if: always() && steps.glassops.outputs.deployed == 'true'
+        env:
+          TAG_PUSH_KEY: ${{ secrets.TAG_PUSH_KEY }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse -q --verify "refs/tags/$GLASSOPS_TAG^{commit}" > /dev/null || { echo "::error::GlassOps deployed but $GLASSOPS_TAG is not in the checkout."; exit 1; }
           echo "Pushing $GLASSOPS_TAG at $(git rev-parse --short "refs/tags/$GLASSOPS_TAG^{commit}")"
-          git push --force origin "refs/tags/$GLASSOPS_TAG"
+          node scripts/push-tag.js "$GLASSOPS_TAG"
 
       # Draws the Mermaid blocks into the Mermaid_Diagrams static resource folder, which is never
       # committed, after GlassOps has deployed, so the plan and validate never see the drawn files.
@@ -471,6 +475,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SF_AGENT_USERNAME: ${{ secrets.SF_AGENT_USERNAME }}
           AGENT_RELEASE_FROM: ${{ needs.plan.outputs.agent_from }}
+          # Only scripts/push-tag.js reads it. The docker run below passes named variables only.
+          TAG_PUSH_KEY: ${{ secrets.TAG_PUSH_KEY }}
         run: |
           echo "result=failed" >> "$GITHUB_OUTPUT"
           set +e
@@ -493,7 +499,7 @@ jobs:
           if [ $RUN_EXIT -eq 0 ]; then
              git config --global --add safe.directory "$GITHUB_WORKSPACE"
              git tag -f "$AGENT_TAG" HEAD
-             if git push --force origin "refs/tags/$AGENT_TAG"; then
+             if node scripts/push-tag.js "$AGENT_TAG"; then
                 echo "result=released" >> "$GITHUB_OUTPUT"
                 echo "**Agent**: released, and $AGENT_TAG moved to $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
                 exit 0
@@ -664,6 +670,7 @@ jobs:
         env:
           SF_AGENT_USERNAME: ${{ secrets.SF_AGENT_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          TAG_PUSH_KEY: ${{ secrets.TAG_PUSH_KEY }}
         run: |
           if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
              echo "::error::SF_PORTFOLIO_ORG_ID is not set, so the release cannot check the org."
@@ -676,7 +683,7 @@ jobs:
           case "$SCRIPT_EXIT" in
             0)
               git tag -f "$AGENT_TAG" HEAD
-              git push --force origin "refs/tags/$AGENT_TAG"
+              node scripts/push-tag.js "$AGENT_TAG"
               echo "**Agent**: released by hand, and $AGENT_TAG moved to $(git rev-parse --short HEAD)" >> $GITHUB_STEP_SUMMARY
               exit 0 ;;
             1) echo "::error::The agent release failed at the deactivate, the deploy or the agent user check, and the agent is back in its starting state." ;;
