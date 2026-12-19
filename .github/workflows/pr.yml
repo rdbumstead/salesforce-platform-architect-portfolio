@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Environment & Scanner
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           node_version: "26"
           skip_auth: "true"
@@ -171,7 +171,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           node_version: "26"
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
@@ -677,7 +677,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@v2
+        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
         with:
           node_version: "26"
           jwt_key: ${{ secrets.SFDX_JWT_KEY }}
