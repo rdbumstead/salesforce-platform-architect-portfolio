@@ -222,6 +222,33 @@
   text-decoration: underline;
 }
 
+/* An agent answer is blocks, so the message's own line breaks no longer apply. */
+.text_rich {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  white-space: normal;
+}
+
+.para,
+.list {
+  margin: 0;
+}
+
+/* Real lists keep their markers and are announced as lists. The padding is sized so a
+   marker, even a two digit number, stays inside the bubble at 390 pixels wide. */
+.list {
+  padding-inline-start: 1.5em;
+}
+
+.list-item {
+  padding-inline-start: 0.25em;
+}
+
+.list-item + .list-item {
+  margin-block-start: 4px;
+}
+
 /* The common questions, shown only while the chat is empty. They wrap, and each is a full
    size touch target. */
 .suggestions {

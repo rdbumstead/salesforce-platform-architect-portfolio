@@ -722,3 +722,153 @@ describe("c-ask-bubble", () => {
     expect($(element, ".suggestions")).toBeNull();
   });
 });
+
+describe("c-ask-bubble agent reply formatting", () => {
+  /** Opens a chat whose last message is the agent's, given as a saved chat. */
+  async function showReply(text, who = "agent") {
+    window.sessionStorage.setItem(
+      CHAT_KEY,
+      JSON.stringify({ handle: null, turnsLeft: 3, messages: [{ who, text }] })
+    );
+    mockFetch("on");
+    const element = await create();
+    await open(element);
+    return element;
+  }
+  const body = (element) => $(element, ".msg .text");
+
+  it("draws a paragraph as one p element", async () => {
+    const element = await showReply("Ryan builds on Salesforce.");
+    const paras = $$(element, ".msg .text p");
+    expect(paras.length).toBe(1);
+    expect(paras[0].textContent).toBe("Ryan builds on Salesforce.");
+    expect($(element, ".msg .text ul")).toBeNull();
+  });
+
+  it("splits paragraphs on a blank line", async () => {
+    const element = await showReply("First.\n\nSecond.");
+    expect($$(element, ".msg .text p").map((p) => p.textContent)).toEqual([
+      "First.",
+      "Second."
+    ]);
+  });
+
+  it("draws dash and star lines as a real bullet list", async () => {
+    const element = await showReply("Two things:\n- One\n* Two");
+    const list = $(element, ".msg .text ul");
+    expect(list).not.toBeNull();
+    expect(
+      Array.from(list.querySelectorAll("li")).map((li) => li.textContent)
+    ).toEqual(["One", "Two"]);
+    expect($(element, ".msg .text p").textContent).toBe("Two things:");
+  });
+
+  it("draws numbered lines as a real ordered list", async () => {
+    const element = await showReply("Steps:\n1. Open it\n2. Ask it\n10. Done");
+    const list = $(element, ".msg .text ol");
+    expect(list).not.toBeNull();
+    expect(
+      Array.from(list.querySelectorAll("li")).map((li) => li.textContent)
+    ).toEqual(["Open it", "Ask it", "Done"]);
+  });
+
+  it("starts a new list when the marker kind changes", async () => {
+    const element = await showReply("- a\n1. b\n- c");
+    expect($$(element, ".msg .text ul").length).toBe(2);
+    expect($$(element, ".msg .text ol").length).toBe(1);
+  });
+
+  it("draws bold as a strong element", async () => {
+    const element = await showReply(
+      "- **GlassOps** is mine\nAnd **bold** here."
+    );
+    expect($$(element, ".msg .text strong").map((s) => s.textContent)).toEqual([
+      "GlassOps",
+      "bold"
+    ]);
+    expect(body(element).textContent).toBe("GlassOps is mineAnd bold here.");
+  });
+
+  it("draws a link to an allowed https host as an anchor", async () => {
+    const element = await showReply(
+      "See [my site](https://ryanbumstead.com/projects) and [code](https://github.com/rdbumstead) and [me](https://www.linkedin.com/in/x)."
+    );
+    const anchors = $$(element, ".msg .text a");
+    expect(anchors.map((a) => a.getAttribute("href"))).toEqual([
+      "https://ryanbumstead.com/projects",
+      "https://github.com/rdbumstead",
+      "https://www.linkedin.com/in/x"
+    ]);
+    expect(anchors[0].getAttribute("rel")).toBe("noopener noreferrer");
+    expect(anchors.map((a) => a.textContent)).toEqual([
+      "my site",
+      "code",
+      "me"
+    ]);
+  });
+
+  it("shows a link to a host outside the allowlist as plain text", async () => {
+    const element = await showReply(
+      "Try [this](https://evil.example.com/x) or [that](https://github.com.evil.io/y) or [tricky](https://ryanbumstead.com@evil.io/)."
+    );
+    expect($(element, ".msg .text a")).toBeNull();
+    expect(body(element).textContent).toBe("Try this or that or tricky.");
+  });
+
+  it("shows javascript:, http: and other scheme links as plain text", async () => {
+    const element = await showReply(
+      "[a](javascript:alert(1)) [b](http://github.com/x) [c](data:text/html,hi) [d](//github.com/x) [e](/contact)"
+    );
+    expect($(element, ".msg .text a")).toBeNull();
+    expect(body(element).textContent).toContain("a");
+    expect(body(element).textContent).not.toContain("javascript");
+  });
+
+  it("keeps broken markdown as plain text", async () => {
+    const element = await showReply(
+      "An **unclosed bold and a [broken](link.\n- **also open"
+    );
+    expect($(element, ".msg .text strong")).toBeNull();
+    expect($(element, ".msg .text a")).toBeNull();
+    expect(body(element).textContent).toBe(
+      "An **unclosed bold and a [broken](link.**also open"
+    );
+  });
+
+  it("flattens nested list markers into plain item text", async () => {
+    const element = await showReply("- top\n  - nested\n    * deeper\n- - odd");
+    expect($$(element, ".msg .text ul").length).toBe(1);
+    expect($$(element, ".msg .text li").map((li) => li.textContent)).toEqual([
+      "top",
+      "nested",
+      "deeper",
+      "- odd"
+    ]);
+    expect($(element, ".msg .text ul ul")).toBeNull();
+  });
+
+  it("shows headings, tables, code fences and HTML as plain text", async () => {
+    const text =
+      "# Heading\n| a | b |\n```js\nlet x = 1;\n```\n<script>alert(1)</script> <b>x</b> <img src=x onerror=alert(1)>";
+    const element = await showReply(text);
+    expect($(element, ".msg .text h1")).toBeNull();
+    expect($(element, ".msg .text table")).toBeNull();
+    expect($(element, ".msg .text pre")).toBeNull();
+    expect($(element, ".msg .text script")).toBeNull();
+    expect($(element, ".msg .text img")).toBeNull();
+    expect($(element, ".msg .text b")).toBeNull();
+    expect(body(element).textContent).toContain("<script>alert(1)</script>");
+    expect(body(element).textContent).toContain("# Heading");
+  });
+
+  it("leaves the visitor's own words as plain text", async () => {
+    const element = await showReply(
+      "- **hi** [x](https://github.com/y)\n1. no",
+      "you"
+    );
+    const text = $(element, ".msg_you .text");
+    expect(text.tagName).toBe("SPAN");
+    expect(text.querySelector("ul, ol, strong, a")).toBeNull();
+    expect(text.textContent).toBe("- **hi** [x](https://github.com/y)\n1. no");
+  });
+});

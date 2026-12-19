@@ -63,6 +63,13 @@
         <masterLabel>instruction_7</masterLabel>
         <sortOrder>7</sortOrder>
     </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each starting with a dash and a space. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
+        <developerName>instruction_8</developerName>
+        <masterLabel>instruction_8</masterLabel>
+        <sortOrder>8</sortOrder>
+    </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Career and Experience</masterLabel>
     <pluginType>Topic</pluginType>
