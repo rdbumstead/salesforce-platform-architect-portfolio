@@ -19,7 +19,10 @@
  *                      Every deploy and every drill is a native details row. Its summary holds
  *                      the date, the result, the short commit, the run id, the approver, the
  *                      tests and coverage and a marker for an exception note, all as plain text,
- *                      and it opens to the chain. The newest deploy is open. The read carries up
+ *                      and it opens to the chain. The newest deploy is open. The newest five
+ *                      deploys and the newest three drills are drawn in the list. The rest sit
+ *                      inside one native details element each, with a summary such as Show 20
+ *                      older deploys, so the fold works with no script. The read carries up
  *                      to 200 deploys, and when the total is larger the page says it shows the
  *                      newest N of the total and links the evidence release. An address ending
  *                      in #governed-deploys scrolls to the record heading and focuses it. The
@@ -575,6 +578,20 @@ export function runView(run, index) {
   };
 }
 
+/** How many deploys and drills are drawn before the fold. The rest sit inside one details element. */
+export const VISIBLE_DEPLOYS = 5;
+export const VISIBLE_DRILLS = 3;
+
+/**
+ * The summary text of a fold of older rows.
+ * @param {number} number how many rows the fold holds
+ * @param {string} noun deploy or drill
+ * @returns {string} for example Show 20 older deploys, or Show 1 older drill
+ */
+export function foldLabel(number, noun) {
+  return `Show ${number} older ${noun}${number === 1 ? "" : "s"}`;
+}
+
 export default class GovernanceEvidence extends LightningElement {
   evidence;
   hasError = false;
@@ -796,8 +813,43 @@ export default class GovernanceEvidence extends LightningElement {
     return this.deploys.length > 0;
   }
 
+  /** The newest deploys, drawn in the open list. */
+  get visibleDeploys() {
+    return this.deploys.slice(0, VISIBLE_DEPLOYS);
+  }
+
+  /** The deploys behind the fold. Every one is still in the markup, so no script is needed. */
+  get olderDeploys() {
+    return this.deploys.slice(VISIBLE_DEPLOYS);
+  }
+
+  get hasOlderDeploys() {
+    return this.deploys.length > VISIBLE_DEPLOYS;
+  }
+
+  get olderDeploysLabel() {
+    return foldLabel(this.olderDeploys.length, "deploy");
+  }
+
   get drills() {
     return this.drillViews;
+  }
+
+  /** The newest drills, drawn in the open list. */
+  get visibleDrills() {
+    return this.drills.slice(0, VISIBLE_DRILLS);
+  }
+
+  get olderDrills() {
+    return this.drills.slice(VISIBLE_DRILLS);
+  }
+
+  get hasOlderDrills() {
+    return this.drills.length > VISIBLE_DRILLS;
+  }
+
+  get olderDrillsLabel() {
+    return foldLabel(this.olderDrills.length, "drill");
   }
 
   /** The drills the read carries as a count for the tile, or null when there are none. */

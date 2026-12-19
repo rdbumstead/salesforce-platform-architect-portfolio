@@ -1207,6 +1207,110 @@ describe("c-governance-evidence", () => {
       expect(qa(element, '[data-id="run-fold"][open]')).toHaveLength(1);
     });
 
+    const manyDrills = (n) =>
+      Array.from({ length: n }, (_, i) =>
+        drill({
+          runId: `x${i + 1}`,
+          permitId: `deny-${i + 1}`,
+          completedAt: new Date(Date.UTC(2026, 10, 30 - i, 6)).toISOString()
+        })
+      );
+
+    describe.each([
+      [0, 0, []],
+      [1, 0, []],
+      [5, 0, []],
+      [6, 1, ["Show 1 older deploy"]],
+      [25, 20, ["Show 20 older deploys"]]
+    ])("the deploy fold with %i deploys", (total, older, labels) => {
+      it("folds only the deploys after the newest five", async () => {
+        const element = await render({
+          governedTotal: total,
+          runs: manyDeploys(total)
+        });
+        expect(qa(element, '[data-id="deploy"]')).toHaveLength(total);
+        expect(
+          qa(element, '[data-id="deploys"] > [data-id="deploy"]')
+        ).toHaveLength(Math.min(total, 5));
+        const folds = qa(element, '[data-id="older-deploys-fold"]');
+        expect(folds.map((fold) => text(fold.firstElementChild))).toEqual(
+          labels
+        );
+        folds.forEach((fold) => {
+          expect(fold.tagName).toBe("DETAILS");
+          expect(fold.open).toBe(false);
+          expect(fold.firstElementChild.tagName).toBe("SUMMARY");
+          expect(fold.querySelectorAll('[data-id="deploy"]')).toHaveLength(
+            older
+          );
+        });
+        expect(qa(element, '[data-id="run-fold"][open]')).toHaveLength(
+          Math.min(total, 1)
+        );
+      });
+    });
+
+    it("says no deploy is on record, with no fold, for 0 deploys", async () => {
+      const element = await render({ governedTotal: 0, runs: [] });
+      expect(q(element, '[data-id="no-deploys"]')).not.toBeNull();
+      expect(q(element, '[data-id="older-deploys-fold"]')).toBeNull();
+    });
+
+    it("keeps the totals and the newest line true with a fold", async () => {
+      const element = await render({
+        governedTotal: 230,
+        runs: manyDeploys(25)
+      });
+      expect(text(q(element, '[data-id="total-value"]'))).toBe("230");
+      expect(text(q(element, '[data-id="partial-note"]'))).toContain(
+        "Showing the newest 25 of 230 governed deploys."
+      );
+    });
+
+    describe.each([
+      [0, 0, []],
+      [3, 0, []],
+      [4, 1, ["Show 1 older drill"]],
+      [7, 4, ["Show 4 older drills"]]
+    ])("the drill fold with %i drills", (total, older, labels) => {
+      it("folds only the drills after the newest three", async () => {
+        const element = await render({
+          governedTotal: 1,
+          runs: manyDrills(total)
+        });
+        expect(qa(element, '[data-id="drill"]')).toHaveLength(total);
+        expect(
+          qa(element, '[data-id="drills"] > [data-id="drill"]')
+        ).toHaveLength(Math.min(total, 3));
+        const folds = qa(element, '[data-id="older-drills-fold"]');
+        expect(folds.map((fold) => text(fold.firstElementChild))).toEqual(
+          labels
+        );
+        folds.forEach((fold) => {
+          expect(fold.tagName).toBe("DETAILS");
+          expect(fold.open).toBe(false);
+          expect(fold.firstElementChild.tagName).toBe("SUMMARY");
+          expect(fold.querySelectorAll('[data-id="drill"]')).toHaveLength(
+            older
+          );
+        });
+      });
+    });
+
+    it("opens the older fold as well as the row when the tour's link sits behind it", async () => {
+      Element.prototype.scrollIntoView = jest.fn();
+      const runs = manyDeploys(6).map((run, i) => {
+        const noLink = i < 5;
+        return { ...run, runUrl: noLink ? null : run.runUrl };
+      });
+      const element = await render({ governedTotal: 6, runs });
+      const fold = q(element, '[data-id="older-deploys-fold"]');
+      expect(fold.open).toBe(false);
+      expect(showMe("F")).toBe(true);
+      expect(fold.open).toBe(true);
+      expect(fold.querySelector('[data-id="run-fold"]').open).toBe(true);
+    });
+
     it("opens the row that holds the tour's run link before it shows it", async () => {
       Element.prototype.scrollIntoView = jest.fn();
       const element = await render({

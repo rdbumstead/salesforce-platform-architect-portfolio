@@ -178,6 +178,61 @@
   outline-offset: 2px;
 }
 
+/* The fold of older deploys or drills. It is a native details element, so it works with no
+   script. Its summary matches a row summary, and the rows inside keep their own folds. */
+.older-fold {
+  margin-top: var(--pf-space-3);
+  min-width: 0;
+}
+
+.older-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pf-space-3);
+  box-sizing: border-box;
+  min-height: var(--pf-control-height, 44px);
+  padding: var(--pf-space-3) var(--pf-space-4);
+  border: 1px dashed var(--pf-border);
+  border-radius: var(--pf-radius);
+  color: var(--pf-body);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.older-summary::-webkit-details-marker {
+  display: none;
+}
+
+.older-summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--pf-space-1);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.older-fold[open] > .older-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
+.older-summary:focus {
+  outline: none;
+}
+
+.older-summary:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.runs-older {
+  margin-top: var(--pf-space-3);
+}
+
 .run-facts {
   display: flex;
   flex: 1 1 auto;
