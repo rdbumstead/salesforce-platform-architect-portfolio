@@ -1,15 +1,14 @@
 @import "c/pill";
 
 /*
- * The styles of one governed deploy or drill row. The row renders in the light DOM, so these rules
- * reach the parent's tree. Colours, fonts, radii and spacing come only from the --pf- design
+ * The styles of one governed deploy or drill row. Colours, fonts, radii and spacing come only from the --pf- design
  * tokens, so a row follows the light and dark themes. Each row is a native details element. Its
  * summary line reads on its own, and the chain opens under it. An outcome is a c/pill with a word
  * in it, so it never rests on colour alone. Long ids and hashes break anywhere, so a row never
  * grows wider than a phone. Under 768 px an evidence link is at least 40 px tall, with 8 px
  * between stacked links. Wider, it is at least 24 px tall.
  */
-c-governance-run-row {
+:host {
   display: block;
   min-width: 0;
 }

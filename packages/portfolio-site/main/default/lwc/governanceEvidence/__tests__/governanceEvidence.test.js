@@ -132,9 +132,44 @@ function create() {
   return element;
 }
 
-const q = (element, selector) => element.shadowRoot.querySelector(selector);
-const qa = (element, selector) =>
-  Array.from(element.shadowRoot.querySelectorAll(selector));
+// A list item, a list or a fold that holds rows reads into the rows' shadow roots, so a test can
+// ask one deploy for its permit or its checks as before.
+function pierce(node) {
+  const holdsRows =
+    node.querySelector &&
+    (node.matches('[data-id="deploy"], [data-id="drill"]') ||
+      node.matches(".older-fold, .runs"));
+  if (holdsRows && !node.pierced) {
+    node.pierced = true;
+    node.querySelector = (selector) => deepAll(node, selector)[0] || null;
+    node.querySelectorAll = (selector) => deepAll(node, selector);
+  }
+  return node;
+}
+
+// The rows are drawn by c-governance-run-row, each in its own shadow root. These helpers walk the
+// page's shadow tree and then into each row's, in document order, so a test reads a row's content
+// the way a visitor sees the page.
+function deepAll(root, selector) {
+  const found = [];
+  const walk = (node) => {
+    Array.from(node.children).forEach((child) => {
+      if (child.matches(selector)) {
+        found.push(pierce(child));
+      }
+      walk(child);
+      if (child.shadowRoot) {
+        walk(child.shadowRoot);
+      }
+    });
+  };
+  walk(root);
+  return found;
+}
+
+const q = (element, selector) =>
+  deepAll(element.shadowRoot, selector)[0] || null;
+const qa = (element, selector) => deepAll(element.shadowRoot, selector);
 const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
 
 async function render(data) {
@@ -647,10 +682,16 @@ describe("c-governance-evidence", () => {
       });
       const anchors = qa(element, "[data-tour-anchor]");
       expect(anchors).toHaveLength(1);
-      expect(anchors[0].getAttribute("data-id")).toBe("run-link");
+      expect(anchors[0].getAttribute("data-id")).toBe("run-row");
+      expect(
+        anchors[0].shadowRoot.querySelector('[data-id="run-link"]')
+      ).not.toBeNull();
       expect(showMe("F")).toBe(true);
       expect(scrolled).toHaveBeenCalledTimes(1);
       expect(element.shadowRoot.activeElement).toBe(anchors[0]);
+      expect(anchors[0].shadowRoot.activeElement).toBe(
+        anchors[0].shadowRoot.querySelector('[data-id="run-link"]')
+      );
     });
 
     it("anchors the first deploy that has a run link", async () => {

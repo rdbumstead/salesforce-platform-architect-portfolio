@@ -739,7 +739,10 @@ export default class GovernanceEvidence extends LightningElement {
     heading.focus();
   }
 
-  /** Opens the row that holds the tour's run link, so the link is visible when it is shown. */
+  /**
+   * Opens the row that holds the tour's run link, so the link is visible when it is shown. The
+   * fold of older deploys is opened from here, and the row opens its own details element.
+   */
   openAnchorRow() {
     const anchor = this.template.querySelector("[data-tour-anchor]");
     let node = anchor ? anchor.parentElement : null;
@@ -748,6 +751,9 @@ export default class GovernanceEvidence extends LightningElement {
         node.open = true;
       }
       node = node.parentElement;
+    }
+    if (anchor && typeof anchor.open === "function") {
+      anchor.open();
     }
   }
 

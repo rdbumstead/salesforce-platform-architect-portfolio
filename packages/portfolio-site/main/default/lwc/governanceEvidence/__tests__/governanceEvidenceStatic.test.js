@@ -101,6 +101,16 @@ describe("c-governance-evidence on the static site", () => {
       expect(fold.firstElementChild.tagName).toBe("SUMMARY");
       expect(fold.hasAttribute("open")).toBe(false);
     });
+    // Each row is drawn by its own component, with its own details element and summary.
+    const rows = Array.from(
+      element.shadowRoot.querySelectorAll('[data-id="run-row"]')
+    );
+    expect(rows).toHaveLength(n);
+    rows.forEach((row) => {
+      const fold = row.shadowRoot.querySelector('[data-id="run-fold"]');
+      expect(fold.tagName).toBe("DETAILS");
+      expect(fold.firstElementChild.tagName).toBe("SUMMARY");
+    });
   });
 
   it.each([
@@ -121,6 +131,15 @@ describe("c-governance-evidence on the static site", () => {
     folds.forEach((fold) => {
       expect(fold.tagName).toBe("DETAILS");
       expect(fold.firstElementChild.tagName).toBe("SUMMARY");
+    });
+    const rows = Array.from(
+      element.shadowRoot.querySelectorAll('[data-id="run-row"]')
+    );
+    expect(rows).toHaveLength(n);
+    rows.forEach((row) => {
+      const fold = row.shadowRoot.querySelector('[data-id="run-fold"]');
+      expect(fold.tagName).toBe("DETAILS");
+      expect(fold.hasAttribute("open")).toBe(false);
     });
   });
 

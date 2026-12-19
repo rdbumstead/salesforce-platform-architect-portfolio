@@ -1,4 +1,4 @@
-<template lwc:render-mode="light">
+<template>
   <template lwc:if={isDrill}>
     <details class="run-fold" data-id="run-fold" open={run.isOpen}>
       <summary class="run-summary" data-id="run-summary">
@@ -376,7 +376,6 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     data-id="run-link"
-                    data-tour-anchor={run.tourAnchor}
                     >{run.runLabel}</a
                   >
                 </li>

@@ -1,7 +1,7 @@
 /**
- * @description       : Unit tests for governanceRunRow. The row renders in the light DOM, so the
- *                      tests read the element itself. A deploy row and a drill row each draw one
- *                      native details element with a summary and the chain under it.
+ * @description       : Unit tests for governanceRunRow. The tests read the row's shadow root.
+ *                      A deploy row and a drill row each draw one native details element with a
+ *                      summary and the chain under it, and open() and focus() open the row.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -71,11 +71,39 @@ describe("c-governance-run-row", () => {
     );
     view.isOpen = true;
     const element = mount(view, "deploy");
-    const fold = element.querySelector('[data-id="run-fold"]');
+    const fold = element.shadowRoot.querySelector('[data-id="run-fold"]');
     expect(fold.tagName).toBe("DETAILS");
     expect(fold.firstElementChild.tagName).toBe("SUMMARY");
     expect(fold.open).toBe(true);
     expect(fold.querySelectorAll("[data-step]")).toHaveLength(5);
+  });
+
+  it("opens its details element with open(), and focuses the run link with focus()", () => {
+    const view = runView(
+      {
+        runId: "d1",
+        runUrl: "https://github.com/seed-owner/sample-repo/actions/runs/101",
+        commitSha: SHA,
+        completedAt: "2026-11-20T21:40:00.000Z",
+        workflow: "deploy",
+        status: "Success",
+        permitId: "p1",
+        approver: "seed-owner",
+        checks: []
+      },
+      1
+    );
+    const element = mount(view, "deploy");
+    const fold = element.shadowRoot.querySelector('[data-id="run-fold"]');
+    expect(fold.open).toBe(false);
+    element.open();
+    expect(fold.open).toBe(true);
+    fold.open = false;
+    element.focus();
+    expect(fold.open).toBe(true);
+    expect(element.shadowRoot.activeElement).toBe(
+      element.shadowRoot.querySelector('[data-id="run-link"]')
+    );
   });
 
   it("draws a drill as a closed details element that stops before a deploy", () => {
@@ -94,10 +122,12 @@ describe("c-governance-run-row", () => {
       0
     );
     const element = mount(view, "drill");
-    const fold = element.querySelector('[data-id="run-fold"]');
+    const fold = element.shadowRoot.querySelector('[data-id="run-fold"]');
     expect(fold.tagName).toBe("DETAILS");
     expect(fold.firstElementChild.tagName).toBe("SUMMARY");
     expect(fold.open).toBe(false);
-    expect(element.querySelector('[data-id="stopped"]')).not.toBeNull();
+    expect(
+      element.shadowRoot.querySelector('[data-id="stopped"]')
+    ).not.toBeNull();
   });
 });
