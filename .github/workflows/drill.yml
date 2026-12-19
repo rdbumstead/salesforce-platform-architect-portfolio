@@ -25,9 +25,11 @@ concurrency:
   cancel-in-progress: false
 
 # separation_of_duties reads the run's approvals and the pull request a commit came from.
-# contents: write adds the drill's files to the public governance-evidence release.
+# The drill job only reads. The publish-evidence job below carries the contents: write that the
+# governance-evidence release upload needs, so the steps that handle SFDX_JWT_KEY run with a token
+# that cannot write to the repository.
 permissions:
-  contents: write
+  contents: read
   actions: read
   pull-requests: read
 
@@ -185,20 +187,44 @@ jobs:
           include-hidden-files: true
           if-no-files-found: warn
 
-      # The artifact above needs a GitHub login and expires, so the deny, the gate result and the
-      # scratch org's create and delete results are also copied to the public governance-evidence
-      # release as <run id>-<part>.json, which /governance links from the drill's row. A failed
-      # upload warns and does not fail the drill.
-      - name: Publish the Evidence
-        if: always()
+  # The artifact the drill keeps needs a GitHub login and expires, so the deny, the gate result and
+  # the scratch org's create and delete results are also copied to the public governance-evidence
+  # release as <run id>-<part>.json, which /governance links from the drill's row. A failed upload
+  # warns and does not fail the drill.
+  #
+  # This is a job of its own so that contents: write lives here and nowhere else. The drill job
+  # above handles SFDX_JWT_KEY, and a token that can write to the repository has no business
+  # sitting in the same job as a signing key. It reads the evidence back from the artifact rather
+  # than the workspace, so it needs no checkout.
+  publish-evidence:
+    needs: drill
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+      # download-artifact reads the run's own artifacts through the Actions API.
+      actions: read
+    steps:
+      - name: Fetch the Evidence
+        id: fetch
+        uses: actions/download-artifact@v4
+        with:
+          name: governance-drill-${{ inputs.drill }}-${{ github.run_id }}
+          path: evidence-in
         continue-on-error: true
+
+      - name: Publish the Evidence
+        if: steps.fetch.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -f .glassops/permit.json ] || { echo "No deny in this run, so there is no evidence to publish."; exit 0; }
+          # upload-artifact strips the common .glassops prefix, so permit.json is at the root here.
+          [ -f evidence-in/permit.json ] || { echo "No deny in this run, so there is no evidence to publish."; exit 0; }
           OUT="$RUNNER_TEMP/evidence"
           mkdir -p "$OUT"
-          for PART in permit:.glassops/permit.json gate:.glassops/results/gate.json env-create:.glassops/results/env-create.json env-delete:.glassops/results/env-delete.json; do
+          for PART in permit:evidence-in/permit.json gate:evidence-in/results/gate.json env-create:evidence-in/results/env-create.json env-delete:evidence-in/results/env-delete.json; do
              SRC="${PART#*:}"
              [ -f "$SRC" ] && cp "$SRC" "$OUT/${{ github.run_id }}-${PART%%:*}.json"
           done
