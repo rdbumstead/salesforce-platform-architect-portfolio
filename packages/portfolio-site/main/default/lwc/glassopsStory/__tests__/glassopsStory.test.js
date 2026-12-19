@@ -28,7 +28,9 @@ import GlassopsStory, {
   liveStats,
   liveNoteText,
   pinnedVersion,
-  pinSentence
+  pinSentence,
+  PERMIT_CHECKS_BASE,
+  TOOL_SIZE_BASE
 } from "c/glassopsStory";
 import { jumpTo } from "c/sectionJump";
 import { EVIDENCE_RELEASE_URL } from "c/governanceEvidence";
@@ -332,11 +334,12 @@ describe("c-glassops-story", () => {
     expect(outcome).toContain("122 relevant tests with 0 failures");
     expect(outcome).toContain("23 compared pull request runs");
     expect(outcome).toContain("agreement on a failing change was not shown");
-    expect(outcome).toContain("Ten checks feed every deploy permit");
-    expect(outcome).toContain("nine of them can deny it");
+    expect(outcome).toContain(
+      "The checks that feed every deploy permit run from the org Id guard to a passed validation"
+    );
+    expect(outcome).toContain("The tool is written in Go");
     expect(outcome).not.toContain("Seven built in rules");
     expect(outcome).toContain("24 days");
-    expect(outcome).toContain("740 test functions");
     expect(outcome).toContain(
       "This site pins one release by its digest, which also runs the site's Apex tests"
     );
@@ -733,6 +736,122 @@ describe("c-glassops-story", () => {
         "utf8"
       );
       expect(css).toMatch(/\[data-section\]\s*\{[^}]*scroll-margin-top: 88px/);
+    });
+  });
+
+  describe("the tool counts", () => {
+    const facts = {
+      readAt: "2026-12-18T13:32:58Z",
+      stale: false,
+      products: {
+        glassops: {
+          counts: {
+            tag: "v9.9.9",
+            checks: 11,
+            canDeny: 8,
+            goLines: 12345,
+            goTestLines: 67890,
+            testFunctions: 4321
+          }
+        }
+      }
+    };
+
+    let made = 0;
+    function createWith(readFacts) {
+      let Story;
+      let make;
+      jest.isolateModules(() => {
+        jest.doMock("c/productFacts", () => ({ readFacts: () => readFacts }));
+        for (const name of [
+          "@salesforce/apex/ProjectCardController.getBuildCounts",
+          "@salesforce/apex/GovernanceController.getGovernanceEvidence"
+        ]) {
+          jest.doMock(
+            name,
+            () => {
+              const {
+                createApexTestWireAdapter
+              } = require("@salesforce/sfdx-lwc-jest");
+              return { default: createApexTestWireAdapter(jest.fn()) };
+            },
+            { virtual: true }
+          );
+        }
+        make = require("@lwc/engine-dom").createElement;
+        Story = require("c/glassopsStory").default;
+      });
+      const element = make(`c-glassops-story-counts-${(made += 1)}`, {
+        is: Story
+      });
+      document.body.appendChild(element);
+      return element;
+    }
+
+    it("draws every count with the day it was read when the build read them", () => {
+      const element = createWith(facts);
+      const gate = text(q(element, '[data-step="gate"]'));
+      expect(gate).toContain(
+        "The policy rules. 11 checks feed every deploy permit, from the org Id guard to a passed validation, and 8 of them can deny it, as of December 18, 2026."
+      );
+      const outcome = text(q(element, '[data-id="outcome-facts"]'));
+      expect(outcome).toContain(
+        "carries a signed permit. 11 checks feed every deploy permit"
+      );
+      expect(text(q(element, '[data-id="tool-size"]'))).toBe(
+        "The tool is 12,345 lines of Go with 67,890 lines of tests across 4,321 test functions, as of December 18, 2026."
+      );
+    });
+
+    it("draws the wording with no number when the build has no counts", () => {
+      const noCounts = {
+        readAt: facts.readAt,
+        products: { glassops: { tag: "v1.0.0" } }
+      };
+      [null, noCounts].forEach((value) => {
+        const element = createWith(value);
+        const words = text(element.shadowRoot);
+        expect(words).toContain(PERMIT_CHECKS_BASE);
+        expect(words).toContain(TOOL_SIZE_BASE);
+        expect(text(q(element, '[data-id="tool-size"]'))).not.toMatch(/\d/);
+        expect(text(q(element, '[data-step="gate"]'))).toContain(
+          "The policy rules. " + PERMIT_CHECKS_BASE
+        );
+      });
+    });
+
+    it("draws the wording with no number when one count is unusable", () => {
+      const broken = {
+        ...facts,
+        products: {
+          glassops: {
+            counts: { ...facts.products.glassops.counts, goLines: 0 }
+          }
+        }
+      };
+      const element = createWith(broken);
+      expect(text(q(element, '[data-id="tool-size"]'))).toBe(TOOL_SIZE_BASE);
+      expect(text(q(element, '[data-step="gate"]'))).toContain("11 checks");
+    });
+
+    it("types none of the counts into the template or the script", () => {
+      const html = readFileSync(
+        join(__dirname, "..", "glassopsStory.html"),
+        "utf8"
+      );
+      const script = readFileSync(
+        join(__dirname, "..", "glassopsStory.js"),
+        "utf8"
+      );
+      [html, script].forEach((source) => {
+        ["17,100", "24,800", "740", "Ten checks", "nine of them"].forEach(
+          (typed) => {
+            expect(source).not.toContain(typed);
+          }
+        );
+      });
+      expect(html).toContain("{toolSize}");
+      expect(html).toContain("{approvalOutcome}");
     });
   });
 

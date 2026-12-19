@@ -11,12 +11,16 @@
  * A failed read never stops a build by itself. It uses the newest good copy, marked stale and with
  * its own read date, from the live site's /product-facts.json or the committed copy in
  * web/fixtures. The build fails only when that copy is more than MAX_AGE_DAYS old.
+ * A product with an image also gets counts, read from its source at the release the deploy
+ * workflow pins (build/glassops-counts.mjs). A count read that fails drops the counts and nothing
+ * else, so the GlassOps page shows its wording with no numbers.
  * GITHUB_TOKEN is used when it is set, for the higher rate limit. It is never printed.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readProductList, repoOf } from './product-list.mjs';
+import { checkCounts, readGlassopsCounts } from './glassops-counts.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO_DIR = path.resolve(here, '../..');
@@ -90,6 +94,12 @@ export function pinnedDigest(workflow = fs.readFileSync(DEPLOY_WORKFLOW, 'utf8')
   return match ? match[1] : null;
 }
 
+/** The image tag the deploy workflow pins, such as 1.8.0-rc.2, or null. */
+export function pinnedImageTag(workflow = fs.readFileSync(DEPLOY_WORKFLOW, 'utf8')) {
+  const match = workflow.match(/GLASSOPS_IMAGE:\s*\S+:(\d[^@\s]*)@sha256:[0-9a-f]{64}/);
+  return match ? match[1] : null;
+}
+
 /** The final version whose published image has the digest, newest first, or null. */
 export async function versionOfDigest(image, digest, { get = fetch } = {}) {
   must(digest, DIGEST, 'pinned digest');
@@ -111,7 +121,13 @@ export async function versionOfDigest(image, digest, { get = fetch } = {}) {
 }
 
 /** Every listed product's facts. Any failed read throws, so the page never mixes old and new. */
-export async function readProductFacts({ get = fetch, token = process.env.GITHUB_TOKEN, now = new Date(), list } = {}) {
+export async function readProductFacts({
+  get = fetch,
+  token = process.env.GITHUB_TOKEN,
+  now = new Date(),
+  list,
+  log = console.log
+} = {}) {
   const readAt = isoNow(now);
   const products = {};
   for (const item of list || (await readProductList())) {
@@ -120,6 +136,18 @@ export async function readProductFacts({ get = fetch, token = process.env.GITHUB
     if (item.image) {
       facts.deployDigest = pinnedDigest();
       facts.deployTag = facts.deployDigest ? await versionOfDigest(item.image, facts.deployDigest, { get }) : null;
+      // The counts come from the source of the pinned release. A failed count read costs the page
+      // its numbers and nothing else, so it never stops the facts above it.
+      try {
+        const imageTag = pinnedImageTag();
+        if (!facts.deployDigest || !imageTag) throw new Error('the deploy workflow pins no release this reader can name');
+        facts.counts = await readGlassopsCounts(
+          { repo: repoOf(item), image: item.image, imageTag, digest: facts.deployDigest },
+          { get, token }
+        );
+      } catch (error) {
+        log(`The ${item.key} counts could not be read, so the page shows its wording without numbers: ${error.message}`);
+      }
     }
     products[item.key] = facts;
   }
@@ -149,6 +177,9 @@ export function checkCopy(data, now = new Date()) {
         facts.deployDigest = must(saved.deployDigest, DIGEST, 'digest');
         facts.deployTag = must(saved.deployTag, FINAL_TAG, 'deploy tag');
       }
+      // A copy's counts keep the copy's own read date. A set that fails the shape is dropped alone.
+      const counts = checkCounts(saved.counts);
+      if (counts) facts.counts = counts;
       products[key] = facts;
     }
     return Object.keys(products).length ? { readAt, stale: true, products } : null;

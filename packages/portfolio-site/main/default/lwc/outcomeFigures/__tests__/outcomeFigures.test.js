@@ -20,7 +20,10 @@ const {
   outcomeText,
   governedFigure,
   testFigures,
-  GOVERNED_OUTCOME_TEMPLATE
+  toolFigures,
+  GOVERNED_OUTCOME_TEMPLATE,
+  PERMIT_CHECKS_TEMPLATE,
+  TOOL_SIZE_TEMPLATE
 } = figures;
 
 const SENTENCE = "{testsPassed} tests, {coverage}% coverage, on {testsDate}.";
@@ -112,5 +115,65 @@ describe("templates", () => {
       expect(template.replace(/\{\w+\}/g, "")).not.toMatch(/\d/);
     }
     expect(GOVERNED_OUTCOME_TEMPLATE).toContain("{governedTotal}");
+  });
+});
+
+describe("tool counts", () => {
+  const FACTS = {
+    readAt: "2026-12-18T13:32:58Z",
+    products: {
+      glassops: {
+        counts: {
+          checks: 7,
+          canDeny: 5,
+          goLines: 1111,
+          goTestLines: 2222,
+          testFunctions: 333
+        }
+      }
+    }
+  };
+
+  it("reads the counts with the day they were read", () => {
+    expect(toolFigures(FACTS)).toEqual({
+      ...FACTS.products.glassops.counts,
+      countsDate: "2026-12-18T13:32:58Z"
+    });
+    expect(
+      outcomeText("base", PERMIT_CHECKS_TEMPLATE, toolFigures(FACTS))
+    ).toBe(
+      "7 checks feed every deploy permit, from the org Id guard to a passed validation, and 5 of them can deny it, as of December 18, 2026."
+    );
+    expect(outcomeText("base", TOOL_SIZE_TEMPLATE, toolFigures(FACTS))).toBe(
+      "The tool is 1,111 lines of Go with 2,222 lines of tests across 333 test functions, as of December 18, 2026."
+    );
+  });
+
+  it("gives nothing, so the base is drawn, when anything is missing or wrong", () => {
+    const withCounts = (counts, readAt = FACTS.readAt) => ({
+      readAt,
+      products: { glassops: { counts } }
+    });
+    const good = FACTS.products.glassops.counts;
+    expect(toolFigures(null)).toEqual({});
+    expect(toolFigures({ readAt: FACTS.readAt, products: {} })).toEqual({});
+    expect(toolFigures(withCounts(good, null))).toEqual({});
+    expect(toolFigures(withCounts({ ...good, canDeny: 8 }))).toEqual({});
+    for (const field of Object.keys(good)) {
+      for (const bad of [0, -1, 1.5, "7", null]) {
+        const drawn = toolFigures(withCounts({ ...good, [field]: bad }));
+        expect(
+          outcomeText("base", PERMIT_CHECKS_TEMPLATE, drawn) === "base" ||
+            outcomeText("base", TOOL_SIZE_TEMPLATE, drawn) === "base"
+        ).toBe(true);
+      }
+    }
+    expect(
+      outcomeText(
+        "base",
+        TOOL_SIZE_TEMPLATE,
+        toolFigures(withCounts(good, "soon"))
+      )
+    ).toBe("base");
   });
 });

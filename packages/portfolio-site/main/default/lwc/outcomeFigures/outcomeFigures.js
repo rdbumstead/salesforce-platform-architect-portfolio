@@ -19,8 +19,22 @@ export const TOKENS = Object.freeze([
   "governedTotal",
   "testsPassed",
   "coverage",
-  "testsDate"
+  "testsDate",
+  "checks",
+  "canDeny",
+  "goLines",
+  "goTestLines",
+  "testFunctions",
+  "countsDate"
 ]);
+
+/** The template for the permit checks on the GlassOps page, read from the tool's source. */
+export const PERMIT_CHECKS_TEMPLATE =
+  "{checks} checks feed every deploy permit, from the org Id guard to a passed validation, and {canDeny} of them can deny it, as of {countsDate}.";
+
+/** The template for the size of the tool on the GlassOps page, read from the tool's source. */
+export const TOOL_SIZE_TEMPLATE =
+  "The tool is {goLines} lines of Go with {goTestLines} lines of tests across {testFunctions} test functions, as of {countsDate}.";
 
 /** The template for the governed deploys line on the GlassOps page. */
 export const GOVERNED_OUTCOME_TEMPLATE =
@@ -74,7 +88,13 @@ const FORMATTERS = {
   governedTotal: positiveCount,
   testsPassed: positiveCount,
   coverage: percentText,
-  testsDate: dateText
+  testsDate: dateText,
+  checks: positiveCount,
+  canDeny: positiveCount,
+  goLines: positiveCount,
+  goTestLines: positiveCount,
+  testFunctions: positiveCount,
+  countsDate: dateText
 };
 
 /**
@@ -112,6 +132,34 @@ export function governedFigure(evidence) {
     return {};
   }
   return { governedTotal: evidence.governedTotal };
+}
+
+/**
+ * The tool's counts from the build's product facts, with the day they were read, or an empty
+ * object. The Salesforce site has no facts, so it gets the empty object. A deny count above the
+ * check count cannot be true, so it is refused as a whole.
+ * @param {object|null} facts the release facts, as c/productFacts gives them
+ * @returns {object} the figures
+ */
+export function toolFigures(facts) {
+  const counts =
+    facts && facts.products && facts.products.glassops
+      ? facts.products.glassops.counts
+      : null;
+  if (!counts || typeof counts !== "object" || !facts.readAt) {
+    return {};
+  }
+  if (!(counts.canDeny <= counts.checks)) {
+    return {};
+  }
+  return {
+    checks: counts.checks,
+    canDeny: counts.canDeny,
+    goLines: counts.goLines,
+    goTestLines: counts.goTestLines,
+    testFunctions: counts.testFunctions,
+    countsDate: facts.readAt
+  };
 }
 
 /**
