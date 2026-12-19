@@ -73,7 +73,8 @@ public with sharing class PortfolioAgentRepoFacts {
    */
   public class ReleaseView {
     public String tag;
-    public String date;
+    /** The release date. Named releasedOn because date is a reserved word in Apex. */
+    public String releasedOn;
     public String notes;
     public String sourceUrl;
   }
@@ -177,7 +178,7 @@ public with sharing class PortfolioAgentRepoFacts {
       Map<String, Object> found = (Map<String, Object>) release;
       ReleaseView releaseView = new ReleaseView();
       releaseView.tag = text(found.get('tag'));
-      releaseView.date = text(found.get('date'));
+      releaseView.releasedOn = text(found.get('date'));
       releaseView.notes = text(found.get('notes'));
       releaseView.sourceUrl = link(found.get('url'));
       view.latestRelease = releaseView;

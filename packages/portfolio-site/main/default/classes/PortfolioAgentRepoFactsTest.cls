@@ -91,7 +91,7 @@ private class PortfolioAgentRepoFactsTest {
     );
 
     Assert.areEqual('v1.0.0', release.get('tag'), 'Tag');
-    Assert.areEqual('2026-01-01', release.get('date'), 'Date');
+    Assert.areEqual('2026-01-01', release.get('releasedOn'), 'Date');
     Assert.areEqual('First release.', release.get('notes'), 'Notes');
     Assert.areEqual(
       'https://example.com/beta/v1',
