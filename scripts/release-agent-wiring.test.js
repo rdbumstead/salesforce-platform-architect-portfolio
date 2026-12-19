@@ -196,7 +196,7 @@ test("the agent's tag moves only after the script exits 0", () => {
   const run = step(deployDoc().jobs.glassops, "Release the Agent").run;
   const success = run.indexOf("if [ $RUN_EXIT -eq 0 ]; then");
   const tag = run.indexOf('git tag -f "$AGENT_TAG" HEAD');
-  const push = run.indexOf('git push --force origin "refs/tags/$AGENT_TAG"');
+  const push = run.indexOf('node scripts/push-tag.js "$AGENT_TAG"');
   const failure = run.indexOf('echo "result=failed, glassops run exit');
   assert.ok(success > 0 && tag > success && push > tag && failure > push);
   assert.strictEqual(run.split('git tag -f "$AGENT_TAG"').length, 2);
