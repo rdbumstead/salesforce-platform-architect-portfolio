@@ -210,7 +210,7 @@ export const STORIES = Object.freeze({
     ]
   },
   delivery: {
-    lead: "The first two decisions are about the roadmap and the checklist on this page. The last two are about the front end, which the decision record linked below as ADR-041 explains in full.",
+    lead: "The first two decisions are about the roadmap and the checklist on this page. The last two are about the front end, which ADR-041, the architecture decision record linked below, explains in full.",
     related: [JIRA, GITHUB_CACHE, GOVERNANCE, JWT, GLASSOPS, STATIC_FRONT_END],
     outcomes: {
       "007":

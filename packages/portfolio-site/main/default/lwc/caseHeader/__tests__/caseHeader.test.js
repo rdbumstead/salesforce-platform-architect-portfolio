@@ -466,7 +466,7 @@ describe("c-case-header", () => {
       getStats.mockResolvedValue({ deployRuns: 116 });
       getGovernanceEvidence.mockResolvedValue({ governedTotal: 48, runs: [] });
       const expected =
-        "116 production deploys are recorded in all, and 48 of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate before a permit was signed.";
+        "116 production deploys are recorded in all, and 48 of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate and got no permit, the signed file that says a change may ship.";
       expect(
         deployReconciliation({ deployRuns: 116 }, { governedTotal: 48 })
       ).toBe(expected);

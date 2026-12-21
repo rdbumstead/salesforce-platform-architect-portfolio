@@ -2,6 +2,11 @@
   <template lwc:if={hasDecisions}>
     <section class="lab-decisions" aria-labelledby="lab-decisions-heading">
       <h2 id="lab-decisions-heading" class="lab-heading">{heading}</h2>
+      <p class="lab-intro" data-id="adr-explainer">
+        Each record named below is an architecture decision record, or ADR, on
+        the Docs page. It is a short document that states one decision, why I
+        made it and what it costs.
+      </p>
       <template for:each={decisions} for:item="decision">
         <div key={decision.key} class="decision" data-id="decision">
           <h3 class="decision-question">{decision.question}</h3>
