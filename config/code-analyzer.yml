@@ -23,3 +23,27 @@ engines:
 
   cpd:
     disable_engine: false
+
+# ruleset.xml takes in whole PMD categories, and Code Analyzer then rates every rule in it
+# Moderate (3) unless a severity is set here. npm run scan and the production gate stop at High
+# (2), so these are put back to the severity Code Analyzer gives them on its own. Six more rules
+# still sit at Moderate while I work through what they find. scripts/gate-rules.test.js checks
+# this list.
+rules:
+  pmd:
+    ApexCSRF:
+      severity: 1
+    ApexBadCrypto:
+      severity: 2
+    ApexInsecureEndpoint:
+      severity: 2
+    ApexSuggestUsingNamedCred:
+      severity: 2
+    ApexUnitTestMethodShouldHaveIsTestAnnotation:
+      severity: 2
+    ApexXSSFromEscapeFalse:
+      severity: 2
+    ApexXSSFromURLParam:
+      severity: 2
+    OverrideBothEqualsAndHashcode:
+      severity: 2

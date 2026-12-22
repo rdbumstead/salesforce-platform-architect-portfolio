@@ -111,6 +111,8 @@ const STEPS = [
       "scripts/gate-rules*",
       "scripts/verify-smoke*",
       "scripts/governance-drill.sh",
+      "drills/**",
+      "sfdx-project.json",
       ".github/glassops/drill-*.yaml",
       ".github/workflows/drill.yml",
       "config/code-analyzer.yml",

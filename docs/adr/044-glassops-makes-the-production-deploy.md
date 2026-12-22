@@ -36,7 +36,11 @@ It supplements [ADR-006](006-jwt-bearer-flow-for-ci-cd.md). The JWT sign in stay
     | `verify.smoke`            | [verify-smoke.js](../../scripts/verify-smoke.js) | After a deploy it asks the public API for its health with no token and expects the API's own refusal. That is one request with no login, and it shows my Apex still answers. |
     | `window` and `blackout`   | off                                              | I am the only person who deploys and I approve every run by hand. A calendar would only stop me from shipping a fix.                                                         |
 
-    The gate skips `analyzer_max_severity` when it has no analyzer result, so setting the rule alone would have looked safe and done nothing. `deploy.yml` runs `glassops analyze` before validate, in the `glassops-analyzer` image of the same release, with no secret and no login, and the job stops when that run did not finish. [gate-rules.test.js](../../scripts/gate-rules.test.js) checks that the scan is the one `npm run scan` runs. Two drills, `code-analysis` and `deleted-metadata`, show the two new rules deny ([ADR-045](045-governance-evidence-model.md)).
+    The gate skips `analyzer_max_severity` when it has no analyzer result, so setting the rule alone would have looked safe and done nothing. `deploy.yml` runs `glassops analyze` before validate, in the `glassops-analyzer` image of the same release, with no secret and no login, and the job stops when that run did not finish. [gate-rules.test.js](../../scripts/gate-rules.test.js) checks that the scan is the one `npm run scan` runs.
+
+    That scan had a hole of its own. [ruleset.xml](../../config/ruleset.xml) takes in whole PMD categories, and Code Analyzer then rates every rule in them Moderate, so the threshold of 2 could never stop on 14 rules it normally rates High or Critical. [code-analyzer.yml](../../config/code-analyzer.yml) now puts eight of them back, cross-site scripting, weak crypto, plain http endpoints and CSRF among them. The other six have findings I still have to work through, so they stay at Moderate until I have.
+
+    Two drills, `code-analysis` and `deleted-metadata`, show the two new rules deny ([ADR-045](045-governance-evidence-model.md)).
 
 ## Alternatives considered
 

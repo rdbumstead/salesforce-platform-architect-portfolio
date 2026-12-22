@@ -64,10 +64,41 @@ test("the gate judges the same scan as npm run scan", () => {
   assert.ok(
     scan.endsWith(`--severity-threshold ${policy.rules.analyzer_max_severity}`)
   );
+});
+
+test("the code analysis drill adds only the folder with its finding to that scan", () => {
+  const { analyze } = prod();
+  const folder = "drills/code-analysis";
   assert.deepStrictEqual(
     load(".github/glassops/drill-code-analysis.yaml").analyze,
-    analyze
+    { ...analyze, target: [...analyze.target, folder] }
   );
+  assert.match(read(`${folder}/DrillFinding.cls`), /setEndpoint\('http:\/\//);
+  // Outside every package, so it can never deploy or reach the other scans.
+  const { packageDirectories } = JSON.parse(read("sfdx-project.json"));
+  for (const entry of packageDirectories) {
+    assert.ok(entry.path.startsWith("packages/"), entry.path);
+  }
+  assert.ok(!folder.startsWith(`${analyze.target[0]}/`));
+});
+
+// The ruleset takes in whole PMD categories, which rates every rule in it Moderate. A rule left
+// that way can never fail the scan or the gate, however bad the finding is.
+test("the security rules keep a severity the scan and the gate stop at", () => {
+  const { rules } = load("config/code-analyzer.yml");
+  const limit = prod().policy.rules.analyzer_max_severity;
+  for (const name of [
+    "ApexCSRF",
+    "ApexBadCrypto",
+    "ApexInsecureEndpoint",
+    "ApexSuggestUsingNamedCred",
+    "ApexUnitTestMethodShouldHaveIsTestAnnotation",
+    "ApexXSSFromEscapeFalse",
+    "ApexXSSFromURLParam",
+    "OverrideBothEqualsAndHashcode"
+  ]) {
+    assert.ok(rules.pmd[name].severity <= limit, name);
+  }
 });
 
 test("the analyzer image is the same GlassOps release, pinned by digest", () => {
