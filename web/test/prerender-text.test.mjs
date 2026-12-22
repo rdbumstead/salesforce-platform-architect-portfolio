@@ -200,3 +200,12 @@ test('a page built without the mode mounts as before: the prerendered branch is 
   assert.match(source, /root\.hasAttribute\("data-prerendered"\)/);
   assert.match(source, /root\.replaceChildren\(layout\)/);
 });
+
+test('every site build in the workflow prerenders and names a Chrome', () => {
+  const workflow = fs.readFileSync(new URL('../../.github/workflows/site.yml', import.meta.url), 'utf8');
+  const steps = workflow.split(/\n(?= {6}- name: )/).filter((step) => /node build\/build\.mjs/.test(step.replace(/^\s*#.*$/gm, '')));
+  const builds = steps.flatMap((step) => step.split('\n').filter((line) => /node build\/build\.mjs/.test(line)));
+  assert.equal(builds.length, 4, 'production, the pull request check and both kinds of preview');
+  for (const line of builds) assert.match(line, / --prerender\b/, line.trim());
+  for (const step of steps) assert.match(step, /CHROME_PATH="\$\(command -v google-chrome\)"/, step.split('\n')[0].trim());
+});

@@ -519,7 +519,7 @@ test("the Site preview job holds no login and builds with production data only o
   const build = step(site, "preview", "Build the preview").run;
   const [readBranch, otherBranch] = build.split(/^\s*else\s*$/m);
   assert.match(readBranch, /if \[ "\$OUTCOME" = "read" \]; then/);
-  assert.match(readBranch, /node build\/build\.mjs\n/);
+  assert.match(readBranch, /node build\/build\.mjs --prerender\n/);
   assert.match(readBranch, /\.fixture \? 1 : 0/);
   assert.doesNotMatch(
     readBranch,

@@ -285,15 +285,16 @@ const STEPS = [
     ]
   },
   {
-    // About 20 seconds. A failure in these stops the site check on a pull request, and the
-    // pr.yml steps above never ran them.
+    // About 50 seconds, 30 of them the prerender. A failure in these stops the site check on a
+    // pull request, and the pr.yml steps above never ran them.
     name: "Static site",
     paths: SITE_PATHS,
     commands: [
       { site: "npm test", cwd: "web" },
       { site: "node build/check-export-coverage.mjs", cwd: "web" },
       {
-        site: "node build/build.mjs --fixtures",
+        site: "node build/build.mjs --fixtures --prerender",
+        special: "site-build",
         cwd: "web",
         env: { SITE_PREVIEW: "true" }
       },
@@ -525,6 +526,25 @@ function runCommand(command) {
       };
     }
     return done(exec(text, { PUPPETEER_EXECUTABLE_PATH: chrome }));
+  }
+
+  if (command.special === "site-build") {
+    // With no browser the pages are still built, so the leak scan never reads an old dist, and
+    // the prerender is reported as skipped.
+    const chrome = process.env.CHROME_PATH || findChrome();
+    const cwd = path.join(ROOT, command.cwd);
+    if (chrome) {
+      return done(exec(text, { ...command.env, CHROME_PATH: chrome }, cwd));
+    }
+    const plain = done(
+      exec(text.replace(" --prerender", ""), command.env, cwd)
+    );
+    if (plain.status === "FAIL") return plain;
+    return {
+      status: "SKIPPED",
+      note: "no Chrome or Edge found, so the pages were built without the prerender",
+      output: plain.output
+    };
   }
 
   if (command.cwd || command.env) {

@@ -225,7 +225,9 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           # The product facts read uses it for GitHub's higher rate limit, on api.github.com only.
           GITHUB_TOKEN: ${{ github.token }}
-        run: node build/build.mjs --export
+        # Every build here passes --prerender (ADR-042), so a pull request checks the pages
+        # production serves. The browser driver comes from web/package.json.
+        run: CHROME_PATH="$(command -v google-chrome)" node build/build.mjs --export --prerender
 
       - name: Build from fixtures
         id: fixtures
@@ -240,7 +242,7 @@ jobs:
           else
             echo "::notice::No SFDX_SITE_BUILD_USERNAME secret, so this is a fixture build with sample data."
           fi
-          node build/build.mjs --fixtures
+          CHROME_PATH="$(command -v google-chrome)" node build/build.mjs --fixtures --prerender
 
       # Saves the API Lab's responses for recorded mode, as the edge user. Never on a pull
       # request, so preview runs never hold the edge secrets.
@@ -639,12 +641,14 @@ jobs:
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           OUTCOME: ${{ steps.data.outputs.outcome }}
         run: |
+          CHROME_PATH="$(command -v google-chrome)"
+          export CHROME_PATH
           if [ "$OUTCOME" = "read" ]; then
-            node build/build.mjs
+            node build/build.mjs --prerender
             node -e "process.exit(require('./.build/report.json').fixture ? 1 : 0)" || { echo "::error title=Site preview::The build did not use the production data."; exit 1; }
           else
             echo "::notice title=Site preview::This preview builds from the fixtures with sample data (${OUTCOME:-not read})."
-            node build/build.mjs --fixtures
+            node build/build.mjs --fixtures --prerender
           fi
 
       - name: Leak scan

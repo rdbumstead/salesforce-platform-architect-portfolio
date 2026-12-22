@@ -85,7 +85,7 @@ Since 2026-11-13 the Salesforce site also sends returning visitors on. A browser
 
 ## Amendment (2026-11-13): prerendering each page
 
-Each page is still an empty shell until JavaScript runs, so a crawler or a link preview reads only the head and a short summary. [ADR-042](042-prerender-every-public-page-at-build-time.md) adds a build step that renders every public page in headless Chrome and writes the result into its HTML. It is built and not switched on, because in my measurements it raised Lighthouse mobile LCP by 541 to 876 ms across the six audited routes, over my limit of 200 ms. Nothing in this record changes until it is switched on.
+Under this record alone each page is an empty shell until JavaScript runs, so a crawler or a link preview reads only the head and a short summary. [ADR-042](042-prerender-every-public-page-at-build-time.md) adds a build step that renders every public page in headless Chrome and writes the text of its sections into its HTML as one hidden block. An earlier version wrote the full markup and raised Lighthouse mobile LCP by 541 to 876 ms across the six audited routes, over my limit of 200 ms. The text block stayed under the limit in three audits, so every site build now writes it.
 
 ## Related
 
