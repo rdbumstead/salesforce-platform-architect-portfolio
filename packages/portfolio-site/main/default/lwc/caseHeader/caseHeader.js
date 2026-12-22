@@ -355,7 +355,7 @@ export function deployReconciliation(stats, evidence) {
   if (all === null || governed === null) {
     return "";
   }
-  return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate before a permit was signed.`;
+  return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate and got no permit, the signed file that says a change may ship.`;
 }
 
 const SOURCES = {

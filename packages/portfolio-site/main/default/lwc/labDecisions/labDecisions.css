@@ -21,6 +21,11 @@
   color: var(--pf-text);
 }
 
+.lab-intro {
+  margin: 0 0 var(--pf-space-4);
+  color: var(--pf-text);
+}
+
 .decision:last-child {
   margin-bottom: 0;
 }

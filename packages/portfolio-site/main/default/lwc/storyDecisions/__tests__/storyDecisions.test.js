@@ -139,7 +139,9 @@ describe("c-story-decisions", () => {
     const element = create("delivery");
     expect(
       text(element.shadowRoot.querySelector('[data-id="lead"]'))
-    ).toContain("The last two are about the front end");
+    ).toContain(
+      "The last two are about the front end, which ADR-041, the architecture decision record linked below, explains in full."
+    );
     expect(
       element.shadowRoot.querySelector('[data-id="lead"]')
         .previousElementSibling.tagName

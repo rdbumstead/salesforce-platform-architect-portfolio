@@ -62,6 +62,16 @@ describe("c-lab-decisions", () => {
     ).toHaveLength(4);
   });
 
+  it("says what an ADR is before the first record is named, on both labs", () => {
+    ["api", "ai"].forEach((lab) => {
+      const all = render(lab).shadowRoot.textContent.replace(/\s+/g, " ");
+      expect(all).toContain("an architecture decision record, or ADR,");
+      expect(all.indexOf("architecture decision record")).toBeLessThan(
+        all.indexOf("Record: ADR-")
+      );
+    });
+  });
+
   it("starts every decision with what I chose and gives every option a reason", () => {
     Object.values(DECISIONS)
       .flat()

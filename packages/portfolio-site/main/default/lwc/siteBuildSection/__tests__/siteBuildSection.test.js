@@ -129,6 +129,9 @@ describe("c-site-build-section", () => {
     expect(intro).toContain(
       "A technical reviewer can check the work instead of taking my word for it."
     );
+    expect(intro).toContain(
+      "A permit, where one is named, is the signed file that says a change may ship."
+    );
     expect(intro).not.toContain("Each part below is live");
     expect(root.querySelectorAll(".card")).toHaveLength(6);
     const names = Array.from(root.querySelectorAll(".card-name")).map((node) =>
