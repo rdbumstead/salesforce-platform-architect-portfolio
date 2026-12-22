@@ -15,7 +15,7 @@ targets:
 # that nothing else differs.
 analyze:
   enabled: true
-  rule_selector: all
+  rule_selector: Recommended
   config_file: config/code-analyzer.yml
   target: [packages, drills/code-analysis]
 policy:

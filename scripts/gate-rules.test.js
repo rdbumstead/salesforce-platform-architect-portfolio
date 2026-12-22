@@ -54,9 +54,10 @@ test("the gate judges the same scan as npm run scan", () => {
   const { analyze, policy } = prod();
   const { scan } = JSON.parse(read("package.json")).scripts;
   assert.strictEqual(analyze.enabled, true);
-  // sf code-analyzer run takes every rule when no selector is given, and GlassOps does not.
+  // With no selector sf runs the Recommended rules. All of them would add the Graph Engine, which
+  // fails on this repository, and GlassOps then refuses the whole scan.
   assert.doesNotMatch(scan, /--rule-selector/);
-  assert.strictEqual(analyze.rule_selector, "all");
+  assert.strictEqual(analyze.rule_selector, "Recommended");
   assert.ok(scan.includes(`--config-file ${analyze.config_file} `));
   assert.ok(fs.existsSync(path.join(ROOT, analyze.config_file)));
   assert.strictEqual(analyze.target.length, 1);

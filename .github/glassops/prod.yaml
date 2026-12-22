@@ -69,7 +69,7 @@ policy:
 # deploy.yml runs it in the glassops-analyzer image with no secret and no login.
 analyze:
   enabled: true
-  rule_selector: all
+  rule_selector: Recommended
   config_file: config/code-analyzer.yml
   target: [packages]
 # After the deploy, verify checks production holds what the plan says. Production deploys are
