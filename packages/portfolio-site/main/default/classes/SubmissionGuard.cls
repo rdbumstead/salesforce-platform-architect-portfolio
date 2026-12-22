@@ -163,6 +163,7 @@ public without sharing class SubmissionGuard {
       ? null
       : req.email.trim().toLowerCase();
     Set<String> domains = domainAndParents(domainOf(email));
+    // System mode, because the visitor who sends the form can't read the block list.
     List<Submission_Block__c> candidates = [
       SELECT Id, Type__c, Value__c, Hit_Count__c
       FROM Submission_Block__c
@@ -175,6 +176,7 @@ public without sharing class SubmissionGuard {
         OR (Type__c = :TYPE_IP_HASH
         AND Value__c = :ipHash)
         OR Type__c = :TYPE_KEYWORD)
+      WITH SYSTEM_MODE
       ORDER BY Type__c
       LIMIT :MAX_KEYWORDS
     ];
@@ -232,10 +234,12 @@ public without sharing class SubmissionGuard {
   private static Boolean isOverRate(String formKey, String ipHash) {
     if (formKey == FORM_CONTACT) {
       Datetime since = Datetime.now().addHours(-24);
+      // System mode, because the daily cap has to count Leads the visitor can't read.
       Integer today = [
         SELECT COUNT()
         FROM Lead
         WHERE LeadSource = :LEAD_SOURCE AND CreatedDate >= :since
+        WITH SYSTEM_MODE
       ];
       return today >=
         PortfolioSettings.getInteger('Contact_Daily_Cap', CONTACT_DAILY_CAP);

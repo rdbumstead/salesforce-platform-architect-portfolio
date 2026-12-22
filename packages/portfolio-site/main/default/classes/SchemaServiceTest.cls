@@ -99,7 +99,10 @@ private class SchemaServiceTest {
     );
 
     Assert.isTrue(
-      Circuit_Breaker_State__c.SObjectType.getDescribe().isCustomSetting(),
+      Circuit_Breaker_State__c.SObjectType.getDescribe(
+          SObjectDescribeOptions.DEFERRED
+        )
+        .isCustomSetting(),
       'Circuit_Breaker_State__c is a custom setting'
     );
     Assert.isFalse(

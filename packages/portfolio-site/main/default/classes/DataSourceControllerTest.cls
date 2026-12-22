@@ -55,7 +55,8 @@ private class DataSourceControllerTest {
     Assert.areEqual(1, sources.size(), 'The shipped definition is returned.');
     Assert.areEqual('ResumeController_Skills', sources[0].name);
     Assert.areEqual(
-      Skill__c.SObjectType.getDescribe().getLabelPlural(),
+      Skill__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
+        .getLabelPlural(),
       sources[0].label,
       'The label is the object plural label.'
     );
@@ -114,7 +115,8 @@ private class DataSourceControllerTest {
     Assert.areEqual(2, sources.size());
     Assert.areEqual('abilities', sources[0].label, 'The visitor label wins.');
     Assert.areEqual(
-      Skill__c.SObjectType.getDescribe().getLabelPlural(),
+      Skill__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
+        .getLabelPlural(),
       sources[1].label,
       'A blank visitor label falls back to the plural label.'
     );

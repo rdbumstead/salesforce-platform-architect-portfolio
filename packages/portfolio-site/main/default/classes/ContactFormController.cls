@@ -198,6 +198,7 @@ public with sharing class ContactFormController {
             AND LeadSource = :SubmissionGuard.LEAD_SOURCE
             AND Auto_Response_Requested__c = TRUE
             AND CreatedDate >= :since
+          WITH SYSTEM_MODE
         ] > 0;
     }
   }

@@ -27,11 +27,11 @@ A January prototype of `Portfolio_Guide_Agent` lived only in the production org.
 
 ## Alternatives considered
 
-| Option                                         | Why not                                                                             |
-| :--------------------------------------------- | :---------------------------------------------------------------------------------- |
-| Leave the prototype in the production org only | It could not be reviewed or tested, and it carried an instruction to give my email. |
-| Keep `PortfolioAgentService` as the one action | It is a single wide read, and only the admin profile could run it.                  |
-| Give the agent a Contact record snapshot       | A snapshot hands the model every Contact field, email and phone included.           |
+| Option                                         | Why not                                                                                      |
+| :--------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| Leave the prototype in the production org only | It could not be reviewed or tested, and it carried an instruction to give my email.          |
+| Keep `PortfolioAgentService` as the one action | It is a single wide read, and only the admin profile could run it. Removed in December 2026. |
+| Give the agent a Contact record snapshot       | A snapshot hands the model every Contact field, email and phone included.                    |
 
 ## Implications
 

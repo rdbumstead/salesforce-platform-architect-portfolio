@@ -21,6 +21,8 @@
  * @Created           : 11/02/2026
  * @Test Class        : [SiteExportTestimonialParityTest]
  **/
+// Org data on purpose: guest sharing rules never reach rows a test makes.
+@SuppressWarnings('PMD.ApexUnitTestShouldNotUseSeeAllDataTrue')
 @isTest(SeeAllData=true)
 private class SiteExportTestimonialParityTest {
   /**

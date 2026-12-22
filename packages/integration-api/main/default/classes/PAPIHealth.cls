@@ -148,7 +148,8 @@ global with sharing class PAPIHealth {
   }
 
   /**
-   * @description Presence of each outbound Named Credential, by DeveloperName. No callouts.
+   * @description Presence of each outbound Named Credential, by DeveloperName. No callouts. System
+   *              mode, because the caller holds no setup access and learns only that one exists.
    */
   private static Map<String, Object> checkNamedCredentials() {
     Map<String, Object> states = new Map<String, Object>();
@@ -161,6 +162,7 @@ global with sharing class PAPIHealth {
         SELECT DeveloperName
         FROM NamedCredential
         WHERE DeveloperName IN :names
+        WITH SYSTEM_MODE
       ]) {
         present.add(nc.DeveloperName);
       }

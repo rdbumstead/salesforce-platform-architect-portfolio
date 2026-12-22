@@ -45,6 +45,7 @@ public with sharing class CoverLetterSampleController {
    */
   @AuraEnabled(cacheable=true)
   public static List<Sample> getSamples() {
+    // System mode, because the examples are public by design and no reader holds a grant on the type.
     List<Cover_Letter_Sample__mdt> records = samplesOverride != null
       ? samplesOverride
       : [
@@ -58,6 +59,7 @@ public with sharing class CoverLetterSampleController {
             Is_Active__c
           FROM Cover_Letter_Sample__mdt
           WHERE Is_Active__c = TRUE
+          WITH SYSTEM_MODE
           ORDER BY Sort_Order__c ASC NULLS LAST, DeveloperName ASC
         ];
     List<Sample> samples = new List<Sample>();

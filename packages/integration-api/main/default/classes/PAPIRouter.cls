@@ -154,10 +154,13 @@ global with sharing class PAPIRouter {
     if (integrationUserOverride != null) {
       return integrationUserOverride;
     }
+    // System mode, because this decides who the caller is, so the answer can't hang on what the
+    // caller may read.
     List<Profile> profiles = [
       SELECT Name
       FROM Profile
       WHERE Id = :UserInfo.getProfileId()
+      WITH SYSTEM_MODE
       LIMIT 1
     ];
     return !profiles.isEmpty() && profiles[0].Name == INTEGRATION_PROFILE;

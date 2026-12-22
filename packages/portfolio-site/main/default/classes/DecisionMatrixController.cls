@@ -100,11 +100,13 @@ public with sharing class DecisionMatrixController {
     Matrix result = new Matrix();
     // Option__c and Criterion__c hold the related record's Id. The relationship path
     // (Option__r.DeveloperName) comes back empty for the site guest, so names are
-    // resolved from the Ids read above instead.
+    // resolved from the Ids read above instead. The three reads run in system mode, because the
+    // matrix is public by design and no reader holds a grant on these types.
     Map<String, String> namesByKey = new Map<String, String>();
     for (Decision_Option__mdt row : [
       SELECT Id, DeveloperName, MasterLabel, Summary__c, Sort_Order__c
       FROM Decision_Option__mdt
+      WITH SYSTEM_MODE
       ORDER BY Sort_Order__c ASC NULLS LAST, DeveloperName ASC
     ]) {
       Option o = new Option();
@@ -124,6 +126,7 @@ public with sharing class DecisionMatrixController {
         Default_Weight__c,
         Sort_Order__c
       FROM Decision_Criterion__mdt
+      WITH SYSTEM_MODE
       ORDER BY Sort_Order__c ASC NULLS LAST, DeveloperName ASC
     ]) {
       Criterion c = new Criterion();
@@ -146,6 +149,7 @@ public with sharing class DecisionMatrixController {
         Evidence__c,
         Is_Placeholder__c
       FROM Decision_Score__mdt
+      WITH SYSTEM_MODE
       ORDER BY DeveloperName ASC
     ]) {
       Score s = new Score();

@@ -218,7 +218,7 @@ public with sharing class PublicKeyService {
       AccessLevel.SYSTEM_MODE
     );
     assign(rows);
-    update rows;
+    Database.update(rows, true, AccessLevel.SYSTEM_MODE);
     return rows.size();
   }
 
@@ -235,7 +235,11 @@ public with sharing class PublicKeyService {
       'SELECT COUNT() FROM ' +
       objectType.getDescribe().getName() +
       ' WHERE Public_Key__c = null';
-    return Database.countQuery(soql);
+    return Database.countQueryWithBinds(
+      soql,
+      new Map<String, Object>(),
+      AccessLevel.SYSTEM_MODE
+    );
   }
 
   private static void assignForType(

@@ -54,7 +54,8 @@ public with sharing class DataSourceController {
       return false;
     }
     Schema.SObjectField field = Schema.describeSObjects(
-        new List<String>{ objectName }
+        new List<String>{ objectName },
+        SObjectDescribeOptions.DEFERRED
       )[0]
       .fields.getMap()
       .get('is_verified__c');
@@ -289,7 +290,10 @@ public with sharing class DataSourceController {
       return null;
     }
     try {
-      return Schema.describeSObjects(new List<String>{ objectName })[0]
+      return Schema.describeSObjects(
+          new List<String>{ objectName },
+          SObjectDescribeOptions.DEFERRED
+        )[0]
         .getLabelPlural();
     } catch (Exception e) {
       return null;

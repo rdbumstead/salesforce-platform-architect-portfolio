@@ -85,17 +85,23 @@ test("the code analysis drill adds only the folder with its finding to that scan
 
 // The ruleset takes in whole PMD categories, which rates every rule in it Moderate. A rule left
 // that way can never fail the scan or the gate, however bad the finding is.
-test("the security rules keep a severity the scan and the gate stop at", () => {
+test("the High and Critical rules keep a severity the scan and the gate stop at", () => {
   const { rules } = load("config/code-analyzer.yml");
   const limit = prod().policy.rules.analyzer_max_severity;
   for (const name of [
     "ApexCSRF",
     "ApexBadCrypto",
+    "ApexCRUDViolation",
     "ApexInsecureEndpoint",
+    "ApexOpenRedirect",
+    "ApexSOQLInjection",
     "ApexSuggestUsingNamedCred",
     "ApexUnitTestMethodShouldHaveIsTestAnnotation",
+    "ApexUnitTestShouldNotUseSeeAllDataTrue",
     "ApexXSSFromEscapeFalse",
     "ApexXSSFromURLParam",
+    "EagerlyLoadedDescribeSObjectResult",
+    "EmptyCatchBlock",
     "OverrideBothEqualsAndHashcode"
   ]) {
     assert.ok(rules.pmd[name].severity <= limit, name);

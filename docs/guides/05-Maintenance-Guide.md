@@ -127,7 +127,7 @@ The Developer Edition org shares space with Trailhead challenges and standard Sa
 ### 2.1 Organization Rules
 
 - **Authorized Code:** Only metadata present in `packages/` is authorized.
-- **Standard Sites:** Authenticated users are out of scope, so no portfolio feature uses a login. The site template's own routes (`/login`, `/SelfRegister`, `/ForgotPassword`, `/news`) and their standard controllers (for example `LightningLoginFormController` and `CommunitiesSelfRegController`) are still in source and on the site. I chose to leave them in place (2026-10-23).
+- **Standard Sites:** Authenticated users are out of scope, so no portfolio feature uses a login. The site template's own routes (`/login`, `/SelfRegister`, `/ForgotPassword`, `/news`) and the Visualforce controllers (for example `CommunitiesSelfRegController`) are still in source and on the Salesforce site, and the public site serves none of them. I chose to leave them in place (2026-10-23). In December 2026 I deleted the three `Lightning` login controllers. Only the admin profile could run them, self registration is off, and no user logs in there.
 
 ### 2.2 Emergency Cleanup Protocol
 
