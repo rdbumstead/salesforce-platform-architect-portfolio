@@ -72,21 +72,8 @@
             id="footer-panel"
             hidden={panelHidden}
           >
-            <template lwc:if={hasHeadline}>
-              <div class="metric-group" data-group="glance">
-                <p class="group-title" id="footer-title-glance">At a glance</p>
-                <ul
-                  class="group-list headline"
-                  data-id="headline"
-                  aria-labelledby="footer-title-glance"
-                >
-                  <template for:each={headlineItems} for:item="item">
-                    <li key={item.key} class="metric" data-id={item.dataId}>
-                      {item.label}
-                    </li>
-                  </template>
-                </ul>
-              </div>
+            <template lwc:if={snapshotLoaded}>
+              <p class="panel-note" data-id="panel-note">{panelNote}</p>
             </template>
             <template lwc:if={showPlatform}>
               <div class="metric-group" data-group="platform">

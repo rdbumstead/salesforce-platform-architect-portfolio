@@ -8,7 +8,7 @@
  *                      whose intro has no eyebrow of its own can ask the rail to draw the
  *                      "Pillar · API Lab" line under it. The case header draws the same line
  *                      from the same helpers, so the two always agree.
- *                      API Reference joins the API Lab and GlassOps joins Governance as a sub pill
+ *                      API Reference joins the API Lab as a sub pill
  *                      from c/pillarData, a second half attached to its parent pill. Each half is
  *                      its own link and the half that is the page carries aria-current. On a phone
  *                      the sub half shows a short label and keeps its full name for a screen reader.

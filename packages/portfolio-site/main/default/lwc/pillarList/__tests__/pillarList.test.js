@@ -1,8 +1,8 @@
 /**
  * @description       : Unit tests for pillarList: the heading and its count, one link row for
  *                      each live pillar in tour order with its name, summary and minutes and no
- *                      letter, GlassOps joined to the Governance card as the last stop, every
- *                      tour stop linked once in order, and the tour link.
+ *                      letter, no GlassOps row because it is not a pillar, what a pillar is in the
+ *                      intro, and the tour link.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -10,13 +10,12 @@
  **/
 import { jumpTo } from "c/sectionJump";
 import { createElement } from "lwc";
-import PillarList, { countWord, SUB_LEAD } from "c/pillarList";
+import PillarList, { countWord } from "c/pillarList";
 import {
-  TOUR_STOPS,
   PILLARS,
   LIVE_PILLARS,
   GLASSOPS_STOP,
-  RAIL_SUB_PILLS,
+  PILLAR_DEFINITION,
   TOUR_MINUTES
 } from "c/pillarData";
 import { startTour } from "c/tourBar";
@@ -62,6 +61,7 @@ describe("c-pillar-list", () => {
     const intro = element.shadowRoot.querySelector(
       '[data-id="pillars-intro"]'
     ).textContent;
+    expect(intro.startsWith(PILLAR_DEFINITION)).toBe(true);
     expect(intro).toMatch(/one small task at each stop/);
     expect(intro).toMatch(/all six pillars, then GlassOps/);
   });
@@ -109,41 +109,16 @@ describe("c-pillar-list", () => {
     expect(PILLARS.filter((pillar) => pillar.inProgress)).toHaveLength(0);
   });
 
-  it("joins GlassOps to the Governance card as the last stop, the way the rail joins it", () => {
-    const element = render();
-    const subs = Array.from(
-      element.shadowRoot.querySelectorAll('[data-id="pillar-sub-link"]')
-    );
-    expect(subs).toHaveLength(1);
-    const parentRow = subs[0].closest('[data-id="pillar"]');
-    const parentKey = RAIL_SUB_PILLS.find(
-      (sub) => sub.key === GLASSOPS_STOP.key
-    ).parent;
-    expect(parentKey).toBe("governance");
-    expect(
-      parentRow.querySelector('[data-id="pillar-link"]').getAttribute("href")
-    ).toBe(LIVE_PILLARS.find((pillar) => pillar.key === parentKey).href);
-    expect(subs[0].getAttribute("href")).toBe(GLASSOPS_STOP.href);
-    expect(
-      subs[0].querySelector('[data-id="pillar-sub-lead"]').textContent
-    ).toBe(SUB_LEAD);
-    expect(subs[0].querySelector(".name").textContent).toBe("GlassOps");
-    expect(subs[0].querySelector(".summary").textContent).toBe(
-      GLASSOPS_STOP.summary
-    );
-    expect(
-      subs[0].querySelector('[data-id="pillar-sub-minutes"]').textContent
-    ).toBe(`${GLASSOPS_STOP.tourMinutes} min`);
-  });
-
-  it("still links every tour stop once, in tour order", () => {
+  it("links the pillars only, each once and in order, with GlassOps named in the intro and not in the list", () => {
     const element = render();
     const hrefs = Array.from(
-      element.shadowRoot.querySelectorAll(
-        '[data-id="pillar-link"], [data-id="pillar-sub-link"]'
-      )
+      element.shadowRoot.querySelectorAll('[data-id="pillar-list"] a')
     ).map((link) => link.getAttribute("href"));
-    expect(hrefs).toEqual(TOUR_STOPS.map((stop) => stop.href));
+    expect(hrefs).toEqual(LIVE_PILLARS.map((pillar) => pillar.href));
+    expect(hrefs).not.toContain(GLASSOPS_STOP.href);
+    expect(
+      element.shadowRoot.querySelector('[data-id="pillar-list"]').textContent
+    ).not.toMatch(/GlassOps/);
   });
 
   it("names the tour with its minutes, starts it on click and keeps the first stop as the link", () => {
