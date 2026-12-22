@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runReads, keyOf, onlyNewFieldsUndefined, parseNewFields } from '../build/export.mjs';
+import { runReads, keyOf } from '../build/export.mjs';
 
 // A preview of a pull request that adds a read reads production before that read is deployed
 // there. The export then answers NOT_ALLOWED: Unknown call. These tests pin when the preview
@@ -56,12 +56,11 @@ test('a read with no sample data still fails a preview when the org does not ser
   await assert.rejects(runReads(CONNECTION, [NEW_READ], { fallback: {} }), /NOT_ALLOWED: Unknown call/);
 });
 
-// A pull request that adds a field, or opens one to the build user, previews against production
-// before the field is there. The GraphQL answer is FieldUndefined, with the quotes HTML encoded.
+// A GraphQL read never falls back. A field the org does not have, or the reader cannot read,
+// answers FieldUndefined, with the quotes HTML encoded, and that fails every build.
 const GRAPHQL_READ = { call: 'graphql', query: 'query { uiapi { query { Project_Skill__c { edges { node { Id } } } } } }' };
 const UNDEFINED_ONE =
   "GraphQL query failed: Validation error (FieldUndefined@[uiapi/query/Project_Skill__c/edges/node/Project__r/Start_Date__c]) : Field &#39;Start_Date__c&#39; in type &#39;Project__c&#39; is undefined";
-const UNDEFINED_TWO = `${UNDEFINED_ONE}; Validation error (FieldUndefined@[uiapi/query/Project_Skill__c/edges/node/Project__r/Date_Completed__c]) : Field &#39;Date_Completed__c&#39; in type &#39;Project__c&#39; is undefined`;
 
 function mockGraphql(t, message) {
   const reply = (body, status = 200) => ({ status, text: async () => JSON.stringify(body) });
@@ -73,62 +72,18 @@ function mockGraphql(t, message) {
   t.mock.method(console, 'log', () => {});
 }
 
-test('the message check names only fields it was told to expect', () => {
-  const fields = ['Project__c.Start_Date__c', 'Project__c.Date_Completed__c'];
-  assert.equal(onlyNewFieldsUndefined(UNDEFINED_ONE, fields), true);
-  assert.equal(onlyNewFieldsUndefined(UNDEFINED_TWO, fields), true);
-  assert.equal(onlyNewFieldsUndefined(UNDEFINED_TWO, ['Project__c.Start_Date__c']), false, 'one field is not named');
-  assert.equal(onlyNewFieldsUndefined(UNDEFINED_ONE, []), false, 'no list, no fallback');
-  assert.equal(onlyNewFieldsUndefined('GraphQL query failed: Syntax error', fields), false);
-  assert.equal(onlyNewFieldsUndefined(`${UNDEFINED_ONE}; Syntax error`, fields), false, 'a mixed failure still fails');
-  assert.deepEqual(parseNewFields(' A.B, C.D ,,'), ['A.B', 'C.D']);
-  assert.deepEqual(parseNewFields(undefined), []);
-});
-
-test('a preview uses the sample data for a GraphQL read whose new field is not in production yet', async (t) => {
-  mockGraphql(t, UNDEFINED_TWO);
-  const sample = { data: { sample: true }, errors: [] };
-  const usedFallback = [];
-  const results = await runReads(CONNECTION, [GRAPHQL_READ], {
-    fallback: { [keyOf(GRAPHQL_READ)]: sample },
-    usedFallback,
-    newFields: ['Project__c.Start_Date__c', 'Project__c.Date_Completed__c']
-  });
-  assert.deepEqual(results[keyOf(GRAPHQL_READ)], sample);
-  assert.deepEqual(usedFallback, [keyOf(GRAPHQL_READ)]);
-});
-
-test('a misspelled field still fails a preview, because the pull request does not add it', async (t) => {
+test('an undefined field fails every build, even with sample data for that read', async (t) => {
   mockGraphql(t, UNDEFINED_ONE);
-  await assert.rejects(
-    runReads(CONNECTION, [GRAPHQL_READ], {
-      fallback: { [keyOf(GRAPHQL_READ)]: { data: {}, errors: [] } },
-      newFields: ['Project__c.Other__c']
-    }),
-    /FieldUndefined/
-  );
-});
-
-test('a production build still fails on an undefined field, with or without a list', async (t) => {
-  mockGraphql(t, UNDEFINED_ONE);
-  await assert.rejects(runReads(CONNECTION, [GRAPHQL_READ], { newFields: ['Project__c.Start_Date__c'] }), /FieldUndefined/);
+  const fallback = { [keyOf(GRAPHQL_READ)]: { data: {}, errors: [] } };
   await assert.rejects(runReads(CONNECTION, [GRAPHQL_READ]), /FieldUndefined/);
-});
-
-test('a GraphQL read with no sample data still fails, even for a new field', async (t) => {
-  mockGraphql(t, UNDEFINED_ONE);
-  await assert.rejects(
-    runReads(CONNECTION, [GRAPHQL_READ], { fallback: {}, newFields: ['Project__c.Start_Date__c'] }),
-    /FieldUndefined/
-  );
+  await assert.rejects(runReads(CONNECTION, [GRAPHQL_READ], { fallback }), /FieldUndefined/);
 });
 
 test('a GraphQL read that production answers is never replaced by sample data', async (t) => {
   mockGraphql(t, null);
   const results = await runReads(CONNECTION, [GRAPHQL_READ], {
     fallback: { [keyOf(GRAPHQL_READ)]: { data: { sample: true }, errors: [] } },
-    usedFallback: [],
-    newFields: ['Project__c.Start_Date__c']
+    usedFallback: []
   });
   assert.deepEqual(results[keyOf(GRAPHQL_READ)].data, { ok: true });
 });

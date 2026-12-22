@@ -65,7 +65,6 @@ jobs:
           node --test scripts/api-reserve.test.js
           node --test scripts/api-reading.test.js
           node --test scripts/export-needs-production.test.js
-          node --test scripts/preview-new-fields.test.js
 
       # The site publish, the reserve check and the drawings deploy run in production as GlassOps
       # exec steps under the deploy's PERMIT, which binds their run texts, and the governance
@@ -97,6 +96,13 @@ jobs:
       - name: Site Preview Read Permit
         run: |
           node --test scripts/site-preview.test.js
+
+      # Every object and field a page's GraphQL query names must exist, and the site's readers must
+      # be allowed to read it. The site workflow checks this too, but it does not start for a pull
+      # request that only drops a field or a permission. Reads the metadata here and no org.
+      - name: Site Query Fields
+        run: |
+          node --test web/test/query-fields.test.mjs
 
       # GitHub will not start a run when a workflow it calls has a job that asks for more
       # permissions than the calling job grants, even a job that would be skipped. The run just
