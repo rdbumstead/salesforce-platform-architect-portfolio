@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { LCP_LIMIT_MS, compare, overLimit, readRuns, table } from '../build/prerender-audit.mjs';
+import { LCP_LIMIT_MS, SIDES, compare, overLimit, readRuns, serverArgs, table } from '../build/prerender-audit.mjs';
 
 function lhr(url, { lcp, fcp, cls = 0, accessibility = 1 }) {
   return {
@@ -22,6 +22,15 @@ function folder(runs) {
   runs.forEach((run, index) => fs.writeFileSync(path.join(dir, `lhr-${index}.json`), JSON.stringify(run)));
   return dir;
 }
+
+test('the two servers share no port, inspector port or state folder', () => {
+  const [off, on] = SIDES.map((side) => serverArgs('site', side, path.join('state', side.name)));
+  for (const flag of ['--port', '--inspector-port', '--persist-to']) {
+    const value = (args) => args[args.indexOf(flag) + 1];
+    assert.ok(off.includes(flag) && on.includes(flag), `${flag} is set on both sides`);
+    assert.notEqual(value(off), value(on), flag);
+  }
+});
 
 test('runs group by page path, whatever the port', () => {
   const dir = folder([

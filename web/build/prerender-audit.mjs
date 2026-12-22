@@ -33,7 +33,7 @@ import { offTarget } from './lighthouse-hosts.mjs';
 
 const WEB_DIR = fileURLToPath(new URL('..', import.meta.url));
 const LH_CONFIG = fileURLToPath(new URL('../../config/lighthouserc.cjs', import.meta.url));
-const SIDES = [
+export const SIDES = [
   { name: 'off', port: 8788, inspector: 9230 },
   { name: 'on', port: 8789, inspector: 9231 }
 ];
@@ -116,11 +116,26 @@ function run(command, args, options = {}) {
   if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} exited with ${result.status}.`);
 }
 
-function startServer(dir, side, logFile) {
+/**
+ * The arguments for one side's server. Each side keeps its local state in its own folder. Both
+ * servers start together, and with the shared default (.wrangler/state) one can find the
+ * other's SQLite file locked and never start.
+ */
+export function serverArgs(dir, side, stateDir) {
+  return [
+    'wrangler', 'pages', 'dev', dir,
+    '--ip', '127.0.0.1',
+    '--port', String(side.port),
+    '--inspector-port', String(side.inspector),
+    '--persist-to', stateDir
+  ];
+}
+
+function startServer(dir, side, logFile, stateDir) {
   const log = fs.openSync(logFile, 'w');
   const child = spawn(
     'npx',
-    ['wrangler', 'pages', 'dev', dir, '--ip', '127.0.0.1', '--port', String(side.port), '--inspector-port', String(side.inspector)],
+    serverArgs(dir, side, stateDir),
     {
       cwd: WEB_DIR,
       env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
@@ -189,7 +204,9 @@ async function main(argv) {
 
   const dirs = { off: distDir, on: onDist };
   const logs = Object.fromEntries(SIDES.map((side) => [side.name, path.join(out, `wrangler-${side.name}.log`)]));
-  const servers = SIDES.map((side) => startServer(dirs[side.name], side, logs[side.name]));
+  // Outside the results folder, so the state is never uploaded with them.
+  const stateRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'prerender-state-'));
+  const servers = SIDES.map((side) => startServer(dirs[side.name], side, logs[side.name], path.join(stateRoot, side.name)));
   try {
     for (const side of SIDES) {
       try {
