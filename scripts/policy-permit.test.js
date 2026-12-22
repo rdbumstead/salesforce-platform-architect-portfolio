@@ -79,6 +79,20 @@ test("the tag is pushed after a policy move, and nothing else in the job runs fo
   }
 });
 
+// GLASSOPS_PUSH_TAG=false stops the warning about a push the container cannot make. It is only
+// safe while a later step pushes the tag, because the next plan starts from it.
+test("deploy leaves the tag push to the step that makes it", () => {
+  const steps = jobs().glassops.steps;
+  const deploy = steps.findIndex((step) => step.id === "glassops");
+  const push = steps.findIndex((step) => step.name === "Push the Deployed Tag");
+  assert.match(
+    steps[deploy].run,
+    /G=\(docker run --rm -e GLASSOPS_PUSH_TAG=false\n/
+  );
+  assert.ok(push > deploy);
+  assert.match(steps[push].run, /node scripts\/push-tag\.js "\$GLASSOPS_TAG"/);
+});
+
 test("the site builds after a policy move only when docs changed too", () => {
   const all = jobs();
   assert.ok(all.site.needs.includes("glassops"));

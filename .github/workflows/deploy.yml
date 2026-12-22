@@ -50,14 +50,14 @@ concurrency:
   queue: max
 
 env:
-  # v1.9.0-rc.1, pinned by digest. Every workflow that runs GlassOps uses the
+  # v1.9.0, pinned by digest. Every workflow that runs GlassOps uses the
   # same image, because an operations PERMIT from rc.3 on carries a login field that an older
   # reader refuses. The validate_passed gate check is on for tier prod, so a failed validate of
   # the plan for prod is a signed deny. The Apex tests after a deploy also run through it
   # (glassops test).
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0@sha256:01ab916fd6b2de7b83fa3268fb0fc7872a823de3e6929a3d0c058bebfe5227c2
   # The same release with Java and the Code Analyzer added. Only the analyze call uses it.
-  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.9.0-rc.1@sha256:3746b0a0d7bec12c966f56c38948f9ea5a8945a9f76ef3276b371ef590f28d44
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.9.0@sha256:d0c15663c184309f2db290e4900dbf812cc7dd44878192afe9fa6b571de77226
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # The operations the glassops job signs one PERMIT for before the deploy, and the file it
   # writes. The events, docs-cache and code-cache jobs download that file and run their
@@ -258,7 +258,8 @@ jobs:
 
           # The same tag the plan job read, so this plan covers the same range.
           git fetch --force --no-tags origin "refs/tags/glassops/deployed/*:refs/tags/glassops/deployed/*"
-          G=(docker run --rm
+          # The tag is pushed by the step Push the Deployed Tag, so deploy only moves it here.
+          G=(docker run --rm -e GLASSOPS_PUSH_TAG=false
              -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY
              -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
              -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
@@ -434,11 +435,12 @@ jobs:
              exit 1
           fi
 
-      # deploy moves the tag in the checkout, but the container has no git credentials, so its
-      # own push only warns. This step pushes it with the deploy key in TAG_PUSH_KEY, which the
-      # Deployed tags ruleset lets through, or with the checkout's token while no key is set
-      # (scripts/push-tag.js). It runs after a deploy that verify failed too, because production
-      # changed either way, and after a policy PERMIT moved the tag with nothing deployed.
+      # deploy moves the tag in the checkout and leaves the push to this step (GLASSOPS_PUSH_TAG),
+      # because the container has no git credentials. It pushes with the deploy key in
+      # TAG_PUSH_KEY, which the Deployed tags ruleset lets through, or with the checkout's token
+      # while no key is set (scripts/push-tag.js). It runs after a deploy that verify failed too,
+      # because production changed either way, and after a policy PERMIT moved the tag with nothing
+      # deployed.
       - name: Push the Deployed Tag
         if: always() && (steps.glassops.outputs.deployed == 'true' || steps.glassops.outputs.policy_moved == 'true')
         env:
