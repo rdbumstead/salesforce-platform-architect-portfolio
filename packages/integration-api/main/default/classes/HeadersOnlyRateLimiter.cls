@@ -1,7 +1,7 @@
 /**
  * @description       : Rate limiter that reports the tier limit with full remaining capacity and
  *                      never rejects. No longer the default (RateWindowLimiter is); kept as a
- *                      store-free implementation for tests and as a fallback.
+ *                      store-free implementation for tests and as a fallback. Comment changed for a governance drill.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
