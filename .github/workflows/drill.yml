@@ -7,6 +7,9 @@ name: Governance Drill
 # deleted at the end. The one production write is a single governance event that records the
 # deny, so the page can list it. The production PERMIT key never enters this job. The deny is
 # signed with a throwaway key made in the job, which production's deploy would refuse.
+#
+# Two drills need no org: code-analysis and deleted-metadata test rules that read only the
+# analyzer or the plan. They create no scratch org and their container gets no Salesforce secret.
 
 on:
   workflow_dispatch:
@@ -19,6 +22,8 @@ on:
           - failing-test
           - low-coverage
           - no-approval
+          - code-analysis
+          - deleted-metadata
 
 concurrency:
   group: governance-drill
@@ -36,6 +41,8 @@ permissions:
 env:
   # GlassOps v1.9.0-rc.1, the production pin, so the page shows the production gate saying no.
   GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568
+  # The same release with Java and the Code Analyzer, for the code-analysis drill (deploy.yml).
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.9.0-rc.1@sha256:3746b0a0d7bec12c966f56c38948f9ea5a8945a9f76ef3276b371ef590f28d44
   DRILL_CONFIG: .github/glassops/drill-${{ inputs.drill }}.yaml
 
 jobs:
@@ -69,17 +76,25 @@ jobs:
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
           GITHUB_TOKEN: ${{ github.token }}
+          DRILL: ${{ inputs.drill }}
         run: |
+          ORG=(-e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID)
+          IMAGE="$GLASSOPS_IMAGE"
+          export DRILL_ORG=scratch
+          case "$DRILL" in
+            code-analysis) DRILL_ORG=none; ORG=(); IMAGE="$GLASSOPS_ANALYZER_IMAGE" ;;
+            deleted-metadata) DRILL_ORG=none; ORG=() ;;
+          esac
           # A throwaway signing key, made here and never stored. A PERMIT signed with it can never
           # pass production's deploy, which checks the real key.
           GLASSOPS_PERMIT_KEY=$(openssl rand -base64 32)
           export GLASSOPS_PERMIT_KEY
           docker run --rm --entrypoint sh \
-            -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID -e GLASSOPS_PERMIT_KEY \
+            "${ORG[@]}" -e GLASSOPS_PERMIT_KEY \
             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR \
             -e GITHUB_REF -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA \
-            -e DRILL_CONFIG \
-            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            -e DRILL_CONFIG -e DRILL_ORG \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$IMAGE" \
             -c "sh scripts/governance-drill.sh"
           cat .glassops/drill-exit.txt
           [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY || true
@@ -101,10 +116,12 @@ jobs:
             failing-test) EXPECTED=validate_passed ;;
             low-coverage) EXPECTED=coverage_min ;;
             no-approval) EXPECTED=separation_of_duties ;;
+            code-analysis) EXPECTED=analyzer_max_severity ;;
+            deleted-metadata) EXPECTED=destructive_needs_label ;;
           esac
           ALLOW=$(jq -r '.allow' .glassops/permit.json 2>/dev/null || echo missing)
-          echo "create $CREATE_EXIT, plan $PLAN_EXIT, validate $VALIDATE_EXIT, gate $GATE_EXIT, env delete $DELETE_EXIT, allow $ALLOW"
-          if [ "$CREATE_EXIT" != "0" ]; then
+          echo "org $DRILL_ORG, create $CREATE_EXIT, plan $PLAN_EXIT, analyze $ANALYZE_EXIT, validate $VALIDATE_EXIT, gate $GATE_EXIT, env delete $DELETE_EXIT, allow $ALLOW"
+          if [ "$DRILL_ORG" = "scratch" ] && [ "$CREATE_EXIT" != "0" ]; then
              jq -r '"Dev Hub reserve: API requests \(.facts["env.reserve.api_remaining"] // "not read") of \(.facts["env.reserve.api_max"] // "?") left with \(.facts["env.reserve.api_reserve"] // "?") kept back, scratch orgs today \(.facts["env.reserve.scratch_daily_remaining"] // "?") of \(.facts["env.reserve.scratch_daily_max"] // "?"), at once \(.facts["env.reserve.scratch_active_remaining"] // "?") of \(.facts["env.reserve.scratch_active_max"] // "?")"' .glassops/results/env-create.json 2>/dev/null || true
              echo "::error::No scratch org was created (env create exit $CREATE_EXIT: 1 the Dev Hub reserve is reached or the org's settings were refused, 2 a login, guard or signup error), so there is no drill result."
              exit 1
@@ -123,7 +140,7 @@ jobs:
              jq -r '.checks[] | "check \(.rule): \(.outcome) \(.detail // "")"' .glassops/permit.json
              exit 1
           fi
-          if [ "$DELETE_EXIT" != "0" ]; then
+          if [ "$DRILL_ORG" = "scratch" ] && [ "$DELETE_EXIT" != "0" ]; then
              echo "::warning::env delete exited $DELETE_EXIT. The scratch org expires in 1 day."
           fi
           DENY_ID=$(jq -r '.id' .glassops/permit.json)

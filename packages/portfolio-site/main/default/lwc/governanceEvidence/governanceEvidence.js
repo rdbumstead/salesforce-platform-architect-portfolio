@@ -94,6 +94,12 @@ const DRILL_PARTS = [
   { part: "env-delete", label: "Scratch org deleted" }
 ];
 
+/**
+ * The rules whose drills need no scratch org, because the rule reads only the change itself: the
+ * plan or the Code Analyzer's counts (drill.yml). Such a drill has no scratch org files.
+ */
+const NO_ORG_RULES = ["analyzer_max_severity", "destructive_needs_label"];
+
 const OUTCOMES = {
   pass: { text: "Passed", className: "pill outcome outcome-pass" },
   fail: { text: "Failed", className: "pill outcome outcome-fail" },
@@ -435,20 +441,23 @@ export function approvalsUrl(runId) {
  * @param {*} runId the run id
  * @param {*} permitId the permit or deny id
  * @param {*} workflow deploy or drill
+ * @param {boolean} usesScratch false for a drill that made no scratch org, which has no files for it
  * @returns {object[]} links of { key, label, href, hint }
  */
-export function evidenceLinks(runId, permitId, workflow) {
+export function evidenceLinks(runId, permitId, workflow, usesScratch = true) {
   if (!validRunId(runId)) {
     return [];
   }
   const isDrill = workflow === "drill";
   const links = text(permitId)
-    ? (isDrill ? DRILL_PARTS : DEPLOY_PARTS).map((item) => ({
-        key: `evidence-${item.part}`,
-        label: item.label,
-        href: evidenceUrl(runId, item.part),
-        hint: ", on GitHub, opens in a new tab"
-      }))
+    ? (isDrill ? DRILL_PARTS : DEPLOY_PARTS)
+        .filter((item) => usesScratch || !item.part.startsWith("env-"))
+        .map((item) => ({
+          key: `evidence-${item.part}`,
+          label: item.label,
+          href: evidenceUrl(runId, item.part),
+          hint: ", on GitHub, opens in a new tab"
+        }))
     : [];
   if (!isDrill) {
     links.push({
@@ -509,6 +518,20 @@ export function checkRows(checks) {
 }
 
 /**
+ * Whether a drill created a scratch org. A drill whose only failed checks are rules that read the
+ * change itself did not. A drill with no recorded failed check is taken to have made one, as every
+ * drill did before those rules had one.
+ * @param {object[]} failed the failed rows from checkRows
+ * @returns {boolean} true when the drill ran against a scratch org
+ */
+export function drillUsedScratchOrg(failed) {
+  return (
+    failed.length === 0 ||
+    failed.some((check) => !NO_ORG_RULES.includes(check.rule))
+  );
+}
+
+/**
  * One run of the read as the view the template draws.
  * @param {object} run an item of the read
  * @param {number} index its place in the list
@@ -534,7 +557,13 @@ export function runView(run, index) {
   const short = shortSha(sha);
   const failed = checks.filter((check) => check.failed);
   const exception = exceptionParts(run.runId);
-  const evidence = evidenceLinks(run.runId, run.permitId, run.workflow);
+  const usesScratch = drillUsedScratchOrg(failed);
+  const evidence = evidenceLinks(
+    run.runId,
+    run.permitId,
+    run.workflow,
+    run.workflow !== "drill" || usesScratch
+  );
   return {
     key: text(run.runId) || `run-${index + 1}`,
     time: time ? time.text : "Date not recorded",
@@ -570,6 +599,10 @@ export function runView(run, index) {
     runLabel: `Open the run for commit ${short || "unknown"} on GitHub`,
     evidence,
     files: evidenceFiles(evidence),
+    usesScratch,
+    scratchText: usesScratch
+      ? "Created for the drill, then deleted"
+      : "None. This check reads only the change, so the drill needed no org",
     hasEvidence: evidence.length > 0,
     exception: exception || [],
     hasException: exception !== null,

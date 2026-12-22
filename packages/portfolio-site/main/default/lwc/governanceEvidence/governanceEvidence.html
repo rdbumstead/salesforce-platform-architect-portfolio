@@ -99,15 +99,18 @@
         gate looked at the rule and found nothing to check, and it gives its
         reason in its own log. window.prod is skipped because no deploy windows
         are configured for production. blackout is skipped because no blackouts
-        are configured. coverage_min is skipped when the change set has no Apex
-        class to measure against the 75 percent line, and it shows Passed on a
-        deploy that does. destructive_needs_label is skipped because my policy
-        does not set that rule. analyzer_max_severity is skipped because no
-        analyzer severity limit is set. So four of the ten checks are switched
-        off in my policy, and a skipped check never means a silent pass. On a
-        cache refresh, an event or a site publish, which run under an operations
-        permit with no deployment plan, the plan based checks are skipped for
-        that reason.
+        are configured. I left both of those off on purpose. coverage_min is
+        skipped when the change set has no Apex class to measure, and it shows
+        Passed when every class in the deploy has at least 90 percent coverage.
+        That line was 75 percent until late December 2026.
+        destructive_needs_label passes when a deploy deletes nothing, and a
+        deploy that does delete something needs a label on its pull request.
+        analyzer_max_severity passes when the Code Analyzer finds nothing at
+        severity 2 or worse. I switched those two on in late December 2026, so
+        an older deploy shows them as Skipped. A skipped check never means a
+        silent pass. On a cache refresh, an event or a site publish, which run
+        under an operations permit with no deployment plan, the plan based
+        checks are skipped for that reason.
       </p>
       <p lwc:if={hasValidateFigures} class="note" data-id="validate-note">
         The tests and coverage on a deploy are from the validation I ran in
@@ -183,9 +186,10 @@
       <h3 class="group-heading" id="drills-heading">Drills the gate denied</h3>
       <p class="lead" data-id="drills-lead">
         A drill runs a change that should be stopped, to show the gate stops it.
-        Each one ran against a scratch org that I created and deleted for it.
-        The gate denied it, and production was never its target. A drill is
-        never counted in the total above.
+        Each one ran against a scratch org that I created and deleted for it, or
+        against no org when the check reads only the change. The gate denied it,
+        and production was never its target. A drill is never counted in the
+        total above.
       </p>
       <template lwc:if={hasDrills}>
         <ol

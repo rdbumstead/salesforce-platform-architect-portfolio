@@ -1,0 +1,23 @@
+# Governance drill 4, a Code Analyzer finding at severity 2 or worse (drill.yml). Only
+# analyzer_max_severity is on, so the deny names that one rule. The finding is a class kept wrong
+# on purpose in drills/code-analysis, which no package holds, so the pre-push scan and the pull
+# request scan still pass. The drill branch changes one comment, so the plan is not empty. Never
+# merged.
+#
+# The rule reads only the analyzer's counts, so this drill creates no scratch org and logs in to
+# nothing. The target has no Id for the same reason, and the PERMIT says the guard did not run.
+version: 1
+provider: salesforce
+targets:
+  drill:
+    tier: drill
+# The same scan as prod.yaml plus the folder with the finding. scripts/gate-rules.test.js checks
+# that nothing else differs.
+analyze:
+  enabled: true
+  rule_selector: Recommended
+  config_file: config/code-analyzer.yml
+  target: [packages, drills/code-analysis]
+policy:
+  rules:
+    analyzer_max_severity: 2
