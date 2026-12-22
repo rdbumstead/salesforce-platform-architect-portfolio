@@ -246,7 +246,7 @@ describe("c-case-header", () => {
       expect(clientOf(undefined)).toBe("");
     });
 
-    it("keeps the Case study eyebrow on the GlassOps page, which joins Governance in the rail", async () => {
+    it("keeps the Case study eyebrow on the GlassOps page, which is in no pillar", async () => {
       window.history.pushState({}, "", "/portfolio/glassops");
       getHomeCaseStudies.mockResolvedValue([
         {
@@ -518,11 +518,77 @@ describe("c-case-header", () => {
       expect(element.shadowRoot.querySelector('[data-id="stats"]')).toBeNull();
     });
 
-    it("reserves the row while a live read is pending", () => {
-      getStats.mockReturnValue(new Promise(() => {}));
+    const never = () => new Promise(() => {});
+
+    it.each([
+      ["delivery", [1, 2, 3], true],
+      ["glassops", [1, 2], true],
+      ["matrix", [2, 3], false],
+      ["schema", [2], false]
+    ])(
+      "holds a hidden place with words and no number for each figure %s is reading",
+      (statSource, slots, hasNote) => {
+        [getStats, getMatrix, getGovernanceEvidence, getSchemaGraph].forEach(
+          (read) => read.mockImplementation(never)
+        );
+        const element = mount({ heading: "Page", statSource });
+        const held = qa(element, '[data-id="stat-pending"]');
+        expect(held).toHaveLength(slots.length);
+        held.forEach((node) => {
+          expect(node.getAttribute("aria-hidden")).toBe("true");
+          expect(node.classList.contains("pending")).toBe(true);
+          expect(text(node.querySelector(".stat-value"))).toBe("");
+          expect(
+            text(node.querySelector(".stat-label")).length
+          ).toBeGreaterThan(10);
+        });
+        const note = element.shadowRoot.querySelector(
+          '[data-id="stats-note-pending"]'
+        );
+        expect(Boolean(note)).toBe(hasNote);
+      }
+    );
+
+    it("words each placeholder as its figure is worded, in slot order beside the view's own", async () => {
+      let land;
+      getGovernanceEvidence.mockReturnValue(
+        new Promise((resolve) => {
+          land = resolve;
+        })
+      );
+      getStats.mockResolvedValue({ deployRuns: 116 });
+      const element = mount({
+        heading: "GlassOps",
+        stat3Value: "0",
+        stat3Label: "disagreements",
+        statSource: "glassops"
+      });
+      await flush();
+      const labels = () => qa(element, ".stat-label").map(text);
+      const before = labels();
+      expect(before[2]).toBe("disagreements");
+      land({ governedTotal: 48, runs: [{ workflow: "drill" }] });
+      await flush();
+      expect(labels()).toEqual(before);
+      expect(qa(element, '[data-id="stat"]')).toHaveLength(3);
+      expect(qa(element, ".pending")).toHaveLength(0);
+      expect(
+        element.shadowRoot.querySelector('[data-id="stats-note"]')
+      ).not.toBeNull();
+    });
+
+    it("lets go of every held place when the reads fail", async () => {
+      getStats.mockRejectedValue(new Error("down"));
+      getGovernanceEvidence.mockRejectedValue(new Error("down"));
       const element = mount({ heading: "Page", statSource: "delivery" });
-      const stats = element.shadowRoot.querySelector('[data-id="stats"]');
-      expect(stats.classList.contains("stats-pending")).toBe(true);
+      expect(qa(element, ".pending").length).toBeGreaterThan(0);
+      await flush();
+      expect(qa(element, ".pending")).toHaveLength(0);
+    });
+
+    it("hides a held place from sight and keeps its size", () => {
+      const css = readFileSync(join(__dirname, "..", "caseHeader.css"), "utf8");
+      expect(css).toMatch(/\.pending \{[^}]*visibility: hidden/);
     });
   });
 

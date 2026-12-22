@@ -7,7 +7,9 @@
  *                      readings the page already makes: the decision matrix at its starting
  *                      weights, the stats the Delivery page shows, the governed deploy evidence or
  *                      the data model's object count. A reading that cannot be made draws no
- *                      figure and never a zero in its place. The contents pills are buttons that
+ *                      figure and never a zero in its place. While a reading is on its way its
+ *                      place is held by a hidden copy of its words with no number, so the page
+ *                      under the figures does not move when they land. The contents pills are buttons that
  *                      ask whichever component holds a section to show it, through c/sectionJump.
  *                      On a phone the pills sit behind one "On this page" control and the bullet
  *                      points behind one "What this page shows" control. Both stay in the page.
@@ -42,7 +44,6 @@ import {
   currentRouteUrl,
   pillarEyebrow,
   pillarForRoute,
-  subPillForRoute,
   toRouteUrl
 } from "c/pillarRail";
 
@@ -355,6 +356,16 @@ export function deployReconciliation(stats, evidence) {
   if (all === null || governed === null) {
     return "";
   }
+  return reconciliationText(all, governed);
+}
+
+/**
+ * The words of that sentence around the two counts.
+ * @param {string} all the production deploys, as text
+ * @param {string} governed the governed deploys, as text
+ * @returns {string} the sentence
+ */
+function reconciliationText(all, governed) {
   return `${all} production deploys are recorded in all, and ${governed} of them went through GlassOps from November 18, 2026. The rest ran before GlassOps took over, apart from one run on December 11, 2026 that failed at the gate and got no permit, the signed file that says a change may ship.`;
 }
 
@@ -367,6 +378,46 @@ const SOURCES = {
     figures: schemaFigures
   }
 };
+
+/** Stands where a number will be. It takes a line's height and says nothing. */
+const NO_NUMBER = "\u00A0\u00A0\u00A0";
+
+/**
+ * The words each live source is about to show, by slot, from the same functions that word the
+ * real figures, so a placeholder wraps the way its figure will. Only the labels are used. The
+ * matrix words its label from its options, so its two are close in length and not equal.
+ */
+const PENDING_LABELS = Object.freeze({
+  matrix: {
+    2: "The leading option at my starting weights, ahead of the next one",
+    3: "scored on the criteria"
+  },
+  delivery: labelsOf(
+    deliveryFigures({
+      latestTestsPassed: 0,
+      latestJestPassed: 0,
+      deployRuns: 0
+    })
+  ),
+  glassops: labelsOf(
+    glassopsFigures({ governedTotal: 0, runs: [{ workflow: "drill" }] })
+  ),
+  schema: labelsOf(schemaFigures({ nodes: [{}] }))
+});
+
+/**
+ * The label of each figure, by slot.
+ * @param {object} figures slot number to figure
+ * @returns {object} slot number to label
+ */
+function labelsOf(figures) {
+  return Object.fromEntries(
+    Object.entries(figures).map(([slot, figure]) => [slot, figure.label])
+  );
+}
+
+/** The sources whose page also shows the sentence that joins the two deploy counts. */
+const NOTE_SOURCES = ["delivery", "glassops"];
 
 export default class CaseHeader extends LightningElement {
   @api eyebrow;
@@ -395,6 +446,7 @@ export default class CaseHeader extends LightningElement {
   counting = false;
   stopCount;
   settled = false;
+  companionSettled = false;
   contentsOpen = false;
   pointsOpen = false;
   connected = false;
@@ -476,7 +528,8 @@ export default class CaseHeader extends LightningElement {
   /** Reads the count the other page shows, so both counts can sit in one sentence. */
   readCompanion() {
     const key = clean(this.statSource);
-    if (key !== "delivery" && key !== "glassops") {
+    if (!NOTE_SOURCES.includes(key)) {
+      this.companionSettled = true;
       return;
     }
     let pending;
@@ -495,10 +548,14 @@ export default class CaseHeader extends LightningElement {
           } else {
             this.statsData = data;
           }
+          this.companionSettled = true;
         }
       })
       .catch(() => {
         // Without the companion count the sentence is left out, and the figures stand.
+        if (this.connected) {
+          this.companionSettled = true;
+        }
       });
   }
 
@@ -508,6 +565,18 @@ export default class CaseHeader extends LightningElement {
 
   get hasStatsNote() {
     return this.hasStats && this.statsNote !== "";
+  }
+
+  /** True while the sentence may still come, so its place is held. */
+  get notePending() {
+    return (
+      NOTE_SOURCES.includes(clean(this.statSource)) &&
+      !(this.settled && this.companionSettled)
+    );
+  }
+
+  get pendingNote() {
+    return reconciliationText(NO_NUMBER, NO_NUMBER);
   }
 
   get liveSlots() {
@@ -530,6 +599,7 @@ export default class CaseHeader extends LightningElement {
         const isCounting = Boolean(this.counting && canCount(figure.value));
         items.push({
           key: `stat-${slot}`,
+          slot,
           value: figure.value,
           label: figure.label,
           isCounting,
@@ -540,6 +610,23 @@ export default class CaseHeader extends LightningElement {
       }
     });
     return items;
+  }
+
+  /** The figures in slot order, with a hidden placeholder in each slot still being read. */
+  get statRows() {
+    const items = this.statItems;
+    if (!this.statsPending) {
+      return items;
+    }
+    const labels = PENDING_LABELS[clean(this.statSource)];
+    const placeholders = this.liveSlots.map((slot) => ({
+      key: `pending-${slot}`,
+      slot,
+      pending: true,
+      value: NO_NUMBER,
+      label: labels[slot]
+    }));
+    return [...items, ...placeholders].sort((a, b) => a.slot - b.slot);
   }
 
   get hasStats() {
@@ -554,19 +641,11 @@ export default class CaseHeader extends LightningElement {
     return this.hasStats || this.statsPending;
   }
 
-  get statsClass() {
-    return this.statsPending ? "stats stats-pending" : "stats";
-  }
-
   /**
    * On a pillar's page the eyebrow names the pillar, "Pillar · Business Architecture", from
    * the same helpers the pillar rail uses. A page in no pillar shows the view's own eyebrow.
    */
   get eyebrowText() {
-    const sub = subPillForRoute(this.route);
-    if (sub && sub.keepsEyebrow) {
-      return clean(this.eyebrow);
-    }
     return pillarEyebrow(pillarForRoute(this.route)) || clean(this.eyebrow);
   }
 
