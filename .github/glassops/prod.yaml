@@ -17,7 +17,10 @@ policy:
   permit_ttl: 2h
   # A deploy that changes this file is also judged by the policy at glassops/deployed/prod, the
   # last commit production took. A change can't loosen a rule and then pass under the looser rule.
-  # A deploy that changes no policy records gate.prior_policy as not_needed.
+  # A deploy that changes no policy records gate.prior_policy as not_needed. A merge that changes
+  # this file and no metadata gets a policy PERMIT, judged by both policies, which moves the tag
+  # and deploys nothing (deploy.yml). It needs this setting, so scripts/policy-permit.test.js
+  # checks it stays on.
   prior_policy: true
   # The gate signs each PERMIT with Sigstore, keyless, under the GitHub identity of deploy.yml on
   # main, and the signature goes into Sigstore's public transparency log. The gate checks its own

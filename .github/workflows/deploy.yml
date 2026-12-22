@@ -10,6 +10,9 @@ on:
       # A docs only push runs the workflow for the docs-cache job. The GlassOps plan finds no
       # metadata, so nothing asks for an approval and nothing is deployed.
       - "docs/**"
+      # The policy that judges a deploy is this file at the deployed tag. A push that changes it
+      # and no metadata still has to move the tag, or later deploys are judged by the old rules.
+      - ".github/glassops/prod.yaml"
   workflow_dispatch:
     inputs:
       deployment_mode:
@@ -86,6 +89,7 @@ jobs:
     outputs:
       changes: ${{ steps.plan.outputs.changes }}
       from: ${{ steps.plan.outputs.from }}
+      policy: ${{ steps.plan.outputs.policy }}
       agent: ${{ steps.agent.outputs.changed }}
       agent_from: ${{ steps.agent.outputs.from }}
     steps:
@@ -128,6 +132,19 @@ jobs:
              echo "**GlassOps**: no metadata changes, nothing to deploy" >> $GITHUB_STEP_SUMMARY
           fi
 
+          # A policy only change: nothing to deploy, but prod.yaml differs from the one at the
+          # deployed tag. GlassOps also counts every file in .github/workflows/ as policy, and
+          # its own hint (plan.policy_only) is true for those. Only prod.yaml is read back from
+          # the tag to judge a later deploy, so only prod.yaml asks for an approval here. The gate
+          # reads git itself and decides again whether the change is one.
+          POLICY=false
+          if [ "$STATUS" = "empty" ] && [ "$FROM" = "tag" ] && ! git diff --quiet "refs/tags/$GLASSOPS_TAG^{commit}" HEAD -- "$GLASSOPS_CONFIG"; then
+             POLICY=true
+             echo "$GLASSOPS_CONFIG changed since $GLASSOPS_TAG, so the tag needs a policy PERMIT to move."
+             echo "**GlassOps**: only the policy changed, so the deployed tag waits for an approval to move" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "policy=$POLICY" >> "$GITHUB_OUTPUT"
+
       # Whether the agent's four folders changed since its own deployed tag. With no tag yet, as
       # before the first agent release, the start is git's empty tree, so the agent is released.
       # The agent step runs only under a governed deploy's PERMIT, so a push that changes only
@@ -162,10 +179,11 @@ jobs:
   # Validates, gates and deploys the plan. The PERMIT key lives only in the glassops-deploy
   # environment, so this job waits for an approval there, and that approval is the separation
   # of duties evidence the gate reads. The gate signs a PERMIT, and deploy refuses to run
-  # without one that matches this commit, this plan and this config.
+  # without one that matches this commit, this plan and this config. A policy only change waits
+  # for the same approval, then moves the deployed tag and sends nothing to production.
   glassops:
     needs: [plan]
-    if: needs.plan.outputs.changes == 'true'
+    if: needs.plan.outputs.changes == 'true' || needs.plan.outputs.policy == 'true'
     runs-on: ubuntu-latest
     # The validate waits up to 60 minutes, and a deploy that cannot quick deploy falls back to a
     # full deploy that runs every local test again and also waits up to 60. The agent release
@@ -190,6 +208,9 @@ jobs:
       id-token: write
     outputs:
       deployed: ${{ steps.glassops.outputs.deployed }}
+      # True when a policy PERMIT moved the deployed tag. deployed stays false then, so the
+      # publish, the tests, the event and the smoke do not run.
+      policy_moved: ${{ steps.glassops.outputs.policy_moved }}
       permit_id: ${{ steps.glassops.outputs.permit_id }}
       ops_permit: ${{ steps.glassops.outputs.ops_permit }}
       approver: ${{ steps.glassops.outputs.approver }}
@@ -215,6 +236,7 @@ jobs:
         id: glassops
         env:
           FROM: ${{ needs.plan.outputs.from }}
+          POLICY: ${{ needs.plan.outputs.policy }}
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
@@ -326,6 +348,27 @@ jobs:
              "${G[@]}" verify --target prod --config "$GLASSOPS_CONFIG"
              VERIFY_EXIT=$?
           fi
+          # A policy only change. The plan is empty, so there is nothing to validate, no operation
+          # to run later and no exec step to bind. The gate judges the change by the new policy and
+          # by the policy at the deployed tag, and signs a PERMIT of kind policy, which can only
+          # move the tag. deploy with it logs in to nothing and sends nothing. Anything the gate
+          # does not see as a policy change stays an empty deploy, which it denies.
+          POLICY_GATE_EXIT=none
+          POLICY_DEPLOY_EXIT=none
+          POLICY_MOVED=false
+          if [ $PLAN_EXIT -eq 0 ] && [ "$PLAN_STATUS" = "empty" ] && [ "$POLICY" = "true" ]; then
+             node scripts/sign-retry.js --label policy --total 1800 --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${GATE[@]}" gate --target prod --config "$GLASSOPS_CONFIG"
+             POLICY_GATE_EXIT=$?
+             if [ "$POLICY_GATE_EXIT" = "0" ]; then
+                "${G[@]}" deploy --target prod --config "$GLASSOPS_CONFIG"
+                POLICY_DEPLOY_EXIT=$?
+             fi
+             if [ "$POLICY_DEPLOY_EXIT" = "0" ]; then
+                POLICY_MOVED=$(jq -r '.facts["deploy.policy_move"] // false' .glassops/results/deploy.json 2>/dev/null)
+             fi
+             [ "$POLICY_MOVED" = "true" ] && echo "policy_moved=true" >> "$GITHUB_OUTPUT"
+             echo "Policy gate exit $POLICY_GATE_EXIT, policy deploy exit $POLICY_DEPLOY_EXIT, tag moved $POLICY_MOVED."
+          fi
           "${G[@]}" report --config "$GLASSOPS_CONFIG" --summary .glassops/summary.md > /dev/null
           set -e
 
@@ -338,7 +381,7 @@ jobs:
              jq -r '"deploy PERMIT lists operations PERMITs: \((.ops_permits // []) | map(.id? // . | tostring) | join(", "))"' .glassops/permit.json 2>/dev/null || true
           fi
           if [ -f .glassops/permit.json ]; then
-             jq -r '"PERMIT \(.id // "none"): allow \(.allow), expires \(.expires_at // "unknown")",
+             jq -r '"PERMIT \(.id // "none"): kind \(.kind // "deploy"), allow \(.allow), expires \(.expires_at // "unknown")",
                "separation of duties: \(.separation_of_duties.mode // "none"), approver \(.separation_of_duties.approver // "none")",
                "validation bound: \(.validation.passed // false), test level \(.validation.test_level // "none")",
                (.checks[]? | "check \(.rule): \(.outcome)")' .glassops/permit.json
@@ -350,6 +393,15 @@ jobs:
              jq -r '(.checks[]? | "verify \(.name // .rule // "check"): \(.outcome // .status)")' .glassops/results/verify.json
           fi
 
+          if [ "$POLICY_GATE_EXIT" != "none" ]; then
+             if [ "$POLICY_MOVED" = "true" ]; then
+                echo "**GlassOps**: a policy PERMIT moved the deployed tag, and nothing was deployed" >> $GITHUB_STEP_SUMMARY
+                exit 0
+             fi
+             echo "::error::The policy change did not move $GLASSOPS_TAG, so later deploys are still judged by the policy at the old tag. See this step's log."
+             echo "**GlassOps**: the policy change did not move the deployed tag (gate $POLICY_GATE_EXIT, deploy $POLICY_DEPLOY_EXIT)" >> $GITHUB_STEP_SUMMARY
+             exit 1
+          fi
           if [ "$PLAN_EXIT" = "0" ] && [ "$PLAN_STATUS" != "pass" ]; then
              echo "**GlassOps**: the plan here found no changes, so nothing was deployed" >> $GITHUB_STEP_SUMMARY
              exit 0
@@ -366,14 +418,14 @@ jobs:
       # own push only warns. This step pushes it with the deploy key in TAG_PUSH_KEY, which the
       # Deployed tags ruleset lets through, or with the checkout's token while no key is set
       # (scripts/push-tag.js). It runs after a deploy that verify failed too, because production
-      # changed either way.
+      # changed either way, and after a policy PERMIT moved the tag with nothing deployed.
       - name: Push the Deployed Tag
-        if: always() && steps.glassops.outputs.deployed == 'true'
+        if: always() && (steps.glassops.outputs.deployed == 'true' || steps.glassops.outputs.policy_moved == 'true')
         env:
           TAG_PUSH_KEY: ${{ secrets.TAG_PUSH_KEY }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git rev-parse -q --verify "refs/tags/$GLASSOPS_TAG^{commit}" > /dev/null || { echo "::error::GlassOps deployed but $GLASSOPS_TAG is not in the checkout."; exit 1; }
+          git rev-parse -q --verify "refs/tags/$GLASSOPS_TAG^{commit}" > /dev/null || { echo "::error::GlassOps finished but $GLASSOPS_TAG is not in the checkout."; exit 1; }
           echo "Pushing $GLASSOPS_TAG at $(git rev-parse --short "refs/tags/$GLASSOPS_TAG^{commit}")"
           node scripts/push-tag.js "$GLASSOPS_TAG"
 
@@ -766,6 +818,7 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           GLASSOPS_RESULT: ${{ needs.glassops.result }}
           GLASSOPS_DEPLOYED: ${{ needs.glassops.outputs.deployed }}
+          POLICY_MOVED: ${{ needs.glassops.outputs.policy_moved }}
           MANUAL_RESULT: ${{ needs.manual.result }}
           MANUAL_DEPLOYED: ${{ needs.manual.outputs.deployed }}
         run: |
@@ -794,6 +847,8 @@ jobs:
             success)
               if [ "$GLASSOPS_DEPLOYED" = "true" ]; then
                 echo "GlassOps deployed and verified the change."
+              elif [ "$POLICY_MOVED" = "true" ]; then
+                echo "Only the policy changed. The deployed tag moved and nothing was deployed."
               else
                 echo "GlassOps found nothing to deploy."
               fi ;;
@@ -1109,6 +1164,9 @@ jobs:
       contents: read
       actions: read
       id-token: write
+    outputs:
+      # The site job reads it, to skip its build when only the policy changed.
+      changed: ${{ steps.docs.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -1338,9 +1396,12 @@ jobs:
   # A called job can have no more permissions than this job grants, and GitHub checks that before
   # the run starts, even for a job that would be skipped. site.yml's preview job reads the
   # artifacts of Site Preview Read, so this job grants actions as well as contents.
+  # A run that only moved the deployed tag for a policy change skips the build unless docs changed
+  # too. Nothing the site shows changed, and the export would spend API requests for nothing. A
+  # push that also changes web/ still builds, because it starts site.yml on its own.
   site:
-    needs: [deploy, docs-cache, code-cache, events]
-    if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure'
+    needs: [glassops, deploy, docs-cache, code-cache, events]
+    if: always() && github.event_name == 'push' && needs.deploy.result == 'success' && needs.docs-cache.result != 'failure' && needs.code-cache.result != 'failure' && (needs.glassops.outputs.policy_moved != 'true' || needs.docs-cache.outputs.changed == 'true')
     permissions:
       contents: read
       actions: read
@@ -1397,6 +1458,8 @@ jobs:
 
           if [ "${{ needs.deploy.result }}" = "success" ] && [ "${{ needs.deploy.outputs.deployed }}" = "true" ]; then
              echo "**Result**: Deployment Successful" >> $GITHUB_STEP_SUMMARY
+          elif [ "${{ needs.deploy.result }}" = "success" ] && [ "${{ needs.glassops.outputs.policy_moved }}" = "true" ]; then
+             echo "**Result**: Policy moved, no metadata changes" >> $GITHUB_STEP_SUMMARY
           elif [ "${{ needs.deploy.result }}" = "success" ]; then
              echo "**Result**: Skipped, no metadata changes" >> $GITHUB_STEP_SUMMARY
           else

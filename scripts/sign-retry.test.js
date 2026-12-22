@@ -433,15 +433,15 @@ test("no workflow calls the gate without the retry", () => {
   const deploy = read(".github/workflows/deploy.yml");
   assert.strictEqual(
     (deploy.match(/node scripts\/sign-retry\.js --label /g) || []).length,
-    5,
-    "the operations gate and the deploy gate before the deploy, then the fallback gates of the event, the docs cache and the code cache"
+    6,
+    "the operations gate and the deploy gate before the deploy, the policy gate, then the fallback gates of the event, the docs cache and the code cache"
   );
 });
 
 test("each retry names the gate result and the PERMIT file it reads", () => {
   const deploy = read(".github/workflows/deploy.yml");
   const calls = deploy.match(/node scripts\/sign-retry\.js [^\n]*/g) || [];
-  assert.strictEqual(calls.length, 5);
+  assert.strictEqual(calls.length, 6);
   for (const call of calls) {
     assert.match(call, /--gate-json \S+/);
     assert.match(call, /--permit (\.glassops\/permit\.json|"\$OPS_PERMIT")/);
@@ -550,7 +550,7 @@ test("prod.yaml waits for the log and keeps the operations PERMIT past the deplo
   // The retry never stops a running gate, it only starts another try while its limit lasts,
   // so the wait inside each gate before the deploy must stay under that limit.
   const deploy = read(".github/workflows/deploy.yml");
-  for (const label of ["ops", "gate"]) {
+  for (const label of ["ops", "gate", "policy"]) {
     const call = new RegExp(
       `sign-retry\\.js --label ${label} --total (\\d+) `
     ).exec(deploy);
@@ -621,7 +621,7 @@ test("the steps that run after the deploy pass --after-deploy and the ones befor
     after
   );
   for (const entry of deploy.filter(
-    (e) => e.label === "ops" || e.label === "gate"
+    (e) => e.label === "ops" || e.label === "gate" || e.label === "policy"
   )) {
     assert.doesNotMatch(entry.call, /--after-deploy/, entry.label);
   }
