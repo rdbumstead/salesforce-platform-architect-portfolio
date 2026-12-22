@@ -27,9 +27,9 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.9.0-rc.1, pinned by digest. deploy.yml and drill.yml use the same
+  # GlassOps v1.9.0, pinned by digest. deploy.yml and drill.yml use the same
   # image, so the PR check, the gate and the deploy never mix images.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0@sha256:01ab916fd6b2de7b83fa3268fb0fc7872a823de3e6929a3d0c058bebfe5227c2
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -673,7 +673,7 @@ jobs:
       group: glassops-shadow-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     env:
-      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568
+      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0@sha256:01ab916fd6b2de7b83fa3268fb0fc7872a823de3e6929a3d0c058bebfe5227c2
       SHADOW_CONFIG: .github/glassops/scratch.yaml
     steps:
       - uses: actions/checkout@v4

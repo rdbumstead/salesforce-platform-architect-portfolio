@@ -1,22 +1,22 @@
 {
-  "readAt": "2026-12-19T19:55:21Z",
+  "readAt": "2026-12-22T21:28:38Z",
   "stale": false,
   "products": {
     "glassops": {
-      "tag": "v1.8.0",
-      "publishedAt": "2026-12-19T06:11:12Z",
-      "finalReleases": 12,
+      "tag": "v1.9.0",
+      "publishedAt": "2026-12-22T02:40:42Z",
+      "finalReleases": 13,
       "archived": false,
       "status": "active",
-      "deployDigest": "sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568",
-      "deployTag": null,
+      "deployDigest": "sha256:01ab916fd6b2de7b83fa3268fb0fc7872a823de3e6929a3d0c058bebfe5227c2",
+      "deployTag": "v1.9.0",
       "counts": {
-        "tag": "v1.9.0-rc.1",
+        "tag": "v1.9.0",
         "checks": 10,
         "canDeny": 9,
-        "goLines": 30583,
-        "goTestLines": 40707,
-        "testFunctions": 1258
+        "goLines": 30655,
+        "goTestLines": 40862,
+        "testFunctions": 1263
       }
     }
   }
