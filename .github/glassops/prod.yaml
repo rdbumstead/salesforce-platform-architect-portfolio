@@ -46,19 +46,41 @@ policy:
   # are used in full. op refuses it in any other run.
   operations:
     ttl: 8h
+  # Blackouts and deploy windows are left off on purpose. I am the only person who deploys and I
+  # approve every run by hand, so a calendar would only stop me from shipping a fix
+  # (docs/adr/044-glassops-makes-the-production-deploy.md, point 10).
   rules:
-    coverage_min: 75
+    # Each Apex class in the change needs this much coverage of its own. The scratch org run on
+    # the pull request asks the same 90 of the whole org (ci-scratch.yaml).
+    coverage_min: 90
+    # A plan that deletes metadata needs this label on its pull request, added after the last
+    # push. The label can still go on after the merge, and then the run is started again.
+    destructive_needs_label: { label: "deploy:destructive", tiers: [prod] }
+    # The same line as npm run scan on the pull request. The gate skips this rule when it has no
+    # analyzer result, so deploy.yml stops before the gate when the analyzer did not finish.
+    analyzer_max_severity: 2
     # A solo repo: the author and the person merging are the same, so the approval on the
     # glassops-deploy environment is what satisfies the rule.
     separation_of_duties:
       tiers: [prod]
       approval: { environment: glassops-deploy }
+# The Code Analyzer run whose counts analyzer_max_severity reads. The config file, the folder and
+# the rules are the ones npm run scan uses, so the gate and the pull request judge the same scan.
+# deploy.yml runs it in the glassops-analyzer image with no secret and no login.
+analyze:
+  enabled: true
+  rule_selector: all
+  config_file: config/code-analyzer.yml
+  target: [packages]
 # After the deploy, verify checks production holds what the plan says. Production deploys are
 # serialised by the deploy-production queue, so any other real deploy inside the window is
 # something to stop and read. The Mermaid drawings and the agent deploy in later steps, after
 # verify. The window starts when each run's own deploy starts, so the next run's verify never
 # sees them either.
+# The smoke command asks my public API one question with no login, and passes when my own Apex
+# answers it, so a deploy that breaks the API fails before the site and the agent are published.
 verify:
+  smoke: node scripts/verify-smoke.js
   foreign_deploys: fail
   flows: fail
 salesforce:

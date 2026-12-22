@@ -107,6 +107,9 @@ echo "$*" >> "$CALLS"
 mkdir -p .glassops/results/ops .glassops/ops
 case "$1" in
   plan) printf '{"status":"%s"}' "$FAKE_PLAN" > .glassops/results/plan.json ;;
+  analyze)
+    [ -n "$FAKE_ANALYZE_RESULT" ] && printf '%s' "$FAKE_ANALYZE_RESULT" > .glassops/results/analyze.json
+    exit "$FAKE_ANALYZE" ;;
   gate)
     case "$*" in
       *--ops\\ *) printf '{"id":"ops","allow":true}' > "$OPS_PERMIT"; exit 0 ;;
@@ -187,6 +190,10 @@ function runStep(where, job, id, env) {
       GITHUB_WORKSPACE: slash(where.dir),
       CALLS: slash(file("calls")),
       GLASSOPS_IMAGE: "image",
+      GLASSOPS_ANALYZER_IMAGE: "image",
+      FAKE_ANALYZE: "0",
+      FAKE_ANALYZE_RESULT:
+        '{"status":"pass","facts":{"analyze.sev1":0,"analyze.sev2":0}}',
       GLASSOPS_CONFIG: CONFIG,
       GLASSOPS_TAG: TAG,
       DEPLOY_OPERATIONS: "publish-event",
@@ -332,6 +339,7 @@ test("a plan with metadata takes the full path even when the policy flag is set"
   assert.strictEqual(run.code, 0, run.text);
   assert.deepStrictEqual(run.names, [
     "plan",
+    "analyze",
     "validate",
     "gate",
     "gate",
@@ -342,4 +350,40 @@ test("a plan with metadata takes the full path even when the policy flag is set"
   ]);
   assert.strictEqual(run.outputs.deployed, "true");
   assert.strictEqual(run.outputs.policy_moved, undefined);
+});
+
+// The gate skips analyzer_max_severity when it has no analyzer counts, so a missing or failed
+// analyzer run has to stop the job itself, or the rule would be off without anyone knowing.
+test("a deploy stops before validate when the analyzer did not finish", (t) => {
+  const broken = [
+    { FAKE_ANALYZE: "2", FAKE_ANALYZE_RESULT: '{"status":"error","facts":{}}' },
+    { FAKE_ANALYZE: "2", FAKE_ANALYZE_RESULT: "" },
+    { FAKE_ANALYZE_RESULT: "" },
+    { FAKE_ANALYZE_RESULT: '{"status":"empty","facts":{}}' },
+    { FAKE_ANALYZE_RESULT: '{"status":"pass","facts":{}}' }
+  ];
+  for (const env of broken) {
+    const run = glassops(policyRepo(t), {
+      FAKE_PLAN: "pass",
+      FAKE_KIND: "",
+      FAKE_MOVE: "false",
+      ...env
+    });
+    assert.strictEqual(run.code, 1, JSON.stringify(env));
+    assert.deepStrictEqual(run.names, ["plan", "analyze", "report"]);
+    assert.strictEqual(run.outputs.deployed, "false");
+    assert.match(run.text, /::error::The Code Analyzer did not finish/);
+  }
+});
+
+test("the analyzer container gets no variable from the job", () => {
+  const step = jobs().glassops.steps.find((entry) => entry.id === "glassops");
+  const calls = step.run
+    .split("\n")
+    .filter((line) => line.includes('"$GLASSOPS_ANALYZER_IMAGE"'));
+  assert.strictEqual(calls.length, 1);
+  assert.strictEqual(
+    calls[0].trim(),
+    'docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_ANALYZER_IMAGE" analyze --config "$GLASSOPS_CONFIG" --ci local'
+  );
 });

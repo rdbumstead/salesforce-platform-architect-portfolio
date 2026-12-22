@@ -1,0 +1,15 @@
+# Governance drill 5, metadata deleted with no label on a pull request (drill.yml). Only
+# destructive_needs_label is on, so the deny names that one rule. The drill branch deletes one
+# Apex class and its test. Never merged.
+#
+# The rule reads only the plan and the pull request, so this drill creates no scratch org and
+# logs in to nothing. The target has no Id for the same reason, and the PERMIT says the guard did
+# not run. A drill branch never has a pull request, so it never has the label.
+version: 1
+provider: salesforce
+targets:
+  drill:
+    tier: drill
+policy:
+  rules:
+    destructive_needs_label: { label: "deploy:destructive", tiers: [drill] }

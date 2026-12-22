@@ -56,6 +56,8 @@ env:
   # the plan for prod is a signed deny. The Apex tests after a deploy also run through it
   # (glassops test).
   GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0-rc.1@sha256:938a9f73692a070c8cc7c3beb983d00272ceadbd477d4dae9db84913608f8568
+  # The same release with Java and the Code Analyzer added. Only the analyze call uses it.
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.9.0-rc.1@sha256:3746b0a0d7bec12c966f56c38948f9ea5a8945a9f76ef3276b371ef590f28d44
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # The operations the glassops job signs one PERMIT for before the deploy, and the file it
   # writes. The events, docs-cache and code-cache jobs download that file and run their
@@ -274,13 +276,28 @@ jobs:
           "${G[@]}" "${PLAN[@]}"
           PLAN_EXIT=$?
           PLAN_STATUS=$(jq -r '.status // empty' .glassops/results/plan.json 2>/dev/null)
+          ANALYZE_EXIT=none
           VALIDATE_EXIT=none
           OPS_GATE_EXIT=none
           GATE_EXIT=none
           RESERVE_EXIT=none
           DEPLOY_EXIT=none
           VERIFY_EXIT=none
+          # The Code Analyzer counts that analyzer_max_severity reads. The container gets no secret
+          # and logs in to nothing. analyze exits 0 whatever it found, and the gate decides. The
+          # gate skips that rule when there are no counts, so a run that did not finish, or that
+          # was switched off, stops here, before anything runs in production.
+          ANALYZED=false
           if [ $PLAN_EXIT -eq 0 ] && [ "$PLAN_STATUS" = "pass" ]; then
+             docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_ANALYZER_IMAGE" analyze --config "$GLASSOPS_CONFIG" --ci local
+             ANALYZE_EXIT=$?
+             if [ "$ANALYZE_EXIT" = "0" ] && jq -e '.status == "pass" and (.facts["analyze.sev1"] | type) == "number"' .glassops/results/analyze.json > /dev/null 2>&1; then
+                ANALYZED=true
+             else
+                echo "::error::The Code Analyzer did not finish (exit $ANALYZE_EXIT), so the gate would skip analyzer_max_severity. Nothing was validated or deployed."
+             fi
+          fi
+          if [ "$ANALYZED" = "true" ]; then
              "${G[@]}" validate --target prod --config "$GLASSOPS_CONFIG"
              VALIDATE_EXIT=$?
           fi
@@ -373,7 +390,10 @@ jobs:
           set -e
 
           [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
-          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), validate exit $VALIDATE_EXIT, operations gate exit $OPS_GATE_EXIT, gate exit $GATE_EXIT, reserve exit $RESERVE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
+          if [ -f .glassops/results/analyze.json ]; then
+             jq -r '(.checks[]? | "analyze: \(.status // .outcome) \(.detail // "")")' .glassops/results/analyze.json 2>/dev/null || true
+          fi
+          echo "Plan exit $PLAN_EXIT ($PLAN_STATUS), analyze exit $ANALYZE_EXIT, validate exit $VALIDATE_EXIT, operations gate exit $OPS_GATE_EXIT, gate exit $GATE_EXIT, reserve exit $RESERVE_EXIT, deploy exit $DEPLOY_EXIT ($DEPLOY_STATUS), verify exit $VERIFY_EXIT."
           if [ -f "$OPS_PERMIT" ]; then
              jq -r '"operations PERMIT \(.id // "none"): allow \(.allow), operations \((.operations // []) | map(.name? // . | tostring) | join(", ")), expires \(.expires_at // "unknown")"' "$OPS_PERMIT" 2>/dev/null || true
           fi
@@ -410,7 +430,7 @@ jobs:
              echo "**GlassOps**: deployed under PERMIT, and verify passed" >> $GITHUB_STEP_SUMMARY
           else
              echo "::error::GlassOps did not end in a verified deploy. See this step's log."
-             echo "**GlassOps**: no verified deploy (validate $VALIDATE_EXIT, operations gate $OPS_GATE_EXIT, gate $GATE_EXIT, reserve $RESERVE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
+             echo "**GlassOps**: no verified deploy (analyze $ANALYZE_EXIT, validate $VALIDATE_EXIT, operations gate $OPS_GATE_EXIT, gate $GATE_EXIT, reserve $RESERVE_EXIT, deploy $DEPLOY_EXIT, verify $VERIFY_EXIT)" >> $GITHUB_STEP_SUMMARY
              exit 1
           fi
 

@@ -108,6 +108,13 @@ const STEPS = [
       "scripts/refresh-*-cache.apex",
       "scripts/sign-retry*",
       "scripts/policy-permit*",
+      "scripts/gate-rules*",
+      "scripts/verify-smoke*",
+      "scripts/governance-drill.sh",
+      ".github/glassops/drill-*.yaml",
+      ".github/workflows/drill.yml",
+      "config/code-analyzer.yml",
+      "package.json",
       ".github/glassops/prod.yaml",
       ".github/glassops/ci-scratch.yaml",
       ".github/glassops/heartbeat.yaml",
@@ -122,7 +129,8 @@ const STEPS = [
       { ci: "node --test scripts/publish-event.test.js" },
       { ci: "node --test scripts/refresh-cache.test.js" },
       { ci: "node --test scripts/sign-retry.test.js" },
-      { ci: "node --test scripts/policy-permit.test.js" }
+      { ci: "node --test scripts/policy-permit.test.js" },
+      { ci: "node --test scripts/gate-rules.test.js" }
     ]
   },
   {

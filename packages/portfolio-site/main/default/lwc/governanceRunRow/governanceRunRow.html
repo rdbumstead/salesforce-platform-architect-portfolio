@@ -73,8 +73,10 @@
           <li class="step" data-step="scratch">
             <span class="step-number">2</span>
             <span class="step-name">Scratch org</span>
-            <span class="step-text">Created for the drill, then deleted</span>
-            <ul class="step-links">
+            <span class="step-text" data-id="scratch-text"
+              >{run.scratchText}</span
+            >
+            <ul lwc:if={run.usesScratch} class="step-links">
               <template lwc:if={run.files.envCreate}>
                 <li>
                   <a

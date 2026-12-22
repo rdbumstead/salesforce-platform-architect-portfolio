@@ -566,6 +566,10 @@ describe("c-governance-evidence", () => {
       "analyzer_max_severity"
     ].forEach((rule) => expect(note).toContain(rule));
     expect(note).toContain("no deploy windows are configured");
+    // The page and the policy must not drift apart. prod.yaml sets these values.
+    expect(note).toContain("at least 90 percent coverage");
+    expect(note).toContain("severity 2 or worse");
+    expect(note).toContain("needs a label on its pull request");
     expect(note).toContain("operations permit");
     expect(note).not.toMatch(/[\u2013\u2014;]| - /);
   });
@@ -944,6 +948,10 @@ describe("c-governance-evidence", () => {
         `${BASE}202-env-create.json`,
         `${BASE}202-env-delete.json`
       ]);
+      // A drill of a rule that reads only the change made no org, so it has no file for one.
+      expect(
+        evidenceLinks("202", "d-1", "drill", false).map((link) => link.label)
+      ).toEqual(["Deny", "Gate checks"]);
     });
 
     it("shows no evidence file for a deploy with no permit id and keeps its approval record", () => {
@@ -1076,12 +1084,39 @@ describe("c-governance-evidence", () => {
       ]);
     });
 
-    it("draws a drill's four files and no approval record", async () => {
+    it("draws a drill's four files and no approval record, and no org files for a drill that made no org", async () => {
       const element = await render({
         governedTotal: 0,
-        runs: [drill({ runId: "202" })]
+        runs: [
+          drill({ runId: "202" }),
+          drill({
+            runId: "203",
+            completedAt: "2026-11-20T11:30:00.000Z",
+            checks: [{ rule: "analyzer_max_severity", outcome: "fail" }]
+          }),
+          drill({
+            runId: "204",
+            completedAt: "2026-11-19T11:30:00.000Z",
+            checks: [{ rule: "destructive_needs_label", outcome: "fail" }]
+          })
+        ]
       });
-      const row = q(element, '[data-id="drill"]');
+      const [row, ...noOrg] = qa(element, '[data-id="drill"]');
+      expect(text(row.querySelector('[data-id="scratch-text"]'))).toBe(
+        "Created for the drill, then deleted"
+      );
+      expect(noOrg).toHaveLength(2);
+      noOrg.forEach((item) => {
+        expect(text(item.querySelector('[data-id="scratch-text"]'))).toBe(
+          "None. This check reads only the change, so the drill needed no org"
+        );
+        expect(
+          Array.from(item.querySelectorAll('[data-id^="evidence-"]')).map(
+            (link) => link.dataset.id
+          )
+        ).toEqual(["evidence-permit", "evidence-gate"]);
+        expect(item.querySelector('[data-id="missing-scratch"]')).toBeNull();
+      });
       const links = Array.from(row.querySelectorAll('[data-id^="evidence-"]'));
       expect(links.map((link) => link.dataset.id)).toEqual([
         "evidence-env-create",
@@ -1097,6 +1132,7 @@ describe("c-governance-evidence", () => {
       const element = await render({ governedTotal: 0, runs: [drill()] });
       const lead = text(q(element, '[data-id="drills-lead"]'));
       expect(lead).toContain("scratch org that I created and deleted for it");
+      expect(lead).toContain("no org when the check reads only the change");
       expect(lead).toContain("production was never its target");
       expect(lead).not.toMatch(/signed/i);
     });
