@@ -2,8 +2,9 @@
  * Export coverage gate. Fails when a component on a public page imports an Apex method or
  * runs a GraphQL query that neither the export nor the request time list covers, when the
  * Apex allowlist (SiteExportCalls) serves a call no component on a public page uses and the
- * build only list does not name, when a public page imports a build only call, or when the
- * read plan has a problem. Needs no Salesforce connection.
+ * build only list does not name, when a public page imports a build only call, when the read
+ * plan has a problem, or when a query names an object or field that does not exist or that the
+ * site's readers cannot read (query-fields.mjs). Needs no Salesforce connection.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { readRoutes } from './routes.mjs';
 import { planRoute, UNEXPORTED_QUERIES, graphqlQueries } from './plan.mjs';
 import { BUILD_ONLY_CALLS, REQUEST_TIME_CALLS, UNREACHABLE_CALLS } from './calls.mjs';
 import { resourceIndex } from './resources.mjs';
+import { checkQueryFields } from './query-fields.mjs';
 import { REPO_DIR, WEB_DIR, LWC_DIR } from './site-plugin.mjs';
 
 export const ALLOWLIST_FILE = path.join(REPO_DIR, 'packages/portfolio-site/main/default/classes/SiteExportCalls.cls');
@@ -74,7 +76,8 @@ export async function checkCoverage() {
   });
   fs.rmSync(outDir, { recursive: true, force: true });
   const unique = [...new Map(queries.map((query) => [query.name, query])).values()];
-  return [...new Set([...problems, ...compare({ imported, allowlist: apexAllowlist(), queries: unique, planned })])];
+  const uncovered = compare({ imported, allowlist: apexAllowlist(), queries: unique, planned });
+  return [...new Set([...problems, ...uncovered, ...checkQueryFields(queries)])];
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -85,7 +88,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
         problems.forEach((problem) => console.error(`- ${problem}`));
         process.exit(1);
       }
-      console.log("Export coverage: every Apex call and GraphQL query on a public page is covered, and nothing extra is served.");
+      console.log("Export coverage: every Apex call and GraphQL query on a public page is covered, every field a query names is readable, and nothing extra is served.");
     })
     .catch((error) => {
       console.error(`Export coverage: the pages did not compile. ${error.message}`);

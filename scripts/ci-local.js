@@ -89,15 +89,25 @@ const STEPS = [
     paths: [
       "scripts/api-reserve*",
       "scripts/api-reading*",
-      "scripts/export-needs-production*",
-      "scripts/preview-new-fields*"
+      "scripts/export-needs-production*"
     ],
     commands: [
       { ci: "node --test scripts/api-reserve.test.js" },
       { ci: "node --test scripts/api-reading.test.js" },
-      { ci: "node --test scripts/export-needs-production.test.js" },
-      { ci: "node --test scripts/preview-new-fields.test.js" }
+      { ci: "node --test scripts/export-needs-production.test.js" }
     ]
+  },
+  {
+    name: "Site query fields",
+    paths: [
+      "web/build/**",
+      "web/test/query-fields.test.mjs",
+      "packages/**/objects/**",
+      "packages/**/permissionsets/**",
+      "packages/portfolio-site/main/default/lwc/**",
+      ".github/workflows/pr.yml"
+    ],
+    commands: [{ ci: "node --test web/test/query-fields.test.mjs" }]
   },
   {
     name: "Site publish, event and cache scripts",
