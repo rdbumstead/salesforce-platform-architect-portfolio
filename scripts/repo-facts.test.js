@@ -45,6 +45,36 @@ test("readmeSummary keeps a plain quoted tagline", () => {
   assert.strictEqual(facts.readmeSummary(md), "Governance first.");
 });
 
+test("sectionLead gives the first paragraph under the heading and nothing after it", () => {
+  const md =
+    "# T\n\n> **Tagline.**\n\n## Status\n\nA tool written in [Go](https://e.com).\nIt ships as a container.\n\nThe current release is v1.\n\n## Next\n\nNo.";
+  assert.strictEqual(
+    facts.sectionLead(md, "Status"),
+    "A tool written in Go. It ships as a container."
+  );
+  assert.strictEqual(facts.sectionLead(md, "Missing"), "");
+  assert.strictEqual(
+    facts.sectionLead("## Status\n## Next\n\nNo.", "Status"),
+    ""
+  );
+});
+
+test("buildRepo adds the section's first paragraph to the tagline when asked", () => {
+  const input = {
+    name: "a/b",
+    url: "https://e.com",
+    commit: "c",
+    readAt: "2026-12-22",
+    readme: "# T\n\nTagline.\n\n## Status\n\nWhat it is.\n\nMore.",
+    releases: []
+  };
+  assert.strictEqual(
+    facts.buildRepo({ ...input, section: "Status" }).summary,
+    "Tagline.\n\nWhat it is."
+  );
+  assert.strictEqual(facts.buildRepo(input).summary, "Tagline.");
+});
+
 test("readmeSummary stops at the limit on a sentence end", () => {
   const long = `# T\n\n${"One sentence here. ".repeat(200)}`;
   const summary = facts.readmeSummary(long, 100);

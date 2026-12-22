@@ -3,7 +3,7 @@
   "properties": {
     "credentialsJson": {
       "title": "Skills and certifications (JSON)",
-      "description": "Skills by category and the current certifications with issuer and year.",
+      "description": "Skills by category, the current certifications with issuer and year, and the education with field of study, school and year.",
       "lightning:type": "lightning__textType",
       "lightning:isPII": false,
       "copilotAction:isDisplayable": false,

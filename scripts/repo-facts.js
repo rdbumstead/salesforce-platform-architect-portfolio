@@ -3,7 +3,8 @@
 
 // Builds the curated copy of my two public repositories that the Ask agent answers from.
 // It reads only what I chose to expose: each repository's default branch head, the opening
-// of its README, its latest final release, and for the portfolio the title and decision of
+// of its README (and for GlassOps the first paragraph of its Status section, because the
+// opening is only a tagline), its latest final release, and for the portfolio the title and decision of
 // each ADR. Nothing comes from issues, pull requests or comments. ADR 043 is left out because
 // it is the one file allowed to name a provider.
 //
@@ -20,7 +21,7 @@ const path = require("path");
 
 const REPOS = [
   { name: "rdbumstead/salesforce-platform-architect-portfolio", adrs: true },
-  { name: "glassops-platform/glassops", adrs: false }
+  { name: "glassops-platform/glassops", adrs: false, section: "Status" }
 ];
 // ADR files left out of the copy. Only the tailoring files and ADR 043 may name a model provider.
 const SKIPPED_ADRS = [/^016-/, /^043-/];
@@ -168,6 +169,26 @@ function readmeSummary(markdown, max = SUMMARY_MAX) {
   return cutAtSentence(paragraphs.join("\n\n"), max);
 }
 
+/** The first prose paragraph under one heading of the README, as plain text, or "". */
+function sectionLead(markdown, heading) {
+  const lines = String(markdown || "")
+    .replace(/\r/g, "")
+    .split("\n");
+  const start = lines.findIndex(
+    (line) =>
+      /^#{1,6}\s/.test(line) &&
+      stripMarkdown(line.replace(/^#+\s+/, "")) === heading
+  );
+  if (start < 0) return "";
+  const lead = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^#{1,6}\s/.test(line)) break;
+    if (line.trim()) lead.push(line.trim());
+    else if (lead.length) break;
+  }
+  return stripMarkdown(lead.join(" "));
+}
+
 /** The newest release that is neither a draft nor a prerelease, or null. */
 function pickRelease(releases, notesMax = NOTES_MAX) {
   const final = (Array.isArray(releases) ? releases : [])
@@ -223,13 +244,26 @@ function isExcludedAdr(fileName) {
 }
 
 /** One repository's record from what the API returned. */
-function buildRepo({ name, url, commit, readAt, readme, releases, adrs }) {
+function buildRepo({
+  name,
+  url,
+  commit,
+  readAt,
+  readme,
+  releases,
+  adrs,
+  section
+}) {
+  const lead = section ? sectionLead(readme, section) : "";
   return {
     name,
     url,
     commit,
     readAt,
-    summary: readmeSummary(readme),
+    summary: cutAtSentence(
+      [readmeSummary(readme), lead].filter(Boolean).join("\n\n"),
+      SUMMARY_MAX
+    ),
     latestRelease: pickRelease(releases),
     decisions: adrs || []
   };
@@ -291,7 +325,8 @@ async function readRepo(repo, token, readAt) {
     readAt,
     readme,
     releases,
-    adrs
+    adrs,
+    section: repo.section
   });
 }
 
@@ -326,6 +361,7 @@ module.exports = {
   SKIPPED_ADRS,
   cutAtSentence,
   readmeSummary,
+  sectionLead,
   pickRelease,
   firstSentence,
   adrFact,

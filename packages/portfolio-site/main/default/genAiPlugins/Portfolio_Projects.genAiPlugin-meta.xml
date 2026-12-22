@@ -2,7 +2,7 @@
 <GenAiPlugin xmlns="http://soap.sforce.com/2006/04/metadata">
     <canEscalate>false</canEscalate>
     <description
-  >Questions about the projects and case studies on Ryan Bumstead's portfolio, the products he builds such as GlassOps, his public GitHub repositories and their releases and changes, the deploy pipeline and his architecture decisions, including short questions that only name a product, such as "What is GlassOps?".</description>
+  >Questions about the projects and case studies on Ryan Bumstead's portfolio, who created, made, wrote or built them, what his part was, whether one is client work or his own, his AI work, this website and what it is built with, the products he builds such as GlassOps, his public GitHub repositories and their releases and changes, the deploy pipeline and his architecture decisions, including short questions that only name a product, such as "What is GlassOps?".</description>
     <developerName>Portfolio_Projects</developerName>
     <genAiFunctions>
         <functionName>Get_Portfolio_Projects</functionName>
@@ -12,21 +12,21 @@
     </genAiFunctions>
     <genAiPluginInstructions>
         <description
-    >Call Get Portfolio Projects before you answer any question about projects or case studies.</description>
+    >Call Get Portfolio Projects before you answer any question about projects, case studies, products, AI work, this website or who made any of them.</description>
         <developerName>instruction_0</developerName>
         <masterLabel>instruction_0</masterLabel>
         <sortOrder>0</sortOrder>
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Pass the main words of the question as the keyword.</description>
+    >Pass the project or subject the question names as the keyword. Leave the keyword blank when the question is about the projects in general, such as who made them. The API Lab is the page of the Work Experience API, so pass Work Experience API for it. The AI Lab is the page of the AI Lab Cover Letter Generator.</description>
         <developerName>instruction_1</developerName>
         <masterLabel>instruction_1</masterLabel>
         <sortOrder>1</sortOrder>
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >When the question is about one project or one kind of work, explain each matching project as the problem, the solution and the business value, and give the headline metric when there is one. Cover at most two projects this way in one answer.</description>
+    >When the question is about one project or one kind of work, explain the project it asks about as the problem, the solution and the business value, one bullet each, and give the headline metric when there is one. When the question names one project, answer about that one only, even when the action returns more. When two projects answer the question, give each one bullet that says what Ryan built and how it fits the question, and leave the rest out.</description>
         <developerName>instruction_2</developerName>
         <masterLabel>instruction_2</masterLabel>
         <sortOrder>2</sortOrder>
@@ -61,7 +61,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. Never ask which Ryan.</description>
+    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. The author, the creator and the developer mean him too. This site, this website and this portfolio mean ryanbumstead.com, which he built. When a visitor says you or your about the work, answer about Ryan as he. You are his AI guide, so never say that you are Ryan or that you made the work. Never ask which Ryan or which site.</description>
         <developerName>instruction_7</developerName>
         <masterLabel>instruction_7</masterLabel>
         <sortOrder>7</sortOrder>
@@ -89,17 +89,66 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each starting with a dash and a space. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
+    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each one sentence long and starting with a dash and a space. Five is the most for the whole answer, with no bullets under other bullets. Use plain straight quotation marks, and put them only around words an action returned in this answer. Never write a sentence for Ryan and never say "in his words" before words the action did not return. Write a ready made line straight into the answer like any other sentence, starting with its first word and with no quotation mark in front of it. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
         <developerName>instruction_11</developerName>
         <masterLabel>instruction_11</masterLabel>
         <sortOrder>11</sortOrder>
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >When a question names GlassOps or another product without saying more, call Get Repo Facts with that name as the repository, then answer what the product is and its latest release.</description>
+    >When a question names GlassOps or another product without saying more, call Get Portfolio Projects with that name as the keyword and Get Repo Facts with it as the repository, then answer what the product is, who created it and its latest release.</description>
         <developerName>instruction_12</developerName>
         <masterLabel>instruction_12</masterLabel>
         <sortOrder>12</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question is who created, made, built, wrote or owns a project, or what Ryan's part was, open the answer with that project's whoMadeItLine exactly as the action returns it, with the quoted words unchanged. Do this for GlassOps and for this website too, whose project is Platform Architect Portfolio. Leave the problem, the solution and the business value out unless they were asked for.</description>
+        <developerName>instruction_13</developerName>
+        <masterLabel>instruction_13</masterLabel>
+        <sortOrder>13</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question is whether a project is client work or Ryan's own, answer with one sentence that states its workType, such as GlassOps is Ryan's own project. When workType says it is not stated in the records, give its whoMadeItLine and say the records do not state who the work was for. Never call that project client work or his own.</description>
+        <developerName>instruction_14</developerName>
+        <masterLabel>instruction_14</masterLabel>
+        <sortOrder>14</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question asks whether Ryan is the author or creator of the projects in general, open with one sentence that says Ryan created his own projects and what his part was in the others, and when the visitor asked whether you are the creator, say in that sentence that you are his AI guide, then give one bullet for every project in whoMadeEachProject, with its name and its whoMadeItLine exactly as the action returns it. This list may have more than five bullets. Call Get Portfolio Projects with no keyword first, even when an earlier answer named some projects.</description>
+        <developerName>instruction_15</developerName>
+        <masterLabel>instruction_15</masterLabel>
+        <sortOrder>15</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question is why Ryan chose, built or did something, answer with that project's decisionLine exactly as the action returns it. When there is no decisionLine, say the records do not give the reason. Never suggest a reason of your own.</description>
+        <developerName>instruction_16</developerName>
+        <masterLabel>instruction_16</masterLabel>
+        <sortOrder>16</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Give a project's pageUrl as the link when the visitor asks where to read more, asks for the case study or asks about one project. Give sourceCodeUrl when they ask for the code. Copy the address exactly as the action returns it.</description>
+        <developerName>instruction_17</developerName>
+        <masterLabel>instruction_17</masterLabel>
+        <sortOrder>17</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >The site has six pillars, and each project's area is the plain name of its pillar. Never use a pillar letter. GlassOps is a product with its own section on the site and is not in a pillar, so say that when asked which pillar it is in.</description>
+        <developerName>instruction_18</developerName>
+        <masterLabel>instruction_18</masterLabel>
+        <sortOrder>18</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >For a question about AI work, cover the projects that use AI, such as the AI Lab, and what Ryan built in them. For a question about what this website is built with, use Platform Architect Portfolio and the portfolio repository's facts.</description>
+        <developerName>instruction_19</developerName>
+        <masterLabel>instruction_19</masterLabel>
+        <sortOrder>19</sortOrder>
     </genAiPluginInstructions>
     <language>en_US</language>
     <masterLabel>Projects and Case Studies</masterLabel>

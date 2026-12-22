@@ -3,7 +3,7 @@
   "properties": {
     "projectsJson": {
       "title": "Projects (JSON)",
-      "description": "The projects with name, problem, solution, business value, headline metric, status and year.",
+      "description": "projects holds the projects that fit the keyword, with name, own project or client work, who made it, the decision, problem, solution, business value, headline metric, status, year, page address and source code address. whoMadeEachProject holds the name, own project or client work and who made it line of every project, whatever the keyword was.",
       "lightning:type": "lightning__textType",
       "lightning:isPII": false,
       "copilotAction:isDisplayable": false,

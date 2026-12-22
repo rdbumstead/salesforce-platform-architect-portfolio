@@ -1,11 +1,11 @@
 {
-  "readAt": "2026-12-19",
+  "readAt": "2026-12-22",
   "repos": [
     {
       "name": "rdbumstead/salesforce-platform-architect-portfolio",
       "url": "https://github.com/rdbumstead/salesforce-platform-architect-portfolio",
-      "commit": "d29be7ef46b30a893048fdc17984033fa9878044",
-      "readAt": "2026-12-19",
+      "commit": "efcefcb794876aa5e77bf7129d7c10bae45c00d1",
+      "readAt": "2026-12-22",
       "summary": "The outcome: I moved the public front end of a Salesforce portfolio to static pages on Cloudflare Pages, built from the same Lightning Web Components, with Salesforce kept as the system of record. Production Lighthouse mobile LCP went from 7.5 to 10.6 s on Experience Cloud to 2.2 to 2.9 s on Cloudflare across six routes. Accessibility is held at 100 by a pull request gate. These are lab results, the median of three runs a route, from an audit on 2026-11-12 (Technical Guide §2.11 names the tool, the emulation and the environment). They are not Core Web Vitals field data.\n\nNon-Salesforce Reader? This is a public website whose content lives in a Salesforce org. Every case study, stat and timeline entry is a record in that org. The live site is a static build that reads them through an allowlisted API when it is built. Its forms, labs and live readings call Salesforce at request time through the site's own functions, each behind a kill switch. It writes cover letters with an AI model and is deployed by an automated pipeline with quality gates.",
       "latestRelease": null,
       "decisions": [
@@ -229,14 +229,14 @@
     {
       "name": "glassops-platform/glassops",
       "url": "https://github.com/glassops-platform/glassops",
-      "commit": "16311691a2b1758059f644cff37bb649f68b2b5a",
-      "readAt": "2026-12-19",
-      "summary": "Governance-first Salesforce DevOps.",
+      "commit": "ef0d3f79943a2c2662f59f975de1feb705335584",
+      "readAt": "2026-12-22",
+      "summary": "Governance-first Salesforce DevOps.\n\nGlassOps is a CI-agnostic command line tool that acts as the CI/CD layer for Salesforce delivery, with other platforms possible later. It is written in Go and ships as release binaries, a container image and a GitHub Action. The action is listed on the GitHub Marketplace as GlassOps CLI and runs one glassops command in the container. The CLI replaced the older GitHub Action runtime that this repository once held.",
       "latestRelease": {
-        "tag": "v1.8.0",
-        "date": "2026-12-19",
-        "url": "https://github.com/glassops-platform/glassops/releases/tag/v1.8.0",
-        "notes": "v1.8.0 lets a deploy gate see when a change touches the files that decide policy, and, if you opt in, judges such a change by the policy that was in force at the last deploy. It also tightens label approvals and moves the images to Salesforce CLI 2.162.7 with every plugin installed from a lockfile.\r\n\r\n## What is new\r\n\r\n- Policy touched facts. For a deploy, gate reads from git which policy files the change touches: glassops.yaml, the Rego files, .github/workflows/ and CODEOWNERS. The facts are change.policy_touched, change.policy_touched_files, change.policy_touched_count and change.policy_base. See the policy touched facts.\r\n- policy.protected_paths adds your own files, directories and globs to that set, for example the scripts that measure a change. See policy.protected_paths.\r\n- policy.prior_policy, opt in. When a deploy changes a policy file, gate also judges it by the policy at the target's deployed tag, and denies if either policy denies. A change cannot loosen a rule and pass under its own looser rule. A deliberate loosening takes two deploys, see Loosening a rule on purpose. New facts gate.prior_policy, gate.prior_policy_commit and gate.prior_policy_config_sha256, the check policy.prior, and denials named prior.. See Policy at the deployed tag.\r\n- doctor gains the checks credentials., permit.oidc, policy.paths and policy.history."
+        "tag": "v1.9.0",
+        "date": "2026-12-22",
+        "url": "https://github.com/glassops-platform/glassops/releases/tag/v1.9.0",
+        "notes": "v1.9.0 lets a change that touches only policy files take effect by itself, under its own signed PERMIT, and lets a team choose the Apex test level for a run from a list the config allows.\r\n\r\n## What is new\r\n\r\n- The policy PERMIT. With policy.prior_policy on, a change that touches policy files and no metadata now gets a PERMIT of kind policy. gate judges it by the current policy and by the policy at the target's deployed tag. deploy with it logs in to nothing, deploys nothing and moves the deployed tag, so the next deploy is judged by the new policy. Before this, a looser rule took effect only after a deploy that changed metadata. See Policy PERMIT.\r\n- A test level per run. salesforce.test_level and test.level take a list of levels per tier, and the first is the default. --test-level, GLASSOPS_TEST_LEVEL or the test-level input of the action and the reusable workflows picks another one from the list for one run. A level that is not on the list exits 2 before any login. The PERMIT holds the level, and deploy and verify use it. See Test level.\r\n- deploy --push-tag=false, or GLASSOPS_PUSH_TAG=false, for a workflow that pushes the deployed tag in a later step. The tag moves in the checkout and nothing warns. The reusable glassops-deploy.yml sets it. See glassops deploy.\r\n- test.org_coverage_precise, the org's coverage with one decimal, rounded down. The coverage checks still use test.org_coverage.\r\n- Release images build natively on amd64 and arm64 runners, with no emulation."
       },
       "decisions": []
     }

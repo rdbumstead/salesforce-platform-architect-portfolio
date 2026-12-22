@@ -448,7 +448,7 @@ After a merge I run a read only check of what it started instead of working it o
 
 The Ask agent answers questions about GlassOps, my pipeline, my releases and my architecture decisions from a copy of my two public repositories, not from GitHub at run time. The copy is the static resource `Portfolio_Repo_Facts`, so only text I chose reaches the agent.
 
-- **Refresh it.** I run `node scripts/repo-facts.js --write`. A `GITHUB_TOKEN` is optional and only raises the rate limit. The script reads each repository's default branch head, the opening of its README, its latest final release and, for the portfolio, the title and decision of each ADR. It takes nothing from issues, pull requests or comments, and it leaves out ADR 043 on purpose.
+- **Refresh it.** I run `node scripts/repo-facts.js --write`. A `GITHUB_TOKEN` is optional and only raises the rate limit. The script reads each repository's default branch head, the opening of its README (and for GlassOps the first paragraph of its Status section, because the opening is only a tagline), its latest final release and, for the portfolio, the title and decision of each ADR. It takes nothing from issues, pull requests or comments, and it leaves out ADR 043 on purpose.
 - **Review the diff.** The file is JSON, so the diff in the pull request shows every changed sentence. I read it as text the public agent may repeat, and I drop an entry I would not say myself.
 - **Ship it.** I commit the file in a pull request like any other change. The agent only sees it after the deploy, and it tells the visitor the date the copy was read.
 
