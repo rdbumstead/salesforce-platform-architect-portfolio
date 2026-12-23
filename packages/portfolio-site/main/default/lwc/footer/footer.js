@@ -11,11 +11,11 @@
  *                      workflow, which is why the Postman sync is its own workflow.
  *                      The block closed is the title, one sentence that says what it is (HEALTH_WHAT), a
  *                      Details button and the badges, and nothing else. Details opens one panel with every
- *                      group under its own title (At a glance, Platform, Integrations, Daily quotas,
- *                      Storage, Request limits), two columns on a wide screen and one on a phone, so every
- *                      reading is one press away. At a glance holds a reading from each group once the
- *                      snapshot has loaded: the first daily quota, the data storage, how many integrations
- *                      are on, and the database queries. Escape closes it and puts focus back on the button.
+ *                      group under its own title (Platform, Integrations, Daily quotas, Storage,
+ *                      Request limits), two columns on a wide screen and one on a phone, so every
+ *                      reading is one press away and shows once. One sentence over the groups says
+ *                      how to read a pair of numbers (PANEL_NOTE). Escape closes it and puts focus
+ *                      back on the button.
  *                      Inside a group the metrics are split by thin bars drawn in CSS only, clipped away
  *                      at the start of every line so none dangles when a row wraps, and absent from the
  *                      markup and the text. Platform holds the GraphQL timing, or the snapshot error.
@@ -153,6 +153,9 @@ export const CI_BADGES = [
  */
 export const HEALTH_WHAT =
   "Whether this site's automated checks pass, and how much of its Salesforce org it is using. Details has every figure.";
+/** How to read the readings, over the groups in the panel. */
+export const PANEL_NOTE =
+  "Where a line has two numbers, the first is what has been used so far and the second is the most Salesforce allows.";
 export const CACHED_GRAPHQL_LABEL = "GraphQL: cached, no request made";
 export const STORAGE_NOTE =
   "Data is an estimate, counted at about 2 KB a record. Salesforce shows exact figures per object only in Setup.";
@@ -391,6 +394,10 @@ export default class Footer extends LightningElement {
     return HEALTH_WHAT;
   }
 
+  get panelNote() {
+    return PANEL_NOTE;
+  }
+
   /** The Testimonials link shows only once enough reviews are approved, the header's rule. */
   get showTestimonials() {
     return this.approvedCount >= TESTIMONIALS_MENU_MIN;
@@ -474,64 +481,6 @@ export default class Footer extends LightningElement {
 
   get panelHidden() {
     return !this.allOpen;
-  }
-
-  /**
-   * The short line under the badges: one reading from each group, in the order the groups
-   * sit under Details, so each item is also in the panel. Empty until the snapshot loads.
-   * @returns {Array<{key: string, dataId: string, label: string}>} The headline items.
-   */
-  get headlineItems() {
-    if (!this.snapshotLoaded) {
-      return [];
-    }
-    const items = [];
-    const quota = this.quotaRows[0];
-    if (quota) {
-      items.push({
-        key: "quota",
-        dataId: "headline-quota",
-        label: quota.label
-      });
-    }
-    const data = storagePair(this.storage?.dataUsedMb, this.storage?.dataMaxMb);
-    if (data) {
-      items.push({
-        key: "storage",
-        dataId: "headline-storage",
-        label: `Data ${data}`
-      });
-    }
-    const providers = Array.isArray(this.snapshot?.providers)
-      ? this.snapshot.providers
-      : [];
-    const integrations = Array.isArray(this.snapshot?.integrations)
-      ? this.snapshot.integrations
-      : [];
-    const total = providers.length + integrations.length;
-    if (total) {
-      const on =
-        providers.filter((row) => row.state === "on" && !row.circuitOpenUntil)
-          .length + integrations.filter((row) => !row.open).length;
-      items.push({
-        key: "integrations",
-        dataId: "headline-integrations",
-        label: `Integrations: ${formatNumber(on)} of ${formatNumber(total)} on`
-      });
-    }
-    const queries = this.limitRows.find((row) => row.key === "soql");
-    if (queries) {
-      items.push({
-        key: "limits",
-        dataId: "headline-limits",
-        label: queries.label
-      });
-    }
-    return items;
-  }
-
-  get hasHeadline() {
-    return this.headlineItems.length > 0;
   }
 
   get snapshotLoaded() {

@@ -100,8 +100,9 @@
   list-style: none;
 }
 
-.stats-pending {
-  min-height: 5rem;
+/* Holds the place of a figure or a sentence still being read, so nothing under it moves. */
+.pending {
+  visibility: hidden;
 }
 
 .stat {

@@ -28,6 +28,7 @@ import Footer, {
   SMOKE_BADGE_URL,
   formatNumber,
   HEALTH_WHAT,
+  PANEL_NOTE,
   formatSize,
   formatTime,
   integrationLabel,
@@ -784,7 +785,6 @@ describe("c-footer", () => {
     it("titles the groups under Details in order once everything has loaded", async () => {
       const element = await loadEverything();
       expect(titles(element)).toEqual([
-        "At a glance",
         "Platform",
         "Integrations",
         "Daily quotas",
@@ -807,7 +807,6 @@ describe("c-footer", () => {
       });
       await flushPromises();
       expect(titles(element)).toEqual([
-        "At a glance",
         "Platform",
         "Integrations",
         "Daily quotas",
@@ -872,7 +871,7 @@ describe("c-footer", () => {
     it("shows only the badges before the page is idle", () => {
       const element = createComponent();
       expect(titles(element)).toEqual([]);
-      expect(q(element, '[data-id="headline"]')).toBeNull();
+      expect(q(element, '[data-id="panel-note"]')).toBeNull();
       expect(all(element, '[data-id="ci-badge"]')).toHaveLength(4);
     });
 
@@ -882,23 +881,18 @@ describe("c-footer", () => {
       await runIdle();
       expect(titles(element)).toEqual(["Platform"]);
       expect(listIds(element, "platform").ids).toEqual(["snapshot-error"]);
-      expect(q(element, '[data-id="headline"]')).toBeNull();
+      expect(q(element, '[data-id="panel-note"]')).toBeNull();
     });
 
     it("leaves Integrations out when the snapshot has no provider or breaker", async () => {
       getSystemSnapshot.mockResolvedValue(snapshot({ providers: [] }));
       const element = createComponent();
       await runIdle();
-      expect(titles(element)).toEqual([
-        "At a glance",
-        "Daily quotas",
-        "Request limits"
-      ]);
-      expect(q(element, '[data-id="headline-integrations"]')).toBeNull();
+      expect(titles(element)).toEqual(["Daily quotas", "Request limits"]);
     });
   });
 
-  describe("headline and Details", () => {
+  describe("Details", () => {
     async function loaded() {
       getSystemSnapshot.mockResolvedValue(
         snapshot({
@@ -922,51 +916,19 @@ describe("c-footer", () => {
         new KeyboardEvent("keydown", { key, bubbles: true, composed: true })
       );
 
-    it("shows one reading from each group under At a glance, inside Details", async () => {
+    it("shows each reading once, under one sentence that says how to read two numbers", async () => {
       const element = await loaded();
-      const headline = q(element, '[data-id="headline"]');
-      expect(q(element, '[data-id="panel"]').contains(headline)).toBe(true);
-      expect(
-        headline.closest('[data-group="glance"]').querySelector(".group-title")
-          .textContent
-      ).toBe("At a glance");
-      expect(
-        Array.from(headline.children).map((li) => li.textContent.trim())
-      ).toEqual([
+      const panel = q(element, '[data-id="panel"]');
+      expect(panel.firstElementChild.dataset.id).toBe("panel-note");
+      expect(panel.firstElementChild.textContent).toBe(PANEL_NOTE);
+      expect(panel.textContent).not.toMatch(/At a glance/);
+      [
         "API requests today: 739 of 5,000,000",
         "Data 1 of 5 MB",
-        "Integrations: 3 of 5 on",
         "Database queries: 3 of 100"
-      ]);
-    });
-
-    it("counts a paused provider as not on", async () => {
-      getSystemSnapshot.mockResolvedValue(
-        snapshot({
-          providers: [
-            {
-              provider: "Gemini",
-              state: "on",
-              circuitOpenUntil: "2026-10-23T14:05:00.000Z",
-              sortOrder: 1
-            },
-            { provider: "Local", state: "on", sortOrder: 2 }
-          ]
-        })
-      );
-      const element = createComponent();
-      await runIdle();
-      expect(
-        q(element, '[data-id="headline-integrations"]').textContent.trim()
-      ).toBe("Integrations: 1 of 2 on");
-    });
-
-    it("keeps every headline reading in Details too", async () => {
-      const element = await loaded();
-      const panel = q(element, '[data-id="panel"]').textContent;
-      expect(panel).toContain("API requests today: 739 of 5,000,000");
-      expect(panel).toContain("Data 1 of 5 MB");
-      expect(panel).toContain("Database queries: 3 of 100");
+      ].forEach((reading) => {
+        expect(panel.textContent.split(reading)).toHaveLength(2);
+      });
     });
 
     it("starts closed on every width, with the panel hidden", async () => {
@@ -1083,12 +1045,7 @@ describe("c-footer", () => {
       Array.from(panel.querySelectorAll(".group-title")).map((p) =>
         p.textContent.trim()
       )
-    ).toEqual([
-      "At a glance",
-      "Integrations",
-      "Daily quotas",
-      "Request limits"
-    ]);
+    ).toEqual(["Integrations", "Daily quotas", "Request limits"]);
     toggle.click();
     await Promise.resolve();
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -1133,7 +1090,7 @@ describe("c-footer", () => {
     ).toEqual(["badges", "panel"]);
   });
 
-  it("puts the badges before the one shared panel, with the at a glance readings inside it", async () => {
+  it("puts the badges before the one shared panel, with its sentence inside it", async () => {
     getSystemSnapshot.mockResolvedValue(
       snapshot({ integrations: INTEGRATIONS, orgQuotas: ORG_QUOTAS })
     );
@@ -1147,7 +1104,7 @@ describe("c-footer", () => {
     ).toEqual(["badges", "panel"]);
     expect(readings.querySelectorAll('[data-id="panel"]')).toHaveLength(1);
     expect(
-      q(element, '[data-id="panel"]').querySelector('[data-id="headline"]')
+      q(element, '[data-id="panel"]').querySelector('[data-id="panel-note"]')
     ).not.toBeNull();
   });
 

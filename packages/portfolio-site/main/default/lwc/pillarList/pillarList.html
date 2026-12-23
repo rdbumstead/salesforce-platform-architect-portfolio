@@ -23,27 +23,6 @@
                   >{item.minutesText}</span
                 >
               </a>
-              <template lwc:if={item.hasSubs}>
-                <template for:each={item.subs} for:item="sub">
-                  <a
-                    key={sub.key}
-                    class="pillar-link sub-link"
-                    href={sub.href}
-                    data-id="pillar-sub-link"
-                  >
-                    <span class="body">
-                      <span class="lead" data-id="pillar-sub-lead"
-                        >{sub.lead}</span
-                      >
-                      <span class="name">{sub.name}</span>
-                      <span class="summary">{sub.summary}</span>
-                    </span>
-                    <span class="minutes" data-id="pillar-sub-minutes"
-                      >{sub.minutesText}</span
-                    >
-                  </a>
-                </template>
-              </template>
             </div>
           </li>
         </template>
