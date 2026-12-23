@@ -110,10 +110,17 @@ test("the High and Critical rules keep a severity the scan and the gate stop at"
 
 // Unused classes keep their findings until they are deleted. The list may only shrink.
 test("the ruleset lets only the unused classes past a High rule", () => {
-  const ruleset = read("config/ruleset.xml");
-  const named = [
-    ...ruleset.matchAll(/violationSuppressXPath" value="([^"]*)"/g)
-  ].flatMap(([, xpath]) => {
+  // Spacing is folded, because the formatter wraps long tags.
+  const ruleset = read("config/ruleset.xml").replace(/\s+/g, " ");
+  const xpaths = [
+    ...ruleset.matchAll(/name="violationSuppressXPath" value="([^"]*)"/g)
+  ].map((match) => match[1]);
+  // Every suppression is one this test has read.
+  assert.strictEqual(
+    xpaths.length,
+    ruleset.split("violationSuppress").length - 1
+  );
+  const named = xpaths.flatMap((xpath) => {
     assert.match(
       xpath,
       /^ancestor-or-self::UserClass\[@SimpleName = \('\w+'(, '\w+')*\)\]$/
@@ -129,7 +136,6 @@ test("the ruleset lets only the unused classes past a High rule", () => {
     "PortfolioAgentService"
   ];
   assert.deepStrictEqual([...new Set(named)].sort(), unused);
-  assert.doesNotMatch(ruleset, /violationSuppressRegex/);
   // A rule left out of its category runs only through a rule of its own below it.
   for (const [, name] of ruleset.matchAll(/<exclude name="(\w+)"/g)) {
     if (name === "GlobalVariable") continue;
