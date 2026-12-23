@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted, amended 2026-12-17. The first decision was a full markup prerender. I replaced it with a hidden text block.
-- **Build:** In progress (SPAP-98). It is switched on in the workflow and I have not checked it on the live site yet. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`. Every build in [site.yml](../../.github/workflows/site.yml) passes the flag, so the pages carry the block from the first site deploy after that change.
+- **Build:** [Live](../../web/test/prerender-text.test.mjs) since 2026-12-23 (SPAP-98). I checked all 14 public pages on the live site that day. Each one carries its text block in the first response and has none left after it loads. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`. Every build in [site.yml](../../.github/workflows/site.yml) passes the flag. An older deploy that had waited in the queue took the block off the site for about two hours that same day, so a build now checks that no newer version is live before it publishes (SPAP-244).
 
 It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switched it on after the prerender audit passed three runs in a row, with the text mode, on every audited route. The first local measurement of the text mode passed seven of the eight routes and missed on `/nonprofit-solutions`, which led me to cap the size of a table in the block. After that, all eight routes passed locally and then in three audits (see Measured).
 
