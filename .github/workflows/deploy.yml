@@ -883,12 +883,13 @@ jobs:
   # Runs the local tests in production after a real deploy, for the Pillar E card, in a job of
   # its own so the cache refreshes and the site build no longer wait for them. It needs the
   # deploy job and runs only when that job succeeded and deployed, the same condition the step
-  # had inside it. It changes nothing in production and holds no signing right. Its only login
-  # is the one glassops test makes inside its container. The events job waits for it and reads
-  # the counts from its outputs.
+  # had inside it. The condition needs a status function such as !cancelled(). Without one GitHub
+  # skips the job, because the manual job before it is skipped on a normal deploy. It changes
+  # nothing in production and holds no signing right. Its only login is the one glassops test
+  # makes inside its container. The events job waits for it and reads the counts from its outputs.
   apex-tests:
     needs: [deploy]
-    if: needs.deploy.outputs.deployed == 'true'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -959,7 +960,7 @@ jobs:
   # sign. The events job waits for it and reads the figures from its outputs.
   jest-tests:
     needs: [deploy]
-    if: needs.deploy.outputs.deployed == 'true'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:

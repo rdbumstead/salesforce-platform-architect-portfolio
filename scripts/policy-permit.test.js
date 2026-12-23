@@ -93,6 +93,41 @@ test("deploy leaves the tag push to the step that makes it", () => {
   assert.match(steps[push].run, /node scripts\/push-tag\.js "\$GLASSOPS_TAG"/);
 });
 
+// GitHub adds success() to a condition with no status function, and that is false when any job
+// earlier in the chain was skipped. The manual job is skipped on every normal deploy, so a job
+// after it without one never runs, and nothing says so.
+test("every job after the manual one says what it does when a job before it was skipped", () => {
+  const all = jobs();
+  const before = (name) => {
+    const seen = new Set();
+    const queue = [all[name].needs || []].flat();
+    while (queue.length) {
+      const next = queue.pop();
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(...[all[next].needs || []].flat());
+    }
+    return seen;
+  };
+  const after = Object.keys(all).filter((name) => before(name).has("manual"));
+  assert.ok(after.includes("apex-tests") && after.includes("jest-tests"));
+  assert.deepStrictEqual(
+    after.filter((name) => !/\b(always|cancelled)\(\)/.test(all[name].if)),
+    []
+  );
+});
+
+test("the after deploy tests run only when the deploy job deployed something", () => {
+  const all = jobs();
+  for (const name of ["apex-tests", "jest-tests"]) {
+    assert.strictEqual(
+      all[name].if,
+      "${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.deployed == 'true' }}",
+      name
+    );
+  }
+});
+
 test("the site builds after a policy move only when docs changed too", () => {
   const all = jobs();
   assert.ok(all.site.needs.includes("glassops"));
