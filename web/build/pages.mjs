@@ -52,6 +52,24 @@ function resourcePath(text, resourceUrls) {
 }
 
 /**
+ * The analytics file: the GA4 bootstrap, then the lines that load the tag. The page defers this
+ * file, so it never holds up the first paint, and it still runs before the page's own module.
+ * The file asks for the tag itself, so the tag can never run before the bootstrap has taken the
+ * from=sf mark off the address (SPAP-246).
+ */
+export function analyticsSource(bootstrap, loader) {
+  if (!loader) return bootstrap;
+  return `${bootstrap}
+(function () {
+  var tag = document.createElement('script');
+  tag.async = true;
+  tag.src = ${JSON.stringify(loader)};
+  document.head.appendChild(tag);
+})();
+`;
+}
+
+/**
  * Splits the site's head markup into the tags every static page keeps, the GA4 bootstrap,
  * and the GA4 loader address.
  */
@@ -95,6 +113,21 @@ export function pageStylesheet(siteDir = SITE_DIR) {
   return `${pageLayoutCss()}\n${siteStylesheet(siteDir)}`;
 }
 
+/**
+ * Takes the code font's faces out of a stylesheet. Near the top of a page that font only draws
+ * the </> mark on the View source button, and its 23 KB arrived ahead of the main text. Each
+ * page carries the faces in a style that is off until the first paint (SPAP-246).
+ */
+export function splitLateFonts(css) {
+  const late = [];
+  const rest = css.replace(/@font-face\s*\{[^}]*\}\n*/g, (face) => {
+    if (!/font-family:\s*["']?Fira Code/.test(face)) return face;
+    late.push(face.trim());
+    return '';
+  });
+  return { rest, late: late.join('\n') };
+}
+
 function writeHashed(distDir, name, extension, text) {
   const file = `assets/${name}-${hash(text)}.${extension}`;
   fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
@@ -124,7 +157,7 @@ export function pageData(keys, reads, distDir, written) {
   return { inline, lazy };
 }
 
-function page({ route, routes, person, head, styles, scripts, data, analytics, analyticsLoader, fontPreload }) {
+function page({ route, routes, person, head, styles, lateFonts, scripts, data, analytics, fontPreload }) {
   const lines = [
     '<!doctype html>',
     '<html lang="en">',
@@ -143,9 +176,9 @@ function page({ route, routes, person, head, styles, scripts, data, analytics, a
   if (route.path) lines.push(`<style>${summaryCss()}</style>`);
   if (fontPreload) lines.push(`<link rel="preload" href="${fontPreload}" as="font" type="font/woff2" crossorigin>`);
   lines.push(`<link rel="stylesheet" href="${styles}">`);
+  if (lateFonts) lines.push(`<style data-late-fonts media="not all">${lateFonts}</style>`);
   scripts.slice(1).forEach((chunk) => lines.push(`<link rel="modulepreload" href="${chunk}">`));
-  if (analytics) lines.push(`<script src="${analytics}"></script>`);
-  if (analyticsLoader) lines.push(`<script async src="${escapeHtml(analyticsLoader)}"></script>`);
+  if (analytics) lines.push(`<script defer src="${analytics}"></script>`);
   if (route.autoRefresh) lines.push('<meta http-equiv="refresh" content="30">');
   lines.push(
     '</head>',
@@ -171,8 +204,9 @@ export function writePages(input) {
   const head = readHeadMarkup(resourceUrls);
   if (!head.person) throw new Error('The site head markup has no Person block to build the static pages from.');
   const person = buildPerson(head.person, reads);
-  const styles = writeHashed(distDir, 'site', 'css', pageStylesheet());
-  const analytics = head.analytics ? writeHashed(distDir, 'analytics', 'js', head.analytics) : null;
+  const { rest, late: lateFonts } = splitLateFonts(pageStylesheet());
+  const styles = writeHashed(distDir, 'site', 'css', rest);
+  const analytics = head.analytics ? writeHashed(distDir, 'analytics', 'js', analyticsSource(head.analytics, head.analyticsLoader)) : null;
   const fonts = resourceUrls.get('Portfolio_Fonts');
   const fontPreload = fonts ? `${fonts}/inter-latin-400-normal.woff2` : null;
   const written = new Map();
@@ -191,10 +225,10 @@ export function writePages(input) {
       person,
       head: head.tags,
       styles,
+      lateFonts,
       scripts: scripts.get(route.key),
       data: { build: { ...build, routeName: route.routeName }, reads: inline, lazy },
       analytics,
-      analyticsLoader: head.analyticsLoader,
       fontPreload
     });
     const file = path.join(distDir, route.file);

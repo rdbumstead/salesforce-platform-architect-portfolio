@@ -24,7 +24,7 @@ export const REVEAL_SHIFT = "translateY(14px)";
 /** How long the fade and the rise take, in ms. */
 export const REVEAL_MS = 550;
 
-/** The easing of the rise, the same curve the page view fade uses. */
+/** The easing of the rise, the same curve the page view rise uses. */
 export const REVEAL_EASING = "cubic-bezier(0.2, 0.7, 0.2, 1)";
 
 /**

@@ -43,3 +43,13 @@ On the static site ([ADR-041](041-headless-static-front-end-on-cloudflare-pages.
 ## Amendment (2026-11-12): the budget is now measured on the static site
 
 The LCP budget in the Context line was written against the Salesforce site. On the static site the production Lighthouse audit of 2026-11-12 measured mobile LCP medians of 2.2 to 2.9 s on the six main routes (lab data, three runs a route, [Technical Guide §2.11](../guides/04-Technical-Guide.md#211-mobile-performance) has the environment). The original decision is unchanged. Telemetry and the live footer readings still load after the page has painted.
+
+## Amendment (2026-12-23): the main text is part of what paints first
+
+Two changes of 2026-12-08 had weakened the rule on the static site, and one part of it had never held.
+
+- The pillar bar became the first section of most pages, so the page heading and its intro waited for the second round of downloads. The first round now holds everything through the page heading, whatever sits above it.
+- The page view fade started all content at opacity 0, and a browser does not count text that starts out invisible. The content still rises 8 px into place, and it is visible from the first frame.
+- The rest of the page was meant to load after the first paint, but it started from a frame callback, which runs before the frame is shown. It now waits for the browser's own first contentful paint entry, with a limit of 3 seconds for a tab opened in the background.
+
+The analytics file also stopped holding up the first paint. The numbers are in [Technical Guide §2.11](../guides/04-Technical-Guide.md#211-mobile-performance).

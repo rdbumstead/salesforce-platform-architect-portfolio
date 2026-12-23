@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { readRoutes, rootRelative, placedComponents } from '../build/routes.mjs';
 import { splitList, templateReads, graphqlQueries, planRoute, UNEXPORTED_QUERIES } from '../build/plan.mjs';
-import { readHeadMarkup, scriptJson, siteStylesheet } from '../build/pages.mjs';
+import { analyticsSource, readHeadMarkup, scriptJson, siteStylesheet, splitLateFonts, writePages } from '../build/pages.mjs';
 import { resourceIndex, resourcesNamedIn } from '../build/resources.mjs';
 import { fixtureReads, FIXTURE_TEXT_LIMIT } from '../build/build.mjs';
-import { entrySource, componentSpecifier } from '../build/bundle.mjs';
+import { entrySource, componentSpecifier, shellChunk, topCount, HEADING_COMPONENTS } from '../build/bundle.mjs';
+import { LWC_DIR } from '../build/site-plugin.mjs';
 
 const PUBLIC_ROUTES = [
   '/',
@@ -93,6 +97,16 @@ test('the head keeps the shared tags and drops the per route ones and the platfo
   assert.match(head.analyticsLoader, /^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=/);
 });
 
+test('the code font waits for the first paint and the text fonts do not', () => {
+  const { rest, late } = splitLateFonts(siteStylesheet());
+  assert.equal((late.match(/@font-face/g) || []).length, 2);
+  assert.match(late, /url\("\/sr\/Portfolio_Fonts\/fira-code-latin-400-normal\.woff2"\)/);
+  assert.doesNotMatch(late, /Inter/);
+  assert.equal((rest.match(/@font-face/g) || []).length, 4);
+  assert.doesNotMatch(rest, /fira-code-latin/);
+  assert.match(rest, /--pf-bg/);
+});
+
 test('the global stylesheet points its fonts at /sr', () => {
   assert.match(siteStylesheet(), /url\("\/sr\/Portfolio_Fonts\//);
 });
@@ -120,17 +134,89 @@ test('fixtures cut long text and keep JSON text whole', () => {
   assert.equal(cut.a.catalog, json);
 });
 
-test('an entry holds the first component and loads the rest and the footer after it', () => {
+test('an entry holds the page heading and loads the rest and the footer after it', () => {
   const source = entrySource({
     key: 'x',
     layout: 'portfolio',
     components: [{ name: 'pageIntro', props: { heading: 'H' } }, { html: '<p>r</p>' }, { name: 'resumeBuilder' }]
   });
-  assert.ok(source.includes('import First from "c/pageIntro"'));
-  assert.ok(source.includes('tag: "c-page-intro", ctor: First, props: JSON.parse('));
+  assert.ok(source.includes('import Top0 from "c/pageIntro"'));
+  assert.ok(source.includes('tag: "c-page-intro", ctor: Top0, props: JSON.parse('));
   assert.ok(source.includes('load: () => import("c/resumeBuilder")'));
   assert.ok(source.includes("loadFooter: () => import('c/footer')"));
   assert.ok(!source.includes('import Footer'));
+});
+
+test('a bar above the heading does not push the heading out of the entry', () => {
+  const source = entrySource({
+    key: 'x',
+    layout: 'portfolio',
+    components: [{ name: 'pillarRail' }, { html: '<p>r</p>' }, { name: 'caseHeader' }, { name: 'changelog' }, { name: 'caseNext' }]
+  });
+  assert.ok(source.includes('tag: "c-pillar-rail", ctor: Top0'));
+  assert.ok(source.includes('tag: "c-case-header", ctor: Top1'));
+  assert.ok(source.includes('load: () => import("c/changelog")'));
+  assert.ok(source.includes('load: () => import("c/caseNext")'));
+  assert.equal(topCount([{ name: 'changelog' }, { name: 'caseNext' }]), 1, 'no heading component keeps the first one only');
+  assert.equal(topCount([]), 0);
+});
+
+test('the data call stubs and the small shared parts go in the shell file', () => {
+  const zero = String.fromCharCode(0);
+  assert.equal(shellChunk(`${zero}site:apex:PortfolioStatsController.getStats`), 'shell');
+  assert.equal(shellChunk('site:apex:PortfolioStatsController.getStats'), 'shell');
+  assert.equal(shellChunk(path.join(LWC_DIR, 'pageIntro/pageIntro.html')), 'shell');
+  assert.equal(shellChunk(path.join(LWC_DIR, 'heroBanner/heroBanner.js')), undefined);
+  assert.equal(shellChunk(path.join(LWC_DIR, 'viewSource/viewSource.js')), undefined, 'a big part stays out of every page');
+});
+
+test('every page places a heading component, and the entry holds it', () => {
+  const missing = readRoutes()
+    .routes.filter((route) => route.components.length)
+    .filter((route) => !route.components.slice(0, topCount(route.components)).some((component) => HEADING_COMPONENTS.has(component.name)))
+    .map((route) => route.key);
+  assert.deepEqual(missing, []);
+});
+
+test('the page rises into place and never starts invisible', () => {
+  const css = fs.readFileSync(path.join(LWC_DIR, 'portfolioThemeLayout/portfolioThemeLayout.css'), 'utf8');
+  const rise = css.match(/@keyframes shell-view-in \{[\s\S]*?\n\}/);
+  assert.ok(rise, 'the page view rise is in the layout');
+  assert.doesNotMatch(rise[0], /opacity|visibility/, 'text that starts invisible registers late');
+});
+
+test('no script in the head holds up the first paint', () => {
+  const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
+  try {
+    const { routes } = readRoutes();
+    writePages({
+      routes,
+      scripts: new Map(routes.map((route) => [route.key, [`/assets/${route.key}.js`]])),
+      readKeys: new Map(),
+      reads: {},
+      manifest: { builtAt: '2026-12-23T00:00:00.000Z' },
+      resourceUrls: new Map([...resourceIndex()].map(([name, resource]) => [name, resource.url])),
+      distDir
+    });
+    const head = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8').split('</head>')[0];
+    const loaded = [...head.matchAll(/<script\b[^>]*\bsrc=[^>]*>/g)].map((match) => match[0]);
+    assert.equal(loaded.length, 1, 'only the analytics file');
+    assert.match(loaded[0], /^<script defer src="\/assets\/analytics-[0-9a-f]+\.js">$/);
+  } finally {
+    fs.rmSync(distDir, { recursive: true, force: true });
+  }
+});
+
+test('the analytics file asks for its tag after the bootstrap', () => {
+  const source = analyticsSource('window.boot = 1;', 'https://www.googletagmanager.com/gtag/js?id=G-X');
+  const order = [];
+  const scope = {
+    window: { set boot(value) { order.push(`boot ${value}`); } },
+    document: { createElement: () => ({}), head: { appendChild: (tag) => order.push(tag) } }
+  };
+  new Function('window', 'document', source)(scope.window, scope.document);
+  assert.deepEqual(order, ['boot 1', { async: true, src: 'https://www.googletagmanager.com/gtag/js?id=G-X' }]);
+  assert.equal(analyticsSource('window.boot = 1;', null), 'window.boot = 1;');
 });
 
 test('a component name that is not an identifier never reaches generated code', () => {
