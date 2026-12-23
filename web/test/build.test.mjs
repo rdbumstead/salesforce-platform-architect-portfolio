@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { readRoutes, rootRelative, placedComponents } from '../build/routes.mjs';
 import { splitList, templateReads, graphqlQueries, planRoute, UNEXPORTED_QUERIES } from '../build/plan.mjs';
-import { analyticsSource, readHeadMarkup, scriptJson, siteStylesheet, writePages } from '../build/pages.mjs';
+import { analyticsSource, readHeadMarkup, scriptJson, siteStylesheet, splitLateFonts, writePages } from '../build/pages.mjs';
 import { resourceIndex, resourcesNamedIn } from '../build/resources.mjs';
 import { fixtureReads, FIXTURE_TEXT_LIMIT } from '../build/build.mjs';
 import { entrySource, componentSpecifier, shellChunk, topCount, HEADING_COMPONENTS } from '../build/bundle.mjs';
@@ -95,6 +95,16 @@ test('the head keeps the shared tags and drops the per route ones and the platfo
   assert.doesNotMatch(joined, /name="robots"|noindex/i, 'the Salesforce noindex never reaches the static site');
   assert.match(head.analytics, /gtag\('config'/);
   assert.match(head.analyticsLoader, /^https:\/\/www\.googletagmanager\.com\/gtag\/js\?id=/);
+});
+
+test('the code font waits for the first paint and the text fonts do not', () => {
+  const { rest, late } = splitLateFonts(siteStylesheet());
+  assert.equal((late.match(/@font-face/g) || []).length, 2);
+  assert.match(late, /url\("\/sr\/Portfolio_Fonts\/fira-code-latin-400-normal\.woff2"\)/);
+  assert.doesNotMatch(late, /Inter/);
+  assert.equal((rest.match(/@font-face/g) || []).length, 4);
+  assert.doesNotMatch(rest, /fira-code-latin/);
+  assert.match(rest, /--pf-bg/);
 });
 
 test('the global stylesheet points its fonts at /sr', () => {

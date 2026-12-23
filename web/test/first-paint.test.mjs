@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { afterFirstPaint, FIRST_PAINT_WAIT_MS } from '../src/shims/first-paint.js';
+import { afterFirstPaint, useLateFonts, FIRST_PAINT_WAIT_MS } from '../src/shims/first-paint.js';
 
 /** A window whose clock, frames and paint entries move only when the test says so. */
 function fakeWindow({ paint = true, frames = true } = {}) {
@@ -68,4 +68,10 @@ test('a browser that does not report paints gets the frame callback, and one wit
   const wait = afterFirstPaint(bare.scope);
   bare.state.runTimers();
   assert.equal(await settled(wait), true);
+});
+
+test('the held font faces are turned on', () => {
+  const style = { media: 'not all' };
+  useLateFonts({ querySelectorAll: (wanted) => (wanted === 'style[data-late-fonts]' ? [style] : []) });
+  assert.equal(style.media, 'all');
 });

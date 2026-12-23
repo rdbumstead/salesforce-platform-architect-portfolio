@@ -113,6 +113,21 @@ export function pageStylesheet(siteDir = SITE_DIR) {
   return `${pageLayoutCss()}\n${siteStylesheet(siteDir)}`;
 }
 
+/**
+ * Takes the code font's faces out of a stylesheet. Near the top of a page that font only draws
+ * the </> mark on the View source button, and its 23 KB arrived ahead of the main text. Each
+ * page carries the faces in a style that is off until the first paint (SPAP-246).
+ */
+export function splitLateFonts(css) {
+  const late = [];
+  const rest = css.replace(/@font-face\s*\{[^}]*\}\n*/g, (face) => {
+    if (!/font-family:\s*["']?Fira Code/.test(face)) return face;
+    late.push(face.trim());
+    return '';
+  });
+  return { rest, late: late.join('\n') };
+}
+
 function writeHashed(distDir, name, extension, text) {
   const file = `assets/${name}-${hash(text)}.${extension}`;
   fs.mkdirSync(path.join(distDir, 'assets'), { recursive: true });
@@ -142,7 +157,7 @@ export function pageData(keys, reads, distDir, written) {
   return { inline, lazy };
 }
 
-function page({ route, routes, person, head, styles, scripts, data, analytics, fontPreload }) {
+function page({ route, routes, person, head, styles, lateFonts, scripts, data, analytics, fontPreload }) {
   const lines = [
     '<!doctype html>',
     '<html lang="en">',
@@ -161,6 +176,7 @@ function page({ route, routes, person, head, styles, scripts, data, analytics, f
   if (route.path) lines.push(`<style>${summaryCss()}</style>`);
   if (fontPreload) lines.push(`<link rel="preload" href="${fontPreload}" as="font" type="font/woff2" crossorigin>`);
   lines.push(`<link rel="stylesheet" href="${styles}">`);
+  if (lateFonts) lines.push(`<style data-late-fonts media="not all">${lateFonts}</style>`);
   scripts.slice(1).forEach((chunk) => lines.push(`<link rel="modulepreload" href="${chunk}">`));
   if (analytics) lines.push(`<script defer src="${analytics}"></script>`);
   if (route.autoRefresh) lines.push('<meta http-equiv="refresh" content="30">');
@@ -188,7 +204,8 @@ export function writePages(input) {
   const head = readHeadMarkup(resourceUrls);
   if (!head.person) throw new Error('The site head markup has no Person block to build the static pages from.');
   const person = buildPerson(head.person, reads);
-  const styles = writeHashed(distDir, 'site', 'css', pageStylesheet());
+  const { rest, late: lateFonts } = splitLateFonts(pageStylesheet());
+  const styles = writeHashed(distDir, 'site', 'css', rest);
   const analytics = head.analytics ? writeHashed(distDir, 'analytics', 'js', analyticsSource(head.analytics, head.analyticsLoader)) : null;
   const fonts = resourceUrls.get('Portfolio_Fonts');
   const fontPreload = fonts ? `${fonts}/inter-latin-400-normal.woff2` : null;
@@ -208,6 +225,7 @@ export function writePages(input) {
       person,
       head: head.tags,
       styles,
+      lateFonts,
       scripts: scripts.get(route.key),
       data: { build: { ...build, routeName: route.routeName }, reads: inline, lazy },
       analytics,

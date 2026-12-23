@@ -23,6 +23,13 @@ function reportsPaint(scope) {
   );
 }
 
+/** Turns on the font faces the build held back, so their files start after the main text. */
+export function useLateFonts(doc = document) {
+  doc.querySelectorAll("style[data-late-fonts]").forEach((style) => {
+    style.media = "all";
+  });
+}
+
 export function afterFirstPaint(scope = globalThis) {
   return new Promise((done) => {
     if (reportsPaint(scope)) {

@@ -20,7 +20,7 @@
  */
 import { createElement } from "lwc";
 import { unlessLeaving } from "./leaving.js";
-import { afterFirstPaint } from "./first-paint.js";
+import { afterFirstPaint, useLateFonts } from "./first-paint.js";
 import { headerLinks } from "c/profileLinks";
 import { installApi } from "./api-install.js";
 import { lookup } from "./site-data.js";
@@ -176,8 +176,9 @@ export function mount({
   // The rest starts loading only once the top of the page has painted, so the first paint
   // never shares the network or the main thread with the heavier components.
   return afterFirstPaint()
-    .then(() =>
-      Promise.all([
+    .then(() => {
+      useLateFonts();
+      return Promise.all([
         Promise.all(later.map(resolve)),
         loadFooter
           ? loadFooter().then((module) => ({
@@ -185,8 +186,8 @@ export function mount({
               ctor: module.default
             }))
           : Promise.resolve(null)
-      ])
-    )
+      ]);
+    })
     .then(([rest, footerEntry]) => {
       rest.forEach(put);
       if (footerEntry) {
