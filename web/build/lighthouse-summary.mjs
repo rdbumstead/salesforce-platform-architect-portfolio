@@ -41,3 +41,6 @@ const lines = ['| Page | Runs | Median LCP | Median performance | LCP target |',
 });
 if (!runs.size) lines.push('| none | 0 | no Lighthouse results found | | |');
 console.log(lines.join('\n'));
+// site.yml sends the table to the job summary, which no command can read back. The job log keeps
+// this copy, so a later audit can be compared with this one.
+console.error(lines.join('\n'));

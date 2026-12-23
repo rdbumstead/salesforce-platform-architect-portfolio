@@ -8,7 +8,7 @@ import { splitList, templateReads, graphqlQueries, planRoute, UNEXPORTED_QUERIES
 import { analyticsSource, readHeadMarkup, scriptJson, siteStylesheet, writePages } from '../build/pages.mjs';
 import { resourceIndex, resourcesNamedIn } from '../build/resources.mjs';
 import { fixtureReads, FIXTURE_TEXT_LIMIT } from '../build/build.mjs';
-import { entrySource, componentSpecifier, topCount, HEADING_COMPONENTS } from '../build/bundle.mjs';
+import { entrySource, componentSpecifier, shellChunk, topCount, HEADING_COMPONENTS } from '../build/bundle.mjs';
 import { LWC_DIR } from '../build/site-plugin.mjs';
 
 const PUBLIC_ROUTES = [
@@ -149,6 +149,15 @@ test('a bar above the heading does not push the heading out of the entry', () =>
   assert.ok(source.includes('load: () => import("c/caseNext")'));
   assert.equal(topCount([{ name: 'changelog' }, { name: 'caseNext' }]), 1, 'no heading component keeps the first one only');
   assert.equal(topCount([]), 0);
+});
+
+test('the data call stubs and the small shared parts go in the shell file', () => {
+  const zero = String.fromCharCode(0);
+  assert.equal(shellChunk(`${zero}site:apex:PortfolioStatsController.getStats`), 'shell');
+  assert.equal(shellChunk('site:apex:PortfolioStatsController.getStats'), 'shell');
+  assert.equal(shellChunk(path.join(LWC_DIR, 'pageIntro/pageIntro.html')), 'shell');
+  assert.equal(shellChunk(path.join(LWC_DIR, 'heroBanner/heroBanner.js')), undefined);
+  assert.equal(shellChunk(path.join(LWC_DIR, 'viewSource/viewSource.js')), undefined, 'a big part stays out of every page');
 });
 
 test('every page places a heading component, and the entry holds it', () => {

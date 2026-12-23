@@ -583,16 +583,17 @@ Cloudflare changed the presentation and delivery layer only. `site.yml` builds t
 
 #### The speed pass of 2026-12-23
 
-The LCP had slipped since the November audit. The pull request audits from 2026-12-19 to 2026-12-23 measured medians of about 2.9 to 3.5 s on all eight audited pages, on a GitHub runner against a local copy of the site. I found four causes and fixed each one (SPAP-246):
+The LCP had slipped since the November audit. The pull request audits from 2026-12-19 to 2026-12-23 measured medians of about 2.9 to 3.5 s on all eight audited pages, on a GitHub runner against a local copy of the site. I found five causes and fixed each one (SPAP-246):
 
 - **The page view fade** started all content at opacity 0, and the browser does not count text that starts out invisible.
 - **The pillar bar** had become the first section of most pages, so the heading and intro waited for the second round of downloads.
 - **The second round started too early.** It was meant to follow the first paint, but a frame callback runs before the frame is shown, so 15 to 20 files competed with the main text.
 - **The analytics file** sat in the head as a blocking script. It is deferred now, and it asks for the Google tag itself, so the order of the events is the same.
+- **Many tiny files.** The data call stubs are about 100 bytes each, and with the small shared parts they made up to seven extra files that the heading waited for. They now sit in the shell file that every page loads first (`shellChunk` in `web/build/bundle.mjs`), so home and Solution Architecture start with four script files each.
 
-I measured the old and new builds in turns on my own machine with Lighthouse 12.6.1, mobile profile, three runs a page, sample data, over HTTP/2 with an 80 ms answer delay. These are local numbers and not production ones. The new build's median LCP was 2.36 to 2.37 s on seven of the eight pages and 2.52 s on home, which was 3.31 s before. Over HTTP/1.1, the way the pull request audit serves the pages, `/skills` went from 3.17 to 2.16 s, `/governance` from 3.28 to 2.16 s and home from 3.64 to 2.94 s. Accessibility was 100 on every run, and layout shift stayed at 0.001 or less.
+I measured the old and new builds in turns on my own machine with Lighthouse 12.6.1, mobile profile, three runs a page, sample data, over HTTP/2 with an 80 ms answer delay. These are local numbers and not production ones. The new build's median LCP was 2.36 to 2.37 s on seven of the eight pages and 2.52 s on home, which was 3.31 s before. Over HTTP/1.1, the way the pull request audit serves the pages, `/skills` went from 3.17 to 2.16 s, `/governance` from 3.28 to 2.16 s and home from 3.64 to 2.94 s with the first four fixes. The fifth took home from 2.94 to 2.73 s and `/nonprofit-solutions` from 2.67 to 2.51 s there, and changed nothing over HTTP/2. Home is the page still closest to the limit. Accessibility was 100 on every run, and layout shift stayed at 0.001 or less.
 
-**Tried and left out.** Preloading the bold fonts made home slower, 2.81 against 2.52 s, because they compete with the scripts for bandwidth. Writing the stylesheet into each page, joining the smallest script files, dropping the monospace font and lowering the photo's priority changed nothing beyond the noise. The simulated results move in steps of 150 ms, one network round trip, so a difference of one step on home is not proof of anything.
+**Tried and left out.** Preloading the bold fonts made home slower, 2.81 against 2.52 s, because they compete with the scripts for bandwidth. Letting the bundler join files by size alone did not help, and neither did writing the stylesheet into each page. Dropping the monospace font and lowering the photo's priority changed nothing beyond the noise. The simulated results move in steps of 150 ms, one network round trip, so a difference of one step on home is not proof of anything.
 
 ### 2.12 Home Page
 
