@@ -291,9 +291,19 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # A deploy that waited in the queue can be older than the live site, and publishing it would
+      # bring the old version back, as on 2026-12-23. This reads the live site's commit and holds
+      # the deploy step back only when that commit is newer than this one. Production builds run
+      # one at a time, so no other build publishes between this step and the next.
+      - name: Check that no newer version is live
+        id: newest
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
+        working-directory: web
+        run: node build/check-newest.mjs
+
       - name: Deploy to Cloudflare Pages
         id: deploy
-        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request' && steps.newest.outputs.publish != 'false'
         uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3.15.0
         with:
           apiToken: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
@@ -320,13 +330,15 @@ jobs:
         if: always()
         env:
           URL: ${{ steps.deploy.outputs.deployment-url }}
+          PUBLISH: ${{ steps.newest.outputs.publish }}
+          LIVE: ${{ steps.newest.outputs.live }}
         run: |
           {
             echo "## Static site"
             if [ -f web/.build/report.json ]; then
               node -e "const r=require('./web/.build/report.json');console.log('- Pages: '+r.routes.length+', reads: '+r.reads+', built '+r.builtAt+(r.fixture?' (fixture build, sample data)':''));if((r.sampleReads||[]).length)console.log('- Sample data for '+r.sampleReads.length+' read(s) that production cannot serve yet. The preview shows those from the fixtures.')"
             fi
-            if [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
+            if [ "$PUBLISH" = "false" ]; then echo "- Not deployed: the live site already runs a newer commit, \`$LIVE\`."; elif [ -n "$URL" ]; then echo "- Deployed to: $URL (branch \`$BRANCH\`)"; else echo "- Not deployed: no Pages token, or the deploy did not run."; fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The page checks run side by side, each on its own copy of dist and its own free port, and
