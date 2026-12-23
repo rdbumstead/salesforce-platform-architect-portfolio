@@ -187,6 +187,11 @@ const STEPS = [
     commands: [{ ci: "node --test scripts/workflow-permissions.test.js" }]
   },
   {
+    name: "Local check list",
+    paths: ["scripts/ci-local*", ".github/workflows/**"],
+    commands: [{ ci: "node --test scripts/ci-local.test.js" }]
+  },
+  {
     name: "Internal references",
     paths: [
       "packages/**",

@@ -111,6 +111,12 @@ jobs:
         run: |
           node --test scripts/workflow-permissions.test.js
 
+      # The local check list (scripts/ci-local.js) promises to run what this job runs, in the same
+      # order. This test fails when the two drift apart.
+      - name: Local Check List
+        run: |
+          node --test scripts/ci-local.test.js
+
       # Fails the PR when a comment, description or help text under packages/, data/, web/ or
       # scripts/, or a line of the docs, README.md or STATUS.md, names an internal planning
       # reference. The script skips the generated API pages in docs/api/oas. The gate's own

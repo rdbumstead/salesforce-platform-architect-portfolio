@@ -229,6 +229,20 @@ private class VerifiedPublicReadsTest {
     );
   }
 
+  @IsTest
+  static void agentContextSkipsUnverifiedItems() {
+    PortfolioAgentService.PortfolioContextRequest req = new PortfolioAgentService.PortfolioContextRequest();
+    req.contactId = [SELECT Id FROM Contact WHERE Is_Portfolio_Owner__c = TRUE]
+    .Id;
+    Test.startTest();
+    String context = PortfolioAgentService.getPortfolioContext(
+        new List<PortfolioAgentService.PortfolioContextRequest>{ req }
+      )[0]
+      .jsonContext;
+    Test.stopTest();
+    assertKeptOnly(context, 'getPortfolioContext');
+  }
+
   // Runs the read by its record name and checks the verified row is in and the other is out.
   private static void assertRead(
     QueryDefinitions.Provider provider,

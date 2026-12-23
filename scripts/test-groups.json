@@ -63,6 +63,7 @@
         "Jira*",
         "IntegrationCacheRefreshSchedulerTest",
         "Governance*",
+        "Lightning*",
         "CommunitiesSelfRegControllerTest",
         "PortfolioLogTest",
         "PortfolioServiceTest",
