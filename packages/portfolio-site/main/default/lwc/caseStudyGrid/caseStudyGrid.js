@@ -8,8 +8,8 @@
  *                      technology, shorter on a phone. Under the strip comes one line naming
  *                      the pillar the case belongs to, such as "Solution
  *                      Architecture · client work" (from c/pillarData), or "built and run
- *                      myself" for my own projects. A case that belongs to no pillar shows the name of its own page
- *                      or none. Then the title and the client line (ending in "private"
+ *                      myself" for my own projects. A blank client line leaves that part out. A case that belongs to
+ *                      no pillar shows the name of its own page or none. Then the title and the client line (ending in "private"
  *                      when c/caseStudyFigure marks the work as private client work), the
  *                      number with its label, my part, one "Context and decision" control that
  *                      opens a native details holding a line each labelled "Context" and
@@ -170,19 +170,22 @@ export function pillarOf(value) {
 /**
  * The line under a featured card's art strip: "Solution Architecture · client work",
  * or "built and run myself" for my own project. A case with no pillar keeps the name of its own page when it has one.
+ * A row with no client line makes no claim about whose work it was, unless its picture marks it
+ * as private client work.
  * @param {object} row a ProjectCardController.CaseStudy
- * @returns {string} the line
+ * @returns {string|null} the line, or null when there is nothing to say
  */
 export function pillarLineOf(row) {
-  const origin = OWN_WORK.test(textOrNull(row.clientLine) || "")
-    ? "built and run myself"
-    : "client work";
-  const pillar = pillarOf(row.liveUrl);
-  if (pillar) {
-    return `${pillar.pageLabel} · ${origin}`;
+  const line = textOrNull(row.clientLine);
+  let origin = null;
+  if (line && OWN_WORK.test(line)) {
+    origin = "built and run myself";
+  } else if (line || isPrivateFigure(textOrNull(row.figureKey))) {
+    origin = "client work";
   }
-  const own = OWN_PAGE_NAMES[pathOf(row.liveUrl)];
-  return own ? `${own} · ${origin}` : origin;
+  const pillar = pillarOf(row.liveUrl);
+  const page = pillar ? pillar.pageLabel : OWN_PAGE_NAMES[pathOf(row.liveUrl)];
+  return [page, origin].filter(Boolean).join(" · ") || null;
 }
 
 /** Pages the home page tells as a product, so the grid does not tell them a second time. */

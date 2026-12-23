@@ -462,9 +462,26 @@ describe("c-case-study-grid", () => {
         }
       ]);
       await flush();
-      expect(line(element, 0)).toBe("client work");
+      expect(
+        cards(element)[0].querySelector('[data-id="pillar-line"]')
+      ).toBeNull();
       expect(line(element, 1)).toBe("built and run myself");
       expect(text(element.shadowRoot)).not.toMatch(/Pillar/);
+    });
+
+    it("says nothing about whose work it was when the client line is blank", async () => {
+      const element = render();
+      getHomeCaseStudies.emit([
+        { key: "x", title: "A letter tool", liveUrl: "/ai-lab" },
+        { ...CARDS[1], clientLine: "  " },
+        { ...CARDS[0], clientLine: null }
+      ]);
+      await flush();
+      expect(line(element, 0)).toBe("AI Lab");
+      expect(line(element, 1)).toBe("Business Architecture");
+      // Its picture marks it as private client work, so the claim has a source.
+      expect(line(element, 2)).toBe("Solution Architecture · client work");
+      expect(text(cards(element)[0])).not.toMatch(/client work|myself/);
     });
 
     it("reads a pillar sub page and a full address as that pillar", () => {
@@ -474,7 +491,12 @@ describe("c-case-study-grid", () => {
       ).toBe("E");
       expect(pillarOf("/glassops")).toBeUndefined();
       expect(pillarOf(null)).toBeUndefined();
-      expect(pillarLineOf({ liveUrl: "/ai-lab" })).toBe("AI Lab · client work");
+      expect(
+        pillarLineOf({
+          liveUrl: "/ai-lab",
+          clientLine: "Personal project · AI lab"
+        })
+      ).toBe("AI Lab · built and run myself");
     });
 
     it("leaves the line off a More work row, and keeps the title then the client line below it", async () => {

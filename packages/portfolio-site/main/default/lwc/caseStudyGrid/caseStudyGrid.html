@@ -78,9 +78,11 @@
               <article class="card-body">
                 <div class="card-text">
                   <div class="card-head">
-                    <p class="pillar-line" data-id="pillar-line">
-                      {card.pillarLine}
-                    </p>
+                    <template lwc:if={card.pillarLine}>
+                      <p class="pillar-line" data-id="pillar-line">
+                        {card.pillarLine}
+                      </p>
+                    </template>
                     <h3 class="card-title">{card.title}</h3>
                     <template lwc:if={card.clientText}>
                       <p class="client" data-id="client">{card.clientText}</p>
