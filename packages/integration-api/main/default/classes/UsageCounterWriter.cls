@@ -136,7 +136,7 @@ public without sharing class UsageCounterWriter {
         return;
       }
       if (attempt == 0 && rivalRow != null) {
-        insert rivalRow;
+        Database.insert(rivalRow, true, AccessLevel.SYSTEM_MODE);
       }
       Database.SaveResult result = Database.insert(
         new Usage_Counter__c(

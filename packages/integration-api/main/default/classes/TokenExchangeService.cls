@@ -536,11 +536,12 @@ public with sharing class TokenExchangeService {
         SELECT COUNT()
         FROM API_Access_Request__c
         WHERE Outcome__c = 'Issued' AND CreatedDate = TODAY
+        WITH SYSTEM_MODE
       ];
     }
 
     private void insertRow(API_Access_Request__c row) {
-      insert row;
+      Database.insert(row, true, AccessLevel.SYSTEM_MODE);
     }
   }
 }

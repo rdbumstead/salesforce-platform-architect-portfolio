@@ -13,6 +13,8 @@
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
  * @Created           : 10/23/2026
  **/
+// Org data on purpose: guest sharing rules never reach rows a test makes.
+@SuppressWarnings('PMD.ApexUnitTestShouldNotUseSeeAllDataTrue')
 @isTest(SeeAllData=true)
 private class TestimonialGuestAccessTest {
   @isTest

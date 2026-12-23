@@ -98,18 +98,6 @@ const STEPS = [
     ]
   },
   {
-    name: "Site query fields",
-    paths: [
-      "web/build/**",
-      "web/test/query-fields.test.mjs",
-      "packages/**/objects/**",
-      "packages/**/permissionsets/**",
-      "packages/portfolio-site/main/default/lwc/**",
-      ".github/workflows/pr.yml"
-    ],
-    commands: [{ ci: "node --test web/test/query-fields.test.mjs" }]
-  },
-  {
     name: "Site publish, event and cache scripts",
     paths: [
       "scripts/publish-site*",
@@ -178,6 +166,18 @@ const STEPS = [
     commands: [{ ci: "node --test scripts/site-preview.test.js" }]
   },
   {
+    name: "Site query fields",
+    paths: [
+      "web/build/**",
+      "web/test/query-fields.test.mjs",
+      "packages/**/objects/**",
+      "packages/**/permissionsets/**",
+      "packages/portfolio-site/main/default/lwc/**",
+      ".github/workflows/pr.yml"
+    ],
+    commands: [{ ci: "node --test web/test/query-fields.test.mjs" }]
+  },
+  {
     name: "Workflow call permissions",
     paths: [
       "scripts/workflow-permissions.test.js",
@@ -185,6 +185,11 @@ const STEPS = [
       "web/package.json"
     ],
     commands: [{ ci: "node --test scripts/workflow-permissions.test.js" }]
+  },
+  {
+    name: "Local check list",
+    paths: ["scripts/ci-local*", ".github/workflows/**"],
+    commands: [{ ci: "node --test scripts/ci-local.test.js" }]
   },
   {
     name: "Internal references",

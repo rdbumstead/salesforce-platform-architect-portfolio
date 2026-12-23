@@ -10,6 +10,8 @@
  * @Created           : 10/27/2026
  * @Test Class        : n/a
  **/
+// Org data on purpose: a test sees no report without it.
+@SuppressWarnings('PMD.ApexUnitTestShouldNotUseSeeAllDataTrue')
 @IsTest(SeeAllData=true)
 private class StorageSnapshotReportTest {
   @IsTest

@@ -25,10 +25,12 @@ public with sharing class PortfolioService {
       return mockConfig;
     }
     if (cachedConfig == null) {
-      // Selects every field a caller reads: GitHubService and JiraService.
+      // Selects every field a caller reads: GitHubService and JiraService. System mode, because these
+      // are the code's own settings and don't depend on who is calling.
       List<Portfolio_Config__mdt> configs = [
         SELECT DeveloperName, Jira_Project_Key__c, GitHub_Repo_Path__c
         FROM Portfolio_Config__mdt
+        WITH SYSTEM_MODE
         ORDER BY DeveloperName
         LIMIT 1
       ];

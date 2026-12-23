@@ -23,13 +23,61 @@
     <exclude-pattern>.*AnypointStudio.*</exclude-pattern>
     <exclude-pattern>.*staticresources.*</exclude-pattern>
 
-    <rule ref="category/apex/bestpractices.xml" />
+    <rule ref="category/apex/bestpractices.xml">
+        <exclude name="ApexUnitTestShouldNotUseSeeAllDataTrue" />
+    </rule>
     <rule ref="category/apex/codestyle.xml" />
     <rule ref="category/apex/design.xml" />
     <rule ref="category/apex/documentation.xml" />
-    <rule ref="category/apex/errorprone.xml" />
+    <rule ref="category/apex/errorprone.xml">
+        <exclude name="EmptyCatchBlock" />
+    </rule>
     <rule ref="category/apex/performance.xml" />
-    <rule ref="category/apex/security.xml" />
+    <rule ref="category/apex/security.xml">
+        <exclude name="ApexCRUDViolation" />
+        <exclude name="ApexOpenRedirect" />
+    </rule>
+
+    <!--
+        These four rules run on everything except the classes named here. Nothing uses these
+        classes, only the admin profile can run them, and I am deleting them in their own change
+        (SPAP-242), which also puts the four rules back into the lines above.
+        scripts/gate-rules.test.js holds this list to these names.
+    -->
+    <rule ref="category/apex/security.xml/ApexCRUDViolation">
+        <properties>
+            <property
+        name="violationSuppressXPath"
+        value="ancestor-or-self::UserClass[@SimpleName = ('PortfolioAgentService')]"
+      />
+        </properties>
+    </rule>
+    <rule ref="category/apex/security.xml/ApexOpenRedirect">
+        <properties>
+            <property
+        name="violationSuppressXPath"
+        value="ancestor-or-self::UserClass[@SimpleName = ('LightningForgotPasswordController', 'LightningSelfRegisterController')]"
+      />
+        </properties>
+    </rule>
+    <rule
+    ref="category/apex/bestpractices.xml/ApexUnitTestShouldNotUseSeeAllDataTrue"
+  >
+        <properties>
+            <property
+        name="violationSuppressXPath"
+        value="ancestor-or-self::UserClass[@SimpleName = ('LightningForgotPasswordControllerTest', 'LightningLoginFormControllerTest', 'LightningSelfRegisterControllerTest')]"
+      />
+        </properties>
+    </rule>
+    <rule ref="category/apex/errorprone.xml/EmptyCatchBlock">
+        <properties>
+            <property
+        name="violationSuppressXPath"
+        value="ancestor-or-self::UserClass[@SimpleName = ('LightningLoginFormControllerTest', 'LightningSelfRegisterControllerTest')]"
+      />
+        </properties>
+    </rule>
 
     <rule ref="category/ecmascript/bestpractices.xml">
         <exclude name="GlobalVariable" />

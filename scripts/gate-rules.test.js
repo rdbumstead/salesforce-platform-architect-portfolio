@@ -85,20 +85,61 @@ test("the code analysis drill adds only the folder with its finding to that scan
 
 // The ruleset takes in whole PMD categories, which rates every rule in it Moderate. A rule left
 // that way can never fail the scan or the gate, however bad the finding is.
-test("the security rules keep a severity the scan and the gate stop at", () => {
+test("the High and Critical rules keep a severity the scan and the gate stop at", () => {
   const { rules } = load("config/code-analyzer.yml");
   const limit = prod().policy.rules.analyzer_max_severity;
   for (const name of [
     "ApexCSRF",
     "ApexBadCrypto",
+    "ApexCRUDViolation",
     "ApexInsecureEndpoint",
+    "ApexOpenRedirect",
+    "ApexSOQLInjection",
     "ApexSuggestUsingNamedCred",
     "ApexUnitTestMethodShouldHaveIsTestAnnotation",
+    "ApexUnitTestShouldNotUseSeeAllDataTrue",
     "ApexXSSFromEscapeFalse",
     "ApexXSSFromURLParam",
+    "EagerlyLoadedDescribeSObjectResult",
+    "EmptyCatchBlock",
     "OverrideBothEqualsAndHashcode"
   ]) {
     assert.ok(rules.pmd[name].severity <= limit, name);
+  }
+});
+
+// Unused classes keep their findings until they are deleted. The list may only shrink.
+test("the ruleset lets only the unused classes past a High rule", () => {
+  // Spacing is folded, because the formatter wraps long tags.
+  const ruleset = read("config/ruleset.xml").replace(/\s+/g, " ");
+  const xpaths = [
+    ...ruleset.matchAll(/name="violationSuppressXPath" value="([^"]*)"/g)
+  ].map((match) => match[1]);
+  // Every suppression is one this test has read.
+  assert.strictEqual(
+    xpaths.length,
+    ruleset.split("violationSuppress").length - 1
+  );
+  const named = xpaths.flatMap((xpath) => {
+    assert.match(
+      xpath,
+      /^ancestor-or-self::UserClass\[@SimpleName = \('\w+'(, '\w+')*\)\]$/
+    );
+    return [...xpath.matchAll(/'(\w+)'/g)].map((match) => match[1]);
+  });
+  const unused = [
+    "LightningForgotPasswordController",
+    "LightningForgotPasswordControllerTest",
+    "LightningLoginFormControllerTest",
+    "LightningSelfRegisterController",
+    "LightningSelfRegisterControllerTest",
+    "PortfolioAgentService"
+  ];
+  assert.deepStrictEqual([...new Set(named)].sort(), unused);
+  // A rule left out of its category runs only through a rule of its own below it.
+  for (const [, name] of ruleset.matchAll(/<exclude name="(\w+)"/g)) {
+    if (name === "GlobalVariable") continue;
+    assert.match(ruleset, new RegExp(`category/apex/\\w+\\.xml/${name}"`));
   }
 });
 

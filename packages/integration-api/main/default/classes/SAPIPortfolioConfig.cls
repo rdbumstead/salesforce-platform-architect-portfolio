@@ -40,7 +40,8 @@ global with sharing class SAPIPortfolioConfig {
 
   /**
    * @description Reads the configuration record. SOQL rather than getAll(), because
-   *              getAll() truncates long text area fields such as Career_Objective__c.
+   *              getAll() truncates long text area fields such as Career_Objective__c. System
+   *              mode, because the API returns this record by design to any caller it lets in.
    * @return List<Portfolio_Config__mdt> Zero or one record.
    */
   private static List<Portfolio_Config__mdt> loadConfigs() {
@@ -58,6 +59,7 @@ global with sharing class SAPIPortfolioConfig {
         Jira_Project_Key__c,
         GitHub_Repo_Path__c
       FROM Portfolio_Config__mdt
+      WITH SYSTEM_MODE
       ORDER BY DeveloperName ASC
       LIMIT 1
     ];

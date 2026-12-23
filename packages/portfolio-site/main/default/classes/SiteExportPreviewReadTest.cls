@@ -268,7 +268,8 @@ private class SiteExportPreviewReadTest {
     System.runAs(SiteExportTestSupport.previewUser()) {
       for (
         Schema.DescribeSObjectResult describe : Schema.describeSObjects(
-          new List<String>(objects)
+          new List<String>(objects),
+          SObjectDescribeOptions.DEFERRED
         )
       ) {
         if (
