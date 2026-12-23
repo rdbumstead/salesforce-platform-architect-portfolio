@@ -25,27 +25,49 @@
     </template>
 
     <template lwc:if={showStats}>
-      <ul class={statsClass} data-id="stats">
-        <template for:each={statItems} for:item="stat">
-          <li key={stat.key} class="stat" data-id="stat">
-            <p class="stat-value">
-              <span class={stat.cellClass}
-                ><span class={stat.finalClass}>{stat.value}</span
-                ><template lwc:if={stat.isCounting}
-                  ><span class="count-live" aria-hidden="true"
-                    >{stat.live}</span
-                  ></template
-                ></span
-              >
-            </p>
-            <p class="stat-label">{stat.label}</p>
-          </li>
+      <ul class="stats" data-id="stats">
+        <template for:each={statRows} for:item="stat">
+          <template lwc:if={stat.pending}>
+            <li
+              key={stat.key}
+              class="stat pending"
+              data-id="stat-pending"
+              aria-hidden="true"
+            >
+              <p class="stat-value">{stat.value}</p>
+              <p class="stat-label">{stat.label}</p>
+            </li>
+          </template>
+          <template lwc:else>
+            <li key={stat.key} class="stat" data-id="stat">
+              <p class="stat-value">
+                <span class={stat.cellClass}
+                  ><span class={stat.finalClass}>{stat.value}</span
+                  ><template lwc:if={stat.isCounting}
+                    ><span class="count-live" aria-hidden="true"
+                      >{stat.live}</span
+                    ></template
+                  ></span
+                >
+              </p>
+              <p class="stat-label">{stat.label}</p>
+            </li>
+          </template>
         </template>
       </ul>
     </template>
 
     <template lwc:if={hasStatsNote}>
       <p class="stats-note" data-id="stats-note">{statsNote}</p>
+    </template>
+    <template lwc:elseif={notePending}>
+      <p
+        class="stats-note pending"
+        data-id="stats-note-pending"
+        aria-hidden="true"
+      >
+        {pendingNote}
+      </p>
     </template>
 
     <template lwc:if={hasMeta}>

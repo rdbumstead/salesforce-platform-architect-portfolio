@@ -95,30 +95,24 @@ describe("c-pillar-rail", () => {
     }
   );
 
-  it("joins API Reference to the API Lab and GlassOps to Governance, each its own link", () => {
+  it("joins only API Reference, to the API Lab, as its own link", () => {
     at("/portfolio/delivery");
     const element = mount();
     const subs = qa(element, '[data-id="sub-pill"]');
-    expect(subs.map((a) => a.dataset.key)).toEqual([
-      "api-reference",
-      "glassops"
-    ]);
+    expect(subs.map((a) => a.dataset.key)).toEqual(["api-reference"]);
     expect(subs.map((a) => a.getAttribute("href"))).toEqual([
-      "/portfolio/api-lab/reference",
-      "/portfolio/glassops"
+      "/portfolio/api-lab/reference"
     ]);
     expect(
       subs.map(
         (a) => a.closest("li").querySelector('[data-id="pill"]').dataset.key
       )
-    ).toEqual(["api-lab", "governance"]);
+    ).toEqual(["api-lab"]);
     expect(subs.map((a) => text(a.querySelector(".sub-full")))).toEqual([
-      "API Reference",
-      "GlassOps"
+      "API Reference"
     ]);
     expect(subs.map((a) => text(a.querySelector(".sub-short")))).toEqual([
-      "Reference",
-      "GlassOps"
+      "Reference"
     ]);
     // The short label is for sight only, so the link's name is the full label once.
     expect(
@@ -145,19 +139,12 @@ describe("c-pillar-rail", () => {
     expect(qa(element, "li.item-current")).toHaveLength(1);
   });
 
-  it("marks the GlassOps half, and the Governance group, on the GlassOps page", () => {
+  it("marks no pill and draws no pillar line on the GlassOps page, which is not a pillar", () => {
     at("/portfolio/glassops");
     const element = mount({ showEyebrow: true });
-    const current = qa(element, '[aria-current="page"]');
-    expect(current.map((a) => a.dataset.key)).toEqual(["glassops"]);
-    const group = current[0].closest("li");
-    expect(group.querySelector('[data-id="pill"]').dataset.key).toBe(
-      "governance"
-    );
-    expect(qa(element, '[data-id="pill"]')).toHaveLength(PILLARS.length);
-    expect(text(element.shadowRoot.querySelector('[data-id="eyebrow"]'))).toBe(
-      "Pillar · Governance"
-    );
+    expect(qa(element, '[aria-current="page"]')).toHaveLength(0);
+    expect(qa(element, "li.item-current")).toHaveLength(0);
+    expect(element.shadowRoot.querySelector('[data-id="eyebrow"]')).toBeNull();
   });
 
   it("marks the parent half, not the sub half, on the parent's own page", () => {
@@ -220,14 +207,14 @@ describe("pillarRail helpers", () => {
     );
     expect(pillarForRoute("Governance").key).toBe("governance");
     expect(pillarForRoute("api-lab/reference").key).toBe("api-lab");
-    expect(pillarForRoute("glassops").key).toBe("governance");
+    expect(pillarForRoute("glassops")).toBeUndefined();
     expect(pillarForRoute("contact")).toBeUndefined();
     expect(pillarForRoute("")).toBeUndefined();
     expect(pillarForRoute("api-labs")).toBeUndefined();
   });
 
   it("finds a sub pill by its route", () => {
-    expect(subPillForRoute("glassops").key).toBe("glassops");
+    expect(subPillForRoute("glassops")).toBeUndefined();
     expect(subPillForRoute("/portfolio/api-lab/reference").key).toBe(
       "api-reference"
     );
@@ -258,7 +245,6 @@ describe("pillarRail placement", () => {
     Business_Architecture: "business-architecture",
     Nonprofit_Solutions: "nonprofit-solutions",
     Delivery: "delivery",
-    Glassops: "glassops",
     Governance: "governance",
     Api_Lab: "api-lab",
     Api_Reference: "api-lab/reference",
@@ -305,6 +291,12 @@ describe("pillarRail placement", () => {
       expect(railLine).toBe(view === "Api_Reference");
     }
   );
+
+  it("places no rail on the GlassOps page, which is not a pillar", () => {
+    const list = placed("Glassops").map((c) => c.definition);
+    expect(list[0]).toBe("c:caseHeader");
+    expect(list).not.toContain("c:pillarRail");
+  });
 });
 
 describe("pillarRail CSS", () => {

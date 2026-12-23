@@ -5,8 +5,8 @@
  *                      Nobody else edits it. Text follows the agreed home mockup, route URLs follow
  *                      the urlPrefix of each route in the Portfolio1 site bundle.
  *                      The naming scheme lives here. A pillar is one of six areas of the job, and
- *                      PILLAR_DEFINITION says what a pillar is, once, in the header menu. A pillar goes
- *                      by its name and no letter is shown anywhere on the site. The case studies
+ *                      PILLAR_DEFINITION says what a pillar is, in the header menu and over the home
+ *                      page's pillar list. A pillar goes by its name and no letter is shown anywhere on the site. The case studies
  *                      go by their names with no numbers. GlassOps is a case study and a tour stop
  *                      and is not a pillar, so it has no letter. The tour visits the six pillars and
  *                      then GlassOps (TOUR_STOPS). The rule for showing the Testimonials link
@@ -160,7 +160,7 @@ export const PILLARS = Object.freeze(
   )
 );
 
-/** What a pillar is, said once, in the header menu. No letter marks a pillar anywhere on the site. */
+/** What a pillar is, in the header menu and over the home page's pillar list. No letter marks a pillar anywhere on the site. */
 export const PILLAR_DEFINITION =
   "A pillar is a page that shows one part of an architect's job working in my org, from the data model to the release gate.";
 
@@ -183,10 +183,9 @@ export const GLASSOPS_STOP = Object.freeze({
 
 /**
  * The sub pills of the pillar rail: a second half joined to the pill of its parent pillar, each
- * half its own link. API Reference joins the API Lab and GlassOps joins Governance. The label is
- * the full name and the short is what a phone shows. keepsEyebrow marks a page that keeps its own
- * eyebrow in the case header instead of the parent pillar line. GlassOps is also listed in the
- * header menu on its own, so it is not one of the pillars' subLinks.
+ * half its own link. API Reference joins the API Lab. The label is the full name and the short is
+ * what a phone shows. GlassOps is my product and not part of a pillar, so it is not here. The
+ * Product section, the header menu and the tour link to it.
  */
 export const RAIL_SUB_PILLS = Object.freeze(
   [
@@ -195,16 +194,7 @@ export const RAIL_SUB_PILLS = Object.freeze(
       parent: "api-lab",
       label: "API Reference",
       short: "Reference",
-      url: "api-lab/reference",
-      keepsEyebrow: false
-    },
-    {
-      key: "glassops",
-      parent: "governance",
-      label: "GlassOps",
-      short: "GlassOps",
-      url: "glassops",
-      keepsEyebrow: true
+      url: "api-lab/reference"
     }
   ].map((link) => Object.freeze({ ...link, href: toHref(link.url) }))
 );

@@ -56,8 +56,8 @@
   min-width: 0;
 }
 
-/* The card holds a pillar's link and any stop joined to it, and fills its grid cell so the two
-   cards in a row match in height. */
+/* The card holds a pillar's link and fills its grid cell, so the two cards in a row match in
+   height. */
 .card {
   display: flex;
   flex-direction: column;
@@ -92,23 +92,6 @@
 .pillar-link:focus-visible {
   outline: 2px solid var(--pf-focus);
   outline-offset: 2px;
-}
-
-/* A joined stop sits under its pillar's link inside the same card, set off by a dashed rule,
-   the way the pillar rail joins its sub pill to the parent pill. */
-.sub-link {
-  flex: 0 0 auto;
-  border-top: 1px dashed var(--pf-border);
-  border-radius: 0 0 var(--pf-radius) var(--pf-radius);
-}
-
-.lead {
-  color: var(--pf-muted);
-  font-family: var(--pf-font-mono);
-  font-size: 12px;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .body {

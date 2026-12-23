@@ -138,14 +138,6 @@
   display: flex;
 }
 
-/* At a glance: one reading from each group, in the same bar split list as the groups. */
-.headline {
-  color: var(--pf-body);
-  font-family: var(--pf-font-sans);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Details: every group under its title, two columns from 700 px, one under. */
 .panel {
   display: grid;
@@ -158,6 +150,17 @@
 
 .panel[hidden] {
   display: none;
+}
+
+/* The sentence over the groups, across both columns. */
+.panel-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--pf-muted);
+  font-family: var(--pf-font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
 
 .metric-group {
