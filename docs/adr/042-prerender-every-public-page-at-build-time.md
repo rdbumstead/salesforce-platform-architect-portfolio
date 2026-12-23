@@ -3,9 +3,9 @@
 ## Status
 
 - **Decision:** Accepted, amended 2026-12-17. The first decision was a full markup prerender. I replaced it with a hidden text block.
-- **Build:** In progress (SPAP-98). It is built and not switched on. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`. [site.yml](../../.github/workflows/site.yml) does not pass the flag, so production serves the pages as before.
+- **Build:** In progress (SPAP-98). It is switched on in the workflow and I have not checked it on the live site yet. The step is in [prerender.mjs](../../web/build/prerender.mjs) and the cleanup on load is in [mount.js](../../web/src/shims/mount.js). It runs only when the build is given `--prerender`. Every build in [site.yml](../../.github/workflows/site.yml) passes the flag, so the pages carry the block from the first site deploy after that change.
 
-It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switch it on after the prerender audit passes three runs in a row, with the text mode, on every audited route. The first local measurement of the text mode passed seven of the eight routes and missed on `/nonprofit-solutions`, which led me to cap the size of a table in the block. After that, all eight routes pass locally (see Measured). The flag stays off until the audit passes three runs.
+It amends [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md). I switched it on after the prerender audit passed three runs in a row, with the text mode, on every audited route. The first local measurement of the text mode passed seven of the eight routes and missed on `/nonprofit-solutions`, which led me to cap the size of a table in the block. After that, all eight routes passed locally and then in three audits (see Measured).
 
 ## Context
 
@@ -68,16 +68,31 @@ The three routes whose pages did not change moved from +129, -116 and +161 in th
 
 After `data-ready` on the served text build, no `[data-prerender-text]` node remains on `/`, `/resume`, `/skills` and `/nonprofit-solutions`, and with scripts off the block is in the page. The leak scan, the sentence check, the section rhythm check and the overflow check pass on the text build.
 
+The three audits that decided it ran on a GitHub runner on 2026-12-21, from the org's data, with five runs on each side of every route. The change in LCP is the text side minus the plain side, in ms, and the limit is 200:
+
+| Route                  | Run 50950584564 | Run 50956732387 | Run 50959924968 |
+| ---------------------- | --------------- | --------------- | --------------- |
+| /                      | -173            | +53             | -19             |
+| /resume                | +14             | +30             | -39             |
+| /skills                | +3              | +22             | +19             |
+| /api-lab               | +172            | +9              | -664            |
+| /business-architecture | +7              | +4              | +26             |
+| /nonprofit-solutions   | -8              | -5              | -29             |
+| /glassops              | +33             | +12             | -155            |
+| /governance            | +106            | +112            | +161            |
+
+Accessibility was 100 on both sides of every page in all three. `/governance` is the one route that was slower every time, by 106 to 161 ms, so it is the one to watch.
+
 Earlier measurements of the full markup mode, kept for the comparison: Lighthouse on the same machine and method moved LCP by +6 (`/business-architecture`) to +1,224 ms (`/nonprofit-solutions`), and on a CI runner (run 43561085483, 2026-11-14) by +68 to +716 ms.
 
 ## Implications
 
-- Nothing changes for visitors until the flag is on.
+- What a visitor sees does not change. A reader that does not run JavaScript gets the text of every section.
 - Build time grows by the browser pass, about 30 seconds for 14 pages, and less than the full mode because there are no sheets to write.
-- The build needs Chrome and a browser driver (`playwright` or `playwright-core`), installed outside `web/package.json`, which `site.yml` would provide when the flag goes on.
+- The build needs Chrome and a browser driver. `site.yml` uses the runner's own Chrome through `CHROME_PATH` and the `playwright` that `web/package.json` installs. A page that fails to render fails the build, so the site keeps serving the last good deploy.
 - The leak scan reads the block as page text, like the head and the summary, so a denylisted term in a section fails the build.
 - The real test is still Cloudflare over HTTP/2, which Lighthouse cannot reach behind Cloudflare Access. The audit measures on a runner instead.
 
 ## Rollback
 
-Remove `--prerender` from the build command. A page without the block mounts exactly as it did before this decision, and the cleanup in `mount.js` finds nothing to remove.
+Remove `--prerender` from the build commands in `site.yml`, and the test in `web/test/prerender-text.test.mjs` that expects it. A page without the block mounts exactly as it did before this decision, and the cleanup in `mount.js` finds nothing to remove.
