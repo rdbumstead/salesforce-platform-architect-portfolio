@@ -20,6 +20,7 @@
  */
 import { createElement } from "lwc";
 import { unlessLeaving } from "./leaving.js";
+import { afterFirstPaint } from "./first-paint.js";
 import { headerLinks } from "c/profileLinks";
 import { installApi } from "./api-install.js";
 import { lookup } from "./site-data.js";
@@ -174,7 +175,7 @@ export function mount({
   }
   // The rest starts loading only once the top of the page has painted, so the first paint
   // never shares the network or the main thread with the heavier components.
-  return afterPaint()
+  return afterFirstPaint()
     .then(() =>
       Promise.all([
         Promise.all(later.map(resolve)),
