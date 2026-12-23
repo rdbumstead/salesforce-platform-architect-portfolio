@@ -1,8 +1,9 @@
 /**
  * @description       : Unit tests for PortfolioAgentProjects: featured projects and case
  *                      studies only, the keyword pick, no client line or contact detail in the
- *                      output, the headline read the way the project card shows it, the empty
- *                      cases and the shipped query record.
+ *                      output, who made each project and whose work it was, the plain area name,
+ *                      the links, the headline read the way the project card shows it, the
+ *                      empty cases and the shipped query record.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -48,7 +49,7 @@ private class PortfolioAgentProjectsTest {
     };
   }
 
-  private static List<Object> projects(String keyword) {
+  private static Map<String, Object> answer(String keyword) {
     PortfolioAgentProjects.Request request = new PortfolioAgentProjects.Request();
     request.keyword = keyword;
     Test.startTest();
@@ -56,7 +57,13 @@ private class PortfolioAgentProjectsTest {
       new List<PortfolioAgentProjects.Request>{ request }
     );
     Test.stopTest();
-    return (List<Object>) JSON.deserializeUntyped(responses[0].projectsJson);
+    return (Map<String, Object>) JSON.deserializeUntyped(
+      responses[0].projectsJson
+    );
+  }
+
+  private static List<Object> projects(String keyword) {
+    return (List<Object>) answer(keyword).get('projects');
   }
 
   private static List<String> names(List<Object> result) {
@@ -94,7 +101,205 @@ private class PortfolioAgentProjectsTest {
     );
     Assert.areEqual('12 objects', hub.get('headlineMetric'), 'Metric');
     Assert.areEqual('2025', hub.get('year'), 'Year');
-    Assert.areEqual('Pillar A: Business Architecture', hub.get('area'), 'Area');
+    Assert.areEqual(
+      'Business Architecture',
+      hub.get('area'),
+      'The plain name, with no pillar letter'
+    );
+  }
+
+  private static Map<String, Object> oneProject(Project__c project) {
+    project.Is_Verified__c = true;
+    project.Is_Featured__c = true;
+    project.Sort_Order__c = 1;
+    insert project;
+    return (Map<String, Object>) projects(null)[0];
+  }
+
+  @IsTest
+  static void myOwnProjectSaysICreatedItAndQuotesMe() {
+    Map<String, Object> view = oneProject(
+      new Project__c(
+        Name = 'GlassOps',
+        Client_Line__c = 'Personal project · open source',
+        My_Part__c = 'I designed and built it end to end.',
+        Decision_Line__c = 'Make the release decision a file.',
+        Pillar__c = 'F',
+        Live_URL__c = 'https://example.com/glassops',
+        Repository_URL__c = 'https://example.com/repo'
+      )
+    );
+
+    Assert.areEqual(
+      'Ryan created GlassOps. In his words: "I designed and built it end to end."',
+      view.get('whoMadeItLine'),
+      'Says who made it, then quotes the record'
+    );
+    Assert.areEqual(
+      PortfolioAgentProjects.OWN_PROJECT,
+      view.get('workType'),
+      'Own project'
+    );
+    Assert.areEqual(
+      'The decision, in Ryan\'s words: "Make the release decision a file."',
+      view.get('decisionLine'),
+      'The decision is quoted'
+    );
+    Assert.areEqual(
+      PortfolioAgentProjects.PRODUCT_AREA,
+      view.get('area'),
+      'A product, not a pillar'
+    );
+    Assert.areEqual(
+      'https://example.com/glassops',
+      view.get('pageUrl'),
+      'The page that tells the story'
+    );
+    Assert.areEqual(
+      'https://example.com/repo',
+      view.get('sourceCodeUrl'),
+      'The source code'
+    );
+  }
+
+  @IsTest
+  static void myOwnProjectWithNoPartStillSaysICreatedIt() {
+    Map<String, Object> view = oneProject(
+      new Project__c(Name = 'Side tool', Client_Line__c = 'Open source')
+    );
+
+    Assert.areEqual(
+      'Ryan created Side tool.',
+      view.get('whoMadeItLine'),
+      'No quote without a part'
+    );
+    Assert.isNull(view.get('decisionLine'), 'No decision, no line');
+  }
+
+  @IsTest
+  static void clientWorkIsNeverCalledMyOwn() {
+    Map<String, Object> view = oneProject(
+      new Project__c(
+        Name = 'Employer hub',
+        Client_Line__c = CLIENT,
+        My_Part__c = 'I designed the data model.'
+      )
+    );
+
+    Assert.areEqual(
+      PortfolioAgentProjects.CLIENT_WORK,
+      view.get('workType'),
+      'Client work'
+    );
+    Assert.areEqual(
+      'This was client work. Ryan\'s part, in his words: "I designed the data model."',
+      view.get('whoMadeItLine'),
+      'My part, with no claim that I created it all'
+    );
+    Assert.isFalse(
+      JSON.serialize(view).contains(CLIENT),
+      'The client line stays out'
+    );
+  }
+
+  @IsTest
+  static void aBlankClientLineClaimsNeither() {
+    Map<String, Object> view = oneProject(
+      new Project__c(
+        Name = 'Letter writer',
+        My_Part__c = 'I built the fallback.',
+        Live_URL__c = 'http://example.com/plain'
+      )
+    );
+
+    Assert.areEqual(
+      PortfolioAgentProjects.NOT_STATED,
+      view.get('workType'),
+      'The record does not say, and the agent is told so'
+    );
+    Assert.areEqual(
+      'Ryan\'s part, in his words: "I built the fallback."',
+      view.get('whoMadeItLine'),
+      'Only the quote'
+    );
+    Assert.isNull(view.get('pageUrl'), 'Only an https address is passed on');
+    Assert.isNull(view.get('area'), 'No pillar, no area');
+  }
+
+  @IsTest
+  static void whoMadeEachProjectIsReturnedWhateverTheKeyword() {
+    insertProjects();
+    update new List<Project__c>{
+      new Project__c(
+        Id = [SELECT Id FROM Project__c WHERE Name = 'Employer hub']
+        .Id,
+        My_Part__c = 'I designed the data model.'
+      )
+    };
+
+    Map<String, Object> result = answer('nonprofit');
+    List<Object> makers = (List<Object>) result.get('whoMadeEachProject');
+
+    Assert.areEqual(
+      new List<String>{ 'Literacy platform choice' },
+      names((List<Object>) result.get('projects')),
+      'The keyword picks one project'
+    );
+    Assert.areEqual(
+      new List<String>{ 'Literacy platform choice', 'Employer hub' },
+      names(makers),
+      'Every shown project, never the hidden one'
+    );
+    Assert.areEqual(
+      'This was client work. Ryan\'s part, in his words: "I designed the data model."',
+      ((Map<String, Object>) makers[1]).get('whoMadeItLine'),
+      'My real words for the project the keyword left out'
+    );
+    Assert.isFalse(
+      JSON.serialize(result).contains(CLIENT),
+      'No client line in either list'
+    );
+  }
+
+  @IsTest
+  static void aProjectThatSaysNothingAboutMyPartHasNoLine() {
+    Map<String, Object> view = oneProject(
+      new Project__c(Name = 'Employer hub', Client_Line__c = CLIENT)
+    );
+
+    Assert.isNull(view.get('whoMadeItLine'), 'Nothing to quote');
+  }
+
+  @IsTest
+  static void myNameInTheKeywordDoesNotMatchEveryProject() {
+    insert new List<Project__c>{
+      new Project__c(
+        Is_Verified__c = true,
+        Is_Featured__c = true,
+        Name = 'GlassOps',
+        Sort_Order__c = 1,
+        Client_Line__c = 'Personal project'
+      ),
+      new Project__c(
+        Is_Verified__c = true,
+        Is_Featured__c = true,
+        Name = 'Letter writer',
+        Sort_Order__c = 2,
+        Client_Line__c = 'Personal project'
+      )
+    };
+
+    List<Object> found = projects('Ryan created GlassOps');
+
+    Assert.areEqual(
+      new List<String>{ 'GlassOps' },
+      names(found),
+      'Matched on the record, not on the ready made line'
+    );
+    Assert.isFalse(
+      JSON.serialize(found).contains('searchText'),
+      'The search text is not returned'
+    );
   }
 
   @IsTest
@@ -187,7 +392,7 @@ private class PortfolioAgentProjectsTest {
   static void noClientOrContactDetailReachesTheAgent() {
     insertProjects();
 
-    String output = JSON.serialize(projects(null));
+    String output = JSON.serialize(answer(null));
 
     Assert.isFalse(output.contains(CLIENT), 'No client line: ' + output);
     Assert.isFalse(output.contains('555'), 'No phone: ' + output);

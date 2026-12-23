@@ -24,7 +24,7 @@ export const APEX_GROUPS = [
   },
   {
     name: "API Lab and AI cover letters",
-    tests: 309
+    tests: 318
   },
   {
     name: "Delivery data and the numbers panel",

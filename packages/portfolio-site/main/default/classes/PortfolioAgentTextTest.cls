@@ -36,6 +36,21 @@ private class PortfolioAgentTextTest {
   }
 
   @IsTest
+  static void onlyAnHttpsAddressIsALink() {
+    Assert.areEqual(
+      'https://example.com/a',
+      PortfolioAgentText.httpsLink(' https://example.com/a '),
+      'Trimmed'
+    );
+    Assert.isNull(
+      PortfolioAgentText.httpsLink('http://example.com'),
+      'Not https'
+    );
+    Assert.isNull(PortfolioAgentText.httpsLink('  '), 'Blank');
+    Assert.isNull(PortfolioAgentText.httpsLink(null), 'Null');
+  }
+
+  @IsTest
   static void matchesAnyWordOfThreeLettersOrMore() {
     Assert.isTrue(
       PortfolioAgentText.matches('An Integration layer', 'integration work'),

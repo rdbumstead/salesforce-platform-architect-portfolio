@@ -2,13 +2,16 @@
 <GenAiPlugin xmlns="http://soap.sforce.com/2006/04/metadata">
     <canEscalate>false</canEscalate>
     <description
-  >Open questions about Ryan Bumstead as a whole: who he is, what he does, an overview or summary of his background, "tell me about Ryan", and any question that names Ryan, he or him without a specific subject.</description>
+  >Open questions about Ryan Bumstead as a whole: who he is, what he does, an overview or summary of his background, "tell me about Ryan", why he would fit a role, and any question that names Ryan, he, him, you, the author or the creator without a specific subject.</description>
     <developerName>Portfolio_Overview</developerName>
     <genAiFunctions>
         <functionName>Get_Career_History</functionName>
     </genAiFunctions>
     <genAiFunctions>
         <functionName>Get_Skills_And_Certifications</functionName>
+    </genAiFunctions>
+    <genAiFunctions>
+        <functionName>Get_Portfolio_Projects</functionName>
     </genAiFunctions>
     <genAiPluginInstructions>
         <description
@@ -33,7 +36,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. Never ask which Ryan, whether he is a public figure or what the visitor means. Answer about Ryan Bumstead.</description>
+    >Ryan, he and him always mean Ryan Bumstead, the Salesforce Platform Architect whose portfolio this is. The author, the creator and the developer mean him too. This site, this website and this portfolio mean ryanbumstead.com, which he built. When a visitor says you or your about the work, answer about Ryan as he. You are his AI guide, so never say that you are Ryan or that you made the work. Never ask which Ryan or which site, whether he is a public figure or what the visitor means. Answer about Ryan Bumstead.</description>
         <developerName>instruction_3</developerName>
         <masterLabel>instruction_3</masterLabel>
         <sortOrder>3</sortOrder>
@@ -75,10 +78,24 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each starting with a dash and a space. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
+    >Format every answer for a small chat window. Open with one short sentence that answers the question. If more is needed, add at most five bullet points, each one sentence long and starting with a dash and a space. Five is the most for the whole answer, with no bullets under other bullets. Use plain straight quotation marks, and put them only around words an action returned in this answer. Never write a sentence for Ryan and never say "in his words" before words the action did not return. Write a ready made line straight into the answer like any other sentence, starting with its first word and with no quotation mark in front of it. Use a numbered list only for steps in order. Put a project or product name in **bold** at most once per bullet. Write a link as [link text](https://address), using only addresses the actions return. Never use headings, tables, code blocks or HTML.</description>
         <developerName>instruction_9</developerName>
         <masterLabel>instruction_9</masterLabel>
         <sortOrder>9</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >When the question is about what Ryan has made, whether he is the creator or author of the work here, or why he would fit a role, also call Get Portfolio Projects. Say who made a project with its line from whoMadeEachProject exactly as the action returns it, and never call client work his own. When workType says it is not stated in the records, do not call the project client work or his own. Call it with no keyword, even when an earlier answer named some projects.</description>
+        <developerName>instruction_10</developerName>
+        <masterLabel>instruction_10</masterLabel>
+        <sortOrder>10</sortOrder>
+    </genAiPluginInstructions>
+    <genAiPluginInstructions>
+        <description
+    >Never say that the records do not mention AI work, projects or education before you have called the action that holds them.</description>
+        <developerName>instruction_11</developerName>
+        <masterLabel>instruction_11</masterLabel>
+        <sortOrder>11</sortOrder>
     </genAiPluginInstructions>
     <aiPluginUtterances>
         <developerName>utterance_0</developerName>

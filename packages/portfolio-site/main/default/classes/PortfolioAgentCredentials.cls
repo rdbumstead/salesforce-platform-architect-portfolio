@@ -1,10 +1,11 @@
 /**
  * @description       : Agent action "Get Skills and Certifications" for the Portfolio Guide
  *                      Agent. Returns my skills grouped by category, in the order the
- *                      resume uses, and the current certifications, newest first, with issuer
- *                      and year. Retired certifications are left out. Reads only through
- *                      QueryDefinitions (records PortfolioAgentCredentials_Skills and
- *                      PortfolioAgentCredentials_Certifications, shipped equal to the code
+ *                      resume uses, the current certifications, newest first, with issuer and
+ *                      year, and my education with school and year. Retired certifications are
+ *                      left out. Reads only through QueryDefinitions (records
+ *                      PortfolioAgentCredentials_Skills, PortfolioAgentCredentials_Certifications
+ *                      and PortfolioAgentCredentials_Education, shipped equal to the code
  *                      defaults). Read only, with email and phone shapes removed from every text.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
@@ -16,6 +17,7 @@
 public with sharing class PortfolioAgentCredentials implements QueryDefinitions.Provider {
   private static final String SKILLS_QUERY = 'PortfolioAgentCredentials_Skills';
   private static final String CERTIFICATIONS_QUERY = 'PortfolioAgentCredentials_Certifications';
+  private static final String EDUCATION_QUERY = 'PortfolioAgentCredentials_Education';
   /** The group name for a skill with no category. */
   public static final String OTHER_CATEGORY = 'Other';
 
@@ -38,7 +40,7 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
   public class Response {
     @InvocableVariable(
       label='Skills and certifications (JSON)'
-      description='Skills by category and the current certifications with issuer and year.'
+      description='Skills by category, the current certifications with issuer and year, and the education with field of study, school and year.'
     )
     public String credentialsJson;
   }
@@ -61,22 +63,33 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
   }
 
   /**
+   * @description One degree or course of study.
+   */
+  public class EducationView {
+    public String credential;
+    public String fieldOfStudy;
+    public String school;
+    public String year;
+  }
+
+  /**
    * @description The whole answer.
    */
   public class CredentialsView {
     public List<SkillGroup> skills = new List<SkillGroup>();
     public List<CertificationView> currentCertifications = new List<CertificationView>();
     public Integer currentCertificationCount = 0;
+    public List<EducationView> education = new List<EducationView>();
   }
 
   /**
-   * @description Returns the skills and certifications once per request.
+   * @description Returns the skills, certifications and education once per request.
    * @param requests One request per agent call.
    * @return List<Response> One response per request, in order.
    */
   @InvocableMethod(
     label='Get Skills and Certifications'
-    description='Returns Ryan Bumstead\'s skills by category and his current certifications. Read only.'
+    description='Returns Ryan Bumstead\'s skills by category, his current certifications and his education. Read only.'
     category='Portfolio'
   )
   public static List<Response> getCredentials(List<Request> requests) {
@@ -97,11 +110,19 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
         certificationsDefault()
       )
     );
+    List<EducationView> education = toEducation(
+      (List<Education__c>) QueryDefinitions.run(
+        EDUCATION_QUERY,
+        new Map<String, Object>(),
+        educationDefault()
+      )
+    );
     for (Request request : safeRequests) {
       CredentialsView view = new CredentialsView();
       view.skills = groupSkills(skills, request?.category);
       view.currentCertifications = certifications;
       view.currentCertificationCount = certifications.size();
+      view.education = education;
       Response response = new Response();
       response.credentialsJson = JSON.serialize(view, true);
       responses.add(response);
@@ -164,6 +185,19 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
     return views;
   }
 
+  private static List<EducationView> toEducation(List<Education__c> rows) {
+    List<EducationView> views = new List<EducationView>();
+    for (Education__c row : rows) {
+      EducationView view = new EducationView();
+      view.credential = PortfolioAgentText.clean(row.Name);
+      view.fieldOfStudy = PortfolioAgentText.clean(row.Field_of_Study__c);
+      view.school = PortfolioAgentText.clean(row.Issuer__r?.Name);
+      view.year = PortfolioAgentText.yearOf(row.Graduation_Date__c);
+      views.add(view);
+    }
+    return views;
+  }
+
   /**
    * @description The code defaults this class owns, for QueryDefinitions.validateAll().
    * @return Map<String, QueryDefinitions.QueryDefault> The defaults by record name.
@@ -171,7 +205,8 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
   public Map<String, QueryDefinitions.QueryDefault> queryDefaults() {
     return new Map<String, QueryDefinitions.QueryDefault>{
       SKILLS_QUERY => skillsDefault(),
-      CERTIFICATIONS_QUERY => certificationsDefault()
+      CERTIFICATIONS_QUERY => certificationsDefault(),
+      EDUCATION_QUERY => educationDefault()
     };
   }
 
@@ -198,6 +233,17 @@ public with sharing class PortfolioAgentCredentials implements QueryDefinitions.
       .filter('Is_Retired__c = FALSE AND Is_Verified__c = TRUE')
       .orderBy('Earned_Date__c DESC NULLS LAST, Name ASC')
       .rowLimit(100)
+      .mode(QueryDefinitions.Mode.SYSTEM_MODE);
+  }
+
+  @TestVisible
+  private static QueryDefinitions.QueryDefault educationDefault() {
+    return new QueryDefinitions.QueryDefault(
+        'Education__c',
+        'Name, Field_of_Study__c, Issuer__r.Name, Graduation_Date__c'
+      )
+      .orderBy('Graduation_Date__c DESC NULLS LAST, Name ASC')
+      .rowLimit(10)
       .mode(QueryDefinitions.Mode.SYSTEM_MODE);
   }
 }

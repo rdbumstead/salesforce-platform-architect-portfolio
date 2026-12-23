@@ -239,7 +239,8 @@ public with sharing class PortfolioAgentRepoFacts {
 
   // Only a web address the copy holds is passed on, so the agent never makes one up.
   private static String link(Object value) {
-    String address = value instanceof String ? ((String) value).trim() : null;
-    return address != null && address.startsWith('https://') ? address : null;
+    return PortfolioAgentText.httpsLink(
+      value instanceof String ? (String) value : null
+    );
   }
 }

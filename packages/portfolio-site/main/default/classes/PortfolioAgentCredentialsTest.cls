@@ -1,7 +1,7 @@
 /**
  * @description       : Unit tests for PortfolioAgentCredentials: skills grouped by category,
- *                      one category on request, current certifications only, the empty cases
- *                      and the shipped query records.
+ *                      one category on request, current certifications only, education, the
+ *                      empty cases and the shipped query records.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -122,11 +122,51 @@ private class PortfolioAgentCredentialsTest {
   }
 
   @IsTest
+  static void educationComesWithSchoolFieldAndYear() {
+    Contact owner = new Contact(LastName = 'Owner');
+    Account school = new Account(Name = 'Sample College');
+    insert owner;
+    insert school;
+    insert new List<Education__c>{
+      new Education__c(
+        Name = 'Certificate',
+        Contact__c = owner.Id,
+        Graduation_Date__c = Date.newInstance(2015, 5, 1)
+      ),
+      new Education__c(
+        Name = 'Associate\'s Degree',
+        Contact__c = owner.Id,
+        Issuer__c = school.Id,
+        Field_of_Study__c = 'General Studies',
+        Graduation_Date__c = Date.newInstance(2025, 5, 1)
+      )
+    };
+
+    List<Object> education = (List<Object>) credentials(null).get('education');
+
+    Assert.areEqual(2, education.size(), 'Both');
+    Map<String, Object> newest = (Map<String, Object>) education[0];
+    Assert.areEqual(
+      'Associate\'s Degree',
+      newest.get('credential'),
+      'Newest first'
+    );
+    Assert.areEqual('General Studies', newest.get('fieldOfStudy'), 'Field');
+    Assert.areEqual('Sample College', newest.get('school'), 'School');
+    Assert.areEqual('2025', newest.get('year'), 'Year');
+    Assert.isNull(
+      ((Map<String, Object>) education[1]).get('school'),
+      'No school on the record, none returned'
+    );
+  }
+
+  @IsTest
   static void noRecordsGiveEmptyLists() {
     Map<String, Object> result = credentials(null);
 
     Assert.areEqual(0, ((List<Object>) result.get('skills')).size(), 'None');
     Assert.areEqual(0, result.get('currentCertificationCount'), 'Zero');
+    Assert.areEqual(0, ((List<Object>) result.get('education')).size(), 'None');
   }
 
   @IsTest
@@ -148,9 +188,9 @@ private class PortfolioAgentCredentialsTest {
       Assert.isFalse(failure.startsWith('PortfolioAgentCredentials_'), failure);
     }
     Assert.areEqual(
-      2,
+      3,
       new PortfolioAgentCredentials().queryDefaults().size(),
-      'Two reads'
+      'Three reads'
     );
   }
 

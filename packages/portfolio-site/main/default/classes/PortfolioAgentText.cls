@@ -37,6 +37,19 @@ public with sharing class PortfolioAgentText {
   }
 
   /**
+   * @description A web address from a record, passed on only when it is https, so the agent
+   *              never gets a link that is not one.
+   * @param value An address, or null.
+   * @return String The address, or null.
+   */
+  public static String httpsLink(String value) {
+    String address = value?.trim();
+    return address != null && address.startsWithIgnoreCase('https://')
+      ? address
+      : null;
+  }
+
+  /**
    * @description Whether any of the words of a keyword phrase appears in the text, ignoring
    *              case. A blank phrase matches everything.
    * @param text The text to search.
