@@ -202,6 +202,12 @@ test('no script in the head holds up the first paint', () => {
     const loaded = [...head.matchAll(/<script\b[^>]*\bsrc=[^>]*>/g)].map((match) => match[0]);
     assert.equal(loaded.length, 1, 'only the analytics file');
     assert.match(loaded[0], /^<script defer src="\/assets\/analytics-[0-9a-f]+\.js">$/);
+    const early = [...head.matchAll(/<link rel="preload" href="([^"]+)" as="font"/g)].map((match) => match[1]);
+    assert.equal(early.length, 1, 'only the regular text font');
+    assert.match(early[0], /^\/assets\/inter-core-400-[0-9a-f]+\.woff2$/);
+    const sheet = head.match(/<link rel="stylesheet" href="([^"]+)"/)[1];
+    const styles = fs.readFileSync(path.join(distDir, sheet), 'utf8');
+    assert.ok(styles.includes(early[0]), 'the early file is the one the stylesheet names');
   } finally {
     fs.rmSync(distDir, { recursive: true, force: true });
   }

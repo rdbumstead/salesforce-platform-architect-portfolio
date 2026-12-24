@@ -71,7 +71,9 @@ keeps its own licence. The project's own code is under the licence in [LICENSE](
   The repository ships the Latin subset, weights 400, 500, 600 and 700, as woff2. It also ships
   weights 400 and 700 as TTF (`inter-latin-400-normal.ttf` and `inter-latin-700-normal.ttf`), which
   the resume PDF embeds, because the PDF library reads TrueType files and not woff2. The same
-  licence covers the TTF files.
+  licence covers the TTF files. The static site also serves four smaller woff2 files that I cut from
+  the same Latin files (`web/src/fonts/inter-core-*-normal.woff2`). They are modified versions under
+  the same licence, with its text beside them.
 - Licence text: shipped beside the fonts in
   `packages/portfolio-site/main/default/staticresources/Portfolio_Fonts/Inter-OFL.txt`, and at
   https://openfontlicense.org/open-font-license-official-text/
