@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SITE_DIR, SITE_ORIGIN } from './routes.mjs';
 import { pageLayoutCss } from './layout.mjs';
+import { copySmallFonts, splitInterFaces } from './small-fonts.mjs';
 import { assertDescriptions, buildPerson, listedRoutes, llmsTxt, summaryBlock, summaryCss } from './static-summary.mjs';
 
 /** Reads under this many characters are inlined in the page. Larger ones load on demand. */
@@ -204,11 +205,11 @@ export function writePages(input) {
   const head = readHeadMarkup(resourceUrls);
   if (!head.person) throw new Error('The site head markup has no Person block to build the static pages from.');
   const person = buildPerson(head.person, reads);
-  const { rest, late: lateFonts } = splitLateFonts(pageStylesheet());
+  const smallFonts = copySmallFonts(distDir);
+  const { rest, late: lateFonts } = splitLateFonts(splitInterFaces(pageStylesheet(), smallFonts));
   const styles = writeHashed(distDir, 'site', 'css', rest);
   const analytics = head.analytics ? writeHashed(distDir, 'analytics', 'js', analyticsSource(head.analytics, head.analyticsLoader)) : null;
-  const fonts = resourceUrls.get('Portfolio_Fonts');
-  const fontPreload = fonts ? `${fonts}/inter-latin-400-normal.woff2` : null;
+  const fontPreload = smallFonts.get('400');
   const written = new Map();
   const build = {
     builtAt: manifest.builtAt,
