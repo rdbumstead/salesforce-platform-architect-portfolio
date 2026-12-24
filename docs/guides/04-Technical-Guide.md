@@ -583,7 +583,7 @@ Cloudflare changed the presentation and delivery layer only. `site.yml` builds t
 
 #### The speed pass of 2026-12-23
 
-The LCP had slipped since the November audit. The pull request audits from 2026-12-19 to 2026-12-23 measured medians of about 2.9 to 3.5 s on all eight audited pages, on a GitHub runner against a local copy of the site. I found six causes and fixed each one (SPAP-246):
+The LCP had slipped since the November audit. The pull request audits from 2026-12-19 to 2026-12-23 measured medians of about 2.9 to 3.5 s on all eight audited pages, on a GitHub runner against a local copy of the site. I found seven causes and fixed each one (SPAP-246). The first six went live together, and I found the seventh by measuring the live site after that:
 
 - **The page view fade** started all content at opacity 0, and the browser does not count text that starts out invisible.
 - **The pillar bar** had become the first section of most pages, so the heading and intro waited for the second round of downloads.
@@ -591,8 +591,27 @@ The LCP had slipped since the November audit. The pull request audits from 2026-
 - **The analytics file** sat in the head as a blocking script. It is deferred now, and it asks for the Google tag itself, so the order of the events is the same.
 - **Many tiny files.** The data call stubs are about 100 bytes each, and with the small shared parts they made up to seven extra files that the heading waited for. They now sit in the shell file that every page loads first (`shellChunk` in `web/build/bundle.mjs`), so home and Solution Architecture start with four script files each.
 - **The code font.** Near the top of a page it only draws the `</>` mark on the View source button, and its 23 KB arrived ahead of the main text. Its faces now stay off until the first paint (`splitLateFonts` in `web/build/pages.mjs`), so the mark shows in the system's own code font for a moment first.
+- **The code behind the View source button.** The button asks for its files as soon as it is placed, so the live home page fetched 24 KB of code ahead of its main text, for a button nobody had pressed yet. That read now waits for the first paint (`AFTER_PAINT_CALLS` in `web/src/shims/site-data.js`). The button still appears by itself a moment later.
 
-I measured the old and new builds in turns on my own machine with Lighthouse 12.6.1, mobile profile, three runs a page, sample data, over HTTP/2 with an 80 ms answer delay. These are local numbers and not production ones. The new build's median LCP was 2.36 to 2.37 s on all eight pages, and home was 3.31 s before. Seven of those pages were measured with the first four fixes, and home with all six over five runs. Over HTTP/1.1, the way the pull request audit serves the pages, `/skills` went from 3.17 to 2.16 s, `/governance` from 3.28 to 2.16 s and home from 3.64 to 2.94 s with the first four fixes. The last two took home from 2.94 to 2.60 s and `/nonprofit-solutions` from 2.67 to 2.36 s there. Home is still over the target over HTTP/1.1. Accessibility was 100 on every run, and layout shift stayed at 0.001 or less.
+**On the live site, with the first six fixes.** Median LCP in seconds on 2026-12-23, three mobile runs a page against `https://ryanbumstead.com` with Lighthouse 12.6.1. These are lab results, not field data:
+
+| Page                     | My machine, before | My machine, after | My machine, after, HTTP/3 off | GitHub runner, after |
+| ------------------------ | ------------------ | ----------------- | ----------------------------- | -------------------- |
+| `/`                      | 5.07               | 3.22              | 3.20                          | 2.53                 |
+| `/resume`                | 4.03               | 2.82              | 2.90                          | 2.33                 |
+| `/skills`                | 4.79               | 2.89              | 2.83                          | 2.35                 |
+| `/api-lab`               | 4.64               | 2.74              | 2.89                          | 2.32                 |
+| `/business-architecture` | 4.16               | 3.10              | 2.93                          | 2.36                 |
+| `/nonprofit-solutions`   | 4.25               | 5.10              | 2.92                          | 2.22                 |
+| `/glassops`              | 4.48               | 3.07              | 2.90                          | 2.37                 |
+| `/governance`            | 4.31               | 3.00              | 3.06                          | 2.47                 |
+
+- **What meets the target.** On the audit that runs from GitHub after each deploy, seven of the eight pages are under 2.5 s and home misses it at 2.53 s. From my own machine all eight still miss it.
+- **The 5.10 s is a bad estimate, not a slow page.** Lighthouse guesses the network delay from the page's timings, and over HTTP/3 it guessed 344 to 382 ms in the slow runs. With HTTP/3 off it guessed 12 to 34 ms and those runs were gone. That does not explain the rest of the gap between my machine and GitHub, and I do not know what does.
+- **What the seventh fix does.** I put the live site's own data files into the old and new builds and ran home five times on each. Over HTTP/1.1, the way the pull request audit serves the pages, home went from 2.87 to 2.46 s and no old run was as fast as any new one. Over HTTP/2 nothing moved. So I expect it to help on the pull request audit, and I do not claim a gain on the live site until I have measured it there.
+- **Accessibility** was 100 on all 48 runs from my machine after the fixes, and layout shift stayed at 0.005 or less.
+
+**On a local copy, before any of it was live.** I measured the old and new builds in turns on my own machine with Lighthouse 12.6.1, mobile profile, three runs a page, sample data, over HTTP/2 with an 80 ms answer delay. These are local numbers and not production ones, and the HTTP/2 ones came out faster than the live site does from the same machine, so I use them only to compare one build with another. The new build's median LCP was 2.36 to 2.37 s on all eight pages, and home was 3.31 s before. Seven of those pages were measured with the first four fixes, and home with all six over five runs. Over HTTP/1.1, the way the pull request audit serves the pages, `/skills` went from 3.17 to 2.16 s, `/governance` from 3.28 to 2.16 s and home from 3.64 to 2.94 s with the first four fixes. The last two took home from 2.94 to 2.60 s and `/nonprofit-solutions` from 2.67 to 2.36 s there. Home is still over the target over HTTP/1.1. Accessibility was 100 on every run, and layout shift stayed at 0.001 or less.
 
 **Tried and left out.** Preloading the bold fonts made home slower, 2.81 against 2.52 s, because they compete with the scripts for bandwidth. Letting the bundler join files by size alone did not help, and neither did writing the stylesheet into each page. Lowering the photo's priority changed nothing beyond the noise. Holding back the two bold text fonts as well would save about another 0.15 s on home over HTTP/1.1. I left them alone, because the bold text would change shape just after every page appears. The simulated results move in steps of 150 ms, one network round trip, so a difference of one step on home is not proof of anything.
 
