@@ -53,3 +53,13 @@ Two changes of 2026-12-08 had weakened the rule on the static site, and one part
 - The rest of the page was meant to load after the first paint, but it started from a frame callback, which runs before the frame is shown. It now waits for the browser's own first contentful paint entry, with a limit of 3 seconds for a tab opened in the background.
 
 The analytics file also stopped holding up the first paint. The numbers are in [Technical Guide §2.11](../guides/04-Technical-Guide.md#211-mobile-performance).
+
+## Amendment (2026-12-24): panels nobody has opened yet
+
+Every page loaded the code of the Ask chat with the layout, and every page with a View source button loaded the code viewer, both ahead of the main text.
+
+- The layout fetches `c/askBubble` once the first text is on screen and the browser is idle, on the static site only, because the bubble draws nothing on the Salesforce site.
+- `c/viewSource` fetches `c/codeViewer` when its dialog opens.
+- The page's load event is not a safe signal on the static site. It comes before the main text shows, so a version that waited for it gained nothing.
+
+The numbers are in [Technical Guide §2.11](../guides/04-Technical-Guide.md#211-mobile-performance).
