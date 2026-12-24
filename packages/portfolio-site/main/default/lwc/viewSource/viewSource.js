@@ -20,6 +20,8 @@
  *                      inside it, and Escape or Close returns focus to the button. Opening sends
  *                      view_source_opened with the source key, and choosing another file sends
  *                      view_source_file_selected with the key and the file's label.
+ *                      c/codeViewer is fetched with a dynamic import the first time the dialog
+ *                      opens, so a page with the button does not load the viewer up front.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -149,6 +151,10 @@ export default class ViewSource extends LightningElement {
   isOpen = false;
   selectedIndex = 0;
   focusOnRender;
+  /** The code viewer's class once its code has arrived. */
+  viewerConstructor;
+  viewerLoading = false;
+  viewerFailed = false;
 
   @wire(getSourceFiles, { sourceKey: "$sourceKey" })
   wiredFiles({ data, error }) {
@@ -287,6 +293,27 @@ export default class ViewSource extends LightningElement {
     this.isOpen = true;
     this.focusOnRender = ".dialog-heading";
     trackEvent(EVENTS.VIEW_SOURCE_OPENED, { source_key: this.sourceKey });
+    this.loadViewer();
+  }
+
+  /**
+   * Fetches c/codeViewer the first time the dialog opens, and again on the next opening if it
+   * failed. The import is literal and the bundle declares lightning__dynamicComponent, as
+   * c-data-source does for c/schemaVisualizer.
+   */
+  async loadViewer() {
+    if (this.viewerConstructor || this.viewerLoading) {
+      return;
+    }
+    this.viewerLoading = true;
+    this.viewerFailed = false;
+    try {
+      const { default: viewer } = await import("c/codeViewer");
+      this.viewerConstructor = viewer;
+    } catch {
+      this.viewerFailed = true;
+    }
+    this.viewerLoading = false;
   }
 
   handleClose() {

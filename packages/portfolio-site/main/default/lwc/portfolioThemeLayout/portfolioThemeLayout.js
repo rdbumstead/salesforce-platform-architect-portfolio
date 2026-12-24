@@ -43,6 +43,10 @@
  *                      one screen height on a page with no hero, stays while it has focus,
  *                      scrolls to the top (instantly when motion is reduced), moves focus to the
  *                      top of the main content and sends back_to_top_used.
+ *                      The Ask bubble (c/askBubble) is fetched with a dynamic import once the first
+ *                      text is on screen and the browser is idle, so its code never competes with the
+ *                      page's main text. It is fetched on the static site only, because it draws
+ *                      nothing on the Salesforce site.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -536,6 +540,47 @@ function crossfade(change) {
   }
 }
 
+/** The longest the Ask bubble waits for an idle moment once the first text is on screen. */
+export const ASK_IDLE_LIMIT_MS = 2000;
+
+/**
+ * Runs the callback once the browser reports the first text on screen and is then idle. The
+ * load event is no use for this on the static site, because it comes before that text does. A
+ * browser that does not report the paint gets a plain wait, and Safari, which has no
+ * requestIdleCallback, runs the callback right after the paint.
+ * @param {Function} callback the work to put off
+ * @returns {Function} cancels the work when it has not started
+ */
+function whenPaintedAndIdle(callback) {
+  let cancel;
+  const waitForIdle = () => {
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(callback, {
+        timeout: ASK_IDLE_LIMIT_MS
+      });
+      cancel = () => window.cancelIdleCallback(handle);
+    } else {
+      const handle = setTimeout(callback, 0);
+      cancel = () => clearTimeout(handle);
+    }
+  };
+  const Observer = window.PerformanceObserver;
+  if (Observer?.supportedEntryTypes?.includes("paint")) {
+    const observer = new Observer((list) => {
+      if (list.getEntriesByName("first-contentful-paint").length) {
+        observer.disconnect();
+        waitForIdle();
+      }
+    });
+    cancel = () => observer.disconnect();
+    observer.observe({ type: "paint", buffered: true });
+  } else {
+    const handle = setTimeout(waitForIdle, ASK_IDLE_LIMIT_MS);
+    cancel = () => clearTimeout(handle);
+  }
+  return () => cancel();
+}
+
 /**
  * @slot header
  * @slot footer
@@ -564,6 +609,9 @@ export default class PortfolioThemeLayout extends LightningElement {
   _scrollFrame = null;
   // The room the tour bar takes at the bottom of a phone screen, in px.
   tourSpace = 0;
+  // The Ask bubble's class once its code has arrived, and what cancels the wait for it.
+  askConstructor;
+  _cancelAsk = null;
   // The header's height in px, where the tour bar sticks on a wide screen.
   headerHeight = 0;
   // Where a move by the tour bar started: the route and the main heading on screen then.
@@ -726,6 +774,23 @@ export default class PortfolioThemeLayout extends LightningElement {
     window.addEventListener("resize", this._onResize, { passive: true });
     window.addEventListener("popstate", this._onPopState);
     this.routeUrl = currentRouteUrl();
+    if (IS_STATIC && !this.askConstructor) {
+      this._cancelAsk = whenPaintedAndIdle(() => this.loadAsk());
+    }
+  }
+
+  /**
+   * Fetches the Ask bubble. The import is literal and the bundle declares
+   * lightning__dynamicComponent, as c-footer does for c/graphqlProbe. A failed fetch only means
+   * a page with no Ask button, which is also how the page looks with Ask switched off.
+   */
+  async loadAsk() {
+    try {
+      const { default: bubble } = await import("c/askBubble");
+      this.askConstructor = bubble;
+    } catch {
+      this.askConstructor = undefined;
+    }
   }
 
   /**
@@ -992,6 +1057,10 @@ export default class PortfolioThemeLayout extends LightningElement {
     if (this._stopMotion) {
       this._stopMotion();
       this._stopMotion = null;
+    }
+    if (this._cancelAsk) {
+      this._cancelAsk();
+      this._cancelAsk = null;
     }
     document.removeEventListener("click", this._onDocumentClick);
     document.removeEventListener("keydown", this._onDocumentKeydown);

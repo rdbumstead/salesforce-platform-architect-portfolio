@@ -65,12 +65,23 @@
             aria-label={panelLabel}
           >
             <p lwc:if={selectedLine} class="file-line">{selectedLine}</p>
-            <c-code-viewer
-              title={selected.label}
-              code={selected.content}
-              language={selected.language}
-              flat
-            ></c-code-viewer>
+            <p lwc:if={viewerLoading} class="viewer-note" role="status">
+              Loading the code.
+            </p>
+            <p lwc:if={viewerFailed} class="viewer-note" role="alert">
+              The code could not be loaded. Reload the page to try again.
+            </p>
+            <template lwc:if={viewerConstructor}>
+              <lwc:component
+                lwc:is={viewerConstructor}
+                class="viewer"
+                data-id="code-viewer"
+                title={selected.label}
+                code={selected.content}
+                language={selected.language}
+                flat
+              ></lwc:component>
+            </template>
             <p lwc:if={isTruncated} class="truncated-note">
               This file is longer than the cache holds, so only its start is
               shown. GitHub has all of it.

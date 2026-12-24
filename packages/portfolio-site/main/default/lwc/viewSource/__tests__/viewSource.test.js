@@ -38,6 +38,15 @@ jest.mock("lightning/platformResourceLoader", () => {
   };
 });
 
+// The viewer is a dynamic import. A test sets this to make the first fetch of it fail.
+let mockViewerDown = false;
+jest.mock("c/codeViewer", () => {
+  if (mockViewerDown) {
+    throw new Error("The file could not be fetched.");
+  }
+  return jest.requireActual("c/codeViewer");
+});
+
 const FILES = [
   {
     path: "packages/x/lwc/apiTester/apiTester.js",
@@ -74,8 +83,10 @@ const $$ = (element, selector) =>
 
 async function openDialog(element) {
   $(element, ".view-source-button").click();
-  await flush();
-  await flush();
+  // The code viewer is a dynamic import, which takes a few more turns to settle.
+  for (let i = 0; i < 6; i++) {
+    await flush();
+  }
 }
 
 function keydown(target, key, options = {}) {
@@ -95,6 +106,48 @@ describe("c-view-source", () => {
       document.body.removeChild(document.body.firstChild);
     }
     jest.clearAllMocks();
+    mockViewerDown = false;
+  });
+
+  // First in the file, because a module that has loaded once never fails again.
+  it("says so when the code viewer cannot be fetched, keeps the GitHub link, and tries again on the next opening", async () => {
+    mockViewerDown = true;
+    const element = create();
+    getSourceFiles.emit(FILES);
+    await flush();
+    await openDialog(element);
+
+    expect($(element, "[data-id='code-viewer']")).toBeNull();
+    expect($(element, "[role='alert']").textContent.trim()).toBe(
+      "The code could not be loaded. Reload the page to try again."
+    );
+    expect($(element, "[role='status']")).toBeNull();
+    expect($(element, ".github-link")).not.toBeNull();
+
+    $(element, ".close-button").click();
+    await flush();
+    mockViewerDown = false;
+    await openDialog(element);
+    expect($(element, "[role='alert']")).toBeNull();
+    expect($(element, "[data-id='code-viewer']").code).toBe(FILES[0].content);
+  });
+
+  it("fetches the code viewer when the dialog opens, and says it is loading until then", async () => {
+    const element = create();
+    getSourceFiles.emit(FILES);
+    await flush();
+    expect($(element, "[data-id='code-viewer']")).toBeNull();
+
+    $(element, ".view-source-button").click();
+    await flush();
+    expect($(element, "[role='status']").textContent.trim()).toBe(
+      "Loading the code."
+    );
+    for (let i = 0; i < 6; i++) {
+      await flush();
+    }
+    expect($(element, "[role='status']")).toBeNull();
+    expect($(element, "[data-id='code-viewer']")).not.toBeNull();
   });
 
   it("shows the fetch time in a time element from Intl, not lightning-formatted-date-time", async () => {
@@ -315,7 +368,7 @@ describe("c-view-source", () => {
     expect(tabs[1].getAttribute("aria-selected")).toBe("false");
     expect(tabs[1].getAttribute("tabindex")).toBe("-1");
 
-    const viewer = $(element, "c-code-viewer");
+    const viewer = $(element, "[data-id='code-viewer']");
     expect(viewer.code).toBe(FILES[0].content);
     expect(viewer.language).toBe("javascript");
     expect(viewer.title).toBe("apiTester.js");
@@ -336,8 +389,8 @@ describe("c-view-source", () => {
     $$(element, "[role='tab']")[1].click();
     await flush();
 
-    expect($(element, "c-code-viewer").code).toBe(FILES[1].content);
-    expect($(element, "c-code-viewer").language).toBe("apex");
+    expect($(element, "[data-id='code-viewer']").code).toBe(FILES[1].content);
+    expect($(element, "[data-id='code-viewer']").language).toBe("apex");
     expect($(element, ".truncated-note")).not.toBeNull();
   });
 

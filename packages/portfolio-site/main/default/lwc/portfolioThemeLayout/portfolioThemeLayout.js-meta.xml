@@ -2,6 +2,9 @@
 <LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
     <apiVersion>62.0</apiVersion>
     <isExposed>true</isExposed>
+    <capabilities>
+        <capability>lightning__dynamicComponent</capability>
+    </capabilities>
     <masterLabel>Portfolio Custom Layout</masterLabel>
     <description
   >Portfolio theme layout with the site header navigation and a footer region.</description>
