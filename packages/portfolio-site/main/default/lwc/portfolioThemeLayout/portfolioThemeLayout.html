@@ -253,7 +253,13 @@
       <slot></slot>
     </main>
 
-    <c-ask-bubble bottom-space={tourSpace}></c-ask-bubble>
+    <template lwc:if={askConstructor}>
+      <lwc:component
+        lwc:is={askConstructor}
+        data-id="ask-bubble"
+        bottom-space={tourSpace}
+      ></lwc:component>
+    </template>
 
     <div class="region-footer">
       <slot name="footer"></slot>

@@ -156,6 +156,11 @@
   overflow-wrap: anywhere;
 }
 
+.viewer-note {
+  margin: 0;
+  color: var(--pf-body);
+}
+
 .source-meta,
 .truncated-note {
   display: flex;
@@ -181,7 +186,7 @@
 
 /* The code block and its Copy button sit in the dialog body's own padding, on the same left edge
    as the heading and the tabs. */
-c-code-viewer {
+.viewer {
   display: block;
   /* The rest of the dialog takes about 28 rem, so the block gives way on a short window and the
      Copy button stays inside the dialog. */
