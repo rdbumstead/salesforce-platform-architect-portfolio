@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readKey, setSiteData, lookup } from '../src/shims/site-data.js';
+import { AFTER_PAINT_CALLS, readKey, setSiteData, lookup } from '../src/shims/site-data.js';
 import { apexMethod, refreshApex, setRequestHandler, NOT_IN_BUILD } from '../src/shims/apex.js';
 import { gql, graphqlParams, normalizeQuery, graphql } from '../src/shims/graphql.js';
 import { keyOf, decodeEntities } from '../build/export.mjs';
@@ -18,6 +18,53 @@ test('lookup answers inline reads and reports missing ones', async () => {
   assert.deepEqual(await lookup('A.b', {}), { found: true, value: [1] });
   const missing = await lookup('A.c', {});
   assert.equal(missing.found, false);
+});
+
+/** Runs a check with a fake fetch and a browser that reports its first paint when told to. */
+async function withSlowPaint(check) {
+  const kept = ['fetch', 'PerformanceObserver'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  const asked = [];
+  const observers = [];
+  const put = (name, value) => Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  put('fetch', (url) => { asked.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve([{ path: url }]) }); });
+  put('PerformanceObserver', class {
+    static supportedEntryTypes = ['paint'];
+    constructor(run) { observers.push(run); }
+    observe() {}
+    disconnect() {}
+  });
+  const paint = () => observers.forEach((run) => run({ getEntriesByName: () => [{}] }));
+  try {
+    await check({ asked, paint });
+  } finally {
+    kept.forEach(([name, was]) => (was ? Object.defineProperty(globalThis, name, was) : delete globalThis[name]));
+  }
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('the code behind View source is fetched after the first paint, and once for every reader', async () => {
+  const call = 'SourceController.getSourceFiles';
+  assert.ok(AFTER_PAINT_CALLS.has(call));
+  setSiteData({ reads: {}, lazy: { [`${call}|{"sourceKey":"heroBanner"}`]: '/data/hero-code.json' }, build: {} });
+  await withSlowPaint(async ({ asked, paint }) => {
+    const first = lookup(call, { sourceKey: 'heroBanner' });
+    const second = lookup(call, { sourceKey: 'heroBanner' });
+    await settle();
+    assert.deepEqual(asked, [], 'nothing is asked for before the first paint');
+    paint();
+    assert.deepEqual(await first, { found: true, value: [{ path: '/data/hero-code.json' }] });
+    assert.deepEqual(await second, await first);
+    assert.deepEqual(asked, ['/data/hero-code.json']);
+  });
+});
+
+test('every other large read is fetched as soon as it is asked for', async () => {
+  setSiteData({ reads: {}, lazy: { 'DecisionMatrixController.getMatrix': '/data/matrix.json' }, build: {} });
+  await withSlowPaint(async ({ asked }) => {
+    assert.equal((await lookup('DecisionMatrixController.getMatrix', {})).found, true);
+    assert.deepEqual(asked, ['/data/matrix.json']);
+  });
 });
 
 function wire(method, config) {

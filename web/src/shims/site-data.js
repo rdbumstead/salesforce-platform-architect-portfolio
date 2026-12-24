@@ -5,6 +5,14 @@
  * GraphQL reads that page's components make. The Apex and GraphQL shims look
  * results up here instead of calling Salesforce.
  */
+import { afterFirstPaint } from "./first-paint.js";
+
+/**
+ * Reads whose separate file waits until the first text is on screen. The View source button
+ * asks for its code as soon as it is placed, and on the home page that was 24 KB arriving
+ * ahead of the main text for a button nobody had pressed yet (SPAP-246).
+ */
+export const AFTER_PAINT_CALLS = new Set(["SourceController.getSourceFiles"]);
 
 let cached;
 
@@ -65,7 +73,7 @@ const fetched = new Map();
 /**
  * The result of one read. Small reads are inlined in the page. Large ones (documents,
  * source files) are separate JSON files the page lists, fetched the first time they are
- * asked for.
+ * asked for. A call in AFTER_PAINT_CALLS waits for the first paint before its file is fetched.
  * @returns {Promise<{found: boolean, value: any}>}
  */
 export function lookup(call, params) {
@@ -81,9 +89,13 @@ export function lookup(call, params) {
     return Promise.resolve({ found: false, value: undefined });
   }
   if (!fetched.has(url)) {
+    const ready = AFTER_PAINT_CALLS.has(call)
+      ? afterFirstPaint()
+      : Promise.resolve();
     fetched.set(
       url,
-      fetch(url)
+      ready
+        .then(() => fetch(url))
         .then((response) =>
           response.ok
             ? response.json()
