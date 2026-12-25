@@ -128,7 +128,8 @@ async function loadData(args, routes, reachable) {
     const manifest = {
       builtAt: new Date().toISOString(),
       orgId: connection.orgId,
-      commit: process.env.GITHUB_SHA || null,
+      // The site workflow can build an older commit than the one it runs on (pick-commit.mjs).
+      commit: process.env.BUILD_SHA || process.env.GITHUB_SHA || null,
       fixture: false,
       reads: Object.keys(reads).length,
       ...(usedFallback.length ? { sampleReads: usedFallback } : {})

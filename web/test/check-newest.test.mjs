@@ -12,7 +12,8 @@ const SCRIPT = fileURLToPath(new URL('../build/check-newest.mjs', import.meta.ur
 const page = (commit) => `<html><body><script type="application/json" id="site-data">${JSON.stringify({ build: { builtAt: 'x', commit }, reads: {} })}</script></body></html>`;
 
 // A git hook sets GIT_DIR and friends, and they would point these commands at the real repository.
-const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+// The site build job sets BUILD_SHA, which would stand in for the commit each test gives.
+const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_') && name !== 'BUILD_SHA'));
 const commits = {};
 let dir;
 let server;
@@ -49,14 +50,14 @@ after(() => {
 });
 
 /** Runs the script as the workflow does, against the local page and the small repository. */
-function run(head, live) {
+function run(head, live, extra = {}) {
   answer = live;
   runs += 1;
   const out = path.join(dir, `output-${runs}`);
   fs.writeFileSync(out, '');
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [SCRIPT], {
-      env: { ...env, GITHUB_SHA: head, SITE_URL: url, GITHUB_OUTPUT: out, NEWEST_REPO_DIR: dir, NEWEST_WAIT_MS: '1' }
+      env: { ...env, GITHUB_SHA: head, SITE_URL: url, GITHUB_OUTPUT: out, NEWEST_REPO_DIR: dir, NEWEST_WAIT_MS: '1', ...extra }
     });
     let log = '';
     child.stdout.on('data', (chunk) => (log += chunk));
@@ -75,6 +76,10 @@ test('an older build does not publish over a newer live site, and the run says s
 test('a newer build and a build of the same commit publish', async () => {
   assert.match((await run(commits.newest, { body: page(commits.middle) })).output, /^publish=true$/m);
   assert.match((await run(commits.middle, { body: page(commits.middle) })).output, /^publish=true$/m);
+});
+
+test('the commit that was built counts, not the newer one the run started on', async () => {
+  assert.match((await run(commits.newest, { body: page(commits.middle) }, { BUILD_SHA: commits.old })).output, /^publish=false$/m);
 });
 
 test('a build publishes and says why when the live commit cannot be read', async () => {
