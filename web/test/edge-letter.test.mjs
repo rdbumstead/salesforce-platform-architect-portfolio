@@ -5,7 +5,7 @@ import { recordCall, resetBudget } from '../functions/_lib/budget.js';
 import { resetTokenCache } from '../functions/_lib/salesforce.js';
 import { MESSAGES } from '../functions/_lib/http.js';
 import { createHandler, loadSnapshot } from '../functions/api/cover-letter.js';
-import { edgeTemplateLetter, FAILURES, LOCAL_PROVIDER, LOG_ROUTE, REASONS } from '../functions/_lib/tailor/edge-letter.js';
+import { carriedCategories, edgeTemplateLetter, FAILURES, LOCAL_PROVIDER, LOG_ROUTE, REASONS } from '../functions/_lib/tailor/edge-letter.js';
 import { buildRuleSelection, viewForMode } from '../functions/_lib/tailor/select.js';
 import { buildFakeSelection } from '../tailor-eval/lib/fake.mjs';
 import { viewForMode as harnessView } from '../tailor-eval/lib/pipeline.mjs';
@@ -144,6 +144,22 @@ test('the same posting gives the same letter', () => {
   const one = edgeTemplateLetter({ fields: FIELDS, snapshot: SNAPSHOT, env: ENV });
   const two = edgeTemplateLetter({ fields: FIELDS, snapshot: SNAPSHOT, env: ENV });
   assert.equal(one.content, two.content);
+});
+
+test('a category no record carries never takes a place from one with evidence', () => {
+  const ask = (jobDescription) => edgeTemplateLetter({ fields: { companyName: 'Example Works', jobTitle: 'Salesforce Architect', jobDescription }, snapshot: SNAPSHOT, env: ENV, reason: 'refused', requestId: 'r1' });
+  const plain = 'Design integration with REST APIs. Lightning Web Components on the front end. Governance.';
+  const extra = 'Data 360, Data Cloud, identity resolution, calculated insight and data graph.';
+  assert.ok(ask(plain), 'the plain posting gives a letter');
+  assert.equal(ask(`${plain} ${extra}`).content, ask(plain).content);
+});
+
+test('a category joins once a public, verified record is tagged with it', () => {
+  const ids = (snapshot) => carriedCategories(viewForMode(snapshot, 'visitor')).map((category) => category.id);
+  assert.ok(!ids(SNAPSHOT).includes('data-360'));
+  const tagged = (more) => ({ ...SNAPSHOT, items: [...SNAPSHOT.items, { id: 'tagged-skill', type: 'skill', text: 'Example skill', tags: ['data-360'], priority: 1, verified: true, visibility: 'public', ...more }] });
+  assert.ok(ids(tagged({})).includes('data-360'));
+  assert.ok(!ids(tagged({ verified: false })).includes('data-360'), 'an unverified record does not count');
 });
 
 test('a missing snapshot falls back to the recorded sample', async () => {

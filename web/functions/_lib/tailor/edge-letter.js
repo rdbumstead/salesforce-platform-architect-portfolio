@@ -90,12 +90,26 @@ export function plainName(value) {
 }
 
 /**
+ * The categories at least one item in the view carries. The selection keeps only the top three
+ * a posting matches, so a category with no evidence behind it would take a place and leave the
+ * letter with less to say. A new category joins on its own once a record is tagged with it.
+ */
+export function carriedCategories(view, categories = CATEGORIES) {
+  const carried = new Set(view.items.flatMap((item) => item.tags));
+  return categories.filter((category) => carried.has(category.id));
+}
+
+/**
  * The letter itself: the selection, the template and the two checks. Returns { content } when
  * the letter passes, or { code } naming the check it failed.
  */
 function writeLetter({ posting, view, env, checks }) {
   const picked = templateSelection(
-    buildRuleSelection({ posting, snapshot: view, categories: CATEGORIES }),
+    buildRuleSelection({
+      posting,
+      snapshot: view,
+      categories: carriedCategories(view)
+    }),
     view
   );
   // validateSelection is not run here. It checks a selection for the resume, and refuses the

@@ -16,6 +16,7 @@
  *   --out        folder for results. Default tailor-eval/private/runs. A folder inside the
  *                repository must be ignored by git, or nothing is written.
  *   --timeout-ms the wait allowed for the selector plus the letter. Default 115000.
+ *   --pace-ms    a pause between runs, for a free tier's per minute limit. Default 0.
  *   --snapshot   the snapshot to select from. Default the committed one built from the fixture
  *                reads. A real one lives under tailor-eval/private/ (see build-snapshot.mjs).
  *
@@ -94,7 +95,7 @@ export async function parseBlocklistSafely(raw, validators) {
 }
 
 export function parseArgs(argv) {
-  const args = { providers: ['fake'], router: null, postings: 'all', repeats: DEFAULT_REPEATS, mode: 'both', out: path.join(PRIVATE_DIR, 'runs'), timeoutMs: WAIT_LIMIT_MS, snapshot: COMMITTED_SNAPSHOT };
+  const args = { providers: ['fake'], router: null, postings: 'all', repeats: DEFAULT_REPEATS, mode: 'both', out: path.join(PRIVATE_DIR, 'runs'), timeoutMs: WAIT_LIMIT_MS, paceMs: 0, snapshot: COMMITTED_SNAPSHOT };
   let providersGiven = false;
   for (let i = 0; i < argv.length; i += 1) {
     const [flag, inline] = argv[i].split('=');
@@ -109,11 +110,13 @@ export function parseArgs(argv) {
     else if (flag === '--mode') args.mode = value;
     else if (flag === '--out') args.out = path.resolve(value);
     else if (flag === '--timeout-ms') args.timeoutMs = Number(value);
+    else if (flag === '--pace-ms') args.paceMs = Number(value);
     else if (flag === '--snapshot') args.snapshot = path.resolve(value);
     else throw new Error(`Unknown option ${flag}.`);
   }
   if (args.router && !providersGiven) args.providers = [];
   if (!Number.isInteger(args.repeats) || args.repeats < 1) throw new Error('--repeats must be a whole number of 1 or more.');
+  if (!Number.isInteger(args.paceMs) || args.paceMs < 0) throw new Error('--pace-ms must be a whole number of 0 or more.');
   if (!['both', ...MODES].includes(args.mode)) throw new Error('--mode must be both, owner or visitor.');
   const unknown = args.providers.filter((name) => !PROVIDER_NAMES.includes(name));
   if (unknown.length) throw new Error(`Unknown provider ${unknown.join(', ')}.`);
@@ -136,12 +139,14 @@ export function runLine(record) {
 }
 
 /** Every run, in order: provider, mode, posting, repeat. */
-export async function runEval({ providers, postings, snapshot, modes, repeats, validators, blocklist = [], categories, timeoutMs = WAIT_LIMIT_MS, now, onRun }) {
+export async function runEval({ providers, postings, snapshot, modes, repeats, validators, blocklist = [], categories, timeoutMs = WAIT_LIMIT_MS, paceMs = 0, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now, onRun }) {
   const records = [];
   for (const provider of providers)
     for (const mode of modes)
       for (const posting of postings)
         for (let repeat = 1; repeat <= repeats; repeat += 1) {
+          // A pause between runs keeps a free tier's requests a minute limit from refusing them.
+          if (paceMs > 0 && records.length) await sleep(paceMs);
           if (provider.reset) provider.reset();
           const options = { provider, posting, snapshot, mode, validators, blocklist, categories, timeoutMs, now };
           // A router runs the whole selector and letter per route itself, so it replaces runOne.
@@ -175,6 +180,7 @@ async function main(argv) {
     blocklist,
     categories: inputs.categories,
     timeoutMs: args.timeoutMs,
+    paceMs: args.paceMs,
     onRun: (record) => console.error(runLine(record))
   });
   const scored = scoreRuns(records, { ...inputs, blocklist });

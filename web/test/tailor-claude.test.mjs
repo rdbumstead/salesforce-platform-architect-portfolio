@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   claudeProvider,
   createProvider,
@@ -51,9 +54,87 @@ function recorder(response) {
   return { calls, fetch };
 }
 
-test("claude is a known provider and needs its key", () => {
+test("claude is a known provider and needs its key or a profile", () => {
   assert.ok(PROVIDER_NAMES.includes("claude"));
-  assert.throws(() => createProvider("claude", { env: {} }), MissingKeyError);
+  const thrown = (() => {
+    try {
+      createProvider("claude", { env: {} });
+    } catch (error) {
+      return error;
+    }
+  })();
+  assert.ok(thrown instanceof MissingKeyError);
+  assert.deepEqual(thrown.names, [
+    "TAILOR_EVAL_CLAUDE_KEY",
+    "TAILOR_EVAL_CLAUDE_PROFILE"
+  ]);
+  assert.match(
+    thrown.message,
+    /TAILOR_EVAL_CLAUDE_KEY or TAILOR_EVAL_CLAUDE_PROFILE/
+  );
+});
+
+test("claude refuses a key and a profile together", () => {
+  assert.throws(
+    () =>
+      claudeProvider({
+        env: { ...ENV, TAILOR_EVAL_CLAUDE_PROFILE: "default" }
+      }),
+    (error) =>
+      !(error instanceof MissingKeyError) && /not both/.test(error.message)
+  );
+});
+
+test("claude signs in with a saved ant profile, which wins over ANTHROPIC_API_KEY", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "tailor-claude-profile-"));
+  mkdirSync(join(dir, "configs"));
+  mkdirSync(join(dir, "credentials"));
+  writeFileSync(
+    join(dir, "configs", "eval-test.json"),
+    JSON.stringify({ version: "1.0", authentication: { type: "user_oauth" } })
+  );
+  writeFileSync(
+    join(dir, "credentials", "eval-test.json"),
+    JSON.stringify({
+      version: "1.0",
+      type: "oauth_token",
+      access_token: "oauth-test-token-not-real",
+      expires_at: Math.floor(Date.now() / 1000) + 3600
+    }),
+    { mode: 0o600 }
+  );
+  const saved = {
+    ANTHROPIC_CONFIG_DIR: process.env.ANTHROPIC_CONFIG_DIR,
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY
+  };
+  process.env.ANTHROPIC_CONFIG_DIR = dir;
+  process.env.ANTHROPIC_API_KEY = "stray-key-must-not-be-sent";
+  try {
+    const { calls, fetch } = recorder(() => reply(message()));
+    const provider = claudeProvider({
+      env: { TAILOR_EVAL_CLAUDE_PROFILE: "eval-test" },
+      fetch
+    });
+    const answer = await provider.complete({
+      kind: "selector",
+      system: "s",
+      user: "u"
+    });
+    assert.equal(answer.text, "Hello there");
+    const sent = calls.filter((call) => /\/v1\/messages/.test(call.url));
+    assert.equal(sent.length, 1);
+    assert.equal(
+      sent[0].headers.get("authorization"),
+      "Bearer oauth-test-token-not-real"
+    );
+    assert.equal(sent[0].headers.get("x-api-key"), null);
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("claude sends the system prompt, effort and fallbacks, and no sampling settings", async () => {

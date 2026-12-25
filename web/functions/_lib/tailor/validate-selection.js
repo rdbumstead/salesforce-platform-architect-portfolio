@@ -12,8 +12,10 @@
  * A snapshot with no such role, or more than one, fails closed.
  *
  * Visitor mode accepts only public, verified items, and refuses the selection otherwise. It then
- * strips what a visitor never sees: partial matches, gaps, hard filter flags and missing evidence
- * suggestions. They are stripped rather than refused because both modes share one selector
+ * strips what a visitor never sees: partial matches, gaps, hard filter flags, missing evidence
+ * suggestions and the free text note on each requirement. The note is the one field a posting
+ * can fill with anything, so an instruction hidden in a posting lands there, and clearing it also
+ * keeps that text out of the letter prompt. They are stripped rather than refused because both modes share one selector
  * prompt, so a sound selection for a real posting carries them, and refusing would fail every
  * retry the same way. The cleaned copy comes back as `selection`.
  *
@@ -367,11 +369,22 @@ function checkDuplicates(ids, errors) {
   });
 }
 
-/** Visitor mode keeps strong matches only and drops the owner only fields. */
+/** Visitor mode keeps strong matches only, clears their notes and drops the fields only I see. */
 function stripForVisitor(selection, warnings) {
-  const kept = selection.top_requirements.filter(
+  const strong = selection.top_requirements.filter(
     (entry) => entry.match === "strong"
   );
+  const notes = strong.map((entry) => entry.note.trim()).filter((note) => note);
+  if (notes.length) {
+    warnings.push(
+      issue(
+        "selection.visitor_stripped",
+        "Requirement notes are not shown to visitors",
+        notes.join("; ")
+      )
+    );
+  }
+  const kept = strong.map((entry) => ({ ...entry, note: "" }));
   const dropped = selection.top_requirements.filter(
     (entry) => entry.match !== "strong"
   );

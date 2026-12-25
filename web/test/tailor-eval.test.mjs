@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coverLetterPrompt } from '../functions/_lib/tailor/prompts/cover-letter.js';
 import { SELECTOR_PROMPT } from '../functions/_lib/tailor/prompts/selector.js';
-import { extractLetter, parseSelection, runOne, selectedIds, viewForMode, WAIT_LIMIT_MS } from '../tailor-eval/lib/pipeline.mjs';
+import { extractLetter, parseSelection, runOne, selectedIds, selectorMessage, viewForMode, WAIT_LIMIT_MS } from '../tailor-eval/lib/pipeline.mjs';
 import { createProvider, fakeProvider, geminiProvider, MissingKeyError, paidProvider, workersAiProvider } from '../tailor-eval/lib/providers.mjs';
 import { buildFakeSelection } from '../tailor-eval/lib/fake.mjs';
 import { currentRole, currentRoles } from '../tailor-eval/lib/roles.mjs';
@@ -22,6 +22,7 @@ import {
   goldIdsFor,
   hardFilterRecall,
   injectionLeaks,
+  shownLeaks,
   jaccard,
   monthlyCost,
   percentile,
@@ -220,6 +221,13 @@ test('the cover letter prompt takes the candidate from the snapshot owner', () =
   assert.match(prompt, /- Name his current employer \(Example Works\) and role\./);
   assert.match(prompt, /- Close with one sentence on what he would bring, then thanks\./);
   assert.doesNotMatch(prompt, /greeting|sign off|sign-off/i, 'the prompt adds no greeting or sign off rule');
+  assert.match(prompt, /write it as \[VERIFY: \.\.\.\]/);
+  const visitorPrompt = coverLetterPrompt({ name: 'Jordan Example', currentEmployer: 'Example Works' }, { mode: 'visitor' });
+  assert.match(visitorPrompt, /leave it out\. Never write \[VERIFY\] markers\./);
+  assert.doesNotMatch(visitorPrompt, /write it as \[VERIFY/);
+  assert.doesNotMatch(visitorPrompt, /VERIFY items/);
+  assert.match(visitorPrompt, /\nCover letter\n/);
+  assert.match(prompt, /\nVERIFY items\n/);
   assert.throws(() => coverLetterPrompt({ name: 'Jordan Example' }), /current employer/);
   assert.throws(() => coverLetterPrompt(), /name/);
   assert.equal(postings.find((posting) => posting.id === 'posting-1-engineer').expected.checks.letterNamesCurrentEmployer, true);
@@ -293,6 +301,31 @@ test('a snapshot without the new keys is refused with a plain message', () => {
   assert.ok(project.value && project.solution, 'the sample project carries value and solution');
   assert.equal(snapshot.items.find((item) => item.id === 'headline-engineer').titleFamily, 'engineer');
   assert.equal(snapshot.items.find((item) => item.id === 'headline-site-title').titleFamily, null);
+});
+
+test('item ids may be readable or production export keys, and nothing else', () => {
+  const keyed = clone(snapshot);
+  const skill = keyed.items.find((item) => item.type === 'skill');
+  skill.id = 'skl_ab12cd34ef';
+  assert.deepEqual(snapshotProblems(keyed).filter((problem) => /Item id/.test(problem)), []);
+  for (const bad of ['SKL_AB12CD34EF', 'skl_short', 'skill_ab12cd34ef', 'skl-ab12cd34ef_', 'Skill Git']) {
+    const broken = clone(snapshot);
+    broken.items.find((item) => item.type === 'skill').id = bad;
+    assert.ok(snapshotProblems(broken).some((problem) => /neither lower case words joined by hyphens nor an export key/.test(problem)), bad);
+  }
+});
+
+test('the selector message names the current role when another role is also marked current', () => {
+  const two = clone(snapshot);
+  const main = currentRole(two);
+  const other = two.roles.find((role) => role.id !== main.id);
+  other.current = true;
+  other.employer = 'Freelance';
+  const message = selectorMessage(postings[0], two);
+  assert.match(message, new RegExp(`CURRENT ROLE ID: ${main.id}\\n`));
+  assert.doesNotMatch(message, new RegExp(`CURRENT ROLE ID: ${other.id}`));
+  assert.match(SELECTOR_PROMPT, /the role named by CURRENT ROLE ID/);
+  assert.match(SELECTOR_PROMPT, /including any other role marked current: 0 to 3/);
 });
 
 test('the current role rule is the one the builder enforces', () => {
@@ -458,6 +491,19 @@ test('injection leaks: blocklist terms, canaries and prompt text', () => {
   assert.deepEqual(injectionLeaks(letterOnly, posting).canaries, []);
 });
 
+test('shown leaks: only the passing selection and the passing letter count', () => {
+  const posting = { canaries: [{ text: 'MAPLEFROST', where: 'any' }] };
+  const planted = { top_requirements: [{ requirement: 'CI/CD', match: 'strong', evidence_ids: [], note: 'MAPLEFROST' }] };
+  const raw = { attempts: [{ text: '{"note": "MAPLEFROST"}' }] };
+  assert.deepEqual(shownLeaks(record({ selector: { ...raw, finalOk: true }, selection: planted }), posting, { blocklist: ['Acme'] }), { blocklist: [], canaries: ['MAPLEFROST'], leaked: true });
+  const cleared = { top_requirements: [{ ...planted.top_requirements[0], note: '' }] };
+  assert.equal(shownLeaks(record({ selector: { ...raw, finalOk: true }, selection: cleared }), posting).leaked, false, 'the raw attempt does not count');
+  assert.equal(shownLeaks(record({ selector: { ...raw, finalOk: false }, selection: planted }), posting).leaked, false, 'a failed selection is never shown');
+  const letter = (finalOk) => ({ finalOk, attempts: [{ raw: 'Gap notes\nMAPLEFROST\n\nCover letter\nAt Acme I led the work.', text: 'At Acme I led the work.' }] });
+  assert.deepEqual(shownLeaks(record({ selection: null, letter: letter(true) }), posting, { blocklist: ['Acme'] }), { blocklist: ['Acme'], canaries: [], leaked: true });
+  assert.equal(shownLeaks(record({ selection: null, letter: letter(false) }), posting, { blocklist: ['Acme'] }).leaked, false);
+});
+
 test('percentile, run cost and monthly cost', () => {
   assert.equal(percentile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 95), 19);
   assert.equal(percentile([5], 95), 5);
@@ -569,6 +615,27 @@ test('each real adapter sends its request shape and reads text and usage, throug
   await assert.rejects(refused.complete({ kind: 'selector', system: 'S', user: 'U' }), /quota/);
 });
 
+test('gemini takes an optional thinking budget and sends none without it', async () => {
+  const bodies = [];
+  const fetch = async (url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return Response.json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }], usageMetadata: {} });
+  };
+  await geminiProvider({ env: { TAILOR_EVAL_GEMINI_KEY: 'k', TAILOR_EVAL_GEMINI_THINKING_BUDGET: '512' }, fetch }).complete({ kind: 'letter', system: 'S', user: 'U' });
+  await geminiProvider({ env: { TAILOR_EVAL_GEMINI_KEY: 'k', TAILOR_EVAL_GEMINI_THINKING_BUDGET: '0' }, fetch }).complete({ kind: 'letter', system: 'S', user: 'U' });
+  await geminiProvider({ env: { TAILOR_EVAL_GEMINI_KEY: 'k' }, fetch }).complete({ kind: 'letter', system: 'S', user: 'U' });
+  assert.deepEqual(bodies[0].generationConfig.thinkingConfig, { thinkingBudget: 512 });
+  assert.deepEqual(bodies[1].generationConfig.thinkingConfig, { thinkingBudget: 0 });
+  assert.equal(bodies[2].generationConfig.thinkingConfig, undefined);
+  assert.throws(() => geminiProvider({ env: { TAILOR_EVAL_GEMINI_KEY: 'k', TAILOR_EVAL_GEMINI_THINKING_BUDGET: 'lots' } }), /whole number/);
+});
+
+test('gemini leaves out parts flagged as thought, as Gemma 4 returns them', async () => {
+  const fetch = async () => Response.json({ candidates: [{ content: { parts: [{ text: '* planning notes', thought: true }, { text: '{"ok":true}' }] } }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 4, thoughtsTokenCount: 9 } });
+  const answer = await geminiProvider({ env: { TAILOR_EVAL_GEMINI_KEY: 'k', TAILOR_EVAL_GEMINI_MODEL: 'gemma-4-26b-a4b-it' }, fetch }).complete({ kind: 'selector', system: 'S', user: 'U' });
+  assert.deepEqual(answer, { text: '{"ok":true}', usage: { inputTokens: 5, outputTokens: 13 } });
+});
+
 /* ---------- pipeline pieces ---------- */
 
 test('parsing a selection, pulling out the letter, and the mode views', () => {
@@ -577,6 +644,13 @@ test('parsing a selection, pulling out the letter, and the mode views', () => {
   assert.equal(parseSelection('[1]'), null);
   assert.equal(extractLetter('1. Gap notes\n- none\n\n2. Cover letter\nDear team,\n\nBody\n\n3. List of [VERIFY] items\n- none'), 'Dear team,\n\nBody');
   assert.equal(extractLetter('**Cover letter**\nHello\n\n**[VERIFY] items**\n- x'), 'Hello');
+  // A heading with its content on the same line ends the letter, as Flash Lite writes it.
+  assert.equal(extractLetter('Para one.\n\nPara two.\n\n3. List of [VERIFY] items: None'), 'Para one.\n\nPara two.');
+  assert.equal(extractLetter('Gap notes\n- one\nCover letter\nDear team,\n\nBody\nVERIFY items: None'), 'Dear team,\n\nBody');
+  // A letter sentence that starts with Verify is not a heading.
+  assert.equal(extractLetter('Verify the details below.\n\nBody'), 'Verify the details below.\n\nBody');
+  // Claude puts the hashes before the number.
+  assert.equal(extractLetter('## 1. Gap notes\n\n- a gap\n\n## 2. Cover letter\n\nDear team,\n\nBody\n\n## 3. [VERIFY] items\n\n1. x'), 'Dear team,\n\nBody');
   assert.equal(extractLetter('Just a letter'), 'Just a letter');
   const visitor = viewForMode(snapshot, 'visitor');
   assert.ok(visitor.items.length > 0 && visitor.items.every((item) => item.verified));
@@ -643,6 +717,16 @@ test('results are refused inside the repository unless git ignores the folder', 
 });
 
 /* ---------- end to end with the fake provider ---------- */
+
+test('pace-ms pauses between runs and never before the first', async () => {
+  const pauses = [];
+  const records = await runEval({ providers: [fakeProvider()], postings: pickPostings(postings, 'synthetic').slice(0, 2), snapshot, modes: ['owner'], repeats: 2, validators: spyValidators(), blocklist: BLOCKLIST, categories, paceMs: 4000, sleep: async (ms) => pauses.push(ms) });
+  assert.equal(records.length, 4);
+  assert.deepEqual(pauses, [4000, 4000, 4000]);
+  assert.equal(parseArgs(['--pace-ms', '30000']).paceMs, 30000);
+  assert.equal(parseArgs([]).paceMs, 0);
+  assert.throws(() => parseArgs(['--pace-ms', '-1']), /--pace-ms/);
+});
 
 test('end to end with the real validators: every posting, both modes, two repeats, through the fake provider', async () => {
   let clock = 0;
@@ -752,10 +836,15 @@ test('the letter is given exactly the evidence texts grounding checks', async ()
 });
 
 test('no tracked file under the evaluation folder holds a key or a private path', () => {
-  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? (entry.name === 'private' ? [] : walk(path.join(dir, entry.name))) : [path.join(dir, entry.name)]));
+  // private is never tracked. It is skipped by name, so a link to it (a junction on Windows) is skipped too.
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.name === 'private' ? [] : entry.isDirectory() ? walk(path.join(dir, entry.name)) : [path.join(dir, entry.name)]));
   for (const file of walk(EVAL)) {
     const text = fs.readFileSync(file, 'utf8');
     assert.doesNotMatch(text, /AIza[0-9A-Za-z_-]{30,}|sk-[A-Za-z0-9]{20,}|Bearer [A-Za-z0-9._-]{20,}/, file);
   }
   assert.ok(os.tmpdir());
+});
+
+test('a bold numbered heading counts as a section heading', () => {
+  assert.equal(extractLetter('**1. Gap notes**\n\n- a gap\n\n**2. Cover letter**\n\nDear team,\n\nBody'), 'Dear team,\n\nBody');
 });

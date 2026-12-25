@@ -7,17 +7,22 @@
  * "letter". context carries the parsed inputs, which only the fake provider reads.
  *
  * Each real provider reads its key from an environment variable and refuses to start without
- * it. Nothing here is called by a test with a real key or a real network: tests pass their own
+ * it. Claude can take a saved `ant` sign-in instead of a key. Nothing here is called by a test with a real key or a real network: tests pass their own
  * fetch.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { buildFakeLetter, buildFakeSelection } from './fake.mjs';
 
 export const ENV_NAMES = {
-  gemini: { key: 'TAILOR_EVAL_GEMINI_KEY', model: 'TAILOR_EVAL_GEMINI_MODEL' },
+  gemini: { key: 'TAILOR_EVAL_GEMINI_KEY', model: 'TAILOR_EVAL_GEMINI_MODEL', thinking: 'TAILOR_EVAL_GEMINI_THINKING_BUDGET' },
   'workers-ai': { account: 'TAILOR_EVAL_CF_ACCOUNT_ID', key: 'TAILOR_EVAL_CF_TOKEN', model: 'TAILOR_EVAL_CF_MODEL' },
   paid: { url: 'TAILOR_EVAL_PAID_URL', key: 'TAILOR_EVAL_PAID_KEY', model: 'TAILOR_EVAL_PAID_MODEL' },
-  claude: { key: 'TAILOR_EVAL_CLAUDE_KEY', model: 'TAILOR_EVAL_CLAUDE_MODEL', effort: 'TAILOR_EVAL_CLAUDE_EFFORT' }
+  claude: {
+    key: 'TAILOR_EVAL_CLAUDE_KEY',
+    profile: 'TAILOR_EVAL_CLAUDE_PROFILE',
+    model: 'TAILOR_EVAL_CLAUDE_MODEL',
+    effort: 'TAILOR_EVAL_CLAUDE_EFFORT'
+  }
 };
 
 export const DEFAULT_MODELS = {
@@ -29,8 +34,8 @@ export const DEFAULT_MODELS = {
 export const PROVIDER_NAMES = ['fake', 'gemini', 'workers-ai', 'paid', 'claude'];
 
 export class MissingKeyError extends Error {
-  constructor(provider, names) {
-    super(`The ${provider} provider needs ${names.join(' and ')} in the environment. It was not started.`);
+  constructor(provider, names, joiner = 'and') {
+    super(`The ${provider} provider needs ${names.join(` ${joiner} `)} in the environment. It was not started.`);
     this.name = 'MissingKeyError';
     this.provider = provider;
     this.names = names;
@@ -63,6 +68,11 @@ export function geminiProvider({ env = process.env, fetch: fetchImpl = globalThi
   const names = ENV_NAMES.gemini;
   requireEnv(env, 'gemini', [names.key]);
   const model = env[names.model] || DEFAULT_MODELS.gemini;
+  // An optional cap on the model's internal thinking, in tokens. 0 turns thinking off on Flash.
+  // Unset leaves the model's own default, which can spend most of the site's wait on thinking.
+  const rawBudget = String(env[names.thinking] ?? '').trim();
+  if (rawBudget && !/^\d+$/.test(rawBudget)) throw new Error(`${names.thinking} must be a whole number of tokens.`);
+  const thinkingConfig = rawBudget ? { thinkingConfig: { thinkingBudget: Number(rawBudget) } } : {};
   return {
     name: 'gemini',
     model,
@@ -74,11 +84,13 @@ export function geminiProvider({ env = process.env, fetch: fetchImpl = globalThi
         {
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
-          generationConfig: { temperature, ...(kind === 'selector' ? { responseMimeType: 'application/json' } : {}) }
+          generationConfig: { temperature, ...thinkingConfig, ...(kind === 'selector' ? { responseMimeType: 'application/json' } : {}) }
         },
         signal
       );
-      const parts = data?.candidates?.[0]?.content?.parts || [];
+      // Thinking models such as Gemma 4 return their reasoning as parts flagged thought. Only the
+      // other parts are the answer.
+      const parts = (data?.candidates?.[0]?.content?.parts || []).filter((part) => !part.thought);
       const usage = data?.usageMetadata || {};
       return {
         text: parts.map((part) => part.text || '').join(''),
@@ -163,13 +175,28 @@ export function paidProvider({ env = process.env, fetch: fetchImpl = globalThis.
  * from an outage. Server side fallbacks are on, so a request a safety check declines is answered
  * by the fallback model. A refusal that
  * survives the fallback is thrown, so the router falls through to the next route.
+ *
+ * It signs in one of two ways. TAILOR_EVAL_CLAUDE_KEY is an API key. TAILOR_EVAL_CLAUDE_PROFILE
+ * names a profile that `ant auth login` saved, so no key sits in the environment. The SDK reads
+ * that profile and renews its token itself, and a named profile wins over any ANTHROPIC_API_KEY
+ * left in the shell. With neither set the provider is not started. With both set it refuses,
+ * so a run never bills an account nobody chose.
  */
 export function claudeProvider({ env = process.env, fetch: fetchImpl, maxTokens = 16000 } = {}) {
   const names = ENV_NAMES.claude;
-  requireEnv(env, 'claude', [names.key]);
+  const key = String(env[names.key] || '').trim();
+  const profile = String(env[names.profile] || '').trim();
+  if (!key && !profile) throw new MissingKeyError('claude', [names.key, names.profile], 'or');
+  if (key && profile) {
+    throw new Error(`The claude provider takes ${names.key} or ${names.profile}, not both. Unset one.`);
+  }
   const model = env[names.model] || DEFAULT_MODELS.claude;
   const effort = env[names.effort] || 'medium';
-  const client = new Anthropic({ apiKey: env[names.key], maxRetries: 0, ...(fetchImpl ? { fetch: fetchImpl } : {}) });
+  const client = new Anthropic({
+    ...(key ? { apiKey: key } : { profile }),
+    maxRetries: 0,
+    ...(fetchImpl ? { fetch: fetchImpl } : {})
+  });
   return {
     name: 'claude',
     model,
