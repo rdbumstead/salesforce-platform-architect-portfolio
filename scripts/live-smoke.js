@@ -25,8 +25,8 @@
 // checks the footer it just published. With the
 // variable unset no footer rows exist and the row count is unchanged.
 //
-// The accessibility check, per engine, for nine routes (AXE_ROUTES below, the eight the
-// Lighthouse audit covers and /docs, whose Decisions group it opens first), at both sizes and in both colour schemes. After the route's
+// The accessibility check, per engine, for every route (AXE_ROUTES below, with the Decisions
+// group on /docs opened first), at both sizes and in both colour schemes. After the route's
 // components are visible it injects axe-core and fails the row on any violation of the WCAG 2.0
 // to 2.2 A and AA rules, naming the rule id and the first elements. Dark is checked because the
 // site themes by colour scheme and a contrast failure shows up in one scheme only. It checks the
@@ -241,18 +241,9 @@ async function readFeatures() {
 
 const LAYOUT = "c-portfolio-theme-layout";
 
-// The routes the accessibility check covers, the same six as config/lighthouserc.cjs.
-const AXE_ROUTES = [
-  "/",
-  "/resume",
-  "/skills",
-  "/docs",
-  "/api-lab",
-  "/business-architecture",
-  "/nonprofit-solutions",
-  "/glassops",
-  "/governance"
-];
+// The accessibility check covers every route above. It once covered nine, and a link that only
+// colour marked stayed unseen on one of the others.
+const AXE_ROUTES = ROUTES.map((route) => route.path);
 const AXE_SCHEMES = ["light", "dark"];
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // Rules axe marks experimental, so its tag filter leaves them out. Each is switched on by id.

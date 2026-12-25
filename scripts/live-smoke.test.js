@@ -188,6 +188,7 @@ test("the axe rows switch on the voice control rule by id and keep the skills pa
 
 test("the docs page is an axe route and opens its Decisions group to reach the links", () => {
   assert.ok(AXE_ROUTES.includes("/docs"));
+  assert.ok(AXE_ROUTES.includes("/testimonials"));
   const docs = ROUTES.find((route) => route.path === "/docs");
   assert.ok(docs.axeOpen.includes("summary"));
   AXE_ROUTES.forEach((path) =>

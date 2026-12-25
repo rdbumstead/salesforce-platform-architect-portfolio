@@ -120,3 +120,17 @@
 .title-row {
   margin: 0 0 0.75rem;
 }
+
+/* The link sits inside a sentence, so it is underlined. Colour alone would not mark it. */
+.references-link,
+.references-link:link,
+.references-link:visited {
+  color: var(--pf-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.references-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
