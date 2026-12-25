@@ -9,7 +9,7 @@
  *
  *   node build/check-newest.mjs      in the site.yml build job, right before the deploy step
  *
- * Reads GITHUB_SHA and SITE_URL (default https://ryanbumstead.com). Writes publish=true or
+ * Reads BUILD_SHA (else GITHUB_SHA) and SITE_URL (default https://ryanbumstead.com). Writes publish=true or
  * publish=false, and live=<commit>, to GITHUB_OUTPUT.
  */
 import fs from 'node:fs';
@@ -87,7 +87,7 @@ async function main() {
   });
   if (problem) console.log(`Reading the live site: ${problem}.`);
   const isAncestor = gitIsAncestor(process.env.NEWEST_REPO_DIR || REPO_DIR);
-  const { publish, reason } = decide({ head: process.env.GITHUB_SHA, live, isAncestor });
+  const { publish, reason } = decide({ head: process.env.BUILD_SHA || process.env.GITHUB_SHA, live, isAncestor });
   console.log(`${publish && live ? '' : '::warning title=Newest version check::'}${reason}`);
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `publish=${publish}\nlive=${live || ''}\n`);
 }
