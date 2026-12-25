@@ -180,8 +180,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.order.outputs.sha }}
           fetch-depth: 0
+
+      # The step refuses a commit that is not in main's history. The jobs below do the same.
+      - name: Switch to the picked commit
+        if: needs.order.outputs.sha != ''
+        working-directory: web
+        env:
+          PICKED_SHA: ${{ needs.order.outputs.sha }}
+        run: node build/use-commit.mjs
 
       # A pull request never signs in here. Its preview reads production through Site Preview
       # Read, as a read only user, under a read PERMIT.
@@ -394,8 +401,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.build.outputs.commit }}
           fetch-depth: 0
+
+      - name: Switch to the picked commit
+        if: needs.build.outputs.commit != ''
+        working-directory: web
+        env:
+          PICKED_SHA: ${{ needs.build.outputs.commit }}
+        run: node build/use-commit.mjs
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -465,7 +478,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          fetch-depth: 0
+
+      - name: Switch to the picked commit
+        if: needs.build.outputs.commit != ''
+        working-directory: web
+        env:
+          PICKED_SHA: ${{ needs.build.outputs.commit }}
+        run: node build/use-commit.mjs
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -763,7 +783,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          fetch-depth: 0
+
+      - name: Switch to the picked commit
+        if: needs.build.outputs.commit != ''
+        working-directory: web
+        env:
+          PICKED_SHA: ${{ needs.build.outputs.commit }}
+        run: node build/use-commit.mjs
 
       # Only the npm packages. The browsers come with the image, in its PLAYWRIGHT_BROWSERS_PATH.
       # axe-core is the version the root package.json pins, and the smoke's accessibility rows

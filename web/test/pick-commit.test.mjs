@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DEPLOYED_PATHS, DEPLOYED_TAG } from '../build/pick-commit.mjs';
 
 const SCRIPT = fileURLToPath(new URL('../build/pick-commit.mjs', import.meta.url));
+const USE = fileURLToPath(new URL('../build/use-commit.mjs', import.meta.url));
 const workflowText = (name) => fs.readFileSync(new URL(`../../.github/workflows/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const page = (commit) => `<script type="application/json" id="site-data">${JSON.stringify({ build: { commit } })}</script>`;
 
@@ -164,6 +165,22 @@ test('a run older than production builds its own commit, and the newest version 
   assert.equal((await run('schedule', c.site, { tag: c.waiting, site: c.waiting })).output, builds(c.site));
 });
 
+test('a job switches to a commit from main and refuses any other', () => {
+  const copy = path.join(root, 'copy');
+  execFileSync('git', ['clone', '-q', work, copy], { env });
+  const at = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: copy, env, encoding: 'utf8' }).trim();
+  const use = (picked) => spawnSync(process.execPath, [USE], { env: { ...env, PICKED_SHA: picked, GITHUB_SHA: c.waiting, USE_REPO_DIR: copy }, encoding: 'utf8' });
+  assert.equal(use(c.site).status, 0);
+  assert.equal(at(), c.site);
+  for (const [picked, why] of [[c.testsOnly, /not in the history/], ['a'.repeat(40), /not in the history/], ['--help', /not a full commit name/], ['', /not a full commit name/]]) {
+    const result = use(picked);
+    assert.equal(result.status, 1, picked);
+    assert.match(result.stdout, /::error title=Picked commit refused::/);
+    assert.match(result.stdout, why);
+  }
+  assert.equal(at(), c.site, 'a refusal leaves the job where it was');
+});
+
 test('the tag and the agent folders are the ones Deploy to Production uses', () => {
   const deploy = workflowText('deploy.yml');
   assert.equal(/\n {2}GLASSOPS_TAG: (.*)/.exec(deploy)[1], DEPLOYED_TAG);
@@ -185,9 +202,14 @@ test('site.yml builds, stamps, checks and reports the picked commit', () => {
   assert.match(build, /if: needs\.order\.outputs\.defer != 'true'/);
   assert.match(build, /BUILD_SHA: \$\{\{ needs\.order\.outputs\.sha \|\| github\.sha \}\}/);
   assert.match(build, /commit: \$\{\{ needs\.order\.outputs\.sha \}\}/);
-  assert.match(build, /ref: \$\{\{ needs\.order\.outputs\.sha \}\}/);
+  assert.doesNotMatch(site, /\n {10}ref: /, 'no checkout takes a commit from another job unchecked');
   assert.match(build, /--commit-hash=\$\{\{ env\.BUILD_SHA \}\}/);
-  for (const name of ['page-checks', 'lighthouse', 'smoke']) assert.match(job(name), /ref: \$\{\{ needs\.build\.outputs\.commit \}\}/, name);
+  for (const [name, source] of [['build', 'needs.order.outputs.sha'], ['page-checks', 'needs.build.outputs.commit'], ['lighthouse', 'needs.build.outputs.commit'], ['smoke', 'needs.build.outputs.commit']]) {
+    const [, checkout, use] = job(name).split(/\n(?= {6}- name: )/);
+    assert.match(checkout, /uses: actions\/checkout@v4\n[\s\S]*fetch-depth: 0/, `${name} has the full history`);
+    assert.ok(use.includes(`if: ${source} != ''\n`) && use.includes(`PICKED_SHA: \${{ ${source} }}\n`), `${name} switches right after its checkout`);
+    assert.match(use, /run: node build\/use-commit\.mjs/);
+  }
   assert.match(job('report'), /Commit_Sha__c=\$\{\{ needs\.build\.outputs\.commit \|\| github\.sha \}\}/);
   assert.match(fs.readFileSync(new URL('../build/build.mjs', import.meta.url), 'utf8'), /commit: process\.env\.BUILD_SHA \|\| process\.env\.GITHUB_SHA/);
 });
