@@ -38,6 +38,7 @@
  */
 
 import { parseBlocklist } from "./blocklist.js";
+import { selectedEvidenceTexts } from "./grounding.js";
 import { finish, issue } from "./result.js";
 import {
   around,
@@ -46,6 +47,7 @@ import {
   countWords,
   foldLookAlikes,
   mixedScriptWords,
+  normalise,
   paragraphs,
   sliceOriginal,
   termMatcher
@@ -69,6 +71,34 @@ export const BANNED_PHRASES = [
 ];
 
 export const BANNED_WORDS = ["distressed", "troubled", "failing"];
+
+/** Words too common to show what a banned word refers to. */
+const FILLER_WORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "to",
+  "of",
+  "and",
+  "or",
+  "in",
+  "on",
+  "at",
+  "for",
+  "with",
+  "by",
+  "as",
+  "is",
+  "was",
+  "be",
+  "been",
+  "its",
+  "it",
+  "this",
+  "that",
+  "any",
+  "every"
+]);
 
 export const NOUN_BEFORE = new Set([
   "a",
@@ -123,7 +153,11 @@ function every(pattern, text) {
   return [...text.matchAll(new RegExp(pattern.source, flags))];
 }
 
-/** The letter's body blocks, with a greeting line and a sign off block set aside. */
+/**
+ * The letter's body blocks, with a greeting line and a sign off block set aside. A last block
+ * of three words or fewer that ends without sentence punctuation is a signature, such as the
+ * candidate's name on its own, and is set aside first.
+ */
 export function letterBody(text) {
   const blocks = paragraphs(text);
   let start = 0;
@@ -135,6 +169,12 @@ export function letterBody(text) {
     GREETING.test(blocks[0])
   )
     start = 1;
+  if (
+    end > start + 1 &&
+    countWords(blocks[end - 1]) <= 3 &&
+    !/[.!?]$/.test(blocks[end - 1].trim())
+  )
+    end -= 1;
   if (
     end > start &&
     SIGN_OFF.test(blocks[end - 1]) &&
@@ -187,7 +227,7 @@ function checkPunctuation(text, errors, warnings, show) {
   );
 }
 
-function checkPhrases(text, errors, show) {
+function checkPhrases(text, errors, show, evidence = "") {
   BANNED_PHRASES.forEach((phrase) => {
     every(termMatcher(phrase), text).forEach((match) =>
       errors.push(
@@ -227,16 +267,47 @@ function checkPhrases(text, errors, show) {
     }
   );
   BANNED_WORDS.forEach((word) => {
-    every(termMatcher(word), text).forEach((match) =>
+    every(termMatcher(word), text).forEach((match) => {
+      if (quotesEvidence(text, match, evidence)) return;
       errors.push(
         issue(
           "letter.banned_word",
           `The letter uses "${word}"`,
           show(match.index, match[0].length)
         )
-      )
-    );
+      );
+    });
   });
+}
+
+/**
+ * The banned words exist so a letter never calls a client troubled, distressed or failing. The
+ * candidate's own evidence can use one in another sense, such as a breaker that stops calls to a
+ * failing provider. A match passes when the word and a neighbouring word appear together in the
+ * selected evidence, so a quote passes and a fresh description of a client does not.
+ */
+function quotesEvidence(text, match, evidence) {
+  if (!evidence) return false;
+  const word = match[0].toLowerCase();
+  const before = text
+    .slice(0, match.index)
+    .match(/([\p{L}\p{N}]+)[^\p{L}\p{N}]*$/u);
+  const after = text
+    .slice(match.index + match[0].length)
+    .match(/^[^\p{L}\p{N}]*([\p{L}\p{N}]+)/u);
+  // A filler word such as "a" or "the" says nothing about the sense, so only a content word
+  // next to the banned word counts as the quote's context.
+  const content = (found) =>
+    found && !FILLER_WORDS.has(found[1].toLowerCase())
+      ? found[1].toLowerCase()
+      : null;
+  const left = content(before);
+  const right = content(after);
+  const pairs = [
+    left ? `${left} ${word}` : null,
+    right ? `${word} ${right}` : null
+  ].filter(Boolean);
+  return pairs.some((pair) => evidence.includes(` ${pair} `));
 }
 
 function blocklistTerms(blocklist, errors) {
@@ -315,7 +386,13 @@ export function validateLetter(
   );
 
   checkPunctuation(letter, errors, warnings, show);
-  checkPhrases(letter, errors, show);
+  // The selected evidence as lower case words, so a banned word quoted from it can pass.
+  const evidence = ` ${normalise(
+    selectedEvidenceTexts(selection, snapshot).join(" ")
+  )
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  checkPhrases(letter, errors, show, evidence);
 
   const body = letterBody(letter);
   const wordCount = body.reduce((sum, block) => sum + countWords(block), 0);

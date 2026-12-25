@@ -156,6 +156,34 @@
       "source": "proposed",
       "label": "Back end",
       "keywords": ["apex", "soql", "back end", "backend", "python"]
+    },
+    {
+      "id": "data-360",
+      "source": "proposed",
+      "label": "Data 360 (Data Cloud)",
+      "keywords": [
+        "data 360",
+        "data cloud",
+        "identity resolution",
+        "data model object",
+        "calculated insight",
+        "data graph"
+      ]
+    },
+    {
+      "id": "infrastructure",
+      "source": "proposed",
+      "label": "Cloud infrastructure and reliability",
+      "keywords": [
+        "kubernetes",
+        "terraform",
+        "infrastructure as code",
+        "site reliability",
+        "observability",
+        "on-call",
+        "aws",
+        "docker"
+      ]
     }
   ]
 }

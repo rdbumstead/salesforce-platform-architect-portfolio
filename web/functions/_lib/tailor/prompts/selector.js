@@ -15,8 +15,8 @@ Identify the title family (engineer, architect, consultant, admin), the top 3 to
 STEP 2: SELECT
 - One headline variant matching the title family
 - One summary variant
-- Current role: 4 to 6 bullets, strongest matches to the top requirements first. When a private and public item cover the same evidence, prefer the private one.
-- Older roles: 0 to 3 relevant bullets each. Mark irrelevant roles for omission.
+- Current role (the role named by CURRENT ROLE ID): 4 to 6 bullets, strongest matches to the top requirements first. When a private and public item cover the same evidence, prefer the private one.
+- Every other role, including any other role marked current: 0 to 3 relevant bullets each. Mark irrelevant roles for omission.
 - Skills: only those the posting would screen for or that support a top requirement
 - Projects: 0 to 3, only if the role values engineering artifacts
 

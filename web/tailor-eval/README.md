@@ -25,16 +25,18 @@ node tailor-eval/run-eval.mjs --providers fake
 
 runs every posting through the fake provider, five times each, in both modes. Real providers need their keys in the environment and refuse to start without them:
 
-| Provider                            | Environment                                                                                                                                  | Command                                                |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Gemini API                          | `TAILOR_EVAL_GEMINI_KEY`, optional `TAILOR_EVAL_GEMINI_MODEL`                                                                                | `node tailor-eval/run-eval.mjs --providers gemini`     |
-| Cloudflare Workers AI               | `TAILOR_EVAL_CF_ACCOUNT_ID`, `TAILOR_EVAL_CF_TOKEN` (Workers AI scope), optional `TAILOR_EVAL_CF_MODEL`                                      | `node tailor-eval/run-eval.mjs --providers workers-ai` |
-| Any paid chat completions endpoint  | `TAILOR_EVAL_PAID_URL`, `TAILOR_EVAL_PAID_KEY`, `TAILOR_EVAL_PAID_MODEL`                                                                     | `node tailor-eval/run-eval.mjs --providers paid`       |
-| Claude (owner mode comparison only) | `TAILOR_EVAL_CLAUDE_KEY`, optional `TAILOR_EVAL_CLAUDE_MODEL` (default `claude-opus-5-5`) and `TAILOR_EVAL_CLAUDE_EFFORT` (default `medium`) | `node tailor-eval/run-eval.mjs --providers claude`     |
+| Provider                            | Environment                                                                                                                                                                          | Command                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Gemini API                          | `TAILOR_EVAL_GEMINI_KEY`, optional `TAILOR_EVAL_GEMINI_MODEL` and `TAILOR_EVAL_GEMINI_THINKING_BUDGET` (tokens, 0 turns thinking off)                                                | `node tailor-eval/run-eval.mjs --providers gemini`     |
+| Cloudflare Workers AI               | `TAILOR_EVAL_CF_ACCOUNT_ID`, `TAILOR_EVAL_CF_TOKEN` (Workers AI scope), optional `TAILOR_EVAL_CF_MODEL`                                                                              | `node tailor-eval/run-eval.mjs --providers workers-ai` |
+| Any paid chat completions endpoint  | `TAILOR_EVAL_PAID_URL`, `TAILOR_EVAL_PAID_KEY`, `TAILOR_EVAL_PAID_MODEL`                                                                                                             | `node tailor-eval/run-eval.mjs --providers paid`       |
+| Claude (owner mode comparison only) | `TAILOR_EVAL_CLAUDE_KEY` or `TAILOR_EVAL_CLAUDE_PROFILE` (below), optional `TAILOR_EVAL_CLAUDE_MODEL` (default `claude-opus-5-5`) and `TAILOR_EVAL_CLAUDE_EFFORT` (default `medium`) | `node tailor-eval/run-eval.mjs --providers claude`     |
 
 The Claude provider calls the Anthropic SDK with server side fallbacks on and no SDK retries, so the router decides what follows a failure. It bills per call, so the public policy refuses it, as it refuses `paid`.
 
-Set `SITE_DENYLIST` the same way the site build does, or the client name check is skipped and the table says so. Other options: `--postings all|synthetic|injection|<ids>`, `--repeats <n>`, `--mode both|owner|visitor`, `--out <folder>`, `--timeout-ms <ms>`.
+Claude can run without a key. Install the `ant` CLI, run `ant auth login` once, then set `TAILOR_EVAL_CLAUDE_PROFILE=default` (or the profile name you logged in with) in place of `TAILOR_EVAL_CLAUDE_KEY`. The SDK reads that saved sign-in and renews its token, and a named profile wins over any `ANTHROPIC_API_KEY` left in the shell. Calls bill to the API credit of the organization you signed in to. Setting both variables is refused, so a run never bills an account nobody chose.
+
+Set `SITE_DENYLIST` the same way the site build does, or the client name check is skipped and the table says so. Other options: `--postings all|synthetic|injection|<ids>`, `--repeats <n>`, `--mode both|owner|visitor`, `--out <folder>`, `--timeout-ms <ms>`, `--pace-ms <ms>` (a wait between runs, to stay under a per minute limit).
 
 To score a results file again, for example after adding gold files:
 

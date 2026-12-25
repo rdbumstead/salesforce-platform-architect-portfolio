@@ -80,6 +80,16 @@
         <default>false</default>
         <label>backend</label>
     </customValue>
+    <customValue>
+        <fullName>data-360</fullName>
+        <default>false</default>
+        <label>data-360</label>
+    </customValue>
+    <customValue>
+        <fullName>infrastructure</fullName>
+        <default>false</default>
+        <label>infrastructure</label>
+    </customValue>
     <description
   >The requirement categories a job posting is matched on. Resume items carry them as tags, so a tailored resume can find evidence of the right kind for each requirement.</description>
     <masterLabel>Requirement Category</masterLabel>

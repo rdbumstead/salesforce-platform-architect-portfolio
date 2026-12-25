@@ -171,6 +171,13 @@ export function buildSnapshot(reads, overlay, { generatedAt = new Date().toISOSt
   return snapshot;
 }
 
+/**
+ * An item id is either readable (lower case words joined by hyphens, as the overlay builder and
+ * the fixtures write) or a public key from the production export, such as skl_ab12cd34ef, which
+ * is three letters, an underscore and ten lower case letters or digits.
+ */
+export const ITEM_ID_PATTERN = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*|[a-z]{3}_[a-z0-9]{10})$/;
+
 /** Everything wrong with a snapshot against the contract. An empty list means it is valid. */
 export function snapshotProblems(snapshot, { categories, extraTypes = [] } = {}) {
   const problems = [];
@@ -181,7 +188,7 @@ export function snapshotProblems(snapshot, { categories, extraTypes = [] } = {})
   for (const item of snapshot.items || []) {
     if (seen.has(item.id)) problems.push(`Two items share the id ${item.id}.`);
     seen.add(item.id);
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(item.id || '')) problems.push(`Item id ${item.id} is not lower case words joined by hyphens.`);
+    if (!ITEM_ID_PATTERN.test(item.id || '')) problems.push(`Item id ${item.id} is neither lower case words joined by hyphens nor an export key such as skl_ab12cd34ef.`);
     if (!TYPES.includes(item.type)) problems.push(`Item ${item.id} has type ${item.type}, which is not one of ${TYPES.join(', ')}.`);
     if (item.visibility !== 'public') problems.push(`Item ${item.id} says visibility ${item.visibility}. Only public items may be in a snapshot.`);
     if (item.type === 'bullet' && !(snapshot.roles || []).some((role) => role.id === item.roleId)) problems.push(`Bullet ${item.id} names role ${item.roleId}, which the snapshot does not hold.`);

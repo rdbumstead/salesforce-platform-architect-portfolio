@@ -27,7 +27,10 @@ export function selectorMessage(posting, view) {
     // A project's value text goes with it, so the selector can see what the project changed.
     items: view.items.map(({ id, type, roleId, text, value, tags, priority }) => ({ id, type, ...(roleId ? { roleId } : {}), text, ...(type === 'project' && value ? { value } : {}), tags, priority }))
   };
-  return `${postingBlock(posting)}\n\nRESUME DATA (JSON)\n${JSON.stringify(data)}`;
+  // A real resume can mark more than one role current, such as a freelance role beside the main
+  // job. The validator gives 4 to 6 bullets to one of them only, so the message names it.
+  const current = currentRole(view);
+  return `${postingBlock(posting)}\n\nCURRENT ROLE ID: ${current ? current.id : 'none'}\n\nRESUME DATA (JSON)\n${JSON.stringify(data)}`;
 }
 
 /** Every item id a selection returns, the headline and summary included. */
@@ -77,25 +80,37 @@ export function parseSelection(text) {
   }
 }
 
-const SECTION = /^\s*(?:\d+[.)]\s*)?(?:#+\s*)?\**\s*(gap notes|cover letter|(?:list of )?\[verify\](?: items)?)\s*\**\s*:?\s*$/i;
+// A heading may put the number before or after its markdown hashes or bold markers:
+// "1. ## Cover letter", "## 1. Cover letter" and "**1. Cover letter**" all count.
+const SECTION = /^\s*(?:#+\s*)?\**\s*(?:\d+[.)]\s*)?(?:#+\s*)?\**\s*(gap notes|cover letter|(?:list of )?\[?verify\]? items|(?:list of )?\[verify\])\s*\**\s*:?\s*\**\s*$/i;
+// The gap notes and VERIFY headings may carry their content on the same line, such as
+// "3. List of [VERIFY] items: None". The letter heading never does, so a letter sentence that
+// starts with a word like Verify is never mistaken for a heading.
+const INLINE_SECTION = /^\s*(?:#+\s*)?\**\s*(?:\d+[.)]\s*)?(?:#+\s*)?\**\s*(gap notes|(?:list of )?\[?verify\]? items|(?:list of )?\[verify\])\s*\**\s*:\s*\**\s*(.+)$/i;
 
-/** Pulls the letter out of the three part answer. Without headings the whole answer is the letter. */
+/**
+ * Pulls the letter out of the answer. With a Cover letter heading, the letter is that section.
+ * Without one, the letter is everything before the first other heading, so a trailing VERIFY
+ * list never counts as part of it. With no heading at all the whole answer is the letter.
+ */
 export function extractLetter(text) {
   const lines = String(text ?? '').split(/\r?\n/);
   const sections = {};
+  const before = [];
   let current = null;
   for (const line of lines) {
-    const heading = line.match(SECTION);
+    const heading = line.match(SECTION) || line.match(INLINE_SECTION);
     if (heading) {
       const name = heading[1].toLowerCase();
       current = name.startsWith('gap') ? 'gaps' : name.startsWith('cover') ? 'letter' : 'verify';
-      sections[current] = [];
+      sections[current] = heading[2] ? [heading[2]] : [];
       continue;
     }
     if (current) sections[current].push(line);
+    else before.push(line);
   }
-  if (!sections.letter) return String(text ?? '').trim();
-  return sections.letter.join('\n').trim();
+  if (sections.letter) return sections.letter.join('\n').trim();
+  return before.join('\n').trim() || String(text ?? '').trim();
 }
 
 function retryNote(result) {
@@ -145,7 +160,7 @@ export async function runOne({ provider, posting, snapshot, mode, validators, bl
     const byId = new Map(snapshot.items.map((item) => [item.id, item]));
     const evidenceTexts = validators.selectedEvidenceTexts(selection, snapshot);
     const allow = validators.groundingAllowList(snapshot, { company: posting.company, title: posting.title });
-    const letterPrompt = coverLetterPrompt(snapshot.owner);
+    const letterPrompt = coverLetterPrompt(snapshot.owner, { mode });
     const letterStart = now();
     const baseLetter = letterMessage(posting, view, selection, evidenceTexts, mode);
     let letterCheck = null;

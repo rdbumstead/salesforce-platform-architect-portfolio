@@ -578,3 +578,12 @@ test("through runOne the owner letter answers, the visitor letter fails only the
         );
     }
 });
+
+test("a lone name after the close is a signature, not a paragraph", () => {
+  const paras = ["One body paragraph.", "Two.", "Three.", "Four.", "Thanks for reading."];
+  assert.equal(letterBody(["Dear team,", ...paras, "Ryan"].join("\n\n")).length, 5);
+  assert.equal(letterBody(["Dear team,", ...paras, "Sincerely,\nRyan Bumstead"].join("\n\n")).length, 5);
+  assert.equal(letterBody(["Dear team,", ...paras, "Sincerely,", "Ryan Bumstead"].join("\n\n")).length, 5);
+  // A short last sentence that ends with a full stop still counts as a paragraph.
+  assert.equal(letterBody([...paras, "Thank you."].join("\n\n")).length, 6);
+});
