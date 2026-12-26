@@ -158,6 +158,18 @@ test("the analyzer image is the same GlassOps release, pinned by digest", () => 
     drill().env.GLASSOPS_ANALYZER_IMAGE,
     deploy().env.GLASSOPS_ANALYZER_IMAGE
   );
+  // The pull request's scan uses it too. scripts/code-scan.test.js checks how.
+  assert.strictEqual(
+    load(".github/workflows/pr.yml").env.GLASSOPS_ANALYZER_IMAGE,
+    deploy().env.GLASSOPS_ANALYZER_IMAGE
+  );
+});
+
+// Without --config-file, sf and GlassOps both read a code-analyzer file in the root folder. One
+// there would be a second set of rules that nothing here checks.
+test("the only analyzer config is the one the scans name", () => {
+  for (const name of ["code-analyzer.yml", "code-analyzer.yaml"])
+    assert.ok(!fs.existsSync(path.join(ROOT, name)), name);
 });
 
 test("the deploy job can read the label and when it was added", () => {

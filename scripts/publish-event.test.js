@@ -301,14 +301,15 @@ test("deploy.yml gates and runs publish-event in the events job, and grants id-t
   assert.match(job, /op publish-event --config "\$GLASSOPS_CONFIG"/);
   assert.match(job, /id-token: write/);
   // Only the glassops job, the events job and the two cache jobs sign under deploy.yml's
-  // identity, and the smoke job grants it to smoke.yml, which signs as itself.
-  // scripts/refresh-cache.test.js checks the cache jobs.
+  // identity. The smoke and site jobs grant it to smoke.yml and site.yml, which sign as
+  // themselves. scripts/refresh-cache.test.js checks the cache jobs.
   const signers = deploy.match(/id-token: write/g) || [];
-  assert.strictEqual(signers.length, 5);
+  assert.strictEqual(signers.length, 6);
 });
 
-// The heartbeat and the smoke Failure event run this script as operations in configs of their
-// own, each signed as its own workflow on main, because one config takes one signing identity.
+// The heartbeat, the smoke Failure event and the site event run this script as operations in
+// configs of their own, each signed as its own workflow on main, because one config takes one
+// signing identity.
 const REPO = "rdbumstead/salesforce-platform-architect-portfolio";
 const OWN_CONFIGS = [
   {
@@ -328,6 +329,17 @@ const OWN_CONFIGS = [
     username: "SFDX_USERNAME",
     eventWorkflow: "smoke",
     status: "Failure"
+  },
+  {
+    config: ".github/glassops/site-event.yaml",
+    workflow: ".github/workflows/site.yml",
+    job: "report",
+    operation: "publish-event",
+    username: "SFDX_INTEGRATION_USERNAME",
+    eventWorkflow: "site",
+    status: "${{ env.STATUS }}",
+    // The build job of the same workflow still signs in to read production.
+    buildSignsIn: true
   }
 ];
 
@@ -380,15 +392,15 @@ for (const own of OWN_CONFIGS) {
       workflow.includes(`\n  GLASSOPS_CONFIG: ${own.config}\n`),
       "the workflow points GLASSOPS_CONFIG at its own config"
     );
+    const job = jobText(workflow, own.job);
     assert.doesNotMatch(
-      workflow,
+      own.buildSignsIn ? job : workflow,
       /setup-salesforce-action|sf org login|sf data create/
     );
-    const job = jobText(workflow, own.job);
     assert.match(job, /id-token: write/);
     assert.match(job, new RegExp(`OPERATION: ${own.operation}\\n`));
     assert.match(job, new RegExp(`EVENT_WORKFLOW: ${own.eventWorkflow}\\n`));
-    assert.match(job, new RegExp(`EVENT_STATUS: ${own.status}\\n`));
+    assert.ok(job.includes(`EVENT_STATUS: ${own.status}\n`));
     assert.match(job, /gate --ops "\$OPERATION" --config "\$GLASSOPS_CONFIG"/);
     assert.match(
       job,
@@ -411,6 +423,20 @@ test("deploy.yml's smoke job grants smoke.yml every scope its jobs need", () => 
   assert.match(job, /uses: \.\/\.github\/workflows\/smoke\.yml/);
   for (const scope of ["contents: read", "actions: read", "id-token: write"])
     assert.ok(job.includes(scope), scope);
+});
+
+test("the site event checks out the run's own commit and names the commit that was built", () => {
+  const job = jobText(read(".github/workflows/site.yml"), "report");
+  // GlassOps signs only for the run's own commit. A held rebuild builds an older one, and the
+  // row must name that one.
+  assert.doesNotMatch(job, /use-commit\.mjs|\n {10}ref:/);
+  assert.ok(
+    job.includes("EVENT_SHA: ${{ needs.build.outputs.commit || github.sha }}\n")
+  );
+  // An event that cannot be recorded never fails a site run.
+  assert.match(job, /continue-on-error: true/);
+  // The user that reads production for the build is not the one that writes the event.
+  assert.doesNotMatch(job, /\$\{\{ secrets\.SFDX_SITE_BUILD_USERNAME \}\}/);
 });
 
 // The Apex count leaves out test setup methods. The run Id travels from the test step to the

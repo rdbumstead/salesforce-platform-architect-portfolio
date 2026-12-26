@@ -30,6 +30,8 @@ env:
   # GlassOps v1.9.0, pinned by digest. deploy.yml and drill.yml use the same
   # image, so the PR check, the gate and the deploy never mix images.
   GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.9.0@sha256:01ab916fd6b2de7b83fa3268fb0fc7872a823de3e6929a3d0c058bebfe5227c2
+  # The same release with Java and the Code Analyzer added. Only the quality check's scan uses it.
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.9.0@sha256:d0c15663c184309f2db290e4900dbf812cc7dd44878192afe9fa6b571de77226
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -40,12 +42,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Environment & Scanner
-        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
+      # Only Node. Nothing in this job signs in to Salesforce or needs its CLI, and the scan below
+      # brings its own tools in the analyzer image.
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
-          node_version: "26"
-          skip_auth: "true"
-          install_scanner: "true"
+          node-version: "26"
 
       - name: Install Dependencies
         run: npm ci
@@ -162,9 +164,14 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD=1 npm install --prefix "$RUNNER_TEMP/mmd" --no-save --no-audit --no-fund @mermaid-js/mermaid-cli@12.0.0 puppeteer@25.16.0
           MERMAID_CLI_DIR="$RUNNER_TEMP/mmd" PUPPETEER_EXECUTABLE_PATH="$(command -v google-chrome)" node scripts/render-mermaid.js
 
+      # Runs glassops analyze with prod.yaml in the analyzer image, so a pull request is judged by
+      # the scan the production gate makes. Any High or Critical finding fails it, and so does a
+      # scan that did not finish. The container gets no secret and no login. The container runs as
+      # root, so .glassops/ is root owned, and nothing after this writes there.
       - name: Run Salesforce Code Analyzer
         run: |
-          npm run scan
+          node --test scripts/code-scan.test.js
+          node scripts/code-scan.js
 
       # Warns, and never fails, on a tracked source file over 1,000 lines. Each one shows as a
       # warning on the PR. Generated, vendored and data files are skipped. The script's own test

@@ -1418,7 +1418,8 @@ jobs:
   # fixture site until its own secrets are set.
   # A called job can have no more permissions than this job grants, and GitHub checks that before
   # the run starts, even for a job that would be skipped. site.yml's preview job reads the
-  # artifacts of Site Preview Read, so this job grants actions as well as contents.
+  # artifacts of Site Preview Read, so this job grants actions as well as contents. Its report
+  # job signs the PERMIT for the site event as site.yml, so this job grants id-token too.
   # A run that only moved the deployed tag for a policy change skips the build unless docs changed
   # too. Nothing the site shows changed, and the export would spend API requests for nothing. A
   # push that also changes web/ still builds, because it starts site.yml on its own.
@@ -1428,6 +1429,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
     uses: ./.github/workflows/site.yml
     secrets: inherit
 
