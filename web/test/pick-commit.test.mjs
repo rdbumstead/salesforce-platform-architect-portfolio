@@ -210,6 +210,8 @@ test('site.yml builds, stamps, checks and reports the picked commit', () => {
     assert.ok(use.includes(`if: ${source} != ''\n`) && use.includes(`PICKED_SHA: \${{ ${source} }}\n`), `${name} switches right after its checkout`);
     assert.match(use, /run: node build\/use-commit\.mjs/);
   }
-  assert.match(job('report'), /Commit_Sha__c=\$\{\{ needs\.build\.outputs\.commit \|\| github\.sha \}\}/);
+  // The event names the picked commit, but its job stays on the run's own, the only one GlassOps signs for.
+  assert.match(job('report'), /EVENT_SHA: \$\{\{ needs\.build\.outputs\.commit \|\| github\.sha \}\}/);
+  assert.doesNotMatch(job('report'), /use-commit\.mjs/);
   assert.match(fs.readFileSync(new URL('../build/build.mjs', import.meta.url), 'utf8'), /commit: process\.env\.BUILD_SHA \|\| process\.env\.GITHUB_SHA/);
 });
