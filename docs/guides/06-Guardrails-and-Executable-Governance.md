@@ -116,7 +116,7 @@ We enforce "Green Builds" through automated gatekeeping in our GitHub Actions pi
 ### Static Analysis (Salesforce Code Analyzer)
 
 **What it does:** Scans code for common mistakes (unused variables, SOQL injection risks, performance anti-patterns) with PMD and ESLint rules.  
-**Our rule:** `npm run scan` runs `sf code-analyzer` over `packages` with `--severity-threshold 2`, so any violation at severity 1 (Critical) or 2 (High) fails the run. The `quality-check` job of `pr.yml` runs it on every pull request.
+**Our rule:** `npm run scan` runs `sf code-analyzer` over `packages` with `--severity-threshold 2`, so any violation at severity 1 (Critical) or 2 (High) fails the run. The `quality-check` job of `pr.yml` runs the same rules on every pull request through `scripts/code-scan.js`, in the GlassOps analyzer image the production gate uses. It takes the severity limit from `prod.yaml`, and a scan that did not finish fails too.
 
 ---
 
