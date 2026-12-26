@@ -85,7 +85,10 @@ export function permitChecks(files) {
 
   // The gate puts the guard and validation.bound first, then the rules, then validate_passed.
   if (!/checks := \[\]policy\.Result\{guardCheck, bound\}/.test(gate)) throw new Error('the gate no longer starts its checks the way this reader expects');
-  if (!/vp := gr\.validatePassed\(/.test(gate) || !/const rule = "validate_passed"/.test(gate)) throw new Error('the gate no longer runs validate_passed the way this reader expects');
+  // From 1.10 the rule's name sits in a constant that validate_passed shares.
+  const namesValidate =
+    /const rule = "validate_passed"/.test(gate) || (/const validateRule = "validate_passed"/.test(gate) && /const rule = validateRule\b/.test(gate));
+  if (!/vp := gr\.validatePassed\(/.test(gate) || !namesValidate) throw new Error('the gate no longer runs validate_passed the way this reader expects');
   const guardDenies = /Rule:\s*"guard",\s*Outcome:\s*policy\.Fail/.test(gate);
   const boundResults = [...gate.matchAll(/Rule:\s*"validation\.bound",\s*Outcome:\s*policy\.(\w+)/g)].map((match) => match[1]);
   if (!boundResults.length) throw new Error('validation.bound is not in the gate source');
