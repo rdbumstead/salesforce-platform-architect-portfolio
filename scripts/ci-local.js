@@ -3,7 +3,8 @@
 
 // Runs on this machine the checks that the quality-check job in .github/workflows/pr.yml runs,
 // in the same order and with the same arguments, so a push does not fail in CI on a check that
-// never ran here. It also runs the pull request checks of the build job in
+// never ran here. The code scan is the one exception: it runs the same rules with the local sf
+// where CI uses a container. It also runs the pull request checks of the build job in
 // .github/workflows/site.yml, from web/, as the Static site steps.
 //
 //   node scripts/ci-local.js [--changed]   steps whose paths changed against origin/main (default)
@@ -42,7 +43,8 @@ const SITE_PATHS = [
  * and its commands. A command's `ci` text is the command line as pr.yml writes it, without any
  * leading environment setting. `site` is the same for a site.yml build job command, which runs
  * in `cwd` with `env` set as the workflow sets it. `local` marks a command CI does not list.
- * `special` names a command that needs more than a plain run. A step marked `allOnly` runs only
+ * `here` is the command this machine runs in place of the CI one, for the same check with other
+ * tools. `special` names a command that needs more than a plain run. A step marked `allOnly` runs only
  * with --all, so the pre-push hook, which selects by changed files, never waits on it.
  */
 const STEPS = [
@@ -119,10 +121,12 @@ const STEPS = [
       ".github/glassops/ci-scratch.yaml",
       ".github/glassops/heartbeat.yaml",
       ".github/glassops/smoke-report.yaml",
+      ".github/glassops/site-event.yaml",
       ".github/workflows/deploy.yml",
       ".github/workflows/pr.yml",
       ".github/workflows/keep-alive.yml",
-      ".github/workflows/smoke.yml"
+      ".github/workflows/smoke.yml",
+      ".github/workflows/site.yml"
     ],
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },
@@ -276,9 +280,15 @@ const STEPS = [
       "packages/**/lwc/**/*.js",
       "packages/**/aura/**/*.js",
       "packages/**/*.flow-meta.xml",
-      "config/code-analyzer.yml"
+      "config/code-analyzer.yml",
+      "scripts/code-scan*"
     ],
-    commands: [{ ci: "npm run scan" }]
+    commands: [
+      { ci: "node --test scripts/code-scan.test.js" },
+      // CI scans in the GlassOps analyzer image. Here the same rules run through the local sf,
+      // so a push needs no Docker. scripts/gate-rules.test.js keeps the two scans the same.
+      { ci: "node scripts/code-scan.js", here: "npm run scan" }
+    ]
   },
   {
     // Warns only and always exits 0, so a long file shows on the PR and never blocks it.
@@ -375,9 +385,9 @@ function selectSteps(files, steps = STEPS) {
   return steps.filter((step) => !step.allOnly && matches(step, files));
 }
 
-/** The command line a command runs. */
+/** The command line a command runs on this machine. */
 function commandText(command) {
-  return command.ci || command.site || command.local;
+  return command.here || command.ci || command.site || command.local;
 }
 
 function git(args) {
