@@ -64,6 +64,12 @@ policy:
     separation_of_duties:
       tiers: [prod]
       approval: { environment: glassops-deploy }
+  # The recorded decision behind a rule. The gate copies it onto that rule's check in the signed
+  # PERMIT, so a reader can see why the line is where it is. It is a label and never changes an
+  # outcome. GlassOps before 1.10 refuses this file while it is here, so going back to an older
+  # version takes two merges (docs/guides/05-Maintenance-Guide.md, the GlassOps entry).
+  decisions:
+    coverage_min: ADR-044
 # The Code Analyzer run whose counts analyzer_max_severity reads. The config file, the folder and
 # the rules are the ones npm run scan uses, so the gate and the pull request judge the same scan.
 # deploy.yml runs it in the glassops-analyzer image with no secret and no login.

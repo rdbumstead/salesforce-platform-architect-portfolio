@@ -42,6 +42,26 @@ test("prod.yaml sets every rule on purpose", () => {
   assert.strictEqual(verify.smoke, "node scripts/verify-smoke.js");
 });
 
+// GlassOps never looks the document up, so a reference to a decision that is not there would
+// still be signed and published.
+test("each decision named in prod.yaml is an ADR that talks about its rule", () => {
+  const { decisions, rules, agents } = prod().policy;
+  assert.deepStrictEqual(decisions, { coverage_min: "ADR-044" });
+  const adrs = fs.readdirSync(path.join(ROOT, "docs/adr"));
+  for (const [rule, reference] of Object.entries(decisions)) {
+    assert.ok(rule in rules, rule);
+    const number = reference.match(/^ADR-(\d{3})$/)[1];
+    const [file, ...rest] = adrs.filter((name) =>
+      name.startsWith(`${number}-`)
+    );
+    assert.ok(file, reference);
+    assert.deepStrictEqual(rest, []);
+    assert.ok(read(`docs/adr/${file}`).includes(`\`${rule}\``), rule);
+  }
+  // Left off on purpose. A version older than 1.10 also refuses it.
+  assert.strictEqual(agents, undefined);
+});
+
 test("the coverage line is the one the scratch org run asks of the whole org", () => {
   const scratch = load(".github/glassops/ci-scratch.yaml");
   assert.strictEqual(
