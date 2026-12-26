@@ -112,6 +112,22 @@ test('a gate or policy that has changed shape stops the read and never guesses',
   assert.throws(() => permitChecks(new Map()), /not where this reader expects/);
 });
 
+test('the name of validate_passed is read in place or from the constant 1.10 shares', () => {
+  const read = (names) =>
+    permitChecks(
+      goFilesOf(
+        tarball({
+          ...FILES,
+          'internal/cli/gate.go': RULES['internal/cli/gate.go'].replace('const rule = "validate_passed"', names)
+        })
+      )
+    );
+  assert.deepEqual(read('const validateRule = "validate_passed"\nconst rule = validateRule'), { checks: 5, canDeny: 4 });
+  for (const names of ['const validateRule = "validate_passed"', 'const rule = validateRule', 'const validateRule = "other"\nconst rule = validateRule']) {
+    assert.throws(() => read(names), /validate_passed/, names);
+  }
+});
+
 test('counts are held to one shape', () => {
   const good = { tag: 'v1.8.0-rc.2', checks: 10, canDeny: 9, goLines: 1, goTestLines: 2, testFunctions: 3 };
   assert.deepEqual(checkCounts(good), good);
