@@ -4,7 +4,8 @@ name: Static Site (Cloudflare Pages)
 # deploys it to the Cloudflare Pages project "ryanbumstead".
 #
 # The data comes from the allowlisted export (/site/export). On main three jobs share the work, so
-# the job that builds and deploys the site never holds a Salesforce login:
+# the job that builds and deploys the site never holds the login that reads the site's data. It
+# holds only the edge user's, for the step that records the API Lab's answers:
 #   read-plan  lists every read the build needs, from the commit being built, with no login
 #   read       runs those reads through GlassOps as a read only user, under a signed read PERMIT
 #              (.github/glassops/site-main-read.yaml), and uploads the results. It drops every
@@ -395,7 +396,7 @@ jobs:
           PICKED_SHA: ${{ needs.order.outputs.sha }}
         run: node build/use-commit.mjs
 
-      # Nothing here signs in to Salesforce. The read job did that for a run on main, and a pull
+      # The site's data is not read here. The read job did that for a run on main, and a pull
       # request's preview reads production through Site Preview Read.
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -795,7 +796,11 @@ jobs:
   preview:
     name: Site preview
     needs: [build, page-checks, lighthouse]
+    # The results are named because GitHub skips a job with no status check in its condition when
+    # any job before it was skipped, and a pull request always skips read-plan and read.
     if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      needs.page-checks.result == 'success' && needs.lighthouse.result == 'success' &&
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type != 'Bot'

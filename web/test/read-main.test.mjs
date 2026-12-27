@@ -7,13 +7,16 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  UNFILTERED_NAMES,
   allowedCalls,
   checkMainRequest,
   isSingleQuery,
+  namesUnfiltered,
   runMain,
   unshownRoles
 } from "../build/read-main.mjs";
 import { UNEXPORTED_QUERIES, graphqlQueries } from "../build/plan.mjs";
+import { VERIFIED_OBJECTS } from "../build/verified.mjs";
 
 // GlassOps runs read-main.mjs under a read PERMIT for the production build. These tests pin that
 // it runs only allowlisted calls and queries, writes no unverified item to the file or the log,
@@ -278,7 +281,55 @@ test("every query the site plans today is accepted", () => {
   assert.ok(written.length >= 4 && filed.length >= 4);
   for (const query of [...written, ...filed]) {
     assert.ok(isSingleQuery(query), query);
+    assert.ok(!namesUnfiltered(query), query);
   }
+});
+
+test("a query that names rows this read cannot filter is refused", () => {
+  // Every object with a verified tick is filtered or refused. Testimonials carry no tick.
+  const packages = path.join(REPO, "packages");
+  const wanted = new Set(["Testimonial__c", "Testimonials__r"]);
+  for (const entry of fs.readdirSync(packages, { recursive: true })) {
+    const file = String(entry);
+    if (path.basename(file) !== "Is_Verified__c.field-meta.xml") continue;
+    const object = file.split(path.sep).at(-3);
+    if (VERIFIED_OBJECTS.includes(object)) continue;
+    wanted.add(object);
+    const fields = path.join(packages, path.dirname(file));
+    for (const field of fs.readdirSync(fields)) {
+      const xml = fs.readFileSync(path.join(fields, field), "utf8");
+      const child = xml.match(/<relationshipName>(\w+)<\/relationshipName>/);
+      if (child) wanted.add(`${child[1]}__r`);
+    }
+  }
+  assert.deepEqual([...wanted].sort(), [...UNFILTERED_NAMES].sort());
+
+  const ask = (selection) => ({
+    version: 1,
+    expandDocs: false,
+    reads: [
+      {
+        call: "graphql",
+        query: `query{uiapi{query{${selection}{edges{node{Id}}}}}}`
+      }
+    ]
+  });
+  for (const name of UNFILTERED_NAMES) {
+    for (const selection of [
+      name,
+      `a:${name}`,
+      `${name.toUpperCase()}(first:1)`
+    ]) {
+      const { request, problems } = checkMainRequest(ask(selection), CALLS);
+      assert.equal(request, null, selection);
+      assert.deepEqual(problems, [
+        "reads[0] asks for rows this read cannot filter"
+      ]);
+    }
+  }
+  assert.ok(checkMainRequest(ask("Skill__c"), CALLS).request);
+  // A name inside a comment or a string is not a name.
+  assert.ok(!namesUnfiltered('{ a(t: "Testimonial__c") } # Testimonial__c'));
 });
 
 test("only a document that is one query passes", () => {

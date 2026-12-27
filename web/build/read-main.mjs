@@ -154,6 +154,29 @@ export function isSingleQuery(text) {
   return tokens[at] === "{" && pastGroup(tokens, at) === tokens.length;
 }
 
+/**
+ * Objects that can hold rows no visitor may see, and that web/build/verified.mjs does not filter,
+ * with the names their child lists go by. No page queries them. The results leave this job, so a
+ * query that names one is refused rather than read. A test works the list out from the metadata.
+ */
+export const UNFILTERED_NAMES = [
+  "Certification__c",
+  "Certifications__r",
+  "Experience_Highlight__c",
+  "Experience_Highlights__r",
+  "Resume_Variant__c",
+  "Resume_Variants__r",
+  "Testimonial__c",
+  "Testimonials__r"
+];
+
+/** True when the query names one of those anywhere. GraphQL has no other way to write a name. */
+export function namesUnfiltered(text) {
+  const names = new Set(UNFILTERED_NAMES.map((name) => name.toLowerCase()));
+  const tokens = tokensOf(String(text));
+  return !tokens || tokens.some((token) => names.has(token.toLowerCase()));
+}
+
 /** The calls the export serves, as this commit's Apex lists them. */
 export function allowedCalls(file = ALLOWLIST_FILE) {
   const calls = exportCalls(fs.readFileSync(file, "utf8"));
@@ -180,6 +203,8 @@ export function checkMainRequest(value, calls) {
     if (read.call === "graphql") {
       if (!isSingleQuery(read.query))
         refused.push(`reads[${index}] is not a single GraphQL query`);
+      else if (namesUnfiltered(read.query))
+        refused.push(`reads[${index}] asks for rows this read cannot filter`);
     } else if (forbiddenCall(read.call) || !calls.has(read.call)) {
       refused.push(`reads[${index}] is not a call on the export allowlist`);
     }

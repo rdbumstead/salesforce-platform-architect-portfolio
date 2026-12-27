@@ -590,6 +590,43 @@ test("the build uses a production read only after its signature and its run are 
   );
 });
 
+test("no job is skipped just because an earlier job in its chain was", () => {
+  // GitHub adds success() to a condition with no status check, and that is false when any job
+  // before it, at any distance, was skipped. A pull request always skips read-plan and read.
+  const before = (name) => {
+    const seen = new Set();
+    const walk = (at) =>
+      [].concat(site.jobs[at].needs || []).forEach((need) => {
+        if (seen.has(need)) return;
+        seen.add(need);
+        walk(need);
+      });
+    walk(name);
+    return seen;
+  };
+  const after = Object.keys(site.jobs).filter((name) =>
+    before(name).has("read")
+  );
+  assert.deepStrictEqual(after.sort(), [
+    "build",
+    "lighthouse",
+    "page-checks",
+    "preview",
+    "report",
+    "smoke"
+  ]);
+  for (const name of after) {
+    assert.match(site.jobs[name].if, /!cancelled\(\)|always\(\)/, name);
+  }
+  // The preview still waits for everything it waited for.
+  for (const need of site.jobs.preview.needs) {
+    assert.ok(
+      site.jobs.preview.if.includes(`needs.${need}.result == 'success'`),
+      need
+    );
+  }
+});
+
 test("a commit from before the signed read holds the build, and a failed read is a Failure", () => {
   const decide = step(site, "read-plan", "source").run;
   assert.match(decide, /! -f web\/build\/main-read-plan\.mjs/);
