@@ -66,6 +66,28 @@
               </select>
             </div>
 
+            <div class="nc-field phone-field slds-m-bottom_medium">
+              <label class="nc-label" for="copy-phone"
+                >Phone number for this copy (optional)</label
+              >
+              <input
+                id="copy-phone"
+                type="tel"
+                class="nc-control copy-phone"
+                autocomplete="off"
+                maxlength={phoneMax}
+                value={phone}
+                disabled={phoneDisabled}
+                aria-invalid={phoneInvalid}
+                aria-describedby="copy-phone-hint"
+                oninput={handlePhoneInput}
+                onchange={handlePhoneChange}
+              />
+              <p id="copy-phone-hint" class={phoneHintClass} aria-live="polite">
+                {phoneHint}
+              </p>
+            </div>
+
             <div class="slds-form-element slds-m-bottom_medium">
               <label class="toggle">
                 <input
@@ -135,10 +157,7 @@
                   <ul class="resume-links">
                     <template for:each={model.header.links} for:item="link">
                       <li key={link.key} class="resume-link">
-                        <a
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <a href={link.url} target={link.target} rel={link.rel}
                           >{link.label}</a
                         >
                       </li>

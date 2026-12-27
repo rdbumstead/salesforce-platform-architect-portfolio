@@ -12,7 +12,10 @@ import { createElement } from "@lwc/engine-dom";
 import ResumeBuilder, {
   reduceError,
   NO_ANSWER_MESSAGE,
-  NO_RESUME_MESSAGE
+  NO_RESUME_MESSAGE,
+  PHONE_HINT,
+  PHONE_SHORT,
+  PHONE_NO_HEADER
 } from "c/resumeBuilder";
 import getResume from "@salesforce/apex/ResumeController.getResume";
 import { loadScript } from "lightning/platformResourceLoader";
@@ -24,6 +27,8 @@ import {
   writePdf,
   shortCertName,
   employerLabel,
+  phoneText,
+  PHONE_MAX,
   pdfFileName,
   pdfTitle
 } from "../resumeFormat";
@@ -309,6 +314,147 @@ describe("c-resume-builder", () => {
     expect(getResume.getLastConfig()).toEqual({ persona: "Architect" });
   });
 
+  describe("contact details", () => {
+    const EMAIL = "ryan@ryanbumstead.com";
+    const options = { includeHeader: true, includeSkills: true };
+
+    async function typePhone(element, value) {
+      const box = query(element, ".copy-phone");
+      box.value = value;
+      box.dispatchEvent(new CustomEvent("input"));
+      box.dispatchEvent(new CustomEvent("change"));
+      await flushPromises();
+      return box;
+    }
+
+    const linkTexts = (element) =>
+      queryAll(element, ".resume-links a").map((a) => a.textContent);
+
+    it("opens the header links with my public email on every focus, in the PDF and the plain text too", async () => {
+      ["Engineer", "Architect", "Consultant"].forEach((persona) => {
+        const model = buildViewModel({ ...RESUME, persona }, options);
+        expect(model.header.links[0]).toMatchObject({
+          label: EMAIL,
+          url: `mailto:${EMAIL}`
+        });
+        expect(toAtsText(buildLines(model))).toContain(`Email: ${EMAIL}`);
+        const trace = [];
+        writePdf(fakeDoc(), model, { family: "Inter", trace });
+        expect(trace.find((piece) => piece.kind === "link").text).toBe(EMAIL);
+      });
+
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const [email, profile] = queryAll(element, ".resume-links a");
+      expect(email.href).toBe(`mailto:${EMAIL}`);
+      // A mail link opens the mail app in place, and a profile opens a new tab.
+      expect(email.target).toBe("");
+      expect(profile.target).toBe("_blank");
+      expect(linkTexts(element)).toContain("Contact");
+    });
+
+    it("puts a typed phone number on this copy, in place of the Contact link", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      expect(element.shadowRoot.textContent).not.toContain("014-2424");
+
+      await typePhone(element, "(555) 014-2424");
+
+      expect(linkTexts(element).slice(0, 2)).toEqual([EMAIL, "(555) 014-2424"]);
+      expect(linkTexts(element)).not.toContain("Contact");
+      expect(queryAll(element, ".resume-links a")[1].href).toBe(
+        "tel:5550142424"
+      );
+
+      // It survives a change of focus, and clearing the box takes it off again.
+      query(element, ".persona-picker").value = "Engineer";
+      query(element, ".persona-picker").dispatchEvent(
+        new CustomEvent("change")
+      );
+      getResume.emit({ ...RESUME, persona: "Engineer" });
+      await flushPromises();
+      expect(linkTexts(element)).toContain("(555) 014-2424");
+      await typePhone(element, "");
+      expect(linkTexts(element)).toContain("Contact");
+      expect(element.shadowRoot.textContent).not.toContain("014-2424");
+    });
+
+    it("never stores the number or sends it with the download event", async () => {
+      const setItem = jest.spyOn(Storage.prototype, "setItem");
+      const writeText = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true
+      });
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const box = await typePhone(element, "+1 555 014 2424");
+      expect(box.getAttribute("autocomplete")).toBe("off");
+
+      query(element, ".copy-ats").click();
+      await flushPromises();
+
+      expect(writeText.mock.calls[0][0]).toContain("Phone: +1 555 014 2424");
+      expect(trackEvent).toHaveBeenCalled();
+      expect(JSON.stringify(trackEvent.mock.calls)).not.toContain("014");
+      expect(setItem).not.toHaveBeenCalled();
+      expect(getResume.getLastConfig()).toEqual({ persona: "Architect" });
+      setItem.mockRestore();
+    });
+
+    it("leaves a number that is too short off the resume and says so", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      expect(query(element, ".phone-field p").textContent).toBe(PHONE_HINT);
+
+      const box = await typePhone(element, "555");
+      expect(linkTexts(element)).toContain("Contact");
+      expect(query(element, ".phone-field .nc-error").textContent).toBe(
+        PHONE_SHORT
+      );
+      expect(box.getAttribute("aria-invalid")).toBe("true");
+
+      await typePhone(element, "555 014 2424");
+      expect(query(element, ".phone-field .nc-error")).toBeNull();
+    });
+
+    it("turns the box off while the header is off", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const toggle = query(element, '[data-field="includeHeader"]');
+      toggle.checked = false;
+      toggle.dispatchEvent(new CustomEvent("change"));
+      await flushPromises();
+      expect(query(element, ".copy-phone").disabled).toBe(true);
+      expect(query(element, ".phone-field p").textContent).toBe(
+        PHONE_NO_HEADER
+      );
+      expect(
+        toAtsText(
+          buildLines(
+            buildViewModel(RESUME, {
+              includeHeader: false,
+              phone: "555 014 2424"
+            })
+          )
+        )
+      ).not.toMatch(/Email|Phone/);
+    });
+
+    it("keeps only the characters of a phone number, on one line and to a length", () => {
+      expect(phoneText(" 555\n014  2424 ")).toBe("555 014 2424");
+      expect(phoneText("<b>5550142424</b>")).toBe("5550142424");
+      expect(phoneText("call me")).toBe("");
+      expect(phoneText(null)).toBe("");
+      expect(phoneText("1".repeat(40))).toHaveLength(PHONE_MAX);
+    });
+  });
+
   it("leaves Contact out of the header links when there is no portfolio URL", async () => {
     const element = createComponent();
     getResume.emit({
@@ -319,7 +465,7 @@ describe("c-resume-builder", () => {
 
     expect(
       queryAll(element, ".resume-links a").map((a) => a.textContent)
-    ).toEqual(["LinkedIn", "GitHub"]);
+    ).toEqual(["ryan@ryanbumstead.com", "LinkedIn", "GitHub"]);
   });
 
   it("renders the header, roles, skills, certifications and education", async () => {
@@ -333,6 +479,7 @@ describe("c-resume-builder", () => {
       "Salesforce Technical Architect"
     );
     expect(queryAll(element, ".resume-links a").map((a) => a.href)).toEqual([
+      "mailto:ryan@ryanbumstead.com",
       "https://www.linkedin.com/in/example",
       "https://github.com/rdbumstead",
       "https://ryanbumstead.com/",
@@ -974,6 +1121,7 @@ describe("c-resume-builder", () => {
       [
         "Ryan Bumstead",
         "Salesforce Technical Architect",
+        "Email: ryan@ryanbumstead.com",
         "LinkedIn: https://www.linkedin.com/in/example",
         "GitHub: https://github.com/rdbumstead",
         "Portfolio: https://ryanbumstead.com",
@@ -1261,6 +1409,7 @@ describe("c-resume-builder", () => {
       await flushPromises();
       await flushPromises();
       expect(jsPdfInstance.linkAnnotations()).toEqual([
+        ["ryan@ryanbumstead.com", "mailto:ryan@ryanbumstead.com"],
         ["LinkedIn", "https://www.linkedin.com/in/example"],
         ["GitHub", "https://github.com/rdbumstead"],
         ["Portfolio", "https://ryanbumstead.com"],
@@ -1271,7 +1420,13 @@ describe("c-resume-builder", () => {
       const ys = new Set(
         jsPdfInstance.drawn
           .filter((piece) =>
-            ["LinkedIn", "GitHub", "Portfolio", "Contact"].includes(piece.text)
+            [
+              "ryan@ryanbumstead.com",
+              "LinkedIn",
+              "GitHub",
+              "Portfolio",
+              "Contact"
+            ].includes(piece.text)
           )
           .map((piece) => piece.y)
       );

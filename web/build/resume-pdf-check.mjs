@@ -280,6 +280,10 @@ export function lineAnchors(line, section, shortCertName) {
   if (/: https?:\/\//i.test(text)) {
     anchors.push(text.slice(0, text.search(/: https?:\/\//i)));
   }
+  // The PDF shows an email address or a phone number alone, without the plain text's label.
+  if (line.kind === 'meta' && /^(Email|Phone): /.test(text)) {
+    anchors.push(text.slice(text.indexOf(': ') + 2));
+  }
   if (line.kind === 'entry') {
     anchors.push(text.split(' | ')[0].split(', ')[0]);
   }

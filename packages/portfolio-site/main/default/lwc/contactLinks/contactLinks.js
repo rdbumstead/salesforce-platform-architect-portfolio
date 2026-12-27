@@ -21,6 +21,7 @@ import getLinks from "@salesforce/apex/FooterController.getLinks";
 import basePath from "@salesforce/community/basePath";
 import { REPO_URL } from "c/footer";
 import { toExternalUrl } from "c/externalUrl";
+import { EMAIL_ADDRESS } from "c/profileLinks";
 
 /** The heading over the work I take on and how to reach me directly. */
 export const LOOKING_HEADING = "What I take on";
@@ -33,7 +34,7 @@ export const LOOKING_TEXT =
 export const REPLY_TEXT = "I reply within two working days.";
 
 /** The address people can write to, shown as typed. */
-export const EMAIL_ADDRESS = "Ryan@ryanbumstead.com";
+export { EMAIL_ADDRESS };
 
 /** The resume page, where Download PDF is the first button. */
 export const RESUME_PATH = "resume";

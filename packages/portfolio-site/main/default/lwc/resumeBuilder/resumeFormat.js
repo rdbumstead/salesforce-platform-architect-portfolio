@@ -30,6 +30,10 @@
  *                      bareCurrentRoles. Skills print every category on one line each, with
  *                      as many skills as the line holds (RESUME_LAYOUT.skills), the same in
  *                      the preview, the PDF and the ATS text, so each focus fits on two pages.
+ *                      The header links open with my public email address, then a phone number
+ *                      when one was typed on the page for this copy (options.phone), then my
+ *                      profile links. The Contact link leaves a copy that carries a phone
+ *                      number, so the links stay on one line.
  *                      The download is tagged for PDF/UA through the writer's tagged option.
  *                      Roles are ordered newest first the way the home timeline orders them:
  *                      latest end year (a current role last in time, so first on the page),
@@ -46,7 +50,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @Created           : 10/21/2026
  **/
-import { headerLinks } from "c/profileLinks";
+import { EMAIL_ADDRESS, CONTACT_PATH, headerLinks } from "c/profileLinks";
 import { createPdfWriter, fileNamePart, wrapText } from "c/documentPdf";
 import { RESUME_LAYOUT } from "./resumeLayout";
 
@@ -126,6 +130,56 @@ function credentialLine(credential) {
 }
 
 const HTTP_URL = /^https?:\/\//i;
+
+/** The most characters a phone number may have, so the header links stay on one line. */
+export const PHONE_MAX = 20;
+const PHONE_MIN_DIGITS = 7;
+
+/**
+ * A typed phone number ready to print: digits, spaces and + ( ) . - only, on one line. Empty
+ * when it holds fewer than seven digits, so a half typed number never prints.
+ * @param {string} value what was typed
+ * @returns {string} the number, or an empty string
+ */
+export function phoneText(value) {
+  const text = clean(value)
+    .replace(/[^\d+().\-\s]/g, "")
+    .replace(/\s+/g, " ")
+    .slice(0, PHONE_MAX)
+    .trim();
+  return text.replace(/\D/g, "").length >= PHONE_MIN_DIGITS ? text : "";
+}
+
+/**
+ * The links under my title: the email address, the phone number when this copy has one, then
+ * the profile links. atsText is the link's line in the plain text. An email or phone link opens
+ * in place, and a web page in a new tab.
+ */
+function contactRow(header, typedPhone) {
+  const email = EMAIL_ADDRESS.toLowerCase();
+  const phone = phoneText(typedPhone);
+  const row = [
+    { label: email, url: `mailto:${email}`, atsText: `Email: ${email}` }
+  ];
+  if (phone) {
+    row.push({
+      label: phone,
+      url: `tel:${phone.replace(/[^\d+]/g, "")}`,
+      atsText: `Phone: ${phone}`
+    });
+  }
+  headerLinks(header)
+    .filter((link) => !phone || !link.url.endsWith(CONTACT_PATH))
+    .forEach((link) =>
+      row.push({
+        ...link,
+        atsText: `${link.label}: ${link.url}`,
+        target: "_blank",
+        rel: "noopener noreferrer"
+      })
+    );
+  return row.map((link) => ({ ...link, key: link.label }));
+}
 
 /**
  * The verification link. The href is the stored value exactly, never
@@ -510,10 +564,7 @@ export function buildViewModel(resume, options) {
           title: clean(resume.headline) || clean(resume.header.title),
           // The summary for the focus, chosen on the server. Null prints no summary line.
           careerObjective: clean(resume.summary),
-          links: headerLinks(resume.header).map((link) => ({
-            ...link,
-            key: link.label
-          }))
+          links: contactRow(resume.header, options.phone)
         }
       : null;
 
@@ -638,9 +689,7 @@ export function buildLines(model) {
     if (model.header.title) {
       push("title", model.header.title);
     }
-    model.header.links.forEach((link) =>
-      push("meta", `${link.label}: ${link.url}`)
-    );
+    model.header.links.forEach((link) => push("meta", link.atsText));
     if (model.header.careerObjective) {
       section(RESUME_LAYOUT.labels.summary);
       push("text", model.header.careerObjective);

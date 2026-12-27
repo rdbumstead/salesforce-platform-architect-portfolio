@@ -11,6 +11,9 @@
  *                      When the visitor picks another focus, the paper fades back in from a
  *                      quarter of its strength as the new resume arrives, only while the system
  *                      allows motion (c/motionPreference). The text never waits on the fade.
+ *                      The settings take an optional phone number for this copy. It lives in
+ *                      this component's memory only, so it reaches the preview, the PDF and the
+ *                      copied text and is never stored, sent to a server or added to analytics.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -25,6 +28,8 @@ import { createPdfLoader } from "c/documentPdf";
 import {
   buildViewModel,
   buildLines,
+  phoneText,
+  PHONE_MAX,
   toAtsText,
   writePdf,
   pdfFileName,
@@ -52,6 +57,18 @@ export const NO_ANSWER_MESSAGE =
 /** Shown when the call returned without a resume, which only a failed request does. */
 export const NO_RESUME_MESSAGE =
   "The server sent back no resume. Try again in a moment.";
+
+/** Under the phone box: where the number goes, and what happens to it. */
+export const PHONE_HINT =
+  "Added to the copy you make here. It is not saved or sent anywhere.";
+
+/** Under the phone box when what was typed is too short to print. */
+export const PHONE_SHORT =
+  "This is too short to be a phone number, so it is not on the resume.";
+
+/** Under the phone box while the header is off. */
+export const PHONE_NO_HEADER =
+  "Turn on the header and summary to add a phone number.";
 
 // The platform's own text when a request fails before a reply can be read.
 const RAW_PLATFORM_MESSAGE = /failed to get error from response/i;
@@ -89,6 +106,10 @@ export default class ResumeBuilder extends LightningElement {
   selectedPersona = DEFAULT_PERSONA;
   includeHeader = true;
   includeSkills = true;
+  // What was typed in the phone box. It never leaves this component except into the copy.
+  phone = "";
+  phoneInvalid = false;
+  phoneMax = PHONE_MAX;
 
   resume;
   errorMessage = "";
@@ -157,8 +178,25 @@ export default class ResumeBuilder extends LightningElement {
   get model() {
     return buildViewModel(this.resume, {
       includeHeader: this.includeHeader,
-      includeSkills: this.includeSkills
+      includeSkills: this.includeSkills,
+      phone: this.phone
     });
+  }
+
+  /** The number prints in the header, so the box is off while the header is. */
+  get phoneDisabled() {
+    return !this.includeHeader;
+  }
+
+  get phoneHint() {
+    if (this.phoneDisabled) {
+      return PHONE_NO_HEADER;
+    }
+    return this.phoneInvalid ? PHONE_SHORT : PHONE_HINT;
+  }
+
+  get phoneHintClass() {
+    return this.phoneInvalid && !this.phoneDisabled ? "nc-error" : "nc-hint";
   }
 
   get hasError() {
@@ -260,6 +298,19 @@ export default class ResumeBuilder extends LightningElement {
     this.exportError = "";
     this.focusChanged = true;
     this.selectedPersona = value;
+  }
+
+  handlePhoneInput(event) {
+    this.phone = event.target.value;
+    // The warning waits until the visitor leaves the box, and clears as soon as it is fixed.
+    if (phoneText(this.phone) || !this.phone.trim()) {
+      this.phoneInvalid = false;
+    }
+  }
+
+  handlePhoneChange(event) {
+    this.phone = event.target.value;
+    this.phoneInvalid = this.phone.trim() !== "" && !phoneText(this.phone);
   }
 
   handleToggle(event) {

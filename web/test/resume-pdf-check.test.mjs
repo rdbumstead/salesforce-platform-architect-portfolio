@@ -502,6 +502,28 @@ test('a full skill line stays on one line and the longest project text on two', 
   assert.equal(trace.filter((piece) => piece.kind === 'project').length, 2);
 });
 
+// The header keeps its links on one line inside the margins, also with a phone number of the
+// longest length on the copy, and a machine reads the address and the number back.
+test('the email and a phone number of any allowed length stay on the one line of header links', async () => {
+  const { format, layout } = await loadShipped();
+  const [{ resume }] = resumesFrom(reads);
+  for (const phone of ['', '(555) 014-2424', '+1 (555) 014-2424-00'.slice(0, format.PHONE_MAX)]) {
+    const model = format.buildViewModel(
+      { ...resume, header: { ...resume.header, trailheadUrl: 'https://example.com/t' } },
+      { ...PAGE_OPTIONS, phone }
+    );
+    const result = await checkModel(model, {});
+    assert.deepEqual(result.order.missing, []);
+    const { items } = await readTextLayer((await renderModel(model)).bytes);
+    const labels = model.header.links.map((link) => link.label);
+    assert.equal(labels.includes('Contact'), phone === '');
+    const row = readingRows(items).find((entry) => entry.text.includes('ryan@ryanbumstead.com'));
+    labels.forEach((label) => assert.ok(row.text.includes(label), label));
+    assert.ok(row.items[0].box.left >= layout.page.margin, 'left margin');
+    assert.ok(row.items[row.items.length - 1].box.right <= 612 - layout.page.margin, 'right margin');
+  }
+});
+
 // R27-24 and R27-D12: a resume as long as the live Architect read, with every skill category
 // full, is two pages when each category keeps to one line and three when every skill prints.
 test('an Architect with seven roles and ten full skill categories fits on two pages', async () => {
