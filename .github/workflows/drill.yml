@@ -39,10 +39,10 @@ permissions:
   pull-requests: read
 
 env:
-  # GlassOps v1.10.0-rc.3, the production pin, so the page shows the production gate saying no.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb
+  # GlassOps v1.10.0, the production pin, so the page shows the production gate saying no.
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0@sha256:2c6acbffb25e04270f08ec2d127008c816084ca8815ba815f4b1f9437f51a358
   # The same release with Java and the Code Analyzer, for the code-analysis drill (deploy.yml).
-  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.10.0-rc.3@sha256:7ab689ed25b74ea7ef27d49a59a47cb8c7c8c7c39ae6eb9de12fc59dcdfad698
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.10.0@sha256:bf854b2790cb9398e94ae385cb83e5dd59ac706c38b2decf09f4027a2b714650
   DRILL_CONFIG: .github/glassops/drill-${{ inputs.drill }}.yaml
 
 jobs:
