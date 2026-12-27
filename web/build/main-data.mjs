@@ -10,8 +10,8 @@
  * this run, commit and event, that every file is a plain file, and that the snapshot holds no
  * item that is unverified or not public and no past role without an item. Then it writes
  * web/.data and
- * web/functions/_generated/resume-snapshot.json. Any miss exits 1, names the check that failed
- * and writes nothing.
+ * web/functions/_generated/resume-snapshot.json. It removes those files from an earlier run
+ * before it checks anything. Any miss exits 1, names the check that failed and writes nothing.
  *
  * The build job may have switched to an older commit of main first (build/use-commit.mjs). So
  * the commit of the run comes from GITHUB_SHA, the commit being built from BUILD_SHA, and
@@ -38,7 +38,14 @@ const RESULT_KEYS = ["orgId", "readAt", "results", "snapshot", "version"];
 const SHA = /^[0-9a-f]{40}$/;
 const WHOLE = /^[1-9][0-9]{0,11}$/;
 const ISO_TIME =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-](\d{2}):(\d{2}))$/;
+/**
+ * Every key the snapshot contract gives `owner`, which is me, and a role, as
+ * ResumeSnapshotService.toContract writes them and normalizeSnapshot orders them. checkSnapshot
+ * already refuses an item key the contract does not name.
+ */
+const OWNER_KEYS = ["name", "currentEmployer"];
+const ROLE_KEYS = ["id", "employer", "title", "start", "end", "current"];
 /** The manifest is last, so a write that stops part way leaves nothing the build will take. */
 const DESTINATIONS = [
   ".data/reads.json",
@@ -68,20 +75,60 @@ function wholeNumber(value) {
   return typeof text === "string" && WHOLE.test(text) ? text : null;
 }
 
-/** Every entry of the output folder must be a plain file, or a real folder of plain files. */
+/** The output folder must be a real folder that holds the results file and nothing else. */
 function checkFolder(folder) {
   const stat = fs.lstatSync(folder, { throwIfNoEntry: false });
   require_(stat, "plain files", `${folder} is missing.`);
   require_(!stat.isSymbolicLink(), "plain files", `${folder} is a link.`);
   require_(stat.isDirectory(), "plain files", `${folder} is not a folder.`);
-  for (const name of fs.readdirSync(folder)) {
-    const entry = path.join(folder, name);
-    if (fs.lstatSync(entry).isDirectory()) checkFolder(entry);
-    else {
-      const problem = fileProblem(entry, { max: MAX_RESULTS_BYTES });
-      require_(!problem, "plain files", problem);
-    }
+  const results = path.basename(SIGNED_RESULTS);
+  const extra = fs
+    .readdirSync(folder)
+    .filter((name) => name !== results).length;
+  require_(
+    !extra,
+    "output folder",
+    `The output folder holds ${extra} entries besides ${results}.`
+  );
+  const problem = fileProblem(path.join(folder, results), {
+    max: MAX_RESULTS_BYTES
+  });
+  require_(!problem, "plain files", problem);
+}
+
+/**
+ * Removes what an earlier place wrote, so a refused read leaves nothing for --read to build from.
+ * Each file is named exactly. Nothing is removed through a linked folder, and the destination
+ * check refuses that folder later.
+ */
+function removeEarlier(web) {
+  // The manifest goes first, because --read takes nothing without it.
+  for (const relative of [...DESTINATIONS].reverse()) {
+    if (linkOnPath(web, path.dirname(relative))) continue;
+    const file = path.join(web, relative);
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (stat && !stat.isDirectory()) fs.unlinkSync(file);
   }
+}
+
+/** True for an ISO time whose date and clock exist. Date.parse would take 30 February. */
+function isRealTime(text) {
+  const parts = typeof text === "string" ? ISO_TIME.exec(text) : null;
+  if (!parts) return false;
+  const [year, month, day, hour, minute, second, zoneHour, zoneMinute] = parts
+    .slice(1)
+    .map((part) => Number(part || 0));
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    zoneHour <= 23 &&
+    zoneMinute <= 59
+  );
 }
 
 function readJson(dir, relative, max, check) {
@@ -191,16 +238,19 @@ export function checkResults(results) {
     "orgId is not text."
   );
   require_(
-    typeof results.readAt === "string" &&
-      ISO_TIME.test(results.readAt) &&
-      !Number.isNaN(Date.parse(results.readAt)),
+    isRealTime(results.readAt),
     "results keys",
-    "readAt is not an ISO time."
+    "readAt is not a real ISO date and time."
   );
   require_(
     isPlainObject(results.results),
     "results keys",
     "results is not an object of reads."
+  );
+  require_(
+    Object.keys(results.results).length > 0,
+    "results keys",
+    "results holds 0 reads."
   );
 
   const snapshot = results.snapshot;
@@ -228,6 +278,20 @@ export function checkResults(results) {
     "snapshot",
     `The snapshot holds ${stray} roles that are not current and have no item.`
   );
+  // A key the contract does not name, such as a phone number, would reach the written snapshot.
+  const extraKeys = (value, allowed) =>
+    isPlainObject(value)
+      ? Object.keys(value).filter((key) => !allowed.includes(key)).length
+      : 0;
+  const unnamed = roles.reduce(
+    (count, role) => count + extraKeys(role, ROLE_KEYS),
+    extraKeys(snapshot.owner, OWNER_KEYS)
+  );
+  require_(
+    !unnamed,
+    "snapshot",
+    `The snapshot's owner and roles hold ${unnamed} keys the contract does not name.`
+  );
   // Only a count, because a problem can quote an id and the build log is public.
   const problems = checkSnapshot(snapshot).length;
   require_(
@@ -254,11 +318,12 @@ function destinationProblem(web, relative) {
 }
 
 /**
- * The place command as a function. It throws with the failed check's name, having written
- * nothing.
+ * The place command as a function. It first removes what an earlier place wrote, then throws
+ * with the failed check's name, having written nothing.
  * @returns {{ reads: number, commit: string }}
  */
 export function place({ read, env = process.env, web = WEB_DIR }) {
+  removeEarlier(web);
   require_(read, "arguments", "place needs --read.");
   const readDir = path.resolve(read);
   const link = linkOnPath(readDir);
@@ -288,7 +353,6 @@ export function place({ read, env = process.env, web = WEB_DIR }) {
     reads: Object.keys(results.results).length
   };
   const [readsFile, snapshotFile, manifestFile] = DESTINATIONS;
-  fs.rmSync(path.join(web, manifestFile), { force: true });
   writeChecked(web, readsFile, JSON.stringify(results.results));
   writeChecked(
     web,

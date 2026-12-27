@@ -250,6 +250,111 @@ test("a current role with no bullet and a past role with one are accepted", (t) 
   assert.equal(place({ read, web, env: ENV }).reads, 2);
 });
 
+/** A refusal whose message gives the count and none of the words. */
+function refusedQuietly(files, check, count, words) {
+  refused(files, check);
+  assert.throws(
+    () => place({ read: files.read, web: files.web, env: ENV }),
+    (error) => count.test(error.message) && !words.test(error.message)
+  );
+}
+
+test("a key on owner or a role that the contract does not name is refused", (t) => {
+  const snapshot = {
+    ...SNAPSHOT,
+    owner: { ...SNAPSHOT.owner, phone: "555-0100" },
+    roles: [{ ...SNAPSHOT.roles[0], privateNote: "secret words" }]
+  };
+  refusedQuietly(
+    setUp(t, { results: resultsFor({ snapshot }) }),
+    "snapshot",
+    /hold 2 keys/,
+    /phone|555-0100|privateNote|secret/
+  );
+});
+
+test("a role with no start or end date is accepted", (t) => {
+  const role = { ...SNAPSHOT.roles[0], start: null };
+  delete role.end;
+  const snapshot = { ...SNAPSHOT, roles: [{ ...role, end: null }] };
+  const { read, web } = setUp(t, { results: resultsFor({ snapshot }) });
+  assert.equal(place({ read, web, env: ENV }).reads, 2);
+});
+
+test("an empty results object is refused", (t) => {
+  refusedQuietly(
+    setUp(t, { results: resultsFor({ results: {} }) }),
+    "results keys",
+    /holds 0 reads/,
+    /00D000000000001/
+  );
+});
+
+test("a readAt that is not a real date and time is refused", (t) => {
+  for (const readAt of [
+    "2026-02-30T00:00:00Z",
+    "2026-13-01T00:00:00Z",
+    "2027-02-29T00:00:00Z",
+    "2026-12-27T24:00:00Z",
+    "2026-12-27T10:60:00Z",
+    "2026-12-27T10:00:00+24:00"
+  ]) {
+    refused(setUp(t, { results: resultsFor({ readAt }) }), "results keys");
+  }
+  const leap = setUp(t, {
+    results: resultsFor({ readAt: "2028-02-29T23:59:59.5+05:30" })
+  });
+  assert.equal(place({ read: leap.read, web: leap.web, env: ENV }).reads, 2);
+});
+
+test("anything in the output folder besides the results file is refused", (t) => {
+  for (const add of [
+    (file) => fs.writeFileSync(file, "private words"),
+    (file) => fs.mkdirSync(file)
+  ]) {
+    const files = setUp(t);
+    add(path.join(files.read, "op.site-export.out/surprise.txt"));
+    refusedQuietly(
+      files,
+      "output folder",
+      /holds 1 entries/,
+      /surprise|private/
+    );
+  }
+});
+
+const PLACED = [
+  ".data/reads.json",
+  ".data/manifest.json",
+  "functions/_generated/resume-snapshot.json"
+];
+
+test("a refused read removes what an earlier place wrote, and nothing else", (t) => {
+  const { read, web } = setUp(t);
+  place({ read, web, env: ENV });
+  fs.writeFileSync(path.join(web, ".data/other.json"), "{}");
+  assert.throws(
+    () => place({ read, web, env: { ...ENV, GITHUB_RUN_ID: "999" } }),
+    { check: "run id" }
+  );
+  for (const relative of PLACED)
+    assert.equal(fs.existsSync(path.join(web, relative)), false, relative);
+  assert.equal(fs.existsSync(path.join(web, ".data/other.json")), true);
+});
+
+test("nothing is removed through a linked folder", (t) => {
+  const { dir, read, web } = setUp(t);
+  const elsewhere = path.join(dir, "elsewhere");
+  fs.mkdirSync(elsewhere);
+  fs.writeFileSync(path.join(elsewhere, "reads.json"), "kept");
+  fs.symlinkSync(elsewhere, path.join(web, ".data"), "junction");
+  assert.throws(() => place({ read, web, env: ENV }), { check: "destination" });
+  assert.equal(
+    fs.readFileSync(path.join(elsewhere, "reads.json"), "utf8"),
+    "kept"
+  );
+});
+
 test("a broken contract is reported as a count, with no id", (t) => {
   const snapshot = {
     ...SNAPSHOT,
@@ -276,9 +381,10 @@ test("a missing file, a second hard link or a linked folder is refused", (t) => 
 
   // A junction needs no special right on Windows, so this case runs everywhere.
   const inside = setUp(t);
+  fs.rmSync(path.join(inside.read, "op.site-export.out/results.json"));
   fs.symlinkSync(
     inside.web,
-    path.join(inside.read, "op.site-export.out/extra"),
+    path.join(inside.read, "op.site-export.out/results.json"),
     "junction"
   );
   refused(inside, "plain files");
