@@ -167,6 +167,7 @@ const STEPS = [
       ".github/workflows/site-preview.yml",
       ".github/workflows/site.yml",
       ".github/glassops/site-read.yaml",
+      ".github/glassops/site-main-read.yaml",
       "web/package.json"
     ],
     commands: [{ ci: "node --test scripts/site-preview.test.js" }]

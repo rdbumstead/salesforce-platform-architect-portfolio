@@ -1,8 +1,8 @@
 name: Prerender Audit
 
 # Measures the prerender (ADR-042) against the same build without it. Run by hand only. It
-# builds the site from the org the way the Static Site workflow does, then
-# web/build/prerender-audit.mjs prerenders a copy and audits both builds on this runner in
+# reads the org itself, as the site build user, and builds the same pages the Static Site
+# workflow does. Then web/build/prerender-audit.mjs prerenders a copy and audits both builds on this runner in
 # turns, the plain build on port 8788 and the prerendered copy on port 8789. Lighthouse cannot
 # reach a pages.dev preview, because Cloudflare Access gives a service token no cookie, so both
 # sides run here and share the machine and the moment. The difference between the two sides is

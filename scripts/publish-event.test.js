@@ -338,8 +338,8 @@ const OWN_CONFIGS = [
     username: "SFDX_INTEGRATION_USERNAME",
     eventWorkflow: "site",
     status: "${{ env.STATUS }}",
-    // The build job of the same workflow still signs in to read production.
-    buildSignsIn: true
+    // The read job signs its own read PERMIT, for its own operation and login.
+    alsoSigns: ["read"]
   }
 ];
 
@@ -394,7 +394,7 @@ for (const own of OWN_CONFIGS) {
     );
     const job = jobText(workflow, own.job);
     assert.doesNotMatch(
-      own.buildSignsIn ? job : workflow,
+      workflow,
       /setup-salesforce-action|sf org login|sf data create/
     );
     assert.match(job, /id-token: write/);
@@ -413,8 +413,17 @@ for (const own of OWN_CONFIGS) {
         'OP=("${G[@]:0:3}" -e EVENT_WORKFLOW -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA "${G[@]:3}")'
       )
     );
-    // Only the job that runs the gate may sign.
-    assert.strictEqual((workflow.match(/id-token: write/g) || []).length, 1);
+    // Only a job that runs a gate may sign.
+    const signers = [own.job, ...(own.alsoSigns || [])];
+    for (const name of signers) {
+      const signer = jobText(workflow, name);
+      assert.match(signer, /id-token: write/, name);
+      assert.match(signer, / gate --(?:ops|read) /, name);
+    }
+    assert.strictEqual(
+      (workflow.match(/id-token: write/g) || []).length,
+      signers.length
+    );
   });
 }
 

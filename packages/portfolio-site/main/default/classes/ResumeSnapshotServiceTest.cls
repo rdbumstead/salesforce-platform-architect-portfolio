@@ -2,7 +2,8 @@
  * @description       : Tests for ResumeSnapshotService. Builds its own small resume graph with
  *                      invented names, reads the snapshot as a build user set up the way
  *                      production's is, and checks the contract, each failure path, the primary
- *                      role rules, a bulk read over 200 records and that the site guest can read
+ *                      role rules, a bulk read over 200 records, that the read only user the main
+ *                      site build reads as gets the same snapshot, and that the site guest can read
  *                      neither the snapshot nor the new fields, except the skill priority the
  *                      Skills page tiers need.
  * @author            : Ryan Bumstead
@@ -338,6 +339,35 @@ private class ResumeSnapshotServiceTest {
           }
         ),
       'Item keys of the contract'
+    );
+  }
+
+  @isTest
+  static void shouldReadTheSameSnapshotWhenReadByTheReadOnlyUser() {
+    // The main site build reads the snapshot as this user, under a read PERMIT.
+    User reader = SiteExportTestSupport.createPreviewUser();
+    String expected;
+    System.runAs(buildUser()) {
+      expected = SiteExportTestSupport.resultText(
+        CALL,
+        SiteExportTestSupport.get(CALL, null)
+      );
+    }
+    String actual;
+    Test.startTest();
+    System.runAs(reader) {
+      actual = SiteExportTestSupport.resultText(
+        CALL,
+        SiteExportTestSupport.get(CALL, null)
+      );
+    }
+    Test.stopTest();
+    String expectedMasked = SiteExportTestSupport.masked(expected);
+    String actualMasked = SiteExportTestSupport.masked(actual);
+    Assert.isTrue(
+      expectedMasked == actualMasked,
+      'The read only user reads what the build user reads. ' +
+      SiteExportTestSupport.firstDifference(expectedMasked, actualMasked)
     );
   }
 

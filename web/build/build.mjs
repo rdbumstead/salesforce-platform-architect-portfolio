@@ -4,6 +4,8 @@
  *   node build/build.mjs --export     read the data from Salesforce first (needs SF_TARGET_ORG)
  *   node build/build.mjs              use web/.data from an earlier export, else the fixtures
  *   node build/build.mjs --fixtures   use the committed sample data in web/fixtures
+ *   node build/build.mjs --read       use web/.data as build/main-data.mjs placed it from a signed
+ *                                     read, and fail without it
  *
  * Add --prerender to finish with the prerender step (build/prerender.mjs), which writes each
  * public page's rendered sections into its HTML. It needs a browser driver and Chrome.
@@ -107,7 +109,33 @@ function planAll(routes, reachable, org) {
   return { plans, problems };
 }
 
-async function loadData(args, routes, reachable) {
+/**
+ * The data build/main-data.mjs placed from a signed read, for --read, or null without the flag.
+ * It never falls back to the fixtures, so a production build cannot ship sample data by mistake.
+ */
+export function placedData(args, dir = DATA_DIR) {
+  if (!args.has('--read')) return null;
+  if (args.has('--export') || args.has('--fixtures')) {
+    throw new Error('--read cannot be used with --export or --fixtures.');
+  }
+  const data = readData(dir);
+  if (!data) throw new Error('--read found no data in web/.data: run build/main-data.mjs place first.');
+  if (data.manifest.fixture !== false) throw new Error('--read refuses web/.data, because its manifest says fixture.');
+  return data;
+}
+
+/** Where a build reads and writes its data. Tests name their own folders. */
+const DATA_PATHS = { data: DATA_DIR, fixtures: FIXTURE_DIR, snapshot: undefined };
+
+export async function loadData(args, routes, reachable, paths = DATA_PATHS) {
+  const placed = placedData(args, paths.data);
+  if (placed) {
+    // Real data, so the governance rows keep their figures, as with --export.
+    await applyToReads(placed.reads);
+    const { plans, problems } = planAll(routes, reachable, { docKeys: docKeysFrom(placed.reads) });
+    if (problems.length) throw new Error(`The read plan has problems:\n${problems.join('\n')}`);
+    return { ...placed, plans };
+  }
   if (args.has('--export')) {
     const connection = connect(process.env.SF_TARGET_ORG);
     const docs = await exportCall(connection, 'SourceController.getDocs', {});
@@ -148,14 +176,14 @@ async function loadData(args, routes, reachable) {
     }
     return { reads, manifest, plans };
   }
-  const saved = !args.has('--fixtures') && readData(DATA_DIR);
-  const data = saved || readData(FIXTURE_DIR);
+  const saved = !args.has('--fixtures') && readData(paths.data);
+  const data = saved || readData(paths.fixtures);
   if (!data) throw new Error('No data: run with --export, or add web/fixtures.');
   // Saved or sample data never carries the unbacked post deploy test figures into the pages.
   stripFromReads(data.reads);
   if (!saved) {
     data.manifest = { ...data.manifest, fixture: true };
-    writeSnapshot(readFixtureSnapshot());
+    writeSnapshot(readFixtureSnapshot(), paths.snapshot);
     console.log('Fixture build: the pages show sample data, not data read from Salesforce.');
   }
   const { plans, problems } = planAll(routes, reachable, { docKeys: docKeysFrom(data.reads) });
@@ -201,6 +229,8 @@ function writeHostFiles(redirectLines, preview) {
 
 export async function build(args = new Set()) {
   const started = Date.now();
+  // A refused --read stops here, before the last build's output is removed.
+  const placed = placedData(args);
   const { routes, skipped } = readRoutes();
   const resources = resourceIndex();
   const resourceUrls = new Map([...resources].map(([name, resource]) => [name, resource.url]));
@@ -209,7 +239,7 @@ export async function build(args = new Set()) {
   fs.mkdirSync(DIST_DIR, { recursive: true });
   // A build from real data reads the product facts from GitHub and falls back to the last good
   // copy. A fixture build uses the committed copy and makes no call.
-  const sample = args.has('--fixtures') || (!args.has('--export') && !readData(DATA_DIR));
+  const sample = !placed && (args.has('--fixtures') || (!args.has('--export') && !readData(DATA_DIR)));
   const productFacts = await factsForBuild({ sample });
   fs.writeFileSync(path.join(DIST_DIR, 'product-facts.json'), `${JSON.stringify(productFacts, null, 2)}\n`);
   const bundled = await bundle(routes, { outDir: DIST_DIR, resourceUrls, productFacts, minify: !args.has('--no-minify') });

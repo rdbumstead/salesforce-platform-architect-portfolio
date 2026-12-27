@@ -199,12 +199,15 @@ test('site.yml builds, stamps, checks and reports the picked commit', () => {
   assert.match(order, /run: node build\/pick-commit\.mjs\n/);
   assert.match(order, /defer: \$\{\{ steps\.check\.outputs\.defer == 'true' \|\| steps\.pick\.outputs\.defer == 'true' \}\}/);
   const build = job('build');
-  assert.match(build, /if: needs\.order\.outputs\.defer != 'true'/);
+  assert.match(build, /needs\.order\.result == 'success' && needs\.order\.outputs\.defer != 'true' &&/);
+  assert.match(job('read-plan'), /if: needs\.order\.outputs\.defer != 'true' && /);
+  // The read job stays on the run's own commit, the only one GlassOps signs for.
+  assert.doesNotMatch(job('read'), /use-commit\.mjs/);
   assert.match(build, /BUILD_SHA: \$\{\{ needs\.order\.outputs\.sha \|\| github\.sha \}\}/);
   assert.match(build, /commit: \$\{\{ needs\.order\.outputs\.sha \}\}/);
   assert.doesNotMatch(site, /\n {10}ref: /, 'no checkout takes a commit from another job unchecked');
   assert.match(build, /--commit-hash=\$\{\{ env\.BUILD_SHA \}\}/);
-  for (const [name, source] of [['build', 'needs.order.outputs.sha'], ['page-checks', 'needs.build.outputs.commit'], ['lighthouse', 'needs.build.outputs.commit'], ['smoke', 'needs.build.outputs.commit']]) {
+  for (const [name, source] of [['read-plan', 'needs.order.outputs.sha'], ['build', 'needs.order.outputs.sha'], ['page-checks', 'needs.build.outputs.commit'], ['lighthouse', 'needs.build.outputs.commit'], ['smoke', 'needs.build.outputs.commit']]) {
     const [, checkout, use] = job(name).split(/\n(?= {6}- name: )/);
     assert.match(checkout, /uses: actions\/checkout@v4\n[\s\S]*fetch-depth: 0/, `${name} has the full history`);
     assert.ok(use.includes(`if: ${source} != ''\n`) && use.includes(`PICKED_SHA: \${{ ${source} }}\n`), `${name} switches right after its checkout`);
