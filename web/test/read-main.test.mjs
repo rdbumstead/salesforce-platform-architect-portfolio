@@ -158,8 +158,42 @@ test("every read and document is in the results, and no unverified item or row i
   assert.ok(!lines.join("\n").includes("Verified text"));
   assert.match(
     lines[0],
-    /4 read, 1 of them documents\. Resume snapshot: 1 items kept, 1 dropped\./
+    /4 read, 1 of them documents\. Resume snapshot: 1 items kept, 1 dropped, 0 roles dropped\./
   );
+});
+
+test("a role with only unverified bullets is dropped, and the current role stays", async (t) => {
+  const hidden = {
+    id: "HIDDEN-ROLE-ID",
+    employer: "HIDDEN-EMPLOYER",
+    title: "HIDDEN-TITLE",
+    start: "2019-01-01",
+    end: "2020-01-01",
+    current: false
+  };
+  const snap = snapshot([
+    item("a1", true, "Verified text"),
+    {
+      ...item("a2", false, `${SECRET} text`),
+      type: "bullet",
+      roleId: hidden.id
+    }
+  ]);
+  snap.roles.push(hidden);
+  const { results, lines, run } = setup(t, REQUEST);
+  assert.equal(await run(fakeApi({ snap })), 0);
+  const text = fs.readFileSync(results, "utf8");
+  const said = lines.join("\n");
+  for (const value of [SECRET, hidden.id, hidden.employer, hidden.title]) {
+    assert.ok(!text.includes(value), value);
+    assert.ok(!said.includes(value), value);
+  }
+  // The current role has no kept bullet and stays.
+  assert.deepEqual(
+    JSON.parse(text).snapshot.roles.map((role) => role.id),
+    ["r1"]
+  );
+  assert.match(said, /1 items kept, 1 dropped, 1 roles dropped\./);
 });
 
 test("a failed, unserved or unreadable read leaves no results file, not even an old one", async (t) => {

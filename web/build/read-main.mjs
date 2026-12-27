@@ -89,8 +89,10 @@ export function checkMainRequest(value, calls) {
 }
 
 /**
- * The resume snapshot with only its verified, public items. A failure says nothing about the
- * snapshot, because the contract check's messages can name an item.
+ * The resume snapshot with only its verified, public items. A role stays when it is current or
+ * a kept item names it, so a role whose bullets are all unverified does not go out with its
+ * employer, title and dates. A failure says nothing about the snapshot, because the contract
+ * check's messages can name an item.
  */
 export async function verifiedSnapshot(connection, api = API) {
   let raw;
@@ -106,11 +108,19 @@ export async function verifiedSnapshot(connection, api = API) {
     const items = snapshot.items.filter(
       (item) => item.verified === true && item.visibility === "public"
     );
-    kept = assertSnapshot({ ...snapshot, items }, SNAPSHOT_CALL);
+    const named = new Set(items.map((item) => item.roleId));
+    const roles = snapshot.roles.filter(
+      (role) => role.current === true || named.has(role.id)
+    );
+    kept = assertSnapshot({ ...snapshot, roles, items }, SNAPSHOT_CALL);
   } catch (error) {
     throw new Error("The resume snapshot does not match its contract.");
   }
-  return { snapshot: kept, dropped: snapshot.items.length - kept.items.length };
+  return {
+    snapshot: kept,
+    dropped: snapshot.items.length - kept.items.length,
+    droppedRoles: snapshot.roles.length - kept.roles.length
+  };
 }
 
 /**
@@ -144,7 +154,10 @@ export async function readForMain(
   if (read.notServed.length)
     throw new Error(`The org does not serve ${read.notServed.join(", ")} yet.`);
   const results = Object.assign(Object.create(null), known, read.results);
-  const { snapshot, dropped } = await verifiedSnapshot(connection, api);
+  const { snapshot, dropped, droppedRoles } = await verifiedSnapshot(
+    connection,
+    api
+  );
   return {
     output: {
       version: 1,
@@ -157,7 +170,8 @@ export async function readForMain(
       read: Object.keys(results).length,
       documents,
       items: snapshot.items.length,
-      dropped
+      dropped,
+      droppedRoles
     }
   };
 }
@@ -207,7 +221,7 @@ export async function runMain(
     fs.writeFileSync(resultsFile, JSON.stringify(output));
     // Counts only. The results hold production data and stay out of the log.
     log.log(
-      `Main reads: ${counts.read} read, ${counts.documents} of them documents. Resume snapshot: ${counts.items} items kept, ${counts.dropped} dropped.`
+      `Main reads: ${counts.read} read, ${counts.documents} of them documents. Resume snapshot: ${counts.items} items kept, ${counts.dropped} dropped, ${counts.droppedRoles} roles dropped.`
     );
     return 0;
   } catch (error) {
