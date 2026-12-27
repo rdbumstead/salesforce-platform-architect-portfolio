@@ -1,24 +1,34 @@
-# GlassOps config for the operations trial in pr.yml's scratch-org-test job, on GlassOps
-# v1.4. It points a target of tier trial at the PR's scratch org, because gate --ops
-# refuses an ephemeral tier, and declares the site publish as an operation whose site name
-# is a param. On a pull request the gate must deny, since operations run only from the
-# default branch. The job signs with a throwaway key, so a PERMIT from it can never pass
-# production. Values are $VAR names only. GlassOps reads them from the container's environment.
+# GlassOps config for the operations trial in pr.yml's scratch-org-test job. It reads the same
+# scratch org that env create made for ci-scratch.yaml, from .glassops/env/ci-scratch/env.json,
+# and gives it the tier trial, because gate --ops refuses an ephemeral tier. The target keeps
+# the name ci-scratch, since env.json is found by that name. It declares the site publish as
+# an operation whose site name is a param. On a pull request the gate must deny, since
+# operations run only from the default branch. The job signs with a throwaway key, so a PERMIT
+# from it can never pass production. Nothing here creates or deletes an org. Values are $VAR
+# names only. GlassOps reads them from the container's environment.
 version: 1
 provider: salesforce
 targets:
-  ci-trial:
-    id: $CI_ORG_ID
-    tier: trial
+  devhub:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: devhub
     auth:
       method: jwt
-      username: $CI_ORG_USERNAME
+      username: $SFDX_USERNAME
       client_id: $SFDX_CLIENT_ID
       key: $SFDX_JWT_KEY
-      instance_url: $CI_ORG_INSTANCE_URL
+  ci-scratch:
+    tier: trial
+# Listed here only so the target above resolves from env.json. The values match ci-scratch.yaml.
+environments:
+  ci-scratch:
+    devhub: devhub
+    ttl_days: 1
+    prefix: glassops-pr
+    definition: config/project-scratch-def-ai.json
 operations:
   publish-site:
-    target: ci-trial
+    target: ci-scratch
     run: [node, scripts/publish-site.js, --name, "{site}"]
     params:
       site: { enum: [Portfolio], default: Portfolio }
