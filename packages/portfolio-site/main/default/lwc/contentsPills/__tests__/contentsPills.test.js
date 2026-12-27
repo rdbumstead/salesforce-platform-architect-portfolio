@@ -199,6 +199,10 @@ describe("contentsPills.css", () => {
     expect(css.match(/min-height:\s*44px/g).length).toBe(2);
     expect(css).toMatch(/\.toc-pill:focus-visible/);
     expect(css).toMatch(/\.toc-toggle:focus-visible/);
+    // Its edge has to show on the dark page, or the control reads as bold text.
+    expect(css).toMatch(
+      /\.toc-toggle \{[^}]*border: 1px solid var\(--pf-muted\)/
+    );
   });
 
   it("folds the list behind the control under 768 px", () => {

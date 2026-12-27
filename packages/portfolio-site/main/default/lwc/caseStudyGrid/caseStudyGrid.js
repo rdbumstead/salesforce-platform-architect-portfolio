@@ -20,8 +20,9 @@
  *                      Each card number counts up once through c/countUp, the first time the
  *                      cards scroll into view after a scroll, unless the system asks for reduced
  *                      motion. The real number is in the markup from the start.
- *                      Row five on is "More work": compact rows with
- *                      the number, the title, my part and the link, and no picture. A line with
+ *                      Row five on is "More work": compact rows in the same order as a card,
+ *                      the title and the client line, the number, my part and the link, and no
+ *                      picture. A line with
  *                      no text is left out, never a placeholder. No status pill is shown. A row
  *                      shows only with a title and a link, and a link is an http or https address
  *                      or a path on this site (isShownCase).
