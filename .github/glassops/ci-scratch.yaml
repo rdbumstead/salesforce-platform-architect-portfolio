@@ -9,9 +9,10 @@
 #
 # env create writes the org's Id to .glassops/env/ci-scratch/env.json and its login to a file
 # in the temp folder. Each command runs in its own container, so pr.yml points TMPDIR at a
-# folder in the workspace that every container mounts. The ephemeral tier makes the guard
-# refuse any org that is not a scratch org. Values are $VAR names only. GlassOps reads them
-# from the environment of the container.
+# folder that every container mounts. That folder is outside the project, because sf skips
+# files under a dot folder in a project and the org's settings deploy from there. The
+# ephemeral tier makes the guard refuse any org that is not a scratch org. Values are $VAR
+# names only. GlassOps reads them from the environment of the container.
 version: 1
 provider: salesforce
 targets:

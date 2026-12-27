@@ -283,3 +283,27 @@ test("the pull request runs the script's tests and releases the agent to the scr
   );
   assert.ok(scratch.includes(SAFE_DIRECTORY));
 });
+
+test("the shared temp folder of the scratch job is outside the project and mounted wherever it is used", () => {
+  const job = yaml.load(read(".github/workflows/pr.yml")).jobs[
+    "scratch-org-test"
+  ];
+  // sf skips files under a dot folder in a project. With the temp folder in the checkout, the
+  // new org's settings did not deploy, and the job fell back without running a test.
+  const folder = job.env.GLASSOPS_TMPDIR;
+  assert.match(folder, /^\/[a-z-]+$/);
+  assert.notStrictEqual(folder, "/work");
+  const runs = job.steps.map((entry) => entry.run || "").join("\n");
+  const uses = runs.split('-e TMPDIR="$GLASSOPS_TMPDIR"').length - 1;
+  const mounts =
+    runs.split(
+      '-e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR"'
+    ).length - 1;
+  assert.ok(uses >= 9, `${uses} commands share the folder`);
+  assert.strictEqual(mounts, uses);
+  assert.ok(
+    step(job, "Create Scratch Org (GlassOps)").run.includes(
+      'mkdir -p "$RUNNER_TEMP/glassops-tmp"'
+    )
+  );
+});

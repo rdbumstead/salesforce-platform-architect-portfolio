@@ -198,10 +198,11 @@ jobs:
       # recorded org can still be found on the Dev Hub and deleted.
       SCRATCH_NAME: glassops-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
       # env create writes the scratch org's login to the temp folder, and every GlassOps
-      # command here runs in its own container. So the temp folder is one in the workspace,
-      # which every container mounts at /work. The login file is readable by root only, the
-      # folder is not tracked, and it goes with the runner.
-      GLASSOPS_TMPDIR: /work/.glassops/tmp
+      # command here runs in its own container. So the temp folder is one on the runner that
+      # every container mounts. It stays outside the project, because sf skips anything under a
+      # dot folder in a project, and the org's settings deploy from the temp folder too. The
+      # login file is readable by root only, and the folder goes with the runner.
+      GLASSOPS_TMPDIR: /glassops-tmp
     steps:
       - uses: actions/checkout@v4
         with:
@@ -229,11 +230,11 @@ jobs:
              echo "::error::The SF_PORTFOLIO_ORG_ID secret is not set, so GlassOps cannot check that it reached the Dev Hub."
              exit 1
           fi
-          mkdir -p .glassops/tmp
+          mkdir -p "$RUNNER_TEMP/glassops-tmp"
           echo "CREATE_ATTEMPTED=1" >> "$GITHUB_ENV"
 
           set +e
-          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             env create --target ci-scratch --name "$SCRATCH_NAME" --config .github/glassops/ci-scratch.yaml --results-dir "$SCRATCH_RESULTS" --ci local
           CREATE_EXIT=$?
@@ -274,7 +275,7 @@ jobs:
       - name: Deploy & Test (Scratch Mode - FULL)
         if: env.ORG_TYPE == 'scratch'
         run: |
-          D=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR")
+          D=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR")
           M=(-v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
 
           # Plans the whole source, gates it and deploys it. A scratch target gets an automatic
@@ -325,7 +326,7 @@ jobs:
           # Every local test runs through glassops test. GlassOps fails the step on any failed
           # test, on org wide coverage under 90%, or when coverage is not reported.
           set +e
-          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local
           TEST_EXIT=$?
@@ -346,7 +347,7 @@ jobs:
           # prod.yaml). It proves the script, the GlassOps login and the token revoke before
           # the merge. The ephemeral tier needs no PERMIT, so the binding is proven in production.
           set +e
-          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             run publish --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/publish --ci local
           PUBLISH_EXIT=$?
@@ -371,7 +372,7 @@ jobs:
           export REFRESH_CACHE_REHEARSAL=1
           for STEP in reserve drawings event docs-cache code-cache; do
             set +e
-            docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+            docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
               -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA -e REFRESH_CACHE_REHEARSAL \
               -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
               run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/$STEP" --ci local
@@ -392,7 +393,7 @@ jobs:
           # because the org tracks source. The git settings trust the mounted checkout for the
           # script's own git calls, as the production step does.
           set +e
-          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             run agent --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/agent --ci local
@@ -431,7 +432,7 @@ jobs:
           cp .glassops/results/test.json "$T/baseline-test.json"
           echo "Baseline: $BASE_RAN tests from the sequential run."
 
-          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local \
             > "$T/test.log" 2>&1 &
@@ -443,7 +444,7 @@ jobs:
             ROUND=$((ROUND + 1))
             for STEP in docs-cache code-cache; do
               set +e
-              docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" \
+              docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
                 -e REFRESH_CACHE_REHEARSAL \
                 -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
                 run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/overlap-$STEP-$ROUND" --ci local \
@@ -573,7 +574,7 @@ jobs:
           echo "GitHub reports: event $GITHUB_EVENT_NAME, ref $GITHUB_REF, ref name $GITHUB_REF_NAME, head ref ${GITHUB_HEAD_REF:-none}, default branch $(jq -r '.repository.default_branch // "none"' "$GITHUB_EVENT_PATH")"
           echo "Tracked files modified before the gate: $(git status --porcelain --untracked-files=no | wc -l)"
 
-          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -e GLASSOPS_PERMIT_KEY
+          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e GLASSOPS_PERMIT_KEY
              -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
              -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_HEAD_REF -e GITHUB_BASE_REF -e GITHUB_EVENT_NAME -e GITHUB_SHA
              -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
@@ -654,7 +655,7 @@ jobs:
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
         run: |
-          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
+          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
           "${G[@]}" env delete --target ci-scratch --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/delete --ci local \
             || echo "::warning::Could not delete the recorded scratch org. It expires in 1 day."
