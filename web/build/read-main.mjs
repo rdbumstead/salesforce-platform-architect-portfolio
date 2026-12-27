@@ -123,6 +123,37 @@ export async function verifiedSnapshot(connection, api = API) {
   };
 }
 
+/** Every string value in a parsed value. It walks with its own stack, so depth cannot matter. */
+function stringValues(value) {
+  const found = [];
+  const stack = [value];
+  while (stack.length) {
+    const item = stack.pop();
+    if (typeof item === "string") found.push(item);
+    else if (item && typeof item === "object") {
+      for (const child of Object.values(item)) stack.push(child);
+    }
+  }
+  return found;
+}
+
+/**
+ * The roles the public site does not show. A role is shown when its title and its employer
+ * each occur inside some string value of the results the public pages are built from. A role
+ * with no employer has only its title to show. The parsed values are walked, because the JSON
+ * text would spell a quote or a line break differently.
+ * @param {{title: string, employer: string|null}[]} roles from the resume snapshot
+ * @param {Record<string, any>} results the reads by key
+ * @returns {object[]} the roles that were not found
+ */
+export function unshownRoles(roles, results) {
+  const values = stringValues(results);
+  const shown = (text) => values.some((value) => value.includes(text));
+  return roles.filter(
+    (role) => !shown(role.title) || (role.employer && !shown(role.employer))
+  );
+}
+
 /**
  * Reads everything a checked request asks for, and the resume snapshot.
  * @param {{expandDocs: boolean, reads: object[]}} request from checkMainRequest
@@ -158,6 +189,13 @@ export async function readForMain(
     connection,
     api
   );
+  // Counted only, because a role that is not public must not be named in the log.
+  const unshown = unshownRoles(snapshot.roles, results).length;
+  if (unshown) {
+    throw new Error(
+      `${unshown} resume snapshot roles are not shown by the public reads.`
+    );
+  }
   return {
     output: {
       version: 1,

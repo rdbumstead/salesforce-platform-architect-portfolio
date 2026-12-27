@@ -9,7 +9,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   allowedCalls,
   checkMainRequest,
-  runMain
+  runMain,
+  unshownRoles
 } from "../build/read-main.mjs";
 
 // GlassOps runs read-main.mjs under a read PERMIT for the production build. These tests pin that
@@ -55,7 +56,8 @@ function fakeApi({
   docs = [{ key: "sas" }],
   fail = [],
   notServed = [],
-  snap = GOOD()
+  snap = GOOD(),
+  header = { headline: "Architect at Acme" }
 } = {}) {
   return {
     async exportCall(connection, call, params) {
@@ -65,6 +67,7 @@ function fakeApi({
         throw new Error("NOT_ALLOWED: Unknown call.");
       if (call === "SourceController.getDocs") return docs;
       if (call === "ResumeSnapshotService.getSnapshot") return snap;
+      if (call === "ResumeController.getHeader") return header;
       return { call, params };
     },
     async graphqlCall() {
@@ -212,6 +215,39 @@ test("a failed, unserved or unreadable read leaves no results file, not even an 
     assert.equal(await run(api), 1, lines.join("\n"));
     assert.equal(fs.existsSync(results), false);
     assert.ok(!lines.join("\n").includes(SECRET));
+  }
+});
+
+test("a role is shown when its title and employer occur in some string value", () => {
+  const role = { title: 'The "Lead" Architect', employer: "Acme" };
+  const results = {
+    a: { list: [{ text: 'Was The "Lead" Architect for years' }] },
+    b: ["At Acme"]
+  };
+  assert.deepEqual(unshownRoles([role], results), []);
+  assert.deepEqual(unshownRoles([{ ...role, employer: null }], results), []);
+  const elsewhere = { ...role, employer: "Other Employer" };
+  assert.deepEqual(unshownRoles([role, elsewhere], results), [elsewhere]);
+  // A key is not something a page shows.
+  assert.deepEqual(unshownRoles([role], { [role.title]: "Acme" }), [role]);
+});
+
+test("a kept role the public reads do not show fails the run and is not named", async (t) => {
+  const snap = snapshot([item("a1", true, "Verified text")]);
+  snap.roles.push({
+    id: "QUIET-ROLE-ID",
+    employer: "QUIET-EMPLOYER",
+    title: "Architect",
+    current: true
+  });
+  const { results, lines, run } = setup(t, REQUEST);
+  assert.equal(await run(fakeApi({ snap })), 1);
+  assert.equal(fs.existsSync(results), false);
+  assert.deepEqual(lines, [
+    "1 resume snapshot roles are not shown by the public reads."
+  ]);
+  for (const value of ["QUIET", "Architect", "Acme"]) {
+    assert.ok(!lines[0].includes(value), value);
   }
 });
 
