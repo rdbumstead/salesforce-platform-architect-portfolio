@@ -19,6 +19,9 @@ Rules:
 - Use only the facts below. Do not invent employers, projects, clients, dates, certifications or numbers. When the job asks for something the facts do not show, leave it out rather than claim it.
 - When there is no job description, work from the role title and the company name, and choose the facts that fit the role best.
 - When a persona is given, lead with the facts that show that kind of work.
+- Keep every fact with the project or role it comes from. Never add a product, a tool or a result from one fact to another.
+- Do not widen a fact. When a fact says which changes, runs or requests it covers, say the same, and do not write every, all or always unless that fact does.
+- Write about a highlight in the present tense when its current value is true, and in the past tense when it is false.
 - No clichés, such as "passionate", "team player", "hit the ground running", "perfect fit" or "great asset".
 - Do not write an email address, a phone number, a street address or a placeholder in square brackets.
 - Plain text only, with no markdown, headings or bullet points.

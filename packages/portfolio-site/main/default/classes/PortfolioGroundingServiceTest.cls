@@ -72,12 +72,141 @@ private class PortfolioGroundingServiceTest {
       'No phone number reaches the prompt'
     );
     List<Object> facts = (List<Object>) parse(grounding).get('projects');
-    // Five full projects run past the cap, so the last ones are dropped to fit.
+    Assert.areEqual(
+      PortfolioGroundingService.MAX_PROJECTS,
+      facts.size(),
+      'The most projects allowed, each cut to size'
+    );
+  }
+
+  @IsTest
+  static void projectsAreDroppedFromTheEndWhenTheyAloneExceedTheCap() {
+    List<Project__c> projects = new List<Project__c>();
+    for (Integer i = 1; i <= PortfolioGroundingService.MAX_PROJECTS; i++) {
+      projects.add(project(i, 'c'.repeat(700)));
+    }
+    insert projects;
+    List<Skill__c> skills = new List<Skill__c>();
+    for (Integer i = 0; i < 40; i++) {
+      skills.add(
+        new Skill__c(
+          Is_Verified__c = true,
+          Name = 'Skill ' + i + ' ' + 's'.repeat(50),
+          Category__c = 'Integration',
+          Category_Order__c = 1
+        )
+      );
+    }
+    insert skills;
+    List<Project_Skill__c> links = new List<Project_Skill__c>();
+    for (Project__c linked : projects) {
+      for (Skill__c skill : skills) {
+        links.add(
+          new Project_Skill__c(Project__c = linked.Id, Skill__c = skill.Id)
+        );
+      }
+    }
+    insert links;
+
+    Test.startTest();
+    String grounding = PortfolioGroundingService.build('Architect', null);
+    Test.stopTest();
+
+    Assert.isTrue(
+      grounding.length() <= PortfolioGroundingService.MAX_CHARS,
+      'Under the cap: ' + grounding.length()
+    );
+    List<Object> facts = (List<Object>) parse(grounding).get('projects');
     Assert.isTrue(
       facts.size() < PortfolioGroundingService.MAX_PROJECTS,
-      'Projects dropped to fit the cap: ' + facts.size()
+      'Projects dropped to fit: ' + facts.size()
     );
-    Assert.isFalse(facts.isEmpty(), 'Some facts still fit');
+    Assert.areEqual(
+      'Project 1',
+      ((Map<String, Object>) facts[0]).get('name'),
+      'The first one is kept'
+    );
+  }
+
+  @IsTest
+  static void aProjectThatIsNotFeaturedIsChosenWhenItFitsTheJobBest() {
+    Project__c featured = project(1, 'Marketing website refresh');
+    Project__c release = project(2, 'Release pipeline with signed approvals');
+    release.Is_Featured__c = false;
+    insert new List<Project__c>{ featured, release };
+
+    Test.startTest();
+    String matched = PortfolioGroundingService.build(
+      'DevOps Lead',
+      'Own the release pipeline'
+    );
+    String unmatched = PortfolioGroundingService.build('Zookeeper', null);
+    Test.stopTest();
+
+    Assert.areEqual(
+      'Project 2',
+      ((Map<String, Object>) ((List<Object>) parse(matched).get('projects'))[0])
+        .get('name'),
+      'The better match comes first, featured or not'
+    );
+    Assert.areEqual(
+      'Project 1',
+      ((Map<String, Object>) ((List<Object>) parse(unmatched)
+          .get('projects'))[0])
+        .get('name'),
+      'A featured project wins a tie'
+    );
+  }
+
+  @IsTest
+  static void aHighlightSaysWhetherItsRoleIsCurrent() {
+    Account employer = new Account(Name = 'Acme Corp');
+    insert employer;
+    List<Experience__c> roles = new List<Experience__c>{
+      new Experience__c(
+        Name = 'Role now',
+        Sort_Order__c = 1,
+        Employer__c = employer.Id,
+        Is_Current_Role__c = true
+      ),
+      new Experience__c(
+        Name = 'Role before',
+        Sort_Order__c = 2,
+        Employer__c = employer.Id,
+        Is_Current_Role__c = false
+      )
+    };
+    insert roles;
+    List<Experience_Highlight__c> highlights = new List<Experience_Highlight__c>();
+    for (Experience__c role : roles) {
+      highlights.add(
+        new Experience_Highlight__c(
+          Is_Verified__c = true,
+          Name = role.Name,
+          Experience__c = role.Id,
+          Description__c = 'Owns releases',
+          Persona_Tag__c = 'Architect',
+          Sort_Order__c = 1,
+          Lock_Sort_Across_Personas__c = false
+        )
+      );
+    }
+    insert highlights;
+
+    Test.startTest();
+    String grounding = PortfolioGroundingService.build('Architect', null);
+    Test.stopTest();
+
+    Map<String, Boolean> currentByRole = new Map<String, Boolean>();
+    for (Object fact : (List<Object>) parse(grounding).get('highlights')) {
+      Map<String, Object> highlight = (Map<String, Object>) fact;
+      currentByRole.put(
+        (String) highlight.get('role'),
+        (Boolean) highlight.get('current')
+      );
+    }
+    Assert.areEqual(true, currentByRole.get('Role now'), 'Held now');
+    Assert.areEqual(false, currentByRole.get('Role before'), 'Ended');
   }
 
   @IsTest

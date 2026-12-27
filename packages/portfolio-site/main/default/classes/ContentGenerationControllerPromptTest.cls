@@ -141,6 +141,9 @@ private class ContentGenerationControllerPromptTest {
       'ties it to one specific fact',
       'A short close',
       'Do not invent',
+      'Keep every fact with the project or role it comes from',
+      'Do not widen a fact',
+      'in the present tense when its current value is true',
       'No clichés',
       'Do not write an email address, a phone number'
     };

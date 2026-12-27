@@ -126,7 +126,7 @@ public with sharing class LocalTemplateService implements IAIGenerationService {
 
   /**
    * @description Up to MAX_FACTS sentences from the grounding: highlights first, in the
-   *              grounding's order, then featured projects. Employers are left out.
+   *              grounding's order, then projects. Employers are left out.
    * @param role Job title, or null.
    * @param description Job description, or null.
    * @return List<String> The sentences, empty when there are no records.
