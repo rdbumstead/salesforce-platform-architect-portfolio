@@ -307,3 +307,18 @@ test("the shared temp folder of the scratch job is outside the project and mount
     )
   );
 });
+
+test("no workflow command glues an argument list to the word beside it", () => {
+  // ci-scratch"${C[@]}" turns the target and --config into one argument, and the command after it
+  // is then read wrong. Bash accepts it, so only a run would show it.
+  const folder = ".github/workflows";
+  const glued = [];
+  for (const file of fs.readdirSync(path.join(ROOT, folder)))
+    read(`${folder}/${file}`)
+      .split("\n")
+      .forEach((line, index) => {
+        if (/[^\s(]"\$\{\w+\[@\]\}"|"\$\{\w+\[@\]\}"[^\s)]/.test(line))
+          glued.push(`${file}:${index + 1}`);
+      });
+  assert.deepStrictEqual(glued, []);
+});

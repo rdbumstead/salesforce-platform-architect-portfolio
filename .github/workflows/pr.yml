@@ -603,7 +603,7 @@ jobs:
           "${G[@]}" gate --ops publish-site --param site=Portfolio "${C[@]}" --results-dir .glassops/results/trial-param
           expect "gate --param site=Portfolio denies off the default branch" 1 $?
           show .glassops/results/trial-param
-          "${G[@]}" permit verify --target ci-scratch"${C[@]}" --results-dir .glassops/results/trial-param
+          "${G[@]}" permit verify --target ci-scratch "${C[@]}" --results-dir .glassops/results/trial-param
           expect "permit verify does not hold a deny" 1 $?
           jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/trial-param/permit-verify.json 2>/dev/null || true
           "${G[@]}" op publish-site "${C[@]}" --results-dir .glassops/results/trial-param
