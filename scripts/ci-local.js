@@ -103,6 +103,7 @@ const STEPS = [
     name: "Site publish, event and cache scripts",
     paths: [
       "scripts/publish-site*",
+      "scripts/assign-guest-permset*",
       "scripts/publish-event*",
       "scripts/refresh-cache*",
       "scripts/refresh-*-cache.apex",
@@ -130,6 +131,7 @@ const STEPS = [
     ],
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },
+      { ci: "node --test scripts/assign-guest-permset.test.js" },
       { ci: "node --test scripts/publish-event.test.js" },
       { ci: "node --test scripts/refresh-cache.test.js" },
       { ci: "node --test scripts/sign-retry.test.js" },

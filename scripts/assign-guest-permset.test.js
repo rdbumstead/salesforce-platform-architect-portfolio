@@ -1,7 +1,11 @@
 // Tests for scripts/assign-guest-permset.js. Run: node --test scripts/assign-guest-permset.test.js
-// No network and no sf: the sf runner is a fake that answers by command and query.
+// No network and no sf: the sf runner is a fake that answers by command and query. The last tests
+// check how pr.yml runs the script and how its scratch org job signs in.
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const yaml = require("js-yaml");
 const {
   EXIT,
   parseArgs,
@@ -177,5 +181,67 @@ test("jsonFrom reads the object after a notice line", () => {
   assert.throws(
     () => jsonFrom("nothing", "The call"),
     /The call printed no JSON/
+  );
+});
+
+const readFile = (file) =>
+  fs
+    .readFileSync(path.join(__dirname, "..", file), "utf8")
+    .replace(/\r\n/g, "\n");
+
+test("the pull request check runs the script from the guest pipeline, before the tests", () => {
+  assert.match(
+    readFile(".github/glassops/ci-scratch.yaml"),
+    /\n {2}guest:\n {4}- step: exec\n {6}run: node scripts\/assign-guest-permset\.js\n {6}target: ci-scratch\n/
+  );
+  const pr = readFile(".github/workflows/pr.yml");
+  const deploy = pr.indexOf("deploy --target ci-scratch --permit");
+  const guest = pr.indexOf(
+    "run guest --config .github/glassops/ci-scratch.yaml"
+  );
+  const tests = pr.indexOf("test --target ci-scratch");
+  assert.ok(deploy > 0, "pr.yml deploys to the scratch org");
+  assert.ok(guest > deploy, "the guest pipeline runs after the deploy");
+  assert.ok(tests > guest, "the tests run after the guest pipeline");
+});
+
+test("the scratch org job signs in to nothing on the runner", () => {
+  const { jobs } = yaml.load(readFile(".github/workflows/pr.yml"));
+  assert.strictEqual(jobs["glassops-scratch-shadow"], undefined);
+  const { steps } = jobs["scratch-org-test"];
+  for (const step of steps) {
+    assert.doesNotMatch(step.uses || "", /setup-salesforce-action/);
+    const run = step.run || "";
+    assert.doesNotMatch(run, /RUNNER_TEMP[^\n]*\.key|sfdxAuthUrl|sfdx-url/);
+    // The one step that calls sf itself does so inside the pinned image.
+    if (!run.includes("--entrypoint sh"))
+      assert.doesNotMatch(run, /(?:^|[\s(])sf (?:org|data|project|sgd) /m);
+  }
+  // Only the steps that reach the Dev Hub or production hold its login.
+  assert.deepStrictEqual(
+    steps
+      .filter((step) => step.env && step.env.SFDX_JWT_KEY)
+      .map((step) => step.name),
+    [
+      "Create Scratch Org (GlassOps)",
+      "Validate Delta Against Production (GlassOps, Check Only)",
+      "Delete Scratch Org",
+      "Read the API Count at the End"
+    ]
+  );
+});
+
+test("the job names a kept org and prints no login", () => {
+  const { steps } = yaml.load(readFile(".github/workflows/pr.yml")).jobs[
+    "scratch-org-test"
+  ];
+  const keep = steps.find(
+    (step) => step.name === "Keep the Scratch Org (If Label Applied)"
+  );
+  assert.match(keep.run, /env\.id/);
+  assert.strictEqual(keep.env, undefined);
+  assert.doesNotMatch(
+    keep.run,
+    /accessToken|authUrl|env\.json|\.glassops\/tmp/i
   );
 });

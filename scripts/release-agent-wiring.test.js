@@ -273,9 +273,7 @@ test("the pull request runs the script's tests and releases the agent to the scr
     doc.jobs["scratch-org-test"],
     "Deploy & Test (Scratch Mode - FULL)"
   ).run;
-  const deployAt = scratch.indexOf(
-    "sf project deploy start --source-dir packages"
-  );
+  const deployAt = scratch.indexOf("deploy --target ci-scratch --permit");
   const agentAt = scratch.indexOf(
     "run agent --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/agent --ci local"
   );
