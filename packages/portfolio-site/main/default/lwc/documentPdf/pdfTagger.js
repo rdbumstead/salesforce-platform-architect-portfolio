@@ -123,6 +123,7 @@ export function createPdfTagger(doc, options = {}) {
         artifact(paint);
         return;
       case "link":
+      case "project-link":
         paragraph = paragraph || node("P", parentOf());
         current = node("Link", paragraph);
         break;

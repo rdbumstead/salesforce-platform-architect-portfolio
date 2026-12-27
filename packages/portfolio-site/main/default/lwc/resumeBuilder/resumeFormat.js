@@ -6,7 +6,9 @@
  *                      colours and section order in resumeLayout.js, which the preview reads too.
  *                      So the preview and the PDF carry the same sections, employers and
  *                      certification groups. After the header and Summary come Certifications, so
- *                      the credentials sit on page one, then Experience, Skills and Education.
+ *                      the credentials sit on page one, then Experience, Selected projects,
+ *                      Skills and Education. A project is its linked name and one short
+ *                      description on the same line, the same on every focus.
  *                      The line under the name is the focus's Headline variant, or the contact
  *                      title when there is none. Experience groups roles by employer name (the read
  *                      carries no employer Id). An employer with several roles is a heading with
@@ -25,8 +27,8 @@
  *                      prints, so the two roles at one employer sit together on the page. A
  *                      role with no highlights for the persona prints its title, dates and
  *                      employer only. A current role with no highlights is named in
- *                      bareCurrentRoles. Skills print the first four
- *                      skills of the first six categories (RESUME_LAYOUT.skills), the same in
+ *                      bareCurrentRoles. Skills print every category on one line each, with
+ *                      as many skills as the line holds (RESUME_LAYOUT.skills), the same in
  *                      the preview, the PDF and the ATS text, so each focus fits on two pages.
  *                      The download is tagged for PDF/UA through the writer's tagged option.
  *                      Roles are ordered newest first the way the home timeline orders them:
@@ -410,29 +412,70 @@ function earlierRolesText(roles) {
 }
 
 /**
+ * The skills of one category that fit on one line with its label, in the read's order. The
+ * first skill always prints, and the line stops at the first skill that would pass
+ * RESUME_LAYOUT.skills.lineChars, so a shorter skill further down never jumps ahead of a
+ * stronger one.
+ */
+function skillsOnOneLine(category, skills) {
+  const label = clean(category);
+  let used = label ? label.length + 1 : 0;
+  const shown = [];
+  for (const skill of skills) {
+    // A space after the label, or a comma and a space after the skill before it.
+    used += skill.length + (shown.length > 0 ? 2 : 1);
+    if (shown.length > 0 && used > RESUME_LAYOUT.skills.lineChars) {
+      break;
+    }
+    shown.push(skill);
+  }
+  return shown;
+}
+
+/**
  * The skill groups the resume prints, the same for the preview, the PDF and the ATS text. The
  * read already holds the skills for the focus, with the categories in my category
- * order and each category's skills by proficiency. So the cut keeps the first
- * RESUME_LAYOUT.skills.categories categories and the first RESUME_LAYOUT.skills.perCategory
- * skills of each, which drops the least proficient skills and the last categories.
- * A group left with no skills is dropped.
+ * order and each category's skills by proficiency. Every category prints, each cut to the
+ * strongest skills that fit on its line. A group left with no skills is dropped.
  */
 function shownSkillGroups(groups) {
-  const { categories, perCategory } = RESUME_LAYOUT.skills;
   return (groups || [])
     .map((group) => ({
       category: group.category,
-      skills: (group.skills || [])
-        .filter((skill) => clean(skill))
-        .slice(0, perCategory)
+      skills: skillsOnOneLine(
+        group.category,
+        (group.skills || []).map(clean).filter(Boolean)
+      )
     }))
-    .filter((group) => group.skills.length > 0)
-    .slice(0, categories);
+    .filter((group) => group.skills.length > 0);
+}
+
+/**
+ * The projects the resume prints, in the read's order. The name carries the link, and only an
+ * http or https value becomes one. A project with no name or no text is dropped.
+ */
+function shownProjects(projects) {
+  return (projects || [])
+    .filter((project) => clean(project.name) && clean(project.text))
+    .map((project, index) => {
+      const url = verificationUrl(project.url);
+      const name = clean(project.name);
+      return {
+        key: `project-${index}`,
+        name,
+        // The template trims plain text, so the space after the colon comes from here.
+        colon: ": ",
+        text: clean(project.text),
+        url,
+        atsLine: [name, url].filter(Boolean).join(" | ")
+      };
+    });
 }
 
 function sectionList(model) {
   const has = {
     experience: model.hasRoles,
+    projects: model.hasProjects,
     skills: model.hasSkills,
     certifications: model.hasCertifications,
     education: model.hasEducation
@@ -444,6 +487,7 @@ function sectionList(model) {
       title: RESUME_LAYOUT.labels[key],
       className: `resume-section resume-${key}`,
       isExperience: key === "experience",
+      isProjects: key === "projects",
       isSkills: key === "skills",
       isCertifications: key === "certifications",
       isEducation: key === "education"
@@ -498,6 +542,7 @@ export function buildViewModel(resume, options) {
       }))
     : [];
 
+  const projects = shownProjects(resume.projects);
   const certificationGroups = certificationBlock(resume.certifications);
   const certificationCount =
     certificationGroups.current.length + certificationGroups.retired.length;
@@ -524,6 +569,7 @@ export function buildViewModel(resume, options) {
           count: earlier.length
         }
       : null,
+    projects,
     skillGroups,
     currentCertifications: certificationGroups.current,
     certificationGroups: certificationGroupsByIssuer(resume.certifications),
@@ -541,12 +587,14 @@ export function buildViewModel(resume, options) {
     // What this focus prints, for the counts under the settings.
     roleCount: roles.length,
     earlierRoleCount: earlier.length,
+    projectCount: projects.length,
     skillCount: skillGroups.reduce((sum, group) => sum + group.count, 0),
     certificationCount,
     currentCertificationCount: certificationGroups.current.length,
     retiredCertificationCount: certificationGroups.retired.length,
     hasRoles: allRoles.length > 0,
     hasEarlierRoles: earlier.length > 0,
+    hasProjects: projects.length > 0,
     hasSkills: skillGroups.length > 0,
     hasCertifications: certificationCount > 0,
     hasCurrentCertifications: certificationGroups.current.length > 0,
@@ -557,6 +605,7 @@ export function buildViewModel(resume, options) {
     isEmpty:
       header === null &&
       allRoles.length === 0 &&
+      projects.length === 0 &&
       skillGroups.length === 0 &&
       certificationCount === 0 &&
       education.length === 0
@@ -629,6 +678,11 @@ export function buildLines(model) {
         }
         push("text", `${model.earlierRoles.label}: ${model.earlierRoles.text}`);
       }
+    } else if (entry.isProjects) {
+      model.projects.forEach((project) => {
+        push("entry", project.atsLine);
+        push("text", project.text);
+      });
     } else if (entry.isSkills) {
       model.skillGroups.forEach((group) =>
         push(
@@ -840,6 +894,24 @@ export function writePdf(doc, model, options = {}) {
           space.itemGap
         );
       }
+    } else if (entry.isProjects) {
+      // The name in bold, linked when it has an address, then the description.
+      model.projects.forEach((project) => {
+        const rows = labelled(
+          "project",
+          project.name,
+          project.text,
+          type.text,
+          type.label
+        );
+        if (project.url) {
+          Object.assign(rows[0].pieces[0], {
+            kind: "project-link",
+            url: project.url
+          });
+        }
+        block(rows, space.itemGap);
+      });
     } else if (entry.isSkills) {
       model.skillGroups.forEach((group) => {
         block(

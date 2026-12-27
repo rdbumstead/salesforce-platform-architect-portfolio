@@ -483,8 +483,27 @@ test('the check builds tagged PDFs, and the text layer is the same as an untagge
   assert.deepEqual(await rowsOf(tagged.bytes), await rowsOf(plain.bytes));
 });
 
+// The character limit stands in for a width, so it is checked with the real font: a full line of
+// real skill names stays on one line, and so does the longest text a project may hold on two.
+test('a full skill line stays on one line and the longest project text on two', async () => {
+  const { format, layout } = await loadShipped();
+  const [{ resume }] = resumesFrom(reads);
+  const names = ['Process Improvement', 'Technical Documentation', 'Web Accessibility (WCAG)', 'Microsoft Project', 'Business Requirements', 'Salesforce Code Analyzer', 'Scratch Orgs'];
+  const skillGroups = names.map((_, turn) => ({
+    category: 'Process Automation',
+    skills: [...names.slice(turn), ...names.slice(0, turn)]
+  }));
+  const words = 'Designed and built an open source release tool whose owner checks each deploy against the plan before anyone approves it and keeps the signed record of what landed for later reviews by a team';
+  const text = words.slice(0, 170).trim();
+  const model = format.buildViewModel({ ...resume, skillGroups, projects: [{ name: 'Employer Hub', text, url: 'https://example.com/hub' }] }, PAGE_OPTIONS);
+  assert.ok(model.skillGroups.some((group) => (group.labelText + group.skillsText).length > layout.skills.lineChars - 12));
+  const { trace } = await renderModel(model);
+  assert.equal(trace.filter((piece) => piece.kind === 'skill').length, names.length);
+  assert.equal(trace.filter((piece) => piece.kind === 'project').length, 2);
+});
+
 // R27-24 and R27-D12: a resume as long as the live Architect read, with every skill category
-// full, is two pages with the skills cap and three without it.
+// full, is two pages when each category keeps to one line and three when every skill prints.
 test('an Architect with seven roles and ten full skill categories fits on two pages', async () => {
   const { format } = await loadShipped();
   const base = resumesFrom(reads).find((entry) => entry.persona === 'Architect').resume;
@@ -493,10 +512,13 @@ test('an Architect with seven roles and ten full skill categories fits on two pa
     category,
     skills: Array.from({ length: index % 3 === 0 ? 13 : 5 }, (_, count) => `${category.split(' ')[0]} skill number ${count + 1}`)
   }));
-  const resume = { ...base, roles: base.roles.filter((role) => (role.highlights || []).length > 0).slice(0, 7), skillGroups };
+  const resume = { ...base, roles: base.roles.filter((role) => (role.highlights || []).length > 0).slice(0, 7), projects: [], skillGroups };
   const model = format.buildViewModel(resume, PAGE_OPTIONS);
-  assert.equal(model.skillGroups.length, 6);
-  assert.equal((await renderModel(model)).pages, 2);
+  assert.equal(model.skillGroups.length, 10);
+  const rendered = await renderModel(model);
+  assert.equal(rendered.pages, 2);
+  // No category runs onto a second line.
+  assert.equal(rendered.trace.filter((piece) => piece.kind === 'skill').length, 10);
   // The same resume with every skill printed, as before the cap.
   const everything = {
     ...model,

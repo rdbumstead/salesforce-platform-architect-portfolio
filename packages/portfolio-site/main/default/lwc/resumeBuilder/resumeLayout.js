@@ -28,16 +28,18 @@ export const RESUME_LAYOUT = Object.freeze({
   sections: Object.freeze([
     "certifications",
     "experience",
+    "projects",
     "skills",
     "education"
   ]),
-  // The most the Skills section prints, so each focus fits on two pages. The read keeps
-  // my category order and each category's skills by proficiency, so this keeps the
-  // first categories and the strongest skills.
-  skills: Object.freeze({ categories: 6, perCategory: 4 }),
+  // Every skill category prints, each on one line of at most this many characters, label
+  // included, so each focus fits on two pages. The read keeps my category order and each
+  // category's skills by proficiency, so a full line keeps the strongest skills.
+  skills: Object.freeze({ lineChars: 98 }),
   labels: Object.freeze({
     summary: "Summary",
     experience: "Experience",
+    projects: "Selected projects",
     skills: "Skills",
     certifications: "Certifications",
     education: "Education",

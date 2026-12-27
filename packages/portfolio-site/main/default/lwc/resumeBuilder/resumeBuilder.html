@@ -94,7 +94,7 @@
             <div class="rail-tools">
               <c-view-source source-key="resumeBuilder"></c-view-source>
               <c-data-source
-                source-keys="ResumeController_Roles,ResumeController_Skills,ResumeController_Certifications,ResumeController_Education,ResumeController_Highlights"
+                source-keys="ResumeController_Roles,ResumeController_Projects,ResumeController_Skills,ResumeController_Certifications,ResumeController_Education,ResumeController_Highlights"
                 hide-counts
               ></c-data-source>
             </div>
@@ -197,6 +197,26 @@
                         >{model.earlierRoles.labelText}</strong
                       >{model.earlierRoles.displayText}
                     </p>
+                  </template>
+
+                  <template lwc:if={section.isProjects}>
+                    <template for:each={model.projects} for:item="project">
+                      <p key={project.key} class="resume-project">
+                        <a
+                          lwc:if={project.url}
+                          class="item-label project-link"
+                          href={project.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          >{project.name}<span class="slds-assistive-text">
+                            (opens in a new tab)</span
+                          ></a
+                        ><strong lwc:else class="item-label"
+                          >{project.name}</strong
+                        ><strong class="item-label">{project.colon}</strong
+                        >{project.text}
+                      </p>
+                    </template>
                   </template>
 
                   <template lwc:if={section.isSkills}>

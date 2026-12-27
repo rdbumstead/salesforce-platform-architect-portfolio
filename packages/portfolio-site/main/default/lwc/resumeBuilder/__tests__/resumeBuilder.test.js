@@ -712,7 +712,7 @@ describe("c-resume-builder", () => {
     const LONG = {
       ...RESUME,
       skillGroups: [
-        { category: "A", skills: names(9, "a") },
+        { category: "A", skills: names(9, "a skill as long as ") },
         { category: "B", skills: ["b1"] },
         { category: "C", skills: names(6, "c") },
         { category: "D", skills: names(2, "d") },
@@ -723,8 +723,8 @@ describe("c-resume-builder", () => {
       ]
     };
 
-    it("prints the first four skills of the first six categories, in the read's order", () => {
-      expect(RESUME_LAYOUT.skills).toEqual({ categories: 6, perCategory: 4 });
+    it("prints every category, each cut to what fits on one line, in the read's order", () => {
+      expect(RESUME_LAYOUT.skills).toEqual({ lineChars: 98 });
       const model = buildViewModel(LONG, {
         includeHeader: true,
         includeSkills: true
@@ -735,11 +735,37 @@ describe("c-resume-builder", () => {
         "C",
         "D",
         "E",
-        "F"
+        "F",
+        "G",
+        "H"
       ]);
-      expect(model.skillGroups[0].skillsText).toBe("a1, a2, a3, a4");
+      model.skillGroups.forEach((group) =>
+        expect((group.labelText + group.skillsText).length).toBeLessThanOrEqual(
+          RESUME_LAYOUT.skills.lineChars
+        )
+      );
+      expect(model.skillGroups[0].skillsText).toBe(
+        LONG.skillGroups[0].skills.slice(0, 4).join(", ")
+      );
       expect(model.skillGroups[1].skillsText).toBe("b1");
-      expect(model.skillCount).toBe(4 + 1 + 4 + 2 + 4 + 4);
+      expect(model.skillCount).toBe(4 + 1 + 6 + 2 + 5 + 5 + 5 + 5);
+    });
+
+    it("fills a line to the last character and always prints the first skill", () => {
+      const limit = RESUME_LAYOUT.skills.lineChars;
+      // "One: " is 5 characters and ", " is 2, so these two fill the line exactly.
+      const first = "x".repeat(50);
+      const exact = "y".repeat(limit - 57);
+      const shown = (skills) =>
+        buildViewModel(
+          { ...RESUME, skillGroups: [{ category: "One", skills }] },
+          { includeHeader: true, includeSkills: true }
+        ).skillGroups[0].skillsText;
+      expect(shown([first, exact])).toBe(`${first}, ${exact}`);
+      // One character more drops the second, and a short third never jumps ahead of it.
+      expect(shown([first, `${exact}y`, "z"])).toBe(first);
+      const long = "w".repeat(limit + 20);
+      expect(shown([long, "z"])).toBe(long);
     });
 
     it("gives the preview, the ATS text and the PDF the same skills", async () => {
@@ -748,14 +774,17 @@ describe("c-resume-builder", () => {
         includeSkills: true
       });
       const ats = toAtsText(buildLines(model));
-      expect(ats).toContain("A: a1, a2, a3, a4");
-      expect(ats).not.toContain("a5");
-      expect(ats).not.toContain("G:");
+      const line = `A: ${model.skillGroups[0].skillsText}`;
+      expect(ats).toContain(line);
+      expect(ats).not.toContain("a skill as long as 5");
+      expect(ats).toContain("H: h1, h2, h3, h4, h5");
       const trace = [];
       writePdf(fakeDoc(), model, { family: "Inter", trace });
       const pdf = trace.filter((piece) => piece.kind === "skill");
-      expect(pdf.map((piece) => piece.text).join(" ")).toContain("a1, a2");
-      expect(pdf.map((piece) => piece.text).join(" ")).not.toContain("a5");
+      const drawn = pdf.map((piece) => piece.text).join(" ");
+      expect(drawn).toContain("a skill as long as 1, a skill as long as 2");
+      expect(drawn).not.toContain("a skill as long as 5");
+      expect(drawn).toContain("h1, h2");
     });
 
     it("drops a group left with no skills and keeps a short group whole", () => {
@@ -770,6 +799,95 @@ describe("c-resume-builder", () => {
         { includeHeader: true, includeSkills: true }
       );
       expect(model.skillGroups.map((group) => group.category)).toEqual(["One"]);
+    });
+  });
+
+  describe("selected projects", () => {
+    const PROJECTS = {
+      ...RESUME,
+      projects: [
+        {
+          name: "Release tool",
+          text: "Designed and built it in Go.",
+          url: "https://example.com/release-tool"
+        },
+        { name: "No page", text: "A project with no page.", url: null },
+        { name: "No text", text: " ", url: "https://example.com/none" },
+        { name: "", text: "No name.", url: null },
+        {
+          name: "Odd link",
+          text: "Its address is not a web one.",
+          url: "ftp://example.com/x"
+        }
+      ]
+    };
+    const options = { includeHeader: true, includeSkills: true };
+
+    it("prints each project after the experience, its name linked and its line beside it", async () => {
+      const element = createComponent();
+      getResume.emit(PROJECTS);
+      await flushPromises();
+
+      const titles = queryAll(element, ".section-title").map(
+        (node) => node.textContent
+      );
+      expect(titles.indexOf("Selected projects")).toBe(
+        titles.indexOf("Experience") + 1
+      );
+      const entries = queryAll(element, ".resume-project");
+      expect(entries).toHaveLength(3);
+      const link = entries[0].querySelector(".project-link");
+      expect(link.href).toBe("https://example.com/release-tool");
+      expect(link.rel).toBe("noopener noreferrer");
+      // The new tab note is for screen readers only, so it is taken out of the visible line.
+      const note = link.querySelector(".slds-assistive-text");
+      expect(note.textContent).toBe("(opens in a new tab)");
+      expect(entries[0].textContent.replace(note.textContent, "").trim()).toBe(
+        "Release tool: Designed and built it in Go."
+      );
+      // A project with no page, or an address that is not http or https, has a plain name.
+      expect(entries[1].querySelector("a")).toBeNull();
+      expect(entries[1].textContent.trim()).toBe(
+        "No page: A project with no page."
+      );
+      expect(entries[2].querySelector("a")).toBeNull();
+      expect(query(element, ".print-summary").textContent).toContain(
+        "3 projects"
+      );
+    });
+
+    it("gives the ATS text and the PDF the same projects, with a clickable name", () => {
+      const model = buildViewModel(PROJECTS, options);
+      const ats = toAtsText(buildLines(model));
+      expect(ats).toContain(
+        "SELECTED PROJECTS\nRelease tool | https://example.com/release-tool\nDesigned and built it in Go.\nNo page\nA project with no page."
+      );
+      const trace = [];
+      const doc = fakeDoc();
+      writePdf(doc, model, { family: "Inter", trace });
+      const drawn = trace.filter(
+        (piece) => piece.section === "Selected projects"
+      );
+      expect(drawn.map((piece) => [piece.kind, piece.text])).toEqual([
+        ["section", "SELECTED PROJECTS"],
+        ["project-link", "Release tool:"],
+        ["project", "Designed and built it in Go."],
+        ["project-label", "No page:"],
+        ["project", "A project with no page."],
+        ["project-label", "Odd link:"],
+        ["project", "Its address is not a web one."]
+      ]);
+    });
+
+    it("prints no section when the read has no projects", () => {
+      const withNone = buildViewModel({ ...RESUME, projects: [] }, options);
+      const withoutKey = buildViewModel(RESUME, options);
+      [withNone, withoutKey].forEach((model) => {
+        expect(model.hasProjects).toBe(false);
+        expect(model.sections.map((section) => section.key)).not.toContain(
+          "projects"
+        );
+      });
     });
   });
 

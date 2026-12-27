@@ -127,6 +127,35 @@ test("each page is noindex, canonical to the resume page, in English and free of
   }
 });
 
+test("each project is one line with its name linked, and a project with no page has a plain name", () => {
+  return loadShipped().then(({ format }) => {
+    const [first] = resumesFrom(reads);
+    const route = textRoutes().find((entry) => entry.focus === first.persona);
+    const model = format.buildViewModel(
+      {
+        ...first.resume,
+        projects: [
+          {
+            name: "Tool & kit",
+            text: "Built <it>.",
+            url: "https://example.com/a"
+          },
+          { name: "Plain", text: "No page.", url: null }
+        ]
+      },
+      PAGE_OPTIONS
+    );
+    const html = textPageHtml({ route, model, head: [], styles: "/a.css" });
+    assert.ok(html.includes("<h2>Selected projects</h2>"));
+    assert.ok(
+      html.includes(
+        '<span class="label"><a href="https://example.com/a">Tool &amp; kit</a>:</span> Built &lt;it&gt;.'
+      )
+    );
+    assert.ok(html.includes('<span class="label">Plain:</span> No page.'));
+  });
+});
+
 test("the headings are one h1 with the name, then h2 sections in the order of the PDF", async () => {
   const { format } = await loadShipped();
   const { dir, files } = await build();

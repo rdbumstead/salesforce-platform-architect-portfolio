@@ -16,7 +16,7 @@ export const COUNTED_ON = "2026-12-27";
 export const APEX_GROUPS = [
   {
     name: "Other site classes",
-    tests: 431
+    tests: 434
   },
   {
     name: "REST API endpoints",
@@ -24,7 +24,7 @@ export const APEX_GROUPS = [
   },
   {
     name: "API Lab and AI cover letters",
-    tests: 318
+    tests: 321
   },
   {
     name: "Delivery data and the numbers panel",
@@ -59,7 +59,7 @@ export const JEST_GROUPS = [
   },
   {
     name: "Skills, graphs and resume",
-    tests: 348
+    tests: 352
   },
   {
     name: "API Lab, API reference and AI Lab",

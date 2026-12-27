@@ -124,6 +124,18 @@ function sectionsHtml(model) {
         });
       });
       if (model.earlierRoles) parts.push(earlierRolesHtml(model.earlierRoles));
+    } else if (entry.isProjects) {
+      parts.push(
+        list(
+          model.projects.map((project) => {
+            const name = project.url
+              ? `<a href="${escapeHtml(project.url)}">${escapeHtml(project.name)}</a>`
+              : escapeHtml(project.name);
+            return `<span class="label">${name}:</span> ${escapeHtml(project.text)}`;
+          }),
+          "plain lines"
+        )
+      );
     } else if (entry.isSkills) {
       parts.push(
         list(

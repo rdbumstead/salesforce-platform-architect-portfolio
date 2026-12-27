@@ -215,6 +215,9 @@ export default class ResumeBuilder extends LightningElement {
         `${plural(model.earlierRoleCount, "earlier role")} on one line`
       );
     }
+    if (model.projectCount > 0) {
+      parts.push(plural(model.projectCount, "project"));
+    }
     if (model.skillCount > 0) {
       parts.push(plural(model.skillCount, "skill"));
     }
