@@ -954,23 +954,28 @@ describe("c-resume-builder", () => {
       ...RESUME,
       projects: [
         {
-          name: "Release tool",
-          text: "Designed and built it in Go.",
+          name: "Release tool (Open Source)",
+          highlights: [
+            "Designed and built it in Go.",
+            " ",
+            "Signs each deploy."
+          ],
           url: "https://example.com/release-tool"
         },
-        { name: "No page", text: "A project with no page.", url: null },
-        { name: "No text", text: " ", url: "https://example.com/none" },
-        { name: "", text: "No name.", url: null },
+        { name: "No page", highlights: ["It has no page."], url: null },
+        { name: "No bullets", highlights: [" "], url: "https://example.com/n" },
+        { name: "Missing bullets", url: null },
+        { name: "", highlights: ["No name."], url: null },
         {
           name: "Odd link",
-          text: "Its address is not a web one.",
+          highlights: ["Its address is not a web one."],
           url: "ftp://example.com/x"
         }
       ]
     };
     const options = { includeHeader: true, includeSkills: true };
 
-    it("prints each project after the experience, its name linked and its line beside it", async () => {
+    it("prints each project after the experience, its heading linked and its bullets under it", async () => {
       const element = createComponent();
       getResume.emit(PROJECTS);
       await flushPromises();
@@ -989,13 +994,18 @@ describe("c-resume-builder", () => {
       // The new tab note is for screen readers only, so it is taken out of the visible line.
       const note = link.querySelector(".slds-assistive-text");
       expect(note.textContent).toBe("(opens in a new tab)");
-      expect(entries[0].textContent.replace(note.textContent, "").trim()).toBe(
-        "Release tool: Designed and built it in Go."
+      expect(link.textContent.replace(note.textContent, "").trim()).toBe(
+        "Release tool (Open Source)"
       );
-      // A project with no page, or an address that is not http or https, has a plain name.
+      expect(
+        Array.from(entries[0].querySelectorAll("li")).map((node) =>
+          node.textContent.trim()
+        )
+      ).toEqual(["Designed and built it in Go.", "Signs each deploy."]);
+      // A project with no page, or an address that is not http or https, has a plain heading.
       expect(entries[1].querySelector("a")).toBeNull();
-      expect(entries[1].textContent.trim()).toBe(
-        "No page: A project with no page."
+      expect(entries[1].querySelector(".project-name").textContent.trim()).toBe(
+        "No page"
       );
       expect(entries[2].querySelector("a")).toBeNull();
       expect(query(element, ".print-summary").textContent).toContain(
@@ -1003,26 +1013,28 @@ describe("c-resume-builder", () => {
       );
     });
 
-    it("gives the ATS text and the PDF the same projects, with a clickable name", () => {
+    it("gives the ATS text and the PDF the same projects, with a clickable heading", () => {
       const model = buildViewModel(PROJECTS, options);
       const ats = toAtsText(buildLines(model));
       expect(ats).toContain(
-        "SELECTED PROJECTS\nRelease tool | https://example.com/release-tool\nDesigned and built it in Go.\nNo page\nA project with no page."
+        "SELECTED PROJECTS\nRelease tool (Open Source) | https://example.com/release-tool\n- Designed and built it in Go.\n- Signs each deploy.\n\nNo page\n- It has no page."
       );
       const trace = [];
       const doc = fakeDoc();
       writePdf(doc, model, { family: "Inter", trace });
       const drawn = trace.filter(
-        (piece) => piece.section === "Selected projects"
+        (piece) =>
+          piece.section === "Selected projects" && piece.kind !== "marker"
       );
       expect(drawn.map((piece) => [piece.kind, piece.text])).toEqual([
         ["section", "SELECTED PROJECTS"],
-        ["project-link", "Release tool:"],
-        ["project", "Designed and built it in Go."],
-        ["project-label", "No page:"],
-        ["project", "A project with no page."],
-        ["project-label", "Odd link:"],
-        ["project", "Its address is not a web one."]
+        ["project-link", "Release tool (Open Source)"],
+        ["bullet", "Designed and built it in Go."],
+        ["bullet", "Signs each deploy."],
+        ["project", "No page"],
+        ["bullet", "It has no page."],
+        ["project", "Odd link"],
+        ["bullet", "Its address is not a web one."]
       ]);
     });
 
@@ -1981,8 +1993,8 @@ describe("PDF title, file name and summary source", () => {
             title: "Advisor",
             employer: "Acme",
             isPartTime: true,
+            isCurrent: true,
             startDate: "2022-01-01",
-            endDate: "2022-12-01",
             highlights: ["Two."]
           }
         ]
@@ -2063,7 +2075,7 @@ describe("grouping by employer and issuer", () => {
     const model = build([
       role("b1", "CAET Specialist", "MCC", "2017-07-01", "2021-06-01"),
       role("b2", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
-      role("b3", "Project Assistant", "MCC", "2017-01-01", "2017-07-01")
+      role("b3", "Project Assistant", "MCC", "2017-01-01", "2018-07-01")
     ]);
     const [group] = model.employers;
     expect(group.roles.map((entry) => entry.title)).toEqual([
@@ -2075,22 +2087,23 @@ describe("grouping by employer and issuer", () => {
   });
 
   it("puts a part time role under the full time role that started months earlier, on the page, in the PDF and in the ATS text", () => {
-    // The two real date shapes: the part time role starts five months after the full time one.
+    // Two roles held now, since a past part time role folds. The part time one starts five
+    // months after the full time one.
     const partTime = role(
       "e1",
       "Non-Credit Instructor",
       "MCC",
       "2017-12-01",
-      "2021-06-18",
-      { isPartTime: true }
+      null,
+      { isPartTime: true, isCurrent: true }
     );
     const fullTime = role(
       "e2",
       "CAET Services Specialist II",
       "MCC",
       "2017-07-03",
-      "2021-06-18",
-      { isPartTime: false }
+      null,
+      { isPartTime: false, isCurrent: true }
     );
     // The server sends the later start first, which is what put the part time role on top.
     const model = build([partTime, fullTime]);
@@ -2232,25 +2245,33 @@ describe("grouping by employer and issuer", () => {
     expect(model.roleCount).toBe(2);
   });
 
-  it("folds every role that ended before 2017, with highlights or without, and keeps the rest", () => {
+  it("folds every role that ended before 2018 and every past part time role, and keeps the rest", () => {
     const model = build([
-      role("k1", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
+      role("k0", "Specialist", "MCC", "2017-07-03", "2021-06-18"),
+      role("k1", "Instructor", "MCC", "2017-12-01", "2021-06-01", {
+        isPartTime: true
+      }),
+      role("k2", "Consultant", "Freelance", "2021-10-01", null, {
+        isCurrent: true,
+        isPartTime: true
+      }),
       role("k3", "Project Assistant", "MCC", "2017-01-02", "2017-07-02"),
       role("k4", "GIS Analyst", "Mapworks", "2015-03-02", "2015-08-31"),
       role("k5", "Technician", "Fiserv", "2016-01-01", "2016-10-03", {
         highlights: []
       })
     ]);
+    // A part time role I still hold prints like any other.
     expect(model.roles.map((entry) => entry.title)).toEqual([
-      "Instructor",
-      "Project Assistant"
+      "Consultant",
+      "Specialist"
     ]);
-    expect(model.earlierRoles.count).toBe(2);
+    expect(model.earlierRoles.count).toBe(4);
     expect(model.earlierRoles.text).toBe(
-      "Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
+      "Instructor, MCC (part time) (2017 to 2021) · Project Assistant, MCC (2017) · Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
     );
     expect(model.roleCount).toBe(2);
-    expect(model.earlierRoleCount).toBe(2);
+    expect(model.earlierRoleCount).toBe(4);
   });
 
   it("does not add a second part time tag when the title already says it", () => {

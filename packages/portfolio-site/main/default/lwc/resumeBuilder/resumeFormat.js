@@ -7,8 +7,8 @@
  *                      So the preview and the PDF carry the same sections, employers and
  *                      certification groups. After the header and Summary come Certifications, so
  *                      the credentials sit on page one, then Experience, Selected projects,
- *                      Skills and Education. A project is its linked name and one short
- *                      description on the same line, the same on every focus.
+ *                      Skills and Education. A project is its linked heading with its bullets
+ *                      under it, the same on every focus.
  *                      The line under the name is the focus's Headline variant, or the contact
  *                      title when there is none. Experience groups roles by employer name (the read
  *                      carries no employer Id). An employer with several roles is a heading with
@@ -20,11 +20,11 @@
  *                      issuer, newest first, as one line per issuer: the issuer label, then the
  *                      short names with their years, comma separated. The ATS text does not stack:
  *                      one line per role with the employer repeated ("Title | Employer | dates")
- *                      and certifications by their full names. A role that ended before 2017
- *                      folds into one "Earlier roles" line at the end of Experience, whatever
- *                      its employer and whether it has highlights, the same cut the home
- *                      timeline makes at the year I started on Salesforce. Every other role
- *                      prints, so the two roles at one employer sit together on the page. A
+ *                      and certifications by their full names. A role that ended before 2018,
+ *                      and a part time role that has ended, folds into one "Earlier roles"
+ *                      line at the end of Experience, whatever its employer and whether it has
+ *                      highlights. Every other role prints, so the two roles at one employer
+ *                      sit together on the page. A
  *                      role with no highlights for the persona prints its title, dates and
  *                      employer only. A current role with no highlights is named in
  *                      bareCurrentRoles. Skills print every category on one line each, with
@@ -292,7 +292,7 @@ function certificationGroupsByIssuer(list) {
 }
 
 /** Roles that ended before this year fold into the Earlier roles line. */
-export const EARLIER_BEFORE_YEAR = 2017;
+export const EARLIER_BEFORE_YEAR = 2018;
 
 /**
  * The employer as a role line shows it. A part time role adds "(part time)" after the name,
@@ -505,25 +505,26 @@ function shownSkillGroups(groups) {
 }
 
 /**
- * The projects the resume prints, in the read's order. The name carries the link, and only an
- * http or https value becomes one. A project with no name or no text is dropped.
+ * The projects the resume prints, in the read's order. The heading carries the link, and only
+ * an http or https value becomes one. A project with no heading or no bullet is dropped.
  */
 function shownProjects(projects) {
   return (projects || [])
-    .filter((project) => clean(project.name) && clean(project.text))
     .map((project, index) => {
       const url = verificationUrl(project.url);
       const name = clean(project.name);
       return {
         key: `project-${index}`,
         name,
-        // The template trims plain text, so the space after the colon comes from here.
-        colon: ": ",
-        text: clean(project.text),
         url,
-        atsLine: [name, url].filter(Boolean).join(" | ")
+        atsLine: [name, url].filter(Boolean).join(" | "),
+        highlights: (project.highlights || [])
+          .map(clean)
+          .filter(Boolean)
+          .map((text, bullet) => ({ key: `project-${index}-h${bullet}`, text }))
       };
-    });
+    })
+    .filter((project) => project.name && project.highlights.length > 0);
 }
 
 function sectionList(model) {
@@ -571,11 +572,13 @@ export function buildViewModel(resume, options) {
   // Sorted once here, so the page, the PDF and the ATS text all read the same order.
   const allRoles = (resume.roles || []).map(toRole).sort(byNewestRole);
   // A role that ended before EARLIER_BEFORE_YEAR folds into Earlier roles, with or without
-  // highlights. Every other role prints.
+  // highlights, and so does a part time role that has ended. Every other role prints. That
+  // leaves the page to my recent full time roles and my projects.
   const isEarlier = (role) =>
     !role.isCurrent &&
-    Number(yearOf(role.endDate) || yearOf(role.startDate) || "9999") <
-      EARLIER_BEFORE_YEAR;
+    ((role.isPartTime && role.endDate !== "") ||
+      Number(yearOf(role.endDate) || yearOf(role.startDate) || "9999") <
+        EARLIER_BEFORE_YEAR);
   const roles = allRoles.filter((role) => !isEarlier(role));
   const earlier = allRoles.filter(isEarlier);
   // A current role with no highlight still prints, so I can tag it.
@@ -728,9 +731,14 @@ export function buildLines(model) {
         push("text", `${model.earlierRoles.label}: ${model.earlierRoles.text}`);
       }
     } else if (entry.isProjects) {
-      model.projects.forEach((project) => {
+      model.projects.forEach((project, index) => {
+        if (index > 0) {
+          push("spacer", "");
+        }
         push("entry", project.atsLine);
-        push("text", project.text);
+        project.highlights.forEach((highlight) =>
+          push("bullet", highlight.text)
+        );
       });
     } else if (entry.isSkills) {
       model.skillGroups.forEach((group) =>
@@ -820,6 +828,36 @@ export function writePdf(doc, model, options = {}) {
     });
   };
 
+  // Adds the bullets under a heading's rows, each bullet whole. Returns how many rows stay
+  // together at the top of the block, the heading and its first bullet. Later bullets may flow
+  // onto the next page.
+  const addBullets = (rows, highlights) => {
+    let keep = rows.length;
+    highlights.forEach((highlight, bulletIndex) => {
+      const bulletRows = paragraph(
+        "bullet",
+        highlight.text,
+        type.bullet,
+        space.bulletIndent
+      );
+      bulletRows[0].pieces.unshift({
+        kind: "marker",
+        text: marks.bullet,
+        x: margin + space.bulletMarker,
+        style: type.bullet
+      });
+      bulletRows[bulletRows.length - 1].height += space.itemGap;
+      bulletRows.forEach((row) => {
+        row.group = bulletIndex;
+      });
+      rows.push(...bulletRows);
+      if (bulletIndex === 0) {
+        keep = rows.length;
+      }
+    });
+    return keep;
+  };
+
   // A section title: upper case with the rule under it, kept with the first entry below it.
   const sectionTitle = (title) => {
     writer.setSection(title);
@@ -903,31 +941,7 @@ export function writePdf(doc, model, options = {}) {
               )
             );
           }
-          // The title, dates, employer and the first bullet stay together. Later bullets flow
-          // onto the next page, each bullet whole.
-          let keep = rows.length;
-          role.highlights.forEach((highlight, bulletIndex) => {
-            const bulletRows = paragraph(
-              "bullet",
-              highlight.text,
-              type.bullet,
-              space.bulletIndent
-            );
-            bulletRows[0].pieces.unshift({
-              kind: "marker",
-              text: marks.bullet,
-              x: margin + space.bulletMarker,
-              style: type.bullet
-            });
-            bulletRows[bulletRows.length - 1].height += space.itemGap;
-            bulletRows.forEach((row) => {
-              row.group = bulletIndex;
-            });
-            rows.push(...bulletRows);
-            if (bulletIndex === 0) {
-              keep = rows.length;
-            }
-          });
+          const keep = addBullets(rows, role.highlights);
           block(rows, space.roleAfter, false, { keep });
         });
       });
@@ -944,22 +958,21 @@ export function writePdf(doc, model, options = {}) {
         );
       }
     } else if (entry.isProjects) {
-      // The name in bold, linked when it has an address, then the description.
-      model.projects.forEach((project) => {
-        const rows = labelled(
-          "project",
+      // The heading in bold, linked when it has an address, then its bullets, like a role.
+      model.projects.forEach((project, index) => {
+        const rows = paragraph(
+          project.url ? "project-link" : "project",
           project.name,
-          project.text,
-          type.text,
-          type.label
+          type.roleHeading
         );
         if (project.url) {
-          Object.assign(rows[0].pieces[0], {
-            kind: "project-link",
-            url: project.url
+          rows.forEach((row) => {
+            row.pieces[0].url = project.url;
           });
         }
-        block(rows, space.itemGap);
+        const keep = addBullets(rows, project.highlights);
+        const last = index === model.projects.length - 1;
+        block(rows, last ? 0 : space.itemGap * 2, false, { keep });
       });
     } else if (entry.isSkills) {
       model.skillGroups.forEach((group) => {

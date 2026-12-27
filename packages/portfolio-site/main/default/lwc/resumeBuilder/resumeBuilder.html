@@ -220,21 +220,31 @@
 
                   <template lwc:if={section.isProjects}>
                     <template for:each={model.projects} for:item="project">
-                      <p key={project.key} class="resume-project">
-                        <a
-                          lwc:if={project.url}
-                          class="item-label project-link"
-                          href={project.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          >{project.name}<span class="slds-assistive-text">
-                            (opens in a new tab)</span
-                          ></a
-                        ><strong lwc:else class="item-label"
-                          >{project.name}</strong
-                        ><strong class="item-label">{project.colon}</strong
-                        >{project.text}
-                      </p>
+                      <div key={project.key} class="resume-project">
+                        <p class="project-name">
+                          <a
+                            lwc:if={project.url}
+                            class="project-link"
+                            href={project.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >{project.name}<span class="slds-assistive-text">
+                              (opens in a new tab)</span
+                            ></a
+                          >
+                          <template lwc:else>{project.name}</template>
+                        </p>
+                        <ul class="role-list">
+                          <template
+                            for:each={project.highlights}
+                            for:item="highlight"
+                          >
+                            <li key={highlight.key} class="role-highlight">
+                              {highlight.text}
+                            </li>
+                          </template>
+                        </ul>
+                      </div>
                     </template>
                   </template>
 

@@ -1514,7 +1514,7 @@ private class ResumeControllerTest {
       Status__c = 'Live – In Production',
       Is_Verified__c = true,
       Resume_Sort__c = place,
-      Resume_Text__c = name + ' line',
+      Resume_Text__c = name + ' line\r\n\n  Its second line ',
       Live_URL__c = 'https://example.com/' + name.toLowerCase()
     );
   }
@@ -1546,7 +1546,11 @@ private class ResumeControllerTest {
     for (ResumeController.ResumeData resume : resumes) {
       Assert.areEqual(2, resume.projects.size(), 'Both on ' + resume.persona);
       Assert.areEqual('First', resume.projects[0].name, 'Lowest sort first');
-      Assert.areEqual('First line', resume.projects[0].text, 'Its line');
+      Assert.areEqual(
+        new List<String>{ 'First line', 'Its second line' },
+        resume.projects[0].highlights,
+        'One bullet a line, blank lines left out'
+      );
       Assert.areEqual(
         'https://example.com/first',
         resume.projects[0].url,
@@ -1575,6 +1579,30 @@ private class ResumeControllerTest {
       0,
       resume.projects.size(),
       'An empty list, never null: ' + JSON.serialize(resume.projects)
+    );
+  }
+
+  @isTest
+  static void getResumeProjectHeadingReplacesTheName() {
+    Project__c headed = resumeProject('Plain', 1);
+    headed.Resume_Heading__c = ' Plain (Open Source) ';
+    Project__c blank = resumeProject('Unheaded', 2);
+    blank.Resume_Heading__c = ' ';
+    insert new List<Project__c>{ headed, blank };
+
+    Test.startTest();
+    ResumeController.ResumeData resume = ResumeController.getResume(null);
+    Test.stopTest();
+
+    Assert.areEqual(
+      'Plain (Open Source)',
+      resume.projects[0].name,
+      'The heading, trimmed'
+    );
+    Assert.areEqual(
+      'Unheaded',
+      resume.projects[1].name,
+      'The name when there is no heading'
     );
   }
 

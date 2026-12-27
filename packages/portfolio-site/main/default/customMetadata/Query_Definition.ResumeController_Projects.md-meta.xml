@@ -12,7 +12,9 @@
     </values>
     <values>
         <field>Fields__c</field>
-        <value xsi:type="xsd:string">Name, Resume_Text__c, Live_URL__c</value>
+        <value
+      xsi:type="xsd:string"
+    >Name, Resume_Heading__c, Resume_Text__c, Live_URL__c</value>
     </values>
     <values>
         <field>Filter__c</field>

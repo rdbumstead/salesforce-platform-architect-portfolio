@@ -298,7 +298,7 @@ test('the command line takes any getResume payload and checks no page budget unl
       ['Architect without retired', null]
     ]);
     const tightFile = path.join(folder, 'budget.json');
-    writeFileSync(tightFile, JSON.stringify({ 'Architect with retired': 2 }));
+    writeFileSync(tightFile, JSON.stringify({ 'Architect with retired': 0 }));
     const tight = run('--budget', tightFile);
     assert.equal(tight.status, 1);
     assert.deepEqual(JSON.parse(tight.stdout).variants[0].unexpectedFailures, ['pages']);
@@ -483,9 +483,10 @@ test('the check builds tagged PDFs, and the text layer is the same as an untagge
   assert.deepEqual(await rowsOf(tagged.bytes), await rowsOf(plain.bytes));
 });
 
-// The character limit stands in for a width, so it is checked with the real font: a full line of
-// real skill names stays on one line, and so does the longest text a project may hold on two.
-test('a full skill line stays on one line and the longest project text on two', async () => {
+// The character limits stand in for a width, so they are checked with the real font: a full line
+// of real skill names stays on one line, and so does a project bullet of the 95 characters the
+// field's help text names.
+test('a full skill line and a project bullet of 95 characters each stay on one line', async () => {
   const { format, layout } = await loadShipped();
   const [{ resume }] = resumesFrom(reads);
   const names = ['Process Improvement', 'Technical Documentation', 'Web Accessibility (WCAG)', 'Microsoft Project', 'Business Requirements', 'Salesforce Code Analyzer', 'Scratch Orgs'];
@@ -493,13 +494,16 @@ test('a full skill line stays on one line and the longest project text on two', 
     category: 'Process Automation',
     skills: [...names.slice(turn), ...names.slice(0, turn)]
   }));
-  const words = 'Designed and built an open source release tool whose owner checks each deploy against the plan before anyone approves it and keeps the signed record of what landed for later reviews by a team';
-  const text = words.slice(0, 170).trim();
-  const model = format.buildViewModel({ ...resume, skillGroups, projects: [{ name: 'Employer Hub', text, url: 'https://example.com/hub' }] }, PAGE_OPTIONS);
+  const highlights = [
+    'Designed and built a release tool in Go that acts as the CI/CD layer for Salesforce delivery...',
+    'Signs a permit for each change, deploys only under it and checks production against the plans..'
+  ];
+  highlights.forEach((text) => assert.equal(text.length, 95));
+  const model = format.buildViewModel({ ...resume, skillGroups, projects: [{ name: 'Employer Hub', highlights, url: 'https://example.com/hub' }] }, PAGE_OPTIONS);
   assert.ok(model.skillGroups.some((group) => (group.labelText + group.skillsText).length > layout.skills.lineChars - 12));
   const { trace } = await renderModel(model);
   assert.equal(trace.filter((piece) => piece.kind === 'skill').length, names.length);
-  assert.equal(trace.filter((piece) => piece.kind === 'project').length, 2);
+  assert.equal(trace.filter((piece) => piece.section === 'Selected projects' && piece.kind === 'bullet').length, 2);
 });
 
 // The header keeps its links on one line inside the margins, also with a phone number of the
@@ -534,7 +538,12 @@ test('an Architect with seven roles and ten full skill categories fits on two pa
     category,
     skills: Array.from({ length: index % 3 === 0 ? 13 : 5 }, (_, count) => `${category.split(' ')[0]} skill number ${count + 1}`)
   }));
-  const resume = { ...base, roles: base.roles.filter((role) => (role.highlights || []).length > 0).slice(0, 7), projects: [], skillGroups };
+  // Seven full time roles that ended late enough to print, so the length is the roles' own.
+  const roles = base.roles
+    .filter((role) => (role.highlights || []).length > 0)
+    .slice(0, 7)
+    .map((role) => ({ ...role, isPartTime: false, endDate: role.endDate ? '2021-06-18' : role.endDate }));
+  const resume = { ...base, roles, projects: [], skillGroups };
   const model = format.buildViewModel(resume, PAGE_OPTIONS);
   assert.equal(model.skillGroups.length, 10);
   const rendered = await renderModel(model);

@@ -2,15 +2,14 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Resume_Text__c</fullName>
     <description
-  >The one line that describes this project on the resume, after its name. Read by ResumeController.getResume when Resume Sort is set. The length keeps the entry on two lines of the PDF, so each focus stays on two pages. Blank leaves the project off the resume.</description>
+  >The bullets under this project on the resume, one a line. Read by ResumeController.getResume when Resume Sort is set. Blank leaves the project off the resume.</description>
     <externalId>false</externalId>
     <inlineHelpText
-  >What I built and what it does, 170 characters at most, in the style of a resume bullet. For example: Designed and built an open source release tool in Go.</inlineHelpText>
+  >One bullet a line, in the style of the resume's role bullets. Up to about 95 characters keeps a bullet on one line of the PDF. Check the page count after adding one.</inlineHelpText>
     <label>Resume Text</label>
-    <length>170</length>
-    <required>false</required>
+    <length>600</length>
     <trackHistory>false</trackHistory>
     <trackTrending>false</trackTrending>
-    <type>Text</type>
-    <unique>false</unique>
+    <type>LongTextArea</type>
+    <visibleLines>4</visibleLines>
 </CustomField>

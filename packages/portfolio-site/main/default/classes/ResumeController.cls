@@ -509,16 +509,27 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
     return credentials;
   }
 
-  /** The projects with a resume line, in the read's order. A blank line is skipped. */
+  /**
+   * The projects with resume bullets, in the read's order. Resume_Text__c holds one bullet a
+   * line. The heading is Resume_Heading__c, or the project's name when that is blank.
+   */
   private static List<ResumeProject> toProjects(List<Project__c> projects) {
     List<ResumeProject> entries = new List<ResumeProject>();
     for (Project__c project : projects) {
-      if (String.isBlank(project.Resume_Text__c)) {
+      List<String> highlights = new List<String>();
+      for (String line : (project.Resume_Text__c ?? '').split('\\r?\\n')) {
+        if (String.isNotBlank(line)) {
+          highlights.add(line.trim());
+        }
+      }
+      if (highlights.isEmpty()) {
         continue;
       }
       ResumeProject entry = new ResumeProject();
-      entry.name = project.Name;
-      entry.text = project.Resume_Text__c.trim();
+      entry.name = String.isBlank(project.Resume_Heading__c)
+        ? project.Name
+        : project.Resume_Heading__c.trim();
+      entry.highlights = highlights;
       entry.url = project.Live_URL__c;
       entries.add(entry);
     }
@@ -744,7 +755,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   private static QueryDefinitions.QueryDefault projectsDefault() {
     return new QueryDefinitions.QueryDefault(
         'Project__c',
-        'Name, Resume_Text__c, Live_URL__c'
+        'Name, Resume_Heading__c, Resume_Text__c, Live_URL__c'
       )
       .filter(
         'Resume_Sort__c != NULL AND Is_Verified__c = TRUE AND Status__c IN (\'Live – In Production\', \'Live – Demo / Reference\', \'Active Development\')'
@@ -940,13 +951,13 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description One project on the resume: its name, one short line and its page, or null.
+   * @description One project on the resume: its heading, its bullets and its page, or null.
    */
   public class ResumeProject {
     @AuraEnabled
     public String name;
     @AuraEnabled
-    public String text;
+    public List<String> highlights;
     @AuraEnabled
     public String url;
   }

@@ -127,7 +127,7 @@ test("each page is noindex, canonical to the resume page, in English and free of
   }
 });
 
-test("each project is one line with its name linked, and a project with no page has a plain name", () => {
+test("each project is a linked heading over its bullets, and one with no page has a plain heading", () => {
   return loadShipped().then(({ format }) => {
     const [first] = resumesFrom(reads);
     const route = textRoutes().find((entry) => entry.focus === first.persona);
@@ -137,10 +137,10 @@ test("each project is one line with its name linked, and a project with no page 
         projects: [
           {
             name: "Tool & kit",
-            text: "Built <it>.",
+            highlights: ["Built <it>.", "Runs it."],
             url: "https://example.com/a"
           },
-          { name: "Plain", text: "No page.", url: null }
+          { name: "Plain", highlights: ["No page."], url: null }
         ]
       },
       PAGE_OPTIONS
@@ -149,10 +149,10 @@ test("each project is one line with its name linked, and a project with no page 
     assert.ok(html.includes("<h2>Selected projects</h2>"));
     assert.ok(
       html.includes(
-        '<span class="label"><a href="https://example.com/a">Tool &amp; kit</a>:</span> Built &lt;it&gt;.'
+        '<strong class="role-title"><a href="https://example.com/a">Tool &amp; kit</a></strong></p><ul><li>Built &lt;it&gt;.</li><li>Runs it.</li></ul>'
       )
     );
-    assert.ok(html.includes('<span class="label">Plain:</span> No page.'));
+    assert.ok(html.includes('<strong class="role-title">Plain</strong>'));
   });
 });
 
@@ -203,7 +203,7 @@ test("every role in the PDF is on the page as a title with dates, then the emplo
       assert.ok(roles.length > 0, route.focus);
       assert.equal(
         (html.match(/<div class="role">/g) || []).length,
-        roles.length,
+        roles.length + model.projects.length,
         route.focus
       );
       let at = 0;

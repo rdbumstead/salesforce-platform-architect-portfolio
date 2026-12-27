@@ -104,7 +104,8 @@
       "Context_Line__c": "Test text for the context line of the pipeline card.",
       "Decision_Line__c": "Test text for the decision line of the pipeline card.",
       "Resume_Sort__c": 1,
-      "Resume_Text__c": "Test text for the resume line of the pipeline project.",
+      "Resume_Heading__c": "Test resume heading (Open Source)",
+      "Resume_Text__c": "Test text for the first resume bullet of the pipeline project.\nTest text for the second resume bullet.",
       "Card_Figure__c": "glassops"
     },
     {
