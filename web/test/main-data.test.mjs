@@ -212,6 +212,56 @@ test("a snapshot with an item that is not verified and public is refused", (t) =
   );
 });
 
+const PAST_ROLE = {
+  id: "past-role",
+  employer: "Old Co",
+  title: "Developer",
+  start: "2015-01-01",
+  end: "2019-12-31",
+  current: false
+};
+
+test("a past role that no item names is refused, and the error gives only a count", (t) => {
+  const snapshot = { ...SNAPSHOT, roles: [...SNAPSHOT.roles, PAST_ROLE] };
+  const files = setUp(t, { results: resultsFor({ snapshot }) });
+  refused(files, "snapshot");
+  assert.throws(
+    () => place({ read: files.read, web: files.web, env: ENV }),
+    (error) =>
+      /holds 1 roles/.test(error.message) &&
+      !/past-role|Old Co|Developer/.test(error.message)
+  );
+});
+
+test("a current role with no bullet and a past role with one are accepted", (t) => {
+  const bullet = {
+    ...SNAPSHOT.items[0],
+    id: "b1",
+    type: "bullet",
+    roleId: PAST_ROLE.id
+  };
+  const snapshot = {
+    ...SNAPSHOT,
+    roles: [...SNAPSHOT.roles, PAST_ROLE],
+    items: [...SNAPSHOT.items, bullet]
+  };
+  assert.ok(snapshot.items.every((item) => item.roleId !== "r1"));
+  const { read, web } = setUp(t, { results: resultsFor({ snapshot }) });
+  assert.equal(place({ read, web, env: ENV }).reads, 2);
+});
+
+test("a broken contract is reported as a count, with no id", (t) => {
+  const snapshot = {
+    ...SNAPSHOT,
+    items: [...SNAPSHOT.items, { ...SNAPSHOT.items[0], id: "S1" }]
+  };
+  const { read, web } = setUp(t, { results: resultsFor({ snapshot }) });
+  assert.throws(
+    () => place({ read, web, env: ENV }),
+    (error) => /in 1 places/.test(error.message) && !/S1/.test(error.message)
+  );
+});
+
 test("a missing file, a second hard link or a linked folder is refused", (t) => {
   const missing = setUp(t);
   fs.rmSync(path.join(missing.read, "op.site-export.results.json"));

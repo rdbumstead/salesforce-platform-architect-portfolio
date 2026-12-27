@@ -7,8 +7,9 @@
  * <dir> holds the statement, op.site-export.results.json, and the read's output folder,
  * op.site-export.out. Run it only after `glassops evidence verify-results` has passed, because
  * nothing here checks a signature. It checks that the statement is for a read of main made for
- * this run, commit and event, that every file is a plain file, and that the results hold no
- * snapshot item that is unverified or not public. Then it writes web/.data and
+ * this run, commit and event, that every file is a plain file, and that the snapshot holds no
+ * item that is unverified or not public and no past role without an item. Then it writes
+ * web/.data and
  * web/functions/_generated/resume-snapshot.json. Any miss exits 1, names the check that failed
  * and writes nothing.
  *
@@ -28,7 +29,7 @@ import {
   writeChecked
 } from "./preview-data.mjs";
 import { STATEMENT_NAME, MAX_STATEMENT_BYTES } from "./verify-read.mjs";
-import { assertSnapshot } from "./export.mjs";
+import { checkSnapshot } from "./export.mjs";
 import { WEB_DIR } from "./site-plugin.mjs";
 
 export const STATEMENT_SCHEMA = "glassops.op-results/v2";
@@ -216,11 +217,24 @@ export function checkResults(results) {
     "snapshot",
     `The snapshot holds ${held} items that are not verified and public.`
   );
-  try {
-    assertSnapshot(snapshot, "the signed read");
-  } catch (error) {
-    throw new Miss("snapshot", error.message);
-  }
+  // The read drops a past role once no kept item names it, so one still here means it did not.
+  const named = new Set(snapshot.items.map((item) => item.roleId));
+  const roles = Array.isArray(snapshot.roles) ? snapshot.roles : [];
+  const stray = roles.filter(
+    (role) => !role || (role.current !== true && !named.has(role.id))
+  ).length;
+  require_(
+    !stray,
+    "snapshot",
+    `The snapshot holds ${stray} roles that are not current and have no item.`
+  );
+  // Only a count, because a problem can quote an id and the build log is public.
+  const problems = checkSnapshot(snapshot).length;
+  require_(
+    !problems,
+    "snapshot",
+    `The snapshot breaks its contract in ${problems} places.`
+  );
 }
 
 /** Why a destination cannot be written, or null. Every one is checked before any is written. */
