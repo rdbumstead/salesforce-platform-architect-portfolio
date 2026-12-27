@@ -27,11 +27,11 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.10.0-rc.3, pinned by digest. deploy.yml and drill.yml use the same
+  # GlassOps v1.10.0, pinned by digest. deploy.yml and drill.yml use the same
   # image, so the PR check, the gate and the deploy never mix images.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0@sha256:2c6acbffb25e04270f08ec2d127008c816084ca8815ba815f4b1f9437f51a358
   # The same release with Java and the Code Analyzer added. Only the quality check's scan uses it.
-  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.10.0-rc.3@sha256:7ab689ed25b74ea7ef27d49a59a47cb8c7c8c7c39ae6eb9de12fc59dcdfad698
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.10.0@sha256:bf854b2790cb9398e94ae385cb83e5dd59ac706c38b2decf09f4027a2b714650
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -692,7 +692,7 @@ jobs:
       group: glassops-shadow-${{ github.event.pull_request.number }}
       cancel-in-progress: false
     env:
-      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb
+      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0@sha256:2c6acbffb25e04270f08ec2d127008c816084ca8815ba815f4b1f9437f51a358
       SHADOW_CONFIG: .github/glassops/scratch.yaml
     steps:
       - uses: actions/checkout@v4

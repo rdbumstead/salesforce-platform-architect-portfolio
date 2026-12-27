@@ -1,17 +1,17 @@
 {
-  "readAt": "2026-12-26T22:36:13Z",
+  "readAt": "2026-12-27T03:09:16Z",
   "stale": false,
   "products": {
     "glassops": {
-      "tag": "v1.9.0",
-      "publishedAt": "2026-12-22T02:40:42Z",
-      "finalReleases": 13,
+      "tag": "v1.10.0",
+      "publishedAt": "2026-12-27T03:03:10Z",
+      "finalReleases": 14,
       "archived": false,
       "status": "active",
-      "deployDigest": "sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb",
-      "deployTag": null,
+      "deployDigest": "sha256:2c6acbffb25e04270f08ec2d127008c816084ca8815ba815f4b1f9437f51a358",
+      "deployTag": "v1.10.0",
       "counts": {
-        "tag": "v1.10.0-rc.3",
+        "tag": "v1.10.0",
         "checks": 10,
         "canDeny": 9,
         "goLines": 32219,
