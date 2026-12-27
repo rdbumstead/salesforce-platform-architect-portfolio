@@ -3,15 +3,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   allowedCalls,
   checkMainRequest,
+  isSingleQuery,
   runMain,
   unshownRoles
 } from "../build/read-main.mjs";
+import { UNEXPORTED_QUERIES, graphqlQueries } from "../build/plan.mjs";
 
 // GlassOps runs read-main.mjs under a read PERMIT for the production build. These tests pin that
 // it runs only allowlisted calls and queries, writes no unverified item to the file or the log,
@@ -57,7 +59,7 @@ function fakeApi({
   fail = [],
   notServed = [],
   snap = GOOD(),
-  header = { headline: "Architect at Acme" }
+  header = { title: "Architect", employer: "Acme" }
 } = {}) {
   return {
     async exportCall(connection, call, params) {
@@ -218,18 +220,236 @@ test("a failed, unserved or unreadable read leaves no results file, not even an 
   }
 });
 
-test("a role is shown when its title and employer occur in some string value", () => {
-  const role = { title: 'The "Lead" Architect', employer: "Acme" };
-  const results = {
-    a: { list: [{ text: 'Was The "Lead" Architect for years' }] },
-    b: ["At Acme"]
+test("a role is shown only when one record holds its title and its employer", () => {
+  const role = { title: 'The "Lead" & Architect', employer: "Acme" };
+  const title = ' The "Lead" &amp; Architect ';
+  const shown = [
+    { a: { work: [{ title, employer: "Acme " }] } },
+    { a: [{ title, company: { name: "Acme" } }] },
+    { a: { employer: "Acme", position: { title } } }
+  ];
+  for (const results of shown) {
+    assert.deepEqual(unshownRoles([role], results), []);
+  }
+  const hidden = [
+    // Part of a longer string is not the role.
+    { a: { title: `Was ${role.title}`, employer: "Acme" } },
+    { a: { title, employer: "Acme Holdings" } },
+    // Two records of one list, or two reads, are not one record.
+    { a: { work: [{ title }, { employer: "Acme" }] } },
+    { a: { headline: title, work: [{ employer: "Acme" }] } },
+    { a: { title }, b: { employer: "Acme" } },
+    // A key is not something a page shows.
+    { a: { [role.title]: "Acme" } }
+  ];
+  for (const results of hidden) {
+    assert.deepEqual(unshownRoles([role], results), [role]);
+  }
+  const alone = { title: role.title, employer: null };
+  assert.deepEqual(unshownRoles([alone], { a: { title } }), []);
+  assert.deepEqual(unshownRoles([alone], { a: { text: `${title}s` } }), [
+    alone
+  ]);
+});
+
+test("the fixture reads show every role of the fixture snapshot", () => {
+  const fixture = (name) =>
+    JSON.parse(fs.readFileSync(path.join(WEB, "fixtures", name), "utf8"));
+  const { roles } = fixture("resume-snapshot.json");
+  assert.equal(roles.length, 11);
+  assert.deepEqual(unshownRoles(roles, fixture("reads.json")), []);
+});
+
+test("every query the site plans today is accepted", () => {
+  const lwc = path.join(REPO, "packages/portfolio-site/main/default/lwc");
+  const written = fs
+    .readdirSync(lwc, { recursive: true })
+    .filter((file) => file.endsWith(".js") && !file.includes("__tests__"))
+    .flatMap((file) =>
+      graphqlQueries(fs.readFileSync(path.join(lwc, file), "utf8"))
+    )
+    .filter((query) => !UNEXPORTED_QUERIES.has(query.name))
+    .map((query) => query.text);
+  const filed = Object.keys(
+    JSON.parse(fs.readFileSync(path.join(WEB, "fixtures/reads.json"), "utf8"))
+  )
+    .filter((key) => key.startsWith("graphql|"))
+    .map((key) => JSON.parse(key.slice("graphql|".length)).query);
+  assert.ok(written.length >= 4 && filed.length >= 4);
+  for (const query of [...written, ...filed]) {
+    assert.ok(isSingleQuery(query), query);
+  }
+});
+
+test("only a document that is one query passes", () => {
+  const accepted = [
+    "{ a }",
+    "query { a }",
+    '\uFEFF# mutation M\r\n,query A($p: T = {x: "}"}) @d(a: [1]) { a(w: "mutation {") } # }',
+    'query { a(t: """ } mutation M { \\""" """) }'
+  ];
+  for (const text of accepted) assert.ok(isSingleQuery(text), text);
+  const refused = [
+    "mutation M { uiapi { x } }",
+    "#\rmutation M\n{ uiapi { x } }",
+    "query A{a} mutation M{b}",
+    "{a} mutation M{b}",
+    "{a} {b}",
+    "query A { a } x",
+    "subscription { a }",
+    "query A { a } fragment F on T { b }",
+    "fragment F on T { b } query A { ...F }",
+    "query A { a ",
+    "query A { a } }",
+    "query A { a(x: ] }",
+    'query A { a(x: "}) }',
+    'query A { a(x: """ ) }',
+    'query A { a(x: "\r") }',
+    "query A",
+    ""
+  ];
+  for (const text of refused) {
+    assert.ok(!isSingleQuery(text), JSON.stringify(text));
+  }
+});
+
+test("a mutation behind a comment is refused before sign in and not printed", async (t) => {
+  const request = {
+    version: 1,
+    expandDocs: false,
+    reads: [{ call: "graphql", query: "#\rmutation PLANTED\n{ uiapi { x } }" }]
   };
-  assert.deepEqual(unshownRoles([role], results), []);
-  assert.deepEqual(unshownRoles([{ ...role, employer: null }], results), []);
-  const elsewhere = { ...role, employer: "Other Employer" };
-  assert.deepEqual(unshownRoles([role, elsewhere], results), [elsewhere]);
-  // A key is not something a page shows.
-  assert.deepEqual(unshownRoles([role], { [role.title]: "Acme" }), [role]);
+  const { requestFile, results, lines, log } = setup(t, request);
+  const signIn = () => assert.fail("signed in for a refused request");
+  assert.equal(
+    await runMain([requestFile, results], { signIn, calls: CALLS, log }),
+    2
+  );
+  assert.equal(fs.existsSync(results), false);
+  assert.ok(!lines.join("\n").includes("PLANTED"));
+});
+
+test("no error from the org or the sign in reaches the log", async (t) => {
+  const planted = "00DPLANTED!token.value";
+  const thrower = (message, extra) => async () => {
+    throw Object.assign(new Error(message), extra);
+  };
+  const header = `Export of ResumeController.getHeader {"p":"${planted}"} failed`;
+  const only = (call) => ({ ...REQUEST, expandDocs: false, reads: [call] });
+  const headerRead = only({ call: "ResumeController.getHeader" });
+  const graphqlRead = only({ call: "graphql", query: QUERY });
+  const cases = [
+    [
+      headerRead,
+      { exportCall: thrower(`${header} (APEX_ERROR: ${planted})`) },
+      "Reading ResumeController.getHeader failed (APEX_ERROR)."
+    ],
+    [
+      headerRead,
+      { exportCall: thrower(`${header} (HTTP 503)`) },
+      "Reading ResumeController.getHeader failed (HTTP 503)."
+    ],
+    [
+      headerRead,
+      { exportCall: thrower(planted, { cause: { code: "ECONNRESET" } }) },
+      "Reading ResumeController.getHeader failed (ECONNRESET)."
+    ],
+    [
+      graphqlRead,
+      { graphqlCall: thrower(`GraphQL query failed: ${planted}`) },
+      "Reading graphql failed."
+    ],
+    [
+      graphqlRead,
+      { unverifiedIds: thrower(planted, { code: planted }) },
+      "Reading the unverified Ids failed."
+    ],
+    [
+      REQUEST,
+      { exportCall: thrower(planted) },
+      "Reading SourceController.getDocs failed."
+    ]
+  ];
+  for (const [request, broken, line] of cases) {
+    const { results, lines, run } = setup(t, request);
+    assert.equal(await run({ ...fakeApi(), ...broken }), 1);
+    assert.deepEqual(lines, [line]);
+    assert.equal(fs.existsSync(results), false);
+  }
+
+  const list = setup(t, REQUEST);
+  // A list whose own reading throws, past every call the api wraps.
+  const docs = [
+    {
+      get key() {
+        throw new Error(planted);
+      }
+    }
+  ];
+  assert.equal(await list.run(fakeApi({ docs })), 1);
+  assert.deepEqual(list.lines, ["Reading the document list failed."]);
+
+  const signed = setup(t, REQUEST);
+  const signIn = () => JSON.parse(planted);
+  const argv = [signed.requestFile, signed.results];
+  const options = { signIn, calls: CALLS, log: signed.log };
+  assert.equal(await runMain(argv, options), 1);
+  assert.deepEqual(signed.lines, ["Signing in to the org failed."]);
+  assert.equal(fs.existsSync(signed.results), false);
+});
+
+test("the command's last catch prints a fixed line", (t) => {
+  const { dir, requestFile, results } = setup(t, REQUEST);
+  // A folder where the results file goes makes the first step throw, path and all.
+  fs.mkdirSync(results, { recursive: true });
+  const run = spawnSync(
+    process.execPath,
+    [path.join(WEB, "build/read-main.mjs"), requestFile, results],
+    { cwd: dir, encoding: "utf8" }
+  );
+  assert.equal(run.status, 1);
+  assert.equal(`${run.stdout}${run.stderr}`.trim(), "The read failed.");
+});
+
+test("a read with no result fails the run, and a null result does not", async (t) => {
+  const answering = (result) => {
+    const api = fakeApi();
+    return {
+      ...api,
+      exportCall: (connection, call, params) =>
+        call === "FooterController.getLinks"
+          ? Promise.resolve(result)
+          : api.exportCall(connection, call, params)
+    };
+  };
+  const request = {
+    ...REQUEST,
+    reads: [
+      ...REQUEST.reads,
+      { call: "FooterController.getLinks", params: { a: "PLANTED" } }
+    ]
+  };
+  const missing = setup(t, request);
+  assert.equal(await missing.run(answering(undefined)), 1);
+  assert.deepEqual(missing.lines, [
+    "Reading FooterController.getLinks returned nothing."
+  ]);
+  assert.equal(fs.existsSync(missing.results), false);
+
+  const empty = setup(t, request);
+  assert.equal(
+    await empty.run({ ...fakeApi(), graphqlCall: async () => ({}) }),
+    1
+  );
+  assert.deepEqual(empty.lines, ["Reading graphql returned nothing."]);
+
+  const nothing = setup(t, request);
+  assert.equal(await nothing.run(answering(null)), 0, nothing.lines.join("\n"));
+  const output = JSON.parse(fs.readFileSync(nothing.results, "utf8"));
+  assert.equal(
+    output.results['FooterController.getLinks|{"a":"PLANTED"}'],
+    null
+  );
 });
 
 test("a kept role the public reads do not show fails the run and is not named", async (t) => {

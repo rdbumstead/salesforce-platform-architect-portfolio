@@ -13,6 +13,9 @@
  * The resume snapshot holds unverified items. They are dropped before anything is written, and
  * nothing about an item reaches the log, only counts.
  *
+ * The log is public, and an error from the org or the sign in can quote data or the access
+ * token. So a failure prints only a line built here.
+ *
  * The read job installs nothing, so this file and everything it imports use Node's own modules.
  *
  *   node web/build/read-main.mjs <request> <results>
@@ -26,7 +29,9 @@ import { fileURLToPath } from "node:url";
 import {
   SNAPSHOT_CALL,
   assertSnapshot,
+  NOT_YET_SERVED,
   connect,
+  decodeEntities,
   exportCall,
   graphqlCall,
   keyOf,
@@ -46,17 +51,116 @@ import {
   resultsPathProblem,
   runPreviewReads
 } from "./read-export.mjs";
-import { normalizeQuery } from "../src/shims/graphql.js";
 
 const DOCS = { call: "SourceController.getDocs", params: {} };
 const DOC_CALL = "SourceController.getDoc";
 const API = { exportCall, graphqlCall, unverifiedIds };
 
+/** A failure whose message was built here, so it is safe to print. */
+class ReadFailure extends Error {}
+
+/** An HTTP status or an error code from an org's error, never any of its words. */
+function errorCode(error) {
+  const text = String(error && error.message);
+  const status = text.match(/\bfailed \(HTTP ([0-9]{1,3})\)$/);
+  if (status) return ` (HTTP ${status[1]})`;
+  const named = text.match(/\bfailed \(([A-Z][A-Z_]+): /);
+  const code = named
+    ? named[1]
+    : [error?.code, error?.cause?.code].find((value) =>
+        /^[A-Z][A-Z_]+$/.test(String(value ?? ""))
+      );
+  return code ? ` (${code})` : "";
+}
+
+/** The api with every error replaced by a line that names the call and no parameter. */
+function guarded(api) {
+  const run = async (what, call) => {
+    try {
+      return await call();
+    } catch (error) {
+      // Kept in the export's own words, which runPreviewReads looks for.
+      if (NOT_YET_SERVED.test(String(error?.message))) {
+        throw new ReadFailure(`NOT_ALLOWED: Unknown call ${what}.`);
+      }
+      throw new ReadFailure(`Reading ${what} failed${errorCode(error)}.`);
+    }
+  };
+  return {
+    exportCall: (connection, call, params) =>
+      run(call, () => api.exportCall(connection, call, params)),
+    graphqlCall: (connection, query, variables) =>
+      run("graphql", () => api.graphqlCall(connection, query, variables)),
+    unverifiedIds: (connection) =>
+      run("the unverified Ids", () => api.unverifiedIds(connection))
+  };
+}
+
+// What GraphQL passes over between tokens. A comment ends at either line break.
+const IGNORED = /(?:[\uFEFF\t\n\r ,]+|#[^\n\r]*)*/y;
+// A block string, a string, a name, a number or a punctuator.
+const TOKEN =
+  /"""(?:\\"""|(?!""")[\s\S])*"""|"(?!"")(?:\\[^\n\r]|[^"\\\n\r])*"|[_A-Za-z][_0-9A-Za-z]*|-?[0-9][0-9.eE+-]*|\.\.\.|[!$&():=@[\]{|}]/y;
+const CLOSERS = { "(": ")", "[": "]", "{": "}" };
+
+/** The document's tokens, or null when some part of it is not one. */
+function tokensOf(text) {
+  const tokens = [];
+  let at = 0;
+  for (;;) {
+    IGNORED.lastIndex = at;
+    IGNORED.exec(text);
+    at = IGNORED.lastIndex;
+    if (at >= text.length) return tokens;
+    TOKEN.lastIndex = at;
+    const match = TOKEN.exec(text);
+    if (!match) return null;
+    tokens.push(match[0]);
+    at = TOKEN.lastIndex;
+  }
+}
+
+/** The index after the bracket that closes the one at start, or -1. */
+function pastGroup(tokens, start) {
+  const open = [];
+  for (let at = start; at < tokens.length; at += 1) {
+    const token = tokens[at];
+    if (CLOSERS[token]) open.push(CLOSERS[token]);
+    else if (token === ")" || token === "]" || token === "}") {
+      if (open.pop() !== token) return -1;
+      if (!open.length) return at + 1;
+    }
+  }
+  return -1;
+}
+
+/**
+ * True when the document is exactly one query. It reads the raw text the org is sent. No query
+ * the site makes uses a fragment, so a document with one is refused too.
+ */
+export function isSingleQuery(text) {
+  const tokens = tokensOf(String(text));
+  if (!tokens) return false;
+  const isName = (token) => /^[_A-Za-z]/.test(token || "");
+  let at = 0;
+  if (tokens[0] === "query") {
+    at = isName(tokens[1]) ? 2 : 1;
+    if (tokens[at] === "(") at = pastGroup(tokens, at);
+    while (at > 0 && tokens[at] === "@" && isName(tokens[at + 1])) {
+      at += 2;
+      if (tokens[at] === "(") at = pastGroup(tokens, at);
+    }
+  }
+  return tokens[at] === "{" && pastGroup(tokens, at) === tokens.length;
+}
+
 /** The calls the export serves, as this commit's Apex lists them. */
 export function allowedCalls(file = ALLOWLIST_FILE) {
   const calls = exportCalls(fs.readFileSync(file, "utf8"));
   if (!calls.size)
-    throw new Error("There is no export allowlist, so nothing can be checked.");
+    throw new ReadFailure(
+      "There is no export allowlist, so nothing can be checked."
+    );
   return calls;
 }
 
@@ -74,9 +178,8 @@ export function checkMainRequest(value, calls) {
   if (value.leftOut !== undefined) refused.push("The request leaves reads out");
   request.reads.forEach((read, index) => {
     if (read.call === "graphql") {
-      // A read is a query. A document that starts any other way is refused.
-      if (!/^(query\b|\{)/.test(normalizeQuery(read.query)))
-        refused.push(`reads[${index}] is not a GraphQL query`);
+      if (!isSingleQuery(read.query))
+        refused.push(`reads[${index}] is not a single GraphQL query`);
     } else if (forbiddenCall(read.call) || !calls.has(read.call)) {
       refused.push(`reads[${index}] is not a call on the export allowlist`);
     }
@@ -99,7 +202,7 @@ export async function verifiedSnapshot(connection, api = API) {
   try {
     raw = await api.exportCall(connection, SNAPSHOT_CALL, {});
   } catch (error) {
-    throw new Error("Reading the resume snapshot failed.");
+    throw new ReadFailure("Reading the resume snapshot failed.");
   }
   let snapshot;
   let kept;
@@ -114,7 +217,7 @@ export async function verifiedSnapshot(connection, api = API) {
     );
     kept = assertSnapshot({ ...snapshot, roles, items }, SNAPSHOT_CALL);
   } catch (error) {
-    throw new Error("The resume snapshot does not match its contract.");
+    throw new ReadFailure("The resume snapshot does not match its contract.");
   }
   return {
     snapshot: kept,
@@ -123,35 +226,58 @@ export async function verifiedSnapshot(connection, api = API) {
   };
 }
 
-/** Every string value in a parsed value. It walks with its own stack, so depth cannot matter. */
-function stringValues(value) {
+/** Text as the public pages hold it, for comparing. */
+const tidy = (text) => decodeEntities(String(text)).trim();
+
+const isRecord = (value) =>
+  Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/** The strings of a record and of the objects nested in it. A list is not entered. */
+function recordStrings(record) {
   const found = [];
-  const stack = [value];
+  const stack = [record];
   while (stack.length) {
-    const item = stack.pop();
-    if (typeof item === "string") found.push(item);
-    else if (item && typeof item === "object") {
-      for (const child of Object.values(item)) stack.push(child);
+    for (const value of Object.values(stack.pop())) {
+      if (typeof value === "string") found.push(tidy(value));
+      else if (isRecord(value)) stack.push(value);
     }
   }
   return found;
 }
 
+/** True when this record names the role: one of the two itself, the other itself or nested. */
+function names(record, title, employer) {
+  const own = Object.values(record)
+    .filter((value) => typeof value === "string")
+    .map(tidy);
+  if (!employer) return own.includes(title);
+  if (!own.includes(title) && !own.includes(employer)) return false;
+  const all = recordStrings(record);
+  return all.includes(title) && all.includes(employer);
+}
+
 /**
- * The roles the public site does not show. A role is shown when its title and its employer
- * each occur inside some string value of the results the public pages are built from. A role
- * with no employer has only its title to show. The parsed values are walked, because the JSON
- * text would spell a quote or a line break differently.
+ * The roles the public site does not show. A role is shown when one record in the results the
+ * public pages are built from holds a string equal to its title and one equal to its employer.
+ * Two records in the same list do not count. A role with no employer needs its title alone.
  * @param {{title: string, employer: string|null}[]} roles from the resume snapshot
  * @param {Record<string, any>} results the reads by key
  * @returns {object[]} the roles that were not found
  */
 export function unshownRoles(roles, results) {
-  const values = stringValues(results);
-  const shown = (text) => values.some((value) => value.includes(text));
-  return roles.filter(
-    (role) => !shown(role.title) || (role.employer && !shown(role.employer))
-  );
+  const records = [];
+  const stack = Object.values(results);
+  while (stack.length) {
+    const value = stack.pop();
+    if (!value || typeof value !== "object") continue;
+    if (isRecord(value)) records.push(value);
+    for (const child of Object.values(value)) stack.push(child);
+  }
+  return roles.filter((role) => {
+    const title = tidy(role.title);
+    const employer = role.employer ? tidy(role.employer) : "";
+    return !records.some((record) => names(record, title, employer));
+  });
 }
 
 /**
@@ -164,35 +290,56 @@ export async function readForMain(
   { connection, api = API, now = () => new Date() }
 ) {
   if (typeof connection.orgId !== "string" || !connection.orgId)
-    throw new Error("The org Id is unknown.");
+    throw new ReadFailure("The org Id is unknown.");
+  const safe = guarded(api);
   const wanted = new Map(request.reads.map((read) => [keyOf(read), read]));
   const known = Object.create(null);
   let documents = 0;
   if (request.expandDocs) {
-    const listed = await documentReads(connection, api);
+    let listed;
+    try {
+      listed = await documentReads(connection, safe);
+    } catch (error) {
+      if (error instanceof ReadFailure) throw error;
+      throw new ReadFailure("Reading the document list failed.");
+    }
     // documentReads passes over a key of an unexpected shape. Production may not lose a page.
     if (
       listed.reads.length !== listed.docs.filter((doc) => doc && doc.key).length
     ) {
-      throw new Error("The document list holds a key that cannot be read.");
+      throw new ReadFailure(
+        "The document list holds a key that cannot be read."
+      );
     }
     documents = listed.reads.length;
     known[keyOf(DOCS)] = listed.docs;
     wanted.delete(keyOf(DOCS));
     listed.reads.forEach((read) => wanted.set(keyOf(read), read));
   }
-  const read = await runPreviewReads(connection, [...wanted.values()], api);
+  const read = await runPreviewReads(connection, [...wanted.values()], safe);
   if (read.notServed.length)
-    throw new Error(`The org does not serve ${read.notServed.join(", ")} yet.`);
+    throw new ReadFailure(
+      `The org does not serve ${read.notServed.join(", ")} yet.`
+    );
   const results = Object.assign(Object.create(null), known, read.results);
+  // A missing result would drop out of the file unnoticed. An Apex read may answer null.
+  for (const [key, asked] of wanted) {
+    const result = results[key];
+    if (
+      result === undefined ||
+      (asked.call === "graphql" && (result?.data ?? null) === null)
+    ) {
+      throw new ReadFailure(`Reading ${asked.call} returned nothing.`);
+    }
+  }
   const { snapshot, dropped, droppedRoles } = await verifiedSnapshot(
     connection,
-    api
+    safe
   );
   // Counted only, because a role that is not public must not be named in the log.
   const unshown = unshownRoles(snapshot.roles, results).length;
   if (unshown) {
-    throw new Error(
+    throw new ReadFailure(
       `${unshown} resume snapshot roles are not shown by the public reads.`
     );
   }
@@ -251,10 +398,13 @@ export async function runMain(
     return 2;
   }
   try {
-    const { output, counts } = await readForMain(request, {
-      connection: signIn(),
-      api
-    });
+    let connection;
+    try {
+      connection = signIn();
+    } catch (error) {
+      throw new ReadFailure("Signing in to the org failed.");
+    }
+    const { output, counts } = await readForMain(request, { connection, api });
     fs.mkdirSync(path.dirname(path.resolve(resultsFile)), { recursive: true });
     fs.writeFileSync(resultsFile, JSON.stringify(output));
     // Counts only. The results hold production data and stay out of the log.
@@ -264,7 +414,9 @@ export async function runMain(
     return 0;
   } catch (error) {
     fs.rmSync(resultsFile, { force: true });
-    log.error(error.message);
+    log.error(
+      error instanceof ReadFailure ? error.message : "The read failed."
+    );
     return 1;
   }
 }
@@ -275,8 +427,8 @@ if (
 ) {
   runMain(process.argv.slice(2))
     .then((code) => process.exit(code))
-    .catch((error) => {
-      console.error(error.message);
+    .catch(() => {
+      console.error("The read failed.");
       process.exit(1);
     });
 }
