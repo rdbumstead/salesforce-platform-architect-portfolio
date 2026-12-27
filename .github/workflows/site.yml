@@ -3,10 +3,17 @@ name: Static Site (Cloudflare Pages)
 # Builds the static front end in web/ from the Salesforce components and the org's data, and
 # deploys it to the Cloudflare Pages project "ryanbumstead".
 #
-# The data comes from the allowlisted export (/site/export) read as the site build user,
-# signed in with the existing JWT secrets and SFDX_SITE_BUILD_USERNAME. Until that secret
-# exists the build uses the sample fixtures in web/fixtures and says so. Until a Pages token
-# exists (CLOUDFLARE_PAGES_TOKEN, else CLOUDFLARE_API_TOKEN) the deploy is skipped and says so.
+# The data comes from the allowlisted export (/site/export). On main three jobs share the work, so
+# the job that builds and deploys the site never holds a Salesforce login:
+#   read-plan  lists every read the build needs, from the commit being built, with no login
+#   read       runs those reads through GlassOps as a read only user, under a signed read PERMIT
+#              (.github/glassops/site-main-read.yaml), and uploads the results. It drops every
+#              resume item that is not verified and public before it writes anything
+#   build      checks the signature on the results, then builds from them
+# A read that fails fails the run and the live site stays as it is. Until the repository has the
+# secret SFDX_SITE_BUILD_USERNAME the build uses the sample fixtures in web/fixtures and says so.
+# Until a Pages token exists (CLOUDFLARE_PAGES_TOKEN, else CLOUDFLARE_API_TOKEN) the deploy is
+# skipped and says so.
 #
 # Deploy to Production calls this after its deploy and smoke jobs, so the export runs against
 # the Apex it just deployed. A push to main that changes only web/, the label reader
@@ -86,7 +93,9 @@ concurrency:
 env:
   CLOUDFLARE_ACCOUNT_ID: a5ce6c8f5c4c7ffcb45465a402799984
   PAGES_PROJECT: ryanbumstead
-  # GlassOps v1.11.0-rc.1, pinned by digest, the same image as deploy.yml. Only the report job uses it.
+  # GlassOps v1.11.0-rc.1, pinned by digest, the same image as deploy.yml. The
+  # read job reads with it, the build job checks the signed read with it, and the report job
+  # publishes the site event with it. GLASSOPS_CONFIG is the report job's.
   GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0-rc.1@sha256:cf92f531353ac4f3117411654af7c4bf18fb0e9dfe606a93e515d6511425c8ec
   GLASSOPS_CONFIG: .github/glassops/site-event.yaml
 
@@ -144,14 +153,206 @@ jobs:
         working-directory: web
         run: node build/pick-commit.mjs
 
+  # Lists every read the build needs, from the components of the commit being built. It holds no
+  # login and no secret. A picked commit from before the signed read has no planner and no way to
+  # build from a signed read, so nothing builds and the live site stays as it is.
+  read-plan:
+    name: Plan the production read
+    needs: [order]
+    if: needs.order.outputs.defer != 'true' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_BUILD_USER: ${{ secrets.SFDX_SITE_BUILD_USERNAME != '' }}
+    outputs:
+      # read: the request is uploaded. fixtures: the repository has no login yet, so the build
+      # takes sample data and is not deployed. held: this commit cannot build from a signed read.
+      source: ${{ steps.source.outputs.source }}
+      # The attempt that uploaded the request, so rerunning a later job alone still finds it.
+      artifact: site-main-request-${{ github.run_attempt }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Switch to the picked commit
+        if: needs.order.outputs.sha != ''
+        working-directory: web
+        env:
+          PICKED_SHA: ${{ needs.order.outputs.sha }}
+        run: node build/use-commit.mjs
+
+      - name: Decide where the data comes from
+        id: source
+        run: |
+          if [ "$HAS_BUILD_USER" != "true" ]; then
+            echo "source=fixtures" >> "$GITHUB_OUTPUT"
+          elif [ ! -f web/build/main-read-plan.mjs ] || [ ! -f web/build/main-data.mjs ]; then
+            echo "source=held" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Site build held::The commit to build is from before the signed read, so nothing builds and the live site stays as it is. The next deploy to production clears this."
+          else
+            echo "source=read" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.source.outputs.source == 'read'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Install web build dependencies
+        if: steps.source.outputs.source == 'read'
+        run: npm ci --prefix web --no-audit --no-fund
+
+      - name: Plan the reads
+        if: steps.source.outputs.source == 'read'
+        working-directory: web
+        run: node build/main-read-plan.mjs --out "$RUNNER_TEMP/site-main/request.json"
+
+      - name: Upload the read request
+        if: steps.source.outputs.source == 'read'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-main-request-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/site-main/request.json
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that signs in to read production, as the read only user a preview reads with. It
+  # stays on the run's own commit, because GlassOps signs only for the commit the run started
+  # from, and it treats the request as data that read-main.mjs checks again. It installs nothing.
+  # The logins live in an environment that only main can use.
+  read:
+    name: Read production for the build
+    needs: [order, read-plan]
+    if: needs.read-plan.outputs.source == 'read'
+    runs-on: ubuntu-latest
+    # The signing wait adds up to 30 minutes to the 15 the read needs.
+    timeout-minutes: 45
+    environment:
+      name: site-preview-read
+      deployment: false
+    # id-token signs the read PERMIT and the results statement.
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    outputs:
+      # The attempt that made this read, so rerunning the build alone still finds it.
+      artifact: site-main-read-${{ github.run_attempt }}
+    env:
+      READ_CONFIG: .github/glassops/site-main-read.yaml
+      READS_FILE: .glassops/site-read/reads.json
+    steps:
+      # The full history lets the PERMIT name the commit that last changed the config.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+
+      - name: Download the read request
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.read-plan.outputs.artifact }}
+          path: ${{ runner.temp }}/request
+
+      # The container runs as root, so .glassops/ is root owned. Later steps only read it. The
+      # gate and the op both get the sign in token's request URL and token, for cosign inside the
+      # container. GlassOps keeps both out of every sf call and out of the read script. The event
+      # file is mounted so GlassOps can check that the run is on the default branch.
+      - name: GlassOps gate, read and evidence
+        env:
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          SF_PREVIEW_READ_AUTH_URL: ${{ secrets.SF_PREVIEW_READ_AUTH_URL }}
+          SF_PREVIEW_INSPECT_AUTH_URL: ${{ secrets.SF_PREVIEW_INSPECT_AUTH_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ] || [ -z "$SF_PREVIEW_READ_AUTH_URL" ] || [ -z "$SF_PREVIEW_INSPECT_AUTH_URL" ]; then
+            echo "::error::The read secrets are not set in the site-preview-read environment, so nothing is read."
+            exit 1
+          fi
+          mkdir -p "$(dirname "$READS_FILE")"
+          cp "$RUNNER_TEMP/request/request.json" "$READS_FILE"
+          G=(docker run --rm
+             -e SF_PORTFOLIO_ORG_ID -e SF_PREVIEW_READ_AUTH_URL -e SF_PREVIEW_INSPECT_AUTH_URL
+             -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR
+             -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_EVENT_NAME -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_TOKEN -e GITHUB_SHA
+             -e GITHUB_EVENT_PATH -v "$GITHUB_EVENT_PATH:$GITHUB_EVENT_PATH:ro"
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          SIGN=("${G[@]:0:3}" -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN "${G[@]:3}")
+
+          set +e
+          node scripts/sign-retry.js --label site-main-read --total 1800 --gate-json .glassops/results/gate.json --permit .glassops/permit.json -- "${SIGN[@]}" gate --read site-export --default-branch --param "reads=$READS_FILE" --config "$READ_CONFIG"
+          GATE_EXIT=$?
+          OP_EXIT=none
+          if [ $GATE_EXIT -eq 0 ]; then
+             "${SIGN[@]}" op site-export --config "$READ_CONFIG"
+             OP_EXIT=$?
+          fi
+          "${G[@]}" evidence pack --config "$READ_CONFIG" --out .glassops/evidence/site-main-read
+          set -e
+
+          echo "Gate exit $GATE_EXIT, read exit $OP_EXIT."
+          jq -r '.checks[]? | "  gate \(.name): \(.status) \(.detail // "")"' .glassops/results/gate.json 2>/dev/null || echo "No gate result."
+          jq -r '.checks[]? | "  op \(.name): \(.status) \(.detail // "")"' .glassops/results/op.site-export.json 2>/dev/null || true
+          if [ "$GATE_EXIT" != "0" ] || [ "$OP_EXIT" != "0" ]; then
+            echo "::error title=Production read::The read was not allowed or did not finish (gate exit $GATE_EXIT, read exit $OP_EXIT), so nothing builds and the live site stays as it is. The evidence artifact holds the PERMIT and each step result."
+            exit 1
+          fi
+
+          # Only the files the build checks and uses go on. The statement covers the out folder.
+          A="$RUNNER_TEMP/answer"
+          mkdir -p "$A/op.site-export.out"
+          cp .glassops/permit.json .glassops/results/op.site-export.results.json .glassops/results/op.site-export.results.sigstore.json "$A/"
+          cp .glassops/results/op.site-export.out/results.json "$A/op.site-export.out/results.json"
+
+      - name: Upload the read evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-main-read-evidence-${{ github.run_attempt }}
+          path: .glassops/evidence/site-main-read
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # The results are public data only, because anyone signed in to GitHub can download an
+      # artifact of a public repository. read-main.mjs drops the rest before it writes.
+      - name: Upload the read results
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-main-read-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/answer
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Keep the Signing Tries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-tries-site-read-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/signing-tries
+          if-no-files-found: ignore
+
   # Production builds from a push, the schedule, a run by hand and Deploy to Production share one
   # queue and run one at a time in order. With the default single slot, a third arrival cancelled
   # the waiting build, so a deploy's own build was dropped when the schedule fired during it. A
   # pull request build gets a group per run, so it never waits here.
+  # On main it runs only after a read that passed, or for a repository with no login yet. A read
+  # that failed stops it, and the report job records the failure.
   build:
     name: Build and deploy
-    needs: [order]
-    if: needs.order.outputs.defer != 'true'
+    needs: [order, read-plan, read]
+    if: >-
+      !cancelled() && needs.order.result == 'success' && needs.order.outputs.defer != 'true' &&
+      (github.event_name == 'pull_request' || needs.read.result == 'success' ||
+      (needs.read-plan.result == 'success' && needs.read-plan.outputs.source == 'fixtures'))
     concurrency:
       group: ${{ github.event_name == 'pull_request' && format('site-build-pr-{0}', github.run_id) || 'site-production' }}
       queue: max
@@ -173,7 +374,8 @@ jobs:
     env:
       # The build stamps it on the pages, and the newest version check compares it.
       BUILD_SHA: ${{ needs.order.outputs.sha || github.sha }}
-      HAS_BUILD_USER: ${{ secrets.SFDX_SITE_BUILD_USERNAME != '' }}
+      # True when the read job read production for this run.
+      HAS_PRODUCTION_READ: ${{ needs.read.result == 'success' }}
       HAS_PAGES_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN != '' || secrets.CLOUDFLARE_API_TOKEN != '' }}
       HAS_EDGE_SECRETS: ${{ secrets.SITE_EDGE_CLIENT_SECRET != '' }}
       BRANCH: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
@@ -193,20 +395,9 @@ jobs:
           PICKED_SHA: ${{ needs.order.outputs.sha }}
         run: node build/use-commit.mjs
 
-      # A pull request never signs in here. Its preview reads production through Site Preview
-      # Read, as a read only user, under a read PERMIT.
-      - name: Setup Salesforce CLI as the site build user
-        if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
-        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
-        with:
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_SITE_BUILD_USERNAME }}
-          alias: "site-build"
-          node_version: "26"
-
+      # Nothing here signs in to Salesforce. The read job did that for a run on main, and a pull
+      # request's preview reads production through Site Preview Read.
       - name: Setup Node
-        if: env.HAS_BUILD_USER != 'true' || github.event_name == 'pull_request'
         uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -247,25 +438,56 @@ jobs:
           CHROME_PATH="$(command -v google-chrome)" npm test
           node build/check-export-coverage.mjs
 
-      # Main, the schedule and a run by hand read production here as the site build user. A pull
-      # request never does. Whether its preview needs production data, and the 40% reserve, are
-      # decided in Site Preview Read from main's rules.
-      - name: Build from Salesforce
-        if: env.HAS_BUILD_USER == 'true' && github.event_name != 'pull_request'
+      # The signed read of this run. The artifact is named by the attempt that made it, so a rerun
+      # of this job alone uses the read that passed.
+      - name: Download the production read
+        if: env.HAS_PRODUCTION_READ == 'true' && github.event_name != 'pull_request'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.read.outputs.artifact }}
+          path: ${{ runner.temp }}/site-main
+
+      # The identity and issuer come from the config at the run's own commit, because the
+      # checkout may be on an older picked commit. The default network is kept because cosign
+      # loads the Sigstore trusted root over HTTPS. A failure stops the job, and there is no
+      # fallback to the fixtures.
+      - name: Verify the signed read
+        if: env.HAS_PRODUCTION_READ == 'true' && github.event_name != 'pull_request'
+        run: |
+          git show "$GITHUB_SHA:.github/glassops/site-main-read.yaml" > "$RUNNER_TEMP/site-main-read.yaml"
+          if ! docker run --rm -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_RUN_ATTEMPT \
+               -v "$RUNNER_TEMP/site-main:/answer:ro" -v "$RUNNER_TEMP/site-main-read.yaml:/config/site-main-read.yaml:ro" \
+               "$GLASSOPS_IMAGE" --config /config/site-main-read.yaml evidence verify-results /answer/op.site-export.results.json \
+               --permit /answer/permit.json --default-branch; then
+            echo "::error title=Site build::The signed read failed the signature check, so nothing builds and the live site stays as it is."
+            exit 1
+          fi
+
+      # Checks that the read was made for this run, commit and event, then puts the data where
+      # the build reads it. BUILD_SHA is the commit being built.
+      - name: Place the production data
+        if: env.HAS_PRODUCTION_READ == 'true' && github.event_name != 'pull_request'
+        working-directory: web
+        run: node build/main-data.mjs place --read "$RUNNER_TEMP/site-main"
+
+      # Main, the schedule and a run by hand build from the signed read. A pull request never
+      # does. Whether its preview needs production data, and the 40% reserve, are decided in Site
+      # Preview Read from main's rules.
+      - name: Build from the production read
+        if: env.HAS_PRODUCTION_READ == 'true' && github.event_name != 'pull_request'
         working-directory: web
         env:
-          SF_TARGET_ORG: site-build
           SITE_PREVIEW: "false"
           TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           # The product facts read uses it for GitHub's higher rate limit, on api.github.com only.
           GITHUB_TOKEN: ${{ github.token }}
         # Every build here passes --prerender (ADR-042), so a pull request checks the pages
         # production serves. The browser driver comes from web/package.json.
-        run: CHROME_PATH="$(command -v google-chrome)" node build/build.mjs --export --prerender
+        run: CHROME_PATH="$(command -v google-chrome)" node build/build.mjs --read --prerender
 
       - name: Build from fixtures
         id: fixtures
-        if: env.HAS_BUILD_USER != 'true' || github.event_name == 'pull_request'
+        if: env.HAS_PRODUCTION_READ != 'true' || github.event_name == 'pull_request'
         working-directory: web
         env:
           SITE_PREVIEW: ${{ github.event_name == 'pull_request' }}
@@ -316,7 +538,7 @@ jobs:
           if ! npx wrangler pages project list 2>/dev/null | grep -qw "$PAGES_PROJECT"; then
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::The Pages project $PAGES_PROJECT does not exist or the token cannot see it, so the deploy is skipped."
-          elif [ "$BRANCH" = "main" ] && [ "$HAS_BUILD_USER" != "true" ]; then
+          elif [ "$BRANCH" = "main" ] && [ "$HAS_PRODUCTION_READ" != "true" ]; then
             # A build from the sample fixtures never goes to production. It deploys as a pull
             # request preview only, so ryanbumstead.pages.dev shows real data or nothing.
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -847,7 +1069,8 @@ jobs:
           if-no-files-found: ignore
 
   # It reports the build and the smoke as one result, the way the single job did before the
-  # split. Success needs a deploy and a passing smoke. A failure in either job is a Failure. A
+  # split. Success needs a deploy and a passing smoke. A failure in either job is a Failure, and so
+  # is a failure to plan or read production, which stops the build before it starts. A
   # cancelled run, or a run that deployed nothing, publishes nothing. The event is the
   # publish-event operation in site-event.yaml, gated and run by GlassOps in its container as
   # smoke.yml's report-failure job does, so the runner never signs in to production. The PERMIT
@@ -855,7 +1078,7 @@ jobs:
   # grants the permissions below, because a called job can have no more than its caller gives it.
   report:
     name: Publish the site event
-    needs: [build, smoke]
+    needs: [read-plan, read, build, smoke]
     if: always() && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # The signing wait adds up to 30 minutes to the 10 this job needed.
@@ -868,7 +1091,7 @@ jobs:
       id-token: write
     env:
       HAS_BUILD_USER: ${{ secrets.SFDX_SITE_BUILD_USERNAME != '' }}
-      STATUS: ${{ (needs.build.result == 'failure' || needs.smoke.result == 'failure') && 'Failure' || ((needs.build.result == 'success' && needs.build.outputs.deployed == 'true' && needs.smoke.result == 'success') && 'Success' || '') }}
+      STATUS: ${{ (needs.read-plan.result == 'failure' || needs.read.result == 'failure' || needs.build.result == 'failure' || needs.smoke.result == 'failure') && 'Failure' || ((needs.build.result == 'success' && needs.build.outputs.deployed == 'true' && needs.smoke.result == 'success') && 'Success' || '') }}
     steps:
       # The run's own commit, not the one the order job picked, because GlassOps signs only for
       # the commit the run started from. The full history lets the PERMIT name the commit that
