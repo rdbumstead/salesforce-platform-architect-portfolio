@@ -18,6 +18,8 @@
  *                      the page then keeps my contact title.
  *                      getHeader also returns heroLine (the hero's title line) and valueSentence
  *                      (the hero's one sentence on what I do), for the home hero.
+ *                      Selected projects are the same on every focus: the verified, listed
+ *                      projects with Resume_Sort__c and Resume_Text__c set, lowest first.
  *                      Never returns an email, a phone number, an address or
  *                      any Owner_* value.
  * @author            : Ryan Bumstead
@@ -36,6 +38,9 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   private static final String TIMELINE_ROLES_QUERY = 'ResumeController_TimelineRoles';
   private static final String EDUCATION_QUERY = 'ResumeController_Education';
   private static final String VARIANTS_QUERY = 'ResumeController_Variants';
+  private static final String PROJECTS_QUERY = 'ResumeController_Projects';
+  // The most projects the resume prints, so each focus stays on two pages.
+  private static final Integer MAX_RESUME_PROJECTS = 3;
   private static final String SUMMARY_TYPE = 'Summary';
   private static final String HEADLINE_TYPE = 'Headline';
   @TestVisible
@@ -74,6 +79,8 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
    *              With no such variant, or no focus, it is my career objective.
    *              headline is the focus's own headline: the public verified Headline variant, lowest
    *              Selection_Priority__c first, or null when there is none.
+   *              projects do not follow the persona, and the list is empty when no project
+   *              is set for the resume.
    * @param persona Blank for every highlight and skill, or one of Engineer, Architect, Consultant.
    * @return ResumeData The resume in its fixed shape.
    * @throws AuraHandledException When the persona is not blank and not a valid value.
@@ -102,6 +109,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
       highlightsByRole(selector.selectHighlights(experiences)),
       normalizedPersona
     );
+    resume.projects = toProjects(selector.selectProjects());
     resume.skillGroups = toSkillGroups(
       selector.selectSkills(),
       normalizedPersona
@@ -501,6 +509,33 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
     return credentials;
   }
 
+  /**
+   * The projects with resume bullets, in the read's order. Resume_Text__c holds one bullet a
+   * line. The heading is Resume_Heading__c, or the project's name when that is blank.
+   */
+  private static List<ResumeProject> toProjects(List<Project__c> projects) {
+    List<ResumeProject> entries = new List<ResumeProject>();
+    for (Project__c project : projects) {
+      List<String> highlights = new List<String>();
+      for (String line : (project.Resume_Text__c ?? '').split('\\r?\\n')) {
+        if (String.isNotBlank(line)) {
+          highlights.add(line.trim());
+        }
+      }
+      if (highlights.isEmpty()) {
+        continue;
+      }
+      ResumeProject entry = new ResumeProject();
+      entry.name = String.isBlank(project.Resume_Heading__c)
+        ? project.Name
+        : project.Resume_Heading__c.trim();
+      entry.highlights = highlights;
+      entry.url = project.Live_URL__c;
+      entries.add(entry);
+    }
+    return entries;
+  }
+
   private static List<Credential> toEducation(List<Education__c> schools) {
     List<Credential> credentials = new List<Credential>();
     for (Education__c school : schools) {
@@ -572,6 +607,14 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
         SKILLS_QUERY,
         new Map<String, Object>(),
         skillsDefault()
+      );
+    }
+
+    private List<Project__c> selectProjects() {
+      return (List<Project__c>) QueryDefinitions.run(
+        PROJECTS_QUERY,
+        new Map<String, Object>(),
+        projectsDefault()
       );
     }
 
@@ -702,6 +745,27 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
+   * @description The resume's project read as code: the verified projects in a listed status
+   *              with Resume_Sort__c set, lowest first, in system mode. The status list is the
+   *              one the public pages use. Query_Definition.ResumeController_Projects ships
+   *              equal to it.
+   * @return QueryDefinitions.QueryDefault The default.
+   */
+  @TestVisible
+  private static QueryDefinitions.QueryDefault projectsDefault() {
+    return new QueryDefinitions.QueryDefault(
+        'Project__c',
+        'Name, Resume_Heading__c, Resume_Text__c, Live_URL__c'
+      )
+      .filter(
+        'Resume_Sort__c != NULL AND Is_Verified__c = TRUE AND Status__c IN (\'Live – In Production\', \'Live – Demo / Reference\', \'Active Development\')'
+      )
+      .orderBy('Resume_Sort__c ASC, Name ASC')
+      .rowLimit(MAX_RESUME_PROJECTS)
+      .mode(QueryDefinitions.Mode.SYSTEM_MODE);
+  }
+
+  /**
    * @description The certification read as code, newest first, in system mode.
    *              Query_Definition.ResumeController_Certifications ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
@@ -762,7 +826,8 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
       CERTIFICATIONS_QUERY => certificationsDefault(),
       TIMELINE_ROLES_QUERY => timelineRolesDefault(),
       EDUCATION_QUERY => educationDefault(),
-      VARIANTS_QUERY => variantsDefault()
+      VARIANTS_QUERY => variantsDefault(),
+      PROJECTS_QUERY => projectsDefault()
     };
   }
 
@@ -825,6 +890,8 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
     @AuraEnabled
     public List<Role> roles;
     @AuraEnabled
+    public List<ResumeProject> projects;
+    @AuraEnabled
     public List<SkillGroup> skillGroups;
     @AuraEnabled
     public List<Credential> certifications;
@@ -881,6 +948,18 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
     public Boolean isPartTime;
     @AuraEnabled
     public List<String> highlights;
+  }
+
+  /**
+   * @description One project on the resume: its heading, its bullets and its page, or null.
+   */
+  public class ResumeProject {
+    @AuraEnabled
+    public String name;
+    @AuraEnabled
+    public List<String> highlights;
+    @AuraEnabled
+    public String url;
   }
 
   /**

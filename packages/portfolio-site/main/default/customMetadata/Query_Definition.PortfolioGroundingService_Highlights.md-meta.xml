@@ -14,7 +14,7 @@
         <field>Fields__c</field>
         <value
       xsi:type="xsd:string"
-    >Description__c, Persona_Tag__c, Experience__r.Name, Experience__r.Employer__r.Name</value>
+    >Description__c, Persona_Tag__c, Experience__r.Name, Experience__r.Employer__r.Name, Experience__r.Is_Current_Role__c</value>
     </values>
     <values>
         <field>Filter__c</field>

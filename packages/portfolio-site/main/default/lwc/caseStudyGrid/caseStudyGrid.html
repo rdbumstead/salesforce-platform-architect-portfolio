@@ -157,6 +157,10 @@
             <template for:each={moreCards} for:item="card">
               <li key={card.key} class="row" data-id="card" data-tier="more">
                 <article class="row-body">
+                  <h4 class="row-title">{card.title}</h4>
+                  <template lwc:if={card.clientText}>
+                    <p class="client" data-id="client">{card.clientText}</p>
+                  </template>
                   <template lwc:if={card.hasHeadline}>
                     <p class="row-metric" data-id="metric">
                       <span class={card.metricClass}
@@ -171,7 +175,6 @@
                       <span class="metric-label">{card.headlineLabel}</span>
                     </p>
                   </template>
-                  <h4 class="row-title">{card.title}</h4>
                   <template lwc:if={card.myPart}>
                     <p class="line my-part" data-id="my-part">
                       <span class="line-text">{card.myPart}</span>

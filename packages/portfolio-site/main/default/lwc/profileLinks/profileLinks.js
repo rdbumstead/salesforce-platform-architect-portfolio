@@ -5,7 +5,9 @@
  *                      Portfolio from ResumeController.Header, each through toExternalUrl and
  *                      left out when empty, then Contact, the site's contact page built from the
  *                      portfolio URL, shown only when that URL is set. Every href is absolute,
- *                      so the links work in the PDF too. No email address or phone number.
+ *                      so the links work in the PDF too. headerLinks holds no email address or
+ *                      phone number. EMAIL_ADDRESS is my public address, kept here once for the
+ *                      Contact page and the resume, which adds it to these links itself.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -13,6 +15,9 @@
  * @Created           : 10/26/2026
  **/
 import { toExternalUrl } from "c/externalUrl";
+
+/** My public email address, as the Contact page shows it. */
+export const EMAIL_ADDRESS = "Ryan@ryanbumstead.com";
 
 /** The path of the site's contact page under the portfolio URL. */
 export const CONTACT_PATH = "/contact";

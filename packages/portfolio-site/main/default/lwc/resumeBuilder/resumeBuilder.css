@@ -240,7 +240,12 @@ a.text-version:visited:hover {
   margin-top: var(--resume-role-after);
 }
 
+.resume-project + .resume-project {
+  margin-top: calc(var(--resume-item-gap) * 2);
+}
+
 .role-employer,
+.project-name,
 .employer-heading {
   font-size: var(--resume-role-heading-size);
   font-weight: var(--resume-role-heading-weight);

@@ -1430,7 +1430,7 @@ Generates content through `PAPIAiGenerate.generate`, which calls the one provide
    record names none.
 3. Local template (`Local`), CoverLetter only.
 
-A CoverLetter prompt also carries facts from featured projects and experience highlights,
+A CoverLetter prompt also carries facts from verified projects and experience highlights,
 chosen by keywords from `role` and `jobDescription`. No email address, phone number or
 owner field is ever included. The site's cover letter page calls this endpoint with
 `provider` set to `Agentforce` through the `Portfolio_API` Named Credential, and runs

@@ -127,6 +127,35 @@ test("each page is noindex, canonical to the resume page, in English and free of
   }
 });
 
+test("each project is a linked heading over its bullets, and one with no page has a plain heading", () => {
+  return loadShipped().then(({ format }) => {
+    const [first] = resumesFrom(reads);
+    const route = textRoutes().find((entry) => entry.focus === first.persona);
+    const model = format.buildViewModel(
+      {
+        ...first.resume,
+        projects: [
+          {
+            name: "Tool & kit",
+            highlights: ["Built <it>.", "Runs it."],
+            url: "https://example.com/a"
+          },
+          { name: "Plain", highlights: ["No page."], url: null }
+        ]
+      },
+      PAGE_OPTIONS
+    );
+    const html = textPageHtml({ route, model, head: [], styles: "/a.css" });
+    assert.ok(html.includes("<h2>Selected projects</h2>"));
+    assert.ok(
+      html.includes(
+        '<strong class="role-title"><a href="https://example.com/a">Tool &amp; kit</a></strong></p><ul><li>Built &lt;it&gt;.</li><li>Runs it.</li></ul>'
+      )
+    );
+    assert.ok(html.includes('<strong class="role-title">Plain</strong>'));
+  });
+});
+
 test("the headings are one h1 with the name, then h2 sections in the order of the PDF", async () => {
   const { format } = await loadShipped();
   const { dir, files } = await build();
@@ -174,7 +203,7 @@ test("every role in the PDF is on the page as a title with dates, then the emplo
       assert.ok(roles.length > 0, route.focus);
       assert.equal(
         (html.match(/<div class="role">/g) || []).length,
-        roles.length,
+        roles.length + model.projects.length,
         route.focus
       );
       let at = 0;

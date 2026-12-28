@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Resume_Sort__c</fullName>
+    <description
+  >Puts this project in the Selected projects section of the resume and sets its place, lowest first. Read by ResumeController.getResume, which prints at most three and needs Resume Text filled in too. It never changes the home page, the API or the cover letters.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >1, 2 or 3 to show this project on the resume in that place. Fill in Resume Text as well. Leave blank to keep it off the resume.</inlineHelpText>
+    <label>Resume Sort</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

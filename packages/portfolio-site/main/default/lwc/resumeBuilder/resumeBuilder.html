@@ -66,6 +66,28 @@
               </select>
             </div>
 
+            <div class="nc-field phone-field slds-m-bottom_medium">
+              <label class="nc-label" for="copy-phone"
+                >Phone number for this copy (optional)</label
+              >
+              <input
+                id="copy-phone"
+                type="tel"
+                class="nc-control copy-phone"
+                autocomplete="off"
+                maxlength={phoneMax}
+                value={phone}
+                disabled={phoneDisabled}
+                aria-invalid={phoneInvalid}
+                aria-describedby="copy-phone-hint"
+                oninput={handlePhoneInput}
+                onchange={handlePhoneChange}
+              />
+              <p id="copy-phone-hint" class={phoneHintClass} aria-live="polite">
+                {phoneHint}
+              </p>
+            </div>
+
             <div class="slds-form-element slds-m-bottom_medium">
               <label class="toggle">
                 <input
@@ -94,7 +116,7 @@
             <div class="rail-tools">
               <c-view-source source-key="resumeBuilder"></c-view-source>
               <c-data-source
-                source-keys="ResumeController_Roles,ResumeController_Skills,ResumeController_Certifications,ResumeController_Education,ResumeController_Highlights"
+                source-keys="ResumeController_Roles,ResumeController_Projects,ResumeController_Skills,ResumeController_Certifications,ResumeController_Education,ResumeController_Highlights"
                 hide-counts
               ></c-data-source>
             </div>
@@ -135,10 +157,7 @@
                   <ul class="resume-links">
                     <template for:each={model.header.links} for:item="link">
                       <li key={link.key} class="resume-link">
-                        <a
-                          href={link.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <a href={link.url} target={link.target} rel={link.rel}
                           >{link.label}</a
                         >
                       </li>
@@ -197,6 +216,36 @@
                         >{model.earlierRoles.labelText}</strong
                       >{model.earlierRoles.displayText}
                     </p>
+                  </template>
+
+                  <template lwc:if={section.isProjects}>
+                    <template for:each={model.projects} for:item="project">
+                      <div key={project.key} class="resume-project">
+                        <p class="project-name">
+                          <a
+                            lwc:if={project.url}
+                            class="project-link"
+                            href={project.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            >{project.name}<span class="slds-assistive-text">
+                              (opens in a new tab)</span
+                            ></a
+                          >
+                          <template lwc:else>{project.name}</template>
+                        </p>
+                        <ul class="role-list">
+                          <template
+                            for:each={project.highlights}
+                            for:item="highlight"
+                          >
+                            <li key={highlight.key} class="role-highlight">
+                              {highlight.text}
+                            </li>
+                          </template>
+                        </ul>
+                      </div>
+                    </template>
                   </template>
 
                   <template lwc:if={section.isSkills}>

@@ -20,13 +20,13 @@
         <field>Filter__c</field>
         <value
       xsi:type="xsd:string"
-    >Is_Featured__c = TRUE AND Is_Verified__c = TRUE AND Status__c IN :liveStatuses</value>
+    >Is_Verified__c = TRUE AND Status__c IN :liveStatuses</value>
     </values>
     <values>
         <field>Order_By__c</field>
         <value
       xsi:type="xsd:string"
-    >Sort_Order__c ASC NULLS LAST, Name ASC</value>
+    >Is_Featured__c DESC, Sort_Order__c ASC NULLS LAST, Name ASC</value>
     </values>
     <values>
         <field>Row_Limit__c</field>
@@ -44,7 +44,7 @@
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >Cover letter grounding: featured live projects.</value>
+    >Cover letter grounding: verified live projects, featured first.</value>
     </values>
     <values>
         <field>Visitor_Label__c</field>

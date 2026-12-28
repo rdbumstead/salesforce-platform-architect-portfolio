@@ -122,6 +122,10 @@ export function createPdfTagger(doc, options = {}) {
       case "section-continued":
         artifact(paint);
         return;
+      case "project-link":
+        role = role || node("H3", parentOf());
+        current = node("Link", role);
+        break;
       case "link":
         paragraph = paragraph || node("P", parentOf());
         current = node("Link", paragraph);
@@ -132,6 +136,7 @@ export function createPdfTagger(doc, options = {}) {
         break;
       case "role":
       case "dates":
+      case "project":
         role = role || node("H3", parentOf());
         current = role;
         break;

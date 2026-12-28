@@ -531,7 +531,43 @@ describe("c-case-study-grid", () => {
       });
   });
 
-  it("shows the number, title, My part and link on a More work row, with no Context, Decision or picture", async () => {
+  it("names the project first on a More work row too: title, client line, number, my part, link", async () => {
+    const element = render();
+    getHomeCaseStudies.emit(
+      projects(6).map((row, index) => ({
+        ...row,
+        clientLine: index === 4 ? "Interview case study \u00B7 hired" : null,
+        headlineMetric: "17 decision records",
+        headlineLabel: "that explain each choice",
+        myPart: "Test my part"
+      }))
+    );
+    await flush();
+    const rows = element.shadowRoot.querySelectorAll('[data-tier="more"]');
+    const order = (row) =>
+      Array.from(row.querySelector(".row-body").children).map(
+        (el) => el.dataset.id || el.className
+      );
+    expect(order(rows[0])).toEqual([
+      "row-title",
+      "client",
+      "metric",
+      "my-part",
+      "card-action"
+    ]);
+    expect(rows[0].querySelector('[data-id="client"]').textContent).toBe(
+      "Interview case study \u00B7\u00A0hired"
+    );
+    // A row with no client line leaves it out.
+    expect(order(rows[1])).toEqual([
+      "row-title",
+      "metric",
+      "my-part",
+      "card-action"
+    ]);
+  });
+
+  it("shows the title, number, My part and link on a More work row, with no Context, Decision or picture", async () => {
     const element = render();
     getHomeCaseStudies.emit(
       projects(5).map((row) => ({

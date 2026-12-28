@@ -12,7 +12,10 @@ import { createElement } from "@lwc/engine-dom";
 import ResumeBuilder, {
   reduceError,
   NO_ANSWER_MESSAGE,
-  NO_RESUME_MESSAGE
+  NO_RESUME_MESSAGE,
+  PHONE_HINT,
+  PHONE_SHORT,
+  PHONE_NO_HEADER
 } from "c/resumeBuilder";
 import getResume from "@salesforce/apex/ResumeController.getResume";
 import { loadScript } from "lightning/platformResourceLoader";
@@ -24,6 +27,8 @@ import {
   writePdf,
   shortCertName,
   employerLabel,
+  phoneText,
+  PHONE_MAX,
   pdfFileName,
   pdfTitle
 } from "../resumeFormat";
@@ -309,6 +314,147 @@ describe("c-resume-builder", () => {
     expect(getResume.getLastConfig()).toEqual({ persona: "Architect" });
   });
 
+  describe("contact details", () => {
+    const EMAIL = "ryan@ryanbumstead.com";
+    const options = { includeHeader: true, includeSkills: true };
+
+    async function typePhone(element, value) {
+      const box = query(element, ".copy-phone");
+      box.value = value;
+      box.dispatchEvent(new CustomEvent("input"));
+      box.dispatchEvent(new CustomEvent("change"));
+      await flushPromises();
+      return box;
+    }
+
+    const linkTexts = (element) =>
+      queryAll(element, ".resume-links a").map((a) => a.textContent);
+
+    it("opens the header links with my public email on every focus, in the PDF and the plain text too", async () => {
+      ["Engineer", "Architect", "Consultant"].forEach((persona) => {
+        const model = buildViewModel({ ...RESUME, persona }, options);
+        expect(model.header.links[0]).toMatchObject({
+          label: EMAIL,
+          url: `mailto:${EMAIL}`
+        });
+        expect(toAtsText(buildLines(model))).toContain(`Email: ${EMAIL}`);
+        const trace = [];
+        writePdf(fakeDoc(), model, { family: "Inter", trace });
+        expect(trace.find((piece) => piece.kind === "link").text).toBe(EMAIL);
+      });
+
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const [email, profile] = queryAll(element, ".resume-links a");
+      expect(email.href).toBe(`mailto:${EMAIL}`);
+      // A mail link opens the mail app in place, and a profile opens a new tab.
+      expect(email.target).toBe("");
+      expect(profile.target).toBe("_blank");
+      expect(linkTexts(element)).toContain("Contact");
+    });
+
+    it("puts a typed phone number on this copy, in place of the Contact link", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      expect(element.shadowRoot.textContent).not.toContain("014-2424");
+
+      await typePhone(element, "(555) 014-2424");
+
+      expect(linkTexts(element).slice(0, 2)).toEqual([EMAIL, "(555) 014-2424"]);
+      expect(linkTexts(element)).not.toContain("Contact");
+      expect(queryAll(element, ".resume-links a")[1].href).toBe(
+        "tel:5550142424"
+      );
+
+      // It survives a change of focus, and clearing the box takes it off again.
+      query(element, ".persona-picker").value = "Engineer";
+      query(element, ".persona-picker").dispatchEvent(
+        new CustomEvent("change")
+      );
+      getResume.emit({ ...RESUME, persona: "Engineer" });
+      await flushPromises();
+      expect(linkTexts(element)).toContain("(555) 014-2424");
+      await typePhone(element, "");
+      expect(linkTexts(element)).toContain("Contact");
+      expect(element.shadowRoot.textContent).not.toContain("014-2424");
+    });
+
+    it("never stores the number or sends it with the download event", async () => {
+      const setItem = jest.spyOn(Storage.prototype, "setItem");
+      const writeText = jest.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, "clipboard", {
+        value: { writeText },
+        configurable: true
+      });
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const box = await typePhone(element, "+1 555 014 2424");
+      expect(box.getAttribute("autocomplete")).toBe("off");
+
+      query(element, ".copy-ats").click();
+      await flushPromises();
+
+      expect(writeText.mock.calls[0][0]).toContain("Phone: +1 555 014 2424");
+      expect(trackEvent).toHaveBeenCalled();
+      expect(JSON.stringify(trackEvent.mock.calls)).not.toContain("014");
+      expect(setItem).not.toHaveBeenCalled();
+      expect(getResume.getLastConfig()).toEqual({ persona: "Architect" });
+      setItem.mockRestore();
+    });
+
+    it("leaves a number that is too short off the resume and says so", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      expect(query(element, ".phone-field p").textContent).toBe(PHONE_HINT);
+
+      const box = await typePhone(element, "555");
+      expect(linkTexts(element)).toContain("Contact");
+      expect(query(element, ".phone-field .nc-error").textContent).toBe(
+        PHONE_SHORT
+      );
+      expect(box.getAttribute("aria-invalid")).toBe("true");
+
+      await typePhone(element, "555 014 2424");
+      expect(query(element, ".phone-field .nc-error")).toBeNull();
+    });
+
+    it("turns the box off while the header is off", async () => {
+      const element = createComponent();
+      getResume.emit(RESUME);
+      await flushPromises();
+      const toggle = query(element, '[data-field="includeHeader"]');
+      toggle.checked = false;
+      toggle.dispatchEvent(new CustomEvent("change"));
+      await flushPromises();
+      expect(query(element, ".copy-phone").disabled).toBe(true);
+      expect(query(element, ".phone-field p").textContent).toBe(
+        PHONE_NO_HEADER
+      );
+      expect(
+        toAtsText(
+          buildLines(
+            buildViewModel(RESUME, {
+              includeHeader: false,
+              phone: "555 014 2424"
+            })
+          )
+        )
+      ).not.toMatch(/Email|Phone/);
+    });
+
+    it("keeps only the characters of a phone number, on one line and to a length", () => {
+      expect(phoneText(" 555\n014  2424 ")).toBe("555 014 2424");
+      expect(phoneText("<b>5550142424</b>")).toBe("5550142424");
+      expect(phoneText("call me")).toBe("");
+      expect(phoneText(null)).toBe("");
+      expect(phoneText("1".repeat(40))).toHaveLength(PHONE_MAX);
+    });
+  });
+
   it("leaves Contact out of the header links when there is no portfolio URL", async () => {
     const element = createComponent();
     getResume.emit({
@@ -319,7 +465,7 @@ describe("c-resume-builder", () => {
 
     expect(
       queryAll(element, ".resume-links a").map((a) => a.textContent)
-    ).toEqual(["LinkedIn", "GitHub"]);
+    ).toEqual(["ryan@ryanbumstead.com", "LinkedIn", "GitHub"]);
   });
 
   it("renders the header, roles, skills, certifications and education", async () => {
@@ -333,6 +479,7 @@ describe("c-resume-builder", () => {
       "Salesforce Technical Architect"
     );
     expect(queryAll(element, ".resume-links a").map((a) => a.href)).toEqual([
+      "mailto:ryan@ryanbumstead.com",
       "https://www.linkedin.com/in/example",
       "https://github.com/rdbumstead",
       "https://ryanbumstead.com/",
@@ -712,7 +859,7 @@ describe("c-resume-builder", () => {
     const LONG = {
       ...RESUME,
       skillGroups: [
-        { category: "A", skills: names(9, "a") },
+        { category: "A", skills: names(9, "a skill as long as ") },
         { category: "B", skills: ["b1"] },
         { category: "C", skills: names(6, "c") },
         { category: "D", skills: names(2, "d") },
@@ -723,8 +870,8 @@ describe("c-resume-builder", () => {
       ]
     };
 
-    it("prints the first four skills of the first six categories, in the read's order", () => {
-      expect(RESUME_LAYOUT.skills).toEqual({ categories: 6, perCategory: 4 });
+    it("prints every category, each cut to what fits on one line, in the read's order", () => {
+      expect(RESUME_LAYOUT.skills).toEqual({ lineChars: 98 });
       const model = buildViewModel(LONG, {
         includeHeader: true,
         includeSkills: true
@@ -735,11 +882,37 @@ describe("c-resume-builder", () => {
         "C",
         "D",
         "E",
-        "F"
+        "F",
+        "G",
+        "H"
       ]);
-      expect(model.skillGroups[0].skillsText).toBe("a1, a2, a3, a4");
+      model.skillGroups.forEach((group) =>
+        expect((group.labelText + group.skillsText).length).toBeLessThanOrEqual(
+          RESUME_LAYOUT.skills.lineChars
+        )
+      );
+      expect(model.skillGroups[0].skillsText).toBe(
+        LONG.skillGroups[0].skills.slice(0, 4).join(", ")
+      );
       expect(model.skillGroups[1].skillsText).toBe("b1");
-      expect(model.skillCount).toBe(4 + 1 + 4 + 2 + 4 + 4);
+      expect(model.skillCount).toBe(4 + 1 + 6 + 2 + 5 + 5 + 5 + 5);
+    });
+
+    it("fills a line to the last character and always prints the first skill", () => {
+      const limit = RESUME_LAYOUT.skills.lineChars;
+      // "One: " is 5 characters and ", " is 2, so these two fill the line exactly.
+      const first = "x".repeat(50);
+      const exact = "y".repeat(limit - 57);
+      const shown = (skills) =>
+        buildViewModel(
+          { ...RESUME, skillGroups: [{ category: "One", skills }] },
+          { includeHeader: true, includeSkills: true }
+        ).skillGroups[0].skillsText;
+      expect(shown([first, exact])).toBe(`${first}, ${exact}`);
+      // One character more drops the second, and a short third never jumps ahead of it.
+      expect(shown([first, `${exact}y`, "z"])).toBe(first);
+      const long = "w".repeat(limit + 20);
+      expect(shown([long, "z"])).toBe(long);
     });
 
     it("gives the preview, the ATS text and the PDF the same skills", async () => {
@@ -748,14 +921,17 @@ describe("c-resume-builder", () => {
         includeSkills: true
       });
       const ats = toAtsText(buildLines(model));
-      expect(ats).toContain("A: a1, a2, a3, a4");
-      expect(ats).not.toContain("a5");
-      expect(ats).not.toContain("G:");
+      const line = `A: ${model.skillGroups[0].skillsText}`;
+      expect(ats).toContain(line);
+      expect(ats).not.toContain("a skill as long as 5");
+      expect(ats).toContain("H: h1, h2, h3, h4, h5");
       const trace = [];
       writePdf(fakeDoc(), model, { family: "Inter", trace });
       const pdf = trace.filter((piece) => piece.kind === "skill");
-      expect(pdf.map((piece) => piece.text).join(" ")).toContain("a1, a2");
-      expect(pdf.map((piece) => piece.text).join(" ")).not.toContain("a5");
+      const drawn = pdf.map((piece) => piece.text).join(" ");
+      expect(drawn).toContain("a skill as long as 1, a skill as long as 2");
+      expect(drawn).not.toContain("a skill as long as 5");
+      expect(drawn).toContain("h1, h2");
     });
 
     it("drops a group left with no skills and keeps a short group whole", () => {
@@ -770,6 +946,107 @@ describe("c-resume-builder", () => {
         { includeHeader: true, includeSkills: true }
       );
       expect(model.skillGroups.map((group) => group.category)).toEqual(["One"]);
+    });
+  });
+
+  describe("selected projects", () => {
+    const PROJECTS = {
+      ...RESUME,
+      projects: [
+        {
+          name: "Release tool (Open Source)",
+          highlights: [
+            "Designed and built it in Go.",
+            " ",
+            "Signs each deploy."
+          ],
+          url: "https://example.com/release-tool"
+        },
+        { name: "No page", highlights: ["It has no page."], url: null },
+        { name: "No bullets", highlights: [" "], url: "https://example.com/n" },
+        { name: "Missing bullets", url: null },
+        { name: "", highlights: ["No name."], url: null },
+        {
+          name: "Odd link",
+          highlights: ["Its address is not a web one."],
+          url: "ftp://example.com/x"
+        }
+      ]
+    };
+    const options = { includeHeader: true, includeSkills: true };
+
+    it("prints each project after the experience, its heading linked and its bullets under it", async () => {
+      const element = createComponent();
+      getResume.emit(PROJECTS);
+      await flushPromises();
+
+      const titles = queryAll(element, ".section-title").map(
+        (node) => node.textContent
+      );
+      expect(titles.indexOf("Selected projects")).toBe(
+        titles.indexOf("Experience") + 1
+      );
+      const entries = queryAll(element, ".resume-project");
+      expect(entries).toHaveLength(3);
+      const link = entries[0].querySelector(".project-link");
+      expect(link.href).toBe("https://example.com/release-tool");
+      expect(link.rel).toBe("noopener noreferrer");
+      // The new tab note is for screen readers only, so it is taken out of the visible line.
+      const note = link.querySelector(".slds-assistive-text");
+      expect(note.textContent).toBe("(opens in a new tab)");
+      expect(link.textContent.replace(note.textContent, "").trim()).toBe(
+        "Release tool (Open Source)"
+      );
+      expect(
+        Array.from(entries[0].querySelectorAll("li")).map((node) =>
+          node.textContent.trim()
+        )
+      ).toEqual(["Designed and built it in Go.", "Signs each deploy."]);
+      // A project with no page, or an address that is not http or https, has a plain heading.
+      expect(entries[1].querySelector("a")).toBeNull();
+      expect(entries[1].querySelector(".project-name").textContent.trim()).toBe(
+        "No page"
+      );
+      expect(entries[2].querySelector("a")).toBeNull();
+      expect(query(element, ".print-summary").textContent).toContain(
+        "3 projects"
+      );
+    });
+
+    it("gives the ATS text and the PDF the same projects, with a clickable heading", () => {
+      const model = buildViewModel(PROJECTS, options);
+      const ats = toAtsText(buildLines(model));
+      expect(ats).toContain(
+        "SELECTED PROJECTS\nRelease tool (Open Source) | https://example.com/release-tool\n- Designed and built it in Go.\n- Signs each deploy.\n\nNo page\n- It has no page."
+      );
+      const trace = [];
+      const doc = fakeDoc();
+      writePdf(doc, model, { family: "Inter", trace });
+      const drawn = trace.filter(
+        (piece) =>
+          piece.section === "Selected projects" && piece.kind !== "marker"
+      );
+      expect(drawn.map((piece) => [piece.kind, piece.text])).toEqual([
+        ["section", "SELECTED PROJECTS"],
+        ["project-link", "Release tool (Open Source)"],
+        ["bullet", "Designed and built it in Go."],
+        ["bullet", "Signs each deploy."],
+        ["project", "No page"],
+        ["bullet", "It has no page."],
+        ["project", "Odd link"],
+        ["bullet", "Its address is not a web one."]
+      ]);
+    });
+
+    it("prints no section when the read has no projects", () => {
+      const withNone = buildViewModel({ ...RESUME, projects: [] }, options);
+      const withoutKey = buildViewModel(RESUME, options);
+      [withNone, withoutKey].forEach((model) => {
+        expect(model.hasProjects).toBe(false);
+        expect(model.sections.map((section) => section.key)).not.toContain(
+          "projects"
+        );
+      });
     });
   });
 
@@ -856,6 +1133,7 @@ describe("c-resume-builder", () => {
       [
         "Ryan Bumstead",
         "Salesforce Technical Architect",
+        "Email: ryan@ryanbumstead.com",
         "LinkedIn: https://www.linkedin.com/in/example",
         "GitHub: https://github.com/rdbumstead",
         "Portfolio: https://ryanbumstead.com",
@@ -1143,6 +1421,7 @@ describe("c-resume-builder", () => {
       await flushPromises();
       await flushPromises();
       expect(jsPdfInstance.linkAnnotations()).toEqual([
+        ["ryan@ryanbumstead.com", "mailto:ryan@ryanbumstead.com"],
         ["LinkedIn", "https://www.linkedin.com/in/example"],
         ["GitHub", "https://github.com/rdbumstead"],
         ["Portfolio", "https://ryanbumstead.com"],
@@ -1153,7 +1432,13 @@ describe("c-resume-builder", () => {
       const ys = new Set(
         jsPdfInstance.drawn
           .filter((piece) =>
-            ["LinkedIn", "GitHub", "Portfolio", "Contact"].includes(piece.text)
+            [
+              "ryan@ryanbumstead.com",
+              "LinkedIn",
+              "GitHub",
+              "Portfolio",
+              "Contact"
+            ].includes(piece.text)
           )
           .map((piece) => piece.y)
       );
@@ -1708,8 +1993,8 @@ describe("PDF title, file name and summary source", () => {
             title: "Advisor",
             employer: "Acme",
             isPartTime: true,
+            isCurrent: true,
             startDate: "2022-01-01",
-            endDate: "2022-12-01",
             highlights: ["Two."]
           }
         ]
@@ -1790,7 +2075,7 @@ describe("grouping by employer and issuer", () => {
     const model = build([
       role("b1", "CAET Specialist", "MCC", "2017-07-01", "2021-06-01"),
       role("b2", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
-      role("b3", "Project Assistant", "MCC", "2017-01-01", "2017-07-01")
+      role("b3", "Project Assistant", "MCC", "2017-01-01", "2018-07-01")
     ]);
     const [group] = model.employers;
     expect(group.roles.map((entry) => entry.title)).toEqual([
@@ -1802,22 +2087,23 @@ describe("grouping by employer and issuer", () => {
   });
 
   it("puts a part time role under the full time role that started months earlier, on the page, in the PDF and in the ATS text", () => {
-    // The two real date shapes: the part time role starts five months after the full time one.
+    // Two roles held now, since a past part time role folds. The part time one starts five
+    // months after the full time one.
     const partTime = role(
       "e1",
       "Non-Credit Instructor",
       "MCC",
       "2017-12-01",
-      "2021-06-18",
-      { isPartTime: true }
+      null,
+      { isPartTime: true, isCurrent: true }
     );
     const fullTime = role(
       "e2",
       "CAET Services Specialist II",
       "MCC",
       "2017-07-03",
-      "2021-06-18",
-      { isPartTime: false }
+      null,
+      { isPartTime: false, isCurrent: true }
     );
     // The server sends the later start first, which is what put the part time role on top.
     const model = build([partTime, fullTime]);
@@ -1959,25 +2245,33 @@ describe("grouping by employer and issuer", () => {
     expect(model.roleCount).toBe(2);
   });
 
-  it("folds every role that ended before 2017, with highlights or without, and keeps the rest", () => {
+  it("folds every role that ended before 2018 and every past part time role, and keeps the rest", () => {
     const model = build([
-      role("k1", "Instructor", "MCC", "2017-12-01", "2021-06-01"),
+      role("k0", "Specialist", "MCC", "2017-07-03", "2021-06-18"),
+      role("k1", "Instructor", "MCC", "2017-12-01", "2021-06-01", {
+        isPartTime: true
+      }),
+      role("k2", "Consultant", "Freelance", "2021-10-01", null, {
+        isCurrent: true,
+        isPartTime: true
+      }),
       role("k3", "Project Assistant", "MCC", "2017-01-02", "2017-07-02"),
       role("k4", "GIS Analyst", "Mapworks", "2015-03-02", "2015-08-31"),
       role("k5", "Technician", "Fiserv", "2016-01-01", "2016-10-03", {
         highlights: []
       })
     ]);
+    // A part time role I still hold prints like any other.
     expect(model.roles.map((entry) => entry.title)).toEqual([
-      "Instructor",
-      "Project Assistant"
+      "Consultant",
+      "Specialist"
     ]);
-    expect(model.earlierRoles.count).toBe(2);
+    expect(model.earlierRoles.count).toBe(4);
     expect(model.earlierRoles.text).toBe(
-      "Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
+      "Instructor, MCC (part time) (2017 to 2021) · Project Assistant, MCC (2017) · Technician, Fiserv (2016) · GIS Analyst, Mapworks (2015)"
     );
     expect(model.roleCount).toBe(2);
-    expect(model.earlierRoleCount).toBe(2);
+    expect(model.earlierRoleCount).toBe(4);
   });
 
   it("does not add a second part time tag when the title already says it", () => {
