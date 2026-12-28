@@ -50,14 +50,14 @@ concurrency:
   queue: max
 
 env:
-  # v1.11.0-rc.1, pinned by digest. Every workflow that runs GlassOps uses the
+  # v1.11.0, pinned by digest. Every workflow that runs GlassOps uses the
   # same image, because a PERMIT or a policy file can carry a field that an older version
   # refuses. The validate_passed gate check is on for tier prod, so a failed validate of
   # the plan for prod is a signed deny. The Apex tests after a deploy also run through it
   # (glassops test).
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0-rc.1@sha256:cf92f531353ac4f3117411654af7c4bf18fb0e9dfe606a93e515d6511425c8ec
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0@sha256:33a2bb81054f17ba05e2734dfb00a1e4fc03363a25a58a16f5730f9399ed01d7
   # The same release with Java and the Code Analyzer added. Only the analyze call uses it.
-  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.11.0-rc.1@sha256:7fad1b6ba574f378cf68c132dc876356ed2f3f4c70bd0265193837db860993fa
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.11.0@sha256:0259cc8ec0d433e0b300565d9b49cd6e2ca58f00f23c8400b1bf8ef2830b37ba
   GLASSOPS_CONFIG: .github/glassops/prod.yaml
   # The operations the glassops job signs one PERMIT for before the deploy, and the file it
   # writes. The events, docs-cache and code-cache jobs download that file and run their

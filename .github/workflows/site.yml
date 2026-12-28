@@ -94,10 +94,10 @@ concurrency:
 env:
   CLOUDFLARE_ACCOUNT_ID: a5ce6c8f5c4c7ffcb45465a402799984
   PAGES_PROJECT: ryanbumstead
-  # GlassOps v1.11.0-rc.1, pinned by digest, the same image as deploy.yml. The
+  # GlassOps v1.11.0, pinned by digest, the same image as deploy.yml. The
   # read job reads with it, the build job checks the signed read with it, and the report job
   # publishes the site event with it. GLASSOPS_CONFIG is the report job's.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0-rc.1@sha256:cf92f531353ac4f3117411654af7c4bf18fb0e9dfe606a93e515d6511425c8ec
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0@sha256:33a2bb81054f17ba05e2734dfb00a1e4fc03363a25a58a16f5730f9399ed01d7
   GLASSOPS_CONFIG: .github/glassops/site-event.yaml
 
 jobs:
@@ -820,7 +820,7 @@ jobs:
       BRANCH: pr-${{ github.event.pull_request.number }}
       # The same GlassOps image site-preview.yml reads with, used here only to check the signature
       # on the read results.
-      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0-rc.1@sha256:cf92f531353ac4f3117411654af7c4bf18fb0e9dfe606a93e515d6511425c8ec
+      GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0@sha256:33a2bb81054f17ba05e2734dfb00a1e4fc03363a25a58a16f5730f9399ed01d7
     steps:
       - name: Checkout
         uses: actions/checkout@v4
