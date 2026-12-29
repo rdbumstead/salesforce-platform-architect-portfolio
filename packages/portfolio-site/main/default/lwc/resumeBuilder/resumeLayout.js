@@ -34,7 +34,8 @@ export const RESUME_LAYOUT = Object.freeze({
   ]),
   // Every skill category prints, each on one line of at most this many characters, label
   // included, so each focus fits on two pages. The read keeps my category order and each
-  // category's skills by proficiency, so a full line keeps the strongest skills.
+  // category's skills by my priority and then proficiency, so a full line keeps the skills I
+  // lead with.
   skills: Object.freeze({ lineChars: 98 }),
   labels: Object.freeze({
     summary: "Summary",
