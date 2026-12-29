@@ -19,7 +19,11 @@
  *
  * The first word of a sentence is skipped when it is an ordinary opener: on the OPENERS list,
  * ending in "ing", "ly" or "ed", or found in lower case elsewhere in the letter or the evidence,
- * with or without a plural "s". Any other sentence opener is checked like every other word.
+ * with or without a plural "s" or "ies". Any other sentence opener is checked like every other word.
+ *
+ * Results: a word that claims an outcome, such as "saved", "reduced", "faster" or "praised", must
+ * have its own family in the evidence (RESULT_CLAIMS). Letters written from thin evidence invented
+ * results that hold no name and no number, so the two checks above let them through.
  *
  * Always grounded: the words on ALWAYS (the pronoun I, months, weekdays, salutation words), which
  * also end a run so "At Quillmark Digital I design" gives "Quillmark Digital", and
@@ -29,8 +33,9 @@
  *
  * Known misses: a tool name written in lower case ("kubernetes"), a capitalised word that also
  * appears in the evidence in any case ("Marketing" when the evidence says "marketing"), a planted
- * name at a sentence start that ends in "ing", "ly" or "ed", and a number written as a word above
- * twenty or as a fraction ("half").
+ * name at a sentence start that ends in "ing", "ly" or "ed", a number written as a word above
+ * twenty or as a fraction ("half"), a result worded in a way RESULT_CLAIMS does not list, and a
+ * result the evidence states about something else.
  */
 
 import { finish, issue } from "./result.js";
@@ -84,9 +89,43 @@ export const OPENERS = new Set(
     "third finally beyond across through throughout along among between around above below both each " +
     "every all any some most many much more another other such one two three thank thanks best kind " +
     "warm sincerely regards dear hello hi please let together outside inside alongside instead rather " +
-    "just only even still again already often"
+    "just only even still again already often furthermore moreover additional whether however therefore " +
+    "meanwhile besides whenever wherever skills certifications"
   ).split(" ")
 );
+
+/**
+ * Words that claim a result, by family: [what the letter must not say, what the evidence must
+ * hold for it to pass]. Both ignore case.
+ */
+export const RESULT_CLAIMS = [
+  [
+    /\b(?:praised|applauded|commended|acclaimed)\b/giu,
+    /prais|applau|commend|acclaim/iu
+  ],
+  [/\b(?:saved|saving|saves|savings)\b/giu, /\bsav(?:e|ed|es|ing|ings)\b/iu],
+  [
+    /\b(?:reduced|reducing|reduces|reduction|decreased|decreasing|lowered|cut down|fewer)\b/giu,
+    /reduc|decreas|lower|\bcut|fewer/iu
+  ],
+  [
+    /\b(?:increased|increasing|boosted|boosting|doubled|tripled)\b/giu,
+    /increas|boost|doubl|tripl/iu
+  ],
+  [
+    /\b(?:improved|improving|improvement|improvements|enhanced|enhancing)\b/giu,
+    /improv|enhanc/iu
+  ],
+  [
+    /\b(?:faster|quicker|sped up|accelerated|accelerating)\b/giu,
+    /faster|quick|sped|speed|accelerat/iu
+  ],
+  [/\b(?:eliminated|eliminating|eradicated)\b/giu, /eliminat|eradicat|remov/iu],
+  [/\b(?:streamlined|streamlining)\b/giu, /streamlin/iu],
+  [/\b(?:optimi[sz]ed|optimi[sz]ing)\b/giu, /optimi[sz]/iu],
+  [/\bgrowth\b/giu, /growth|\bgrew\b|\bgrow/iu],
+  [/\bcountless\b/giu, /countless/iu]
+];
 
 const STRONG = /(\p{Ll}\p{Lu})|(^\p{Lu}{2,})|(\p{L}.*\p{N})|(\p{N}.*\p{L})/u;
 const CAPITAL = /^\p{Lu}/u;
@@ -132,7 +171,8 @@ function isOpener(word, lowerWords) {
     /(ing|ly|ed)$/u.test(lower) ||
     lowerWords.has(lower) ||
     lowerWords.has(single) ||
-    lowerWords.has(`${single}s`)
+    lowerWords.has(`${single}s`) ||
+    (lower.endsWith("ies") && lowerWords.has(`${lower.slice(0, -3)}y`))
   );
 }
 
@@ -274,6 +314,18 @@ export function checkGrounding(letterText, evidenceTexts, { allow = [] } = {}) {
         )
       );
     }
+  });
+
+  RESULT_CLAIMS.forEach(([claim, support]) => {
+    if (support.test(evidence)) return;
+    for (const match of letter.matchAll(claim))
+      errors.push(
+        issue(
+          "grounding.result",
+          `The evidence states no such result as "${match[0]}"`,
+          around(letter, match.index, match[0].length)
+        )
+      );
   });
 
   return finish(errors, warnings, {

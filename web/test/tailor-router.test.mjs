@@ -411,12 +411,8 @@ test("--router runs a policy end to end, and the scorer counts which route answe
   assert.equal(routed.length, 8);
   assert.ok(routed.every((record) => !record.error));
   assert.ok(
-    routed.every(
-      (record) =>
-        record.route.answeredBy ===
-        (record.mode === "owner" ? "template" : null)
-    ),
-    "owner runs answer, visitor runs fall short on the sample snapshot"
+    routed.every((record) => record.route.answeredBy === "template"),
+    "the template answers every run, since thin evidence may give a shorter letter"
   );
   const { groups } = scoreRuns(records, {
     snapshot,
@@ -426,12 +422,11 @@ test("--router runs a policy end to end, and the scorer counts which route answe
     blocklist: BLOCKLIST
   });
   const both = groups.find((group) => group.group === "router:public both");
-  assert.deepEqual(both.routeAnswers, ["template: 4", "none: 4"]);
+  assert.deepEqual(both.routeAnswers, ["template: 8"]);
   assert.deepEqual(both.routeOutcomes, [
     "workers-ai missing-key: 8",
     "gemini missing-key: 8",
-    "template answered: 4",
-    "template validator: 4"
+    "template answered: 8"
   ]);
   assert.deepEqual(
     groups.find((group) => group.group === "fake both").routeAnswers,

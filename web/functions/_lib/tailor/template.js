@@ -1,7 +1,7 @@
 /**
  * The template cover letter: the last step of the provider router, written by fixed rules with
  * no model. It started as a port of the Apex class LocalTemplateService and now meets the same
- * letter rules as a model letter: exactly five paragraphs, 300 to 400
+ * letter rules as a model letter: exactly five paragraphs, 250 to 400
  * words, the current employer named, every number and every product or tool name grounded in
  * the selected evidence, and the shape the letter prompt asks for. Pure code with no org call, no
  * network and no I/O, so a Pages Function can import it.
@@ -60,6 +60,7 @@ export const MAX_JOB_TEXT_CHARS = 12000;
 export const REMOVED = "[removed]";
 export const BODY_PARAGRAPHS = 3;
 export const ITEMS_PER_PARAGRAPH = 2;
+/** The template aims for 305 words, above the 250 the letter check asks for. */
 export const WORDS = { least: 305, most: 400 };
 /** Words kept from one evidence text, longest first. A shorter cut is used when a letter runs long. */
 export const EVIDENCE_WORDS = [40, 28, 18];
@@ -145,7 +146,7 @@ const EN_DASH_AS_DASH = new RegExp(
 );
 
 /** Record text made safe for the letter rules: no em dash, no semicolon, no dash used as one. */
-function safeText(text) {
+export function safeText(text) {
   return String(text)
     .replace(DASH_OR_SEMICOLON, ", ")
     .replace(EN_DASH_AS_DASH, ", ")
@@ -163,7 +164,7 @@ export function projectParts(text) {
 }
 
 /** "Name project", unless the name already ends in "project". */
-function projectName(name) {
+export function projectName(name) {
   return /\bproject$/i.test(name) ? name : `${name} project`;
 }
 
@@ -227,7 +228,7 @@ const OBJECT_WORDS = new Set(
  * place". Any other text, such as "Salesforce users see" or "Partners get", reads "On my Name
  * project, " and the text with its capital kept, so a name at the start is never lowered.
  */
-function projectSentence(name, text) {
+export function projectSentence(name, text) {
   const [first = "", second = ""] = text.split(" ");
   const verb =
     /^\p{Lu}\p{Ll}*[^s]s$/u.test(first) &&

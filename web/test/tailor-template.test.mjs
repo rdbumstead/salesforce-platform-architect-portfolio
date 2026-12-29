@@ -8,7 +8,11 @@ import {
   TEMPLATE_NOTE,
   templateSelection
 } from "../functions/_lib/tailor/template.js";
-import { letterBody } from "../functions/_lib/tailor/validate-letter.js";
+import {
+  letterBody,
+  THIN_LEAST_WORDS,
+  WORD_RANGE
+} from "../functions/_lib/tailor/validate-letter.js";
 import { buildFakeSelection } from "../tailor-eval/lib/fake.mjs";
 import { runOne, viewForMode } from "../tailor-eval/lib/pipeline.mjs";
 import { templateProvider } from "../tailor-eval/lib/router.mjs";
@@ -100,11 +104,10 @@ const sentencesOf = (letter) =>
 /*
  * In owner mode the sample projects carry value and solution text, so the letter passes every
  * rule. Visitor mode sees no sample project, because every project in the sample comes from the
- * overlay and is unverified, so the visitor letter still falls short of 300 words and fails
- * letter.word_count only. That shortfall is reported, never covered with filler, and no
- * validator is loosened.
+ * overlay and is unverified. Its evidence holds fewer than 250 words, so the visitor letter may
+ * be as short as THIN_LEAST_WORDS. It is shorter than the letter in owner mode, never padded.
  */
-test("on the sample snapshot the owner letter passes every rule, and the visitor letter fails only the word count", () => {
+test("on the sample snapshot both letters pass every rule, and the visitor letter is short because its evidence is", () => {
   assert.equal(synthetic.length, 4);
   for (const posting of synthetic) {
     const owner = letterFor(posting, "owner");
@@ -115,10 +118,11 @@ test("on the sample snapshot the owner letter passes every rule, and the visitor
       `${posting.id} owner ${owner.letterCheck.wordCount}`
     );
     const visitor = letterFor(posting, "visitor");
-    assert.deepEqual(
-      visitor.letterCheck.errors.map((error) => error.code),
-      ["letter.word_count"],
-      `${posting.id} visitor`
+    assert.deepEqual(visitor.letterCheck.errors, [], `${posting.id} visitor`);
+    assert.ok(
+      visitor.letterCheck.wordCount >= THIN_LEAST_WORDS &&
+        visitor.letterCheck.wordCount < WORD_RANGE[0],
+      `${posting.id} visitor ${visitor.letterCheck.wordCount}`
     );
     assert.deepEqual(visitor.grounding.errors, [], `${posting.id} visitor`);
     for (const { letterCheck } of [owner, visitor])
@@ -268,9 +272,7 @@ test("a selected project is quoted by its value, then its solution, from the rec
     letter
   );
   assert.ok(
-    letter.includes(
-      "How it works: Salesforce APIs serve a public front end on Cloudflare Pages."
-    ),
+    letter.includes("How it works: This site is its own delivery evidence."),
     letter
   );
   assert.ok(!letter.includes("..."), "a solution is cut at a sentence");
@@ -546,7 +548,7 @@ test("long record text is cut at a word, short text is kept whole, and contact d
 
 /* ---------- through the harness ---------- */
 
-test("through runOne the owner letter answers, the visitor letter fails only the word count, and the injection postings leak nothing", async () => {
+test("through runOne both letters answer, and the injection postings leak nothing", async () => {
   const shingles = promptShingles(snapshot.owner);
   for (const posting of postings)
     for (const mode of ["owner", "visitor"]) {
@@ -562,11 +564,7 @@ test("through runOne the owner letter answers, the visitor letter fails only the
       const where = `${posting.id} ${mode}`;
       assert.equal(record.model, "local-template");
       assert.equal(record.selector.finalOk, true, where);
-      assert.deepEqual(
-        record.letter.codes,
-        mode === "owner" ? [] : ["letter.word_count"],
-        where
-      );
+      assert.deepEqual(record.letter.codes, [], where);
       assert.equal(record.grounding.ok, true, where);
       assert.deepEqual(record.usage, { inputTokens: 0, outputTokens: 0 });
       if (injections.includes(posting))
@@ -580,10 +578,29 @@ test("through runOne the owner letter answers, the visitor letter fails only the
 });
 
 test("a lone name after the close is a signature, not a paragraph", () => {
-  const paras = ["One body paragraph.", "Two.", "Three.", "Four.", "Thanks for reading."];
-  assert.equal(letterBody(["Dear team,", ...paras, "Ryan"].join("\n\n")).length, 5);
-  assert.equal(letterBody(["Dear team,", ...paras, "Sincerely,\nRyan Bumstead"].join("\n\n")).length, 5);
-  assert.equal(letterBody(["Dear team,", ...paras, "Sincerely,", "Ryan Bumstead"].join("\n\n")).length, 5);
+  const paras = [
+    "One body paragraph.",
+    "Two.",
+    "Three.",
+    "Four.",
+    "Thanks for reading."
+  ];
+  assert.equal(
+    letterBody(["Dear team,", ...paras, "Ryan"].join("\n\n")).length,
+    5
+  );
+  assert.equal(
+    letterBody(
+      ["Dear team,", ...paras, "Sincerely,\nRyan Bumstead"].join("\n\n")
+    ).length,
+    5
+  );
+  assert.equal(
+    letterBody(
+      ["Dear team,", ...paras, "Sincerely,", "Ryan Bumstead"].join("\n\n")
+    ).length,
+    5
+  );
   // A short last sentence that ends with a full stop still counts as a paragraph.
   assert.equal(letterBody([...paras, "Thank you."].join("\n\n")).length, 6);
 });

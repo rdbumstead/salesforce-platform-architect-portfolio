@@ -17,9 +17,17 @@ export {
   BANNED_PHRASES,
   BANNED_WORDS,
   WORD_RANGE,
+  TARGET_WORDS,
+  THIN_LEAST_WORDS,
   PARAGRAPHS,
   LETTER_MODES
 } from "./validate-letter.js";
+export {
+  buildSourcedLetter,
+  letterRecords,
+  parseSourcedLetter,
+  sentenceProblems
+} from "./sourced-letter.js";
 export { validateResume } from "./validate-resume.js";
 export {
   checkGrounding,

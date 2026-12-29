@@ -226,7 +226,7 @@ function checkId(id, expectedType, where, index, errors, roleId) {
   return item;
 }
 
-function checkRequirements(requirements, index, errors) {
+function checkRequirements(requirements, index, errors, mode) {
   const [low, high] = LIMITS.requirements;
   if (!inRange(requirements.length, LIMITS.requirements)) {
     errors.push(
@@ -260,7 +260,9 @@ function checkRequirements(requirements, index, errors) {
         )
       );
     }
-    if (entry.match !== "gap" && entry.evidence_ids.length === 0) {
+    // A visitor never sees a partial match, so one with no evidence is left out like the others.
+    const unseen = mode === "visitor" && entry.match === "partial";
+    if (entry.match !== "gap" && entry.evidence_ids.length === 0 && !unseen) {
       errors.push(
         issue(
           "selection.missing_evidence",
@@ -500,7 +502,7 @@ export function validateSelection(output, snapshot, { mode } = {}) {
       checkId(id, "project", "project_ids", index, errors);
     if (item) chosen.push(item);
   });
-  checkRequirements(selection.top_requirements, index, errors);
+  checkRequirements(selection.top_requirements, index, errors, mode);
   checkDuplicates(
     [
       selection.headline_id,
