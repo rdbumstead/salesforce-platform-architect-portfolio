@@ -15,7 +15,8 @@
  *
  * The build job may have switched to an older commit of main first (build/use-commit.mjs). So
  * the commit of the run comes from GITHUB_SHA, the commit being built from BUILD_SHA, and
- * neither from the checkout.
+ * neither from the checkout. The read is made at the run's own commit, so it can carry keys an
+ * older commit does not know yet. Those are dropped before the checks, and only for that build.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -29,7 +30,7 @@ import {
   writeChecked
 } from "./preview-data.mjs";
 import { STATEMENT_NAME, MAX_STATEMENT_BYTES } from "./verify-read.mjs";
-import { checkSnapshot } from "./export.mjs";
+import { checkSnapshot, itemKeys } from "./export.mjs";
 import { WEB_DIR } from "./site-plugin.mjs";
 
 export const STATEMENT_SCHEMA = "glassops.op-results/v2";
@@ -218,6 +219,37 @@ export function checkStatement(statement, env) {
   );
 }
 
+/** The value with only the allowed keys, or the value itself when it is not a plain object. */
+function onlyKeys(value, allowed) {
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).filter(([key]) => allowed.includes(key))
+  );
+}
+
+/**
+ * The results as an older commit of main knows them. A change that adds a key to the snapshot
+ * can wait for its deploy while the schedule builds the commit before it, and that commit has no
+ * use for the key. Every value it does know still goes through the checks. On 2026-12-29 a
+ * scheduled build failed because three new project keys were refused here.
+ */
+function forOlderCommit(results) {
+  const snapshot = isPlainObject(results) ? results.snapshot : null;
+  if (!isPlainObject(snapshot)) return results;
+  const each = (list, trim) => (Array.isArray(list) ? list.map(trim) : list);
+  return {
+    ...results,
+    snapshot: {
+      ...snapshot,
+      owner: onlyKeys(snapshot.owner, OWNER_KEYS),
+      roles: each(snapshot.roles, (role) => onlyKeys(role, ROLE_KEYS)),
+      items: each(snapshot.items, (item) =>
+        isPlainObject(item) ? onlyKeys(item, itemKeys(item.type)) : item
+      )
+    }
+  };
+}
+
 /** Throws a Miss unless the results have exactly the agreed keys and only public, verified items. */
 export function checkResults(results) {
   require_(
@@ -333,12 +365,14 @@ export function place({ read, env = process.env, web = WEB_DIR }) {
     readJson(readDir, STATEMENT_NAME, MAX_STATEMENT_BYTES, "statement"),
     env
   );
-  const results = readJson(
+  const signed = readJson(
     readDir,
     SIGNED_RESULTS,
     MAX_RESULTS_BYTES,
     "results keys"
   );
+  const older = Boolean(env.BUILD_SHA) && env.BUILD_SHA !== env.GITHUB_SHA;
+  const results = older ? forOlderCommit(signed) : signed;
   checkResults(results);
   for (const relative of DESTINATIONS) {
     const problem = destinationProblem(web, relative);

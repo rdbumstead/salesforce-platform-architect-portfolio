@@ -132,6 +132,50 @@ test("a build of an older commit of main keeps the run commit on the statement a
   assert.equal(json(path.join(web, ".data/manifest.json")).commit, OLDER);
 });
 
+/** SNAPSHOT as a newer commit of main reads it, with keys the commit being built does not know. */
+const NEWER_SNAPSHOT = {
+  ...SNAPSHOT,
+  owner: { ...SNAPSHOT.owner, laterKey: "later owner" },
+  roles: SNAPSHOT.roles.map((role) => ({ ...role, laterKey: "later role" })),
+  items: SNAPSHOT.items.map((item) => ({ ...item, laterKey: "later item" }))
+};
+
+test("a build of an older commit drops the snapshot keys that commit does not know", (t) => {
+  const { read, web } = setUp(t, {
+    results: resultsFor({ snapshot: NEWER_SNAPSHOT })
+  });
+  place({ read, web, env: { ...ENV, BUILD_SHA: OLDER } });
+  assert.deepEqual(
+    json(path.join(web, "functions/_generated/resume-snapshot.json")),
+    SNAPSHOT
+  );
+});
+
+test("a build of the run's own commit still refuses a key the contract does not name", (t) => {
+  for (const env of [ENV, { ...ENV, BUILD_SHA: COMMIT }]) {
+    const files = setUp(t, {
+      results: resultsFor({ snapshot: NEWER_SNAPSHOT })
+    });
+    refused(files, "snapshot", env);
+  }
+});
+
+test("a build of an older commit still refuses items that are not public or break the contract", (t) => {
+  const env = { ...ENV, BUILD_SHA: OLDER };
+  for (const changes of [
+    { visibility: "private" },
+    { verified: false },
+    { type: "later type" },
+    { text: "" }
+  ]) {
+    const snapshot = {
+      ...NEWER_SNAPSHOT,
+      items: [{ ...NEWER_SNAPSHOT.items[0], ...changes }]
+    };
+    refused(setUp(t, { results: resultsFor({ snapshot }) }), "snapshot", env);
+  }
+});
+
 test("a statement for the older commit being built is refused", (t) => {
   const older = statementFor({
     default_branch: { name: "main", commit: OLDER, event: "push" }
