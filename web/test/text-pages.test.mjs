@@ -149,11 +149,39 @@ test("each project is a linked heading over its bullets, and one with no page ha
     assert.ok(html.includes("<h2>Selected projects</h2>"));
     assert.ok(
       html.includes(
-        '<strong class="role-title"><a href="https://example.com/a">Tool &amp; kit</a></strong></p><ul><li>Built &lt;it&gt;.</li><li>Runs it.</li></ul>'
+        '<strong class="role-title"><a href="https://example.com/a" target="_blank" rel="noopener noreferrer">Tool &amp; kit<span class="assistive">, opens in a new tab</span></a></strong></p><ul><li>Built &lt;it&gt;.</li><li>Runs it.</li></ul>'
       )
     );
     assert.ok(html.includes('<strong class="role-title">Plain</strong>'));
   });
+});
+
+test("a link to another site opens a new tab, and email and my own pages open in place", async () => {
+  const { format } = await loadShipped();
+  const [route] = textRoutes();
+  const model = format.buildViewModel(
+    {
+      header: { name: "A Person", email: "a@example.com", portfolioUrl: "https://ryanbumstead.com", gitHubUrl: "https://github.com/example" },
+      credentialVerificationUrl: "https://example.com/verify",
+      certifications: [{ name: "Cert", issuer: "Issuer", dateValue: "2025-01-01" }],
+      roles: [],
+      skillGroups: [],
+      education: [],
+      projects: []
+    },
+    PAGE_OPTIONS
+  );
+  const html = textPageHtml({ route, model, head: [], styles: "/a.css" });
+  const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)];
+  const mine = (href) => new URL(href, "https://ryanbumstead.com").origin === "https://ryanbumstead.com";
+  const leaves = (href) => /^https?:/.test(href) && !mine(href);
+  const web = links.filter(([, href]) => leaves(href));
+  assert.ok(web.some(([, href]) => href === "https://example.com/verify"));
+  web.forEach(([tag]) => assert.match(tag, /target="_blank" rel="noopener noreferrer"/));
+  const others = links.filter(([, href]) => !leaves(href));
+  assert.ok(others.some(([, href]) => href === "https://ryanbumstead.com/contact"));
+  assert.ok(others.some(([, href]) => href.startsWith("mailto:")));
+  others.forEach(([tag]) => assert.doesNotMatch(tag, /target=/));
 });
 
 test("the headings are one h1 with the name, then h2 sections in the order of the PDF", async () => {
@@ -310,7 +338,7 @@ test("the header is compact: Home, Resume and the two other focuses, with one Co
         .map((entry) => entry.label);
       assert.deepEqual(labels, ["Home", "Resume", ...others], route.focus);
       assert.equal(
-        (html.match(/>Contact<\/a>/g) || []).length,
+        (html.match(/>Contact</g) || []).length,
         1,
         `${route.focus} one Contact`
       );
