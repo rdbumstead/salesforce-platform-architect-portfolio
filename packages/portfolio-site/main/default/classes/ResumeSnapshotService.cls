@@ -4,10 +4,11 @@
  *                      summary variants, role bullets, skills, projects, certifications) with its
  *                      tags, priority, verified flag and visibility. Headline and summary items
  *                      also carry their title family. Project items also carry their business
- *                      value and solution text, null when blank, so a letter can quote what a
- *                      project changed. The metric fields are not read. Only a user holding the
- *                      Site_Build_Export permission may build it. Item records are read in user
- *                      mode, so that user also needs the resume fields Portfolio_Site_Build
+ *                      value and solution text and three story lines (the problem, my part and
+ *                      what I decided), null when blank, so a letter can quote what a project
+ *                      changed and what I did on it. The metric fields are not read. Only a user
+ *                      holding the Site_Build_Export permission may build it. Item records are read
+ *                      in user mode, so that user also needs the resume fields Portfolio_Site_Build
  *                      grants, and the site guest can read none of them. The export
  *                      fails rather than guess: a record that is not Public, an item with no id,
  *                      two items with one id, a role with no id, an item with no text or
@@ -84,7 +85,7 @@ public with sharing class ResumeSnapshotService {
 
   /**
    * One selectable item. roleId is set on bullets only, titleFamily on headlines and summaries
-   * only, and value and solution on projects only.
+   * only, and value, solution, problem, part and decision on projects only.
    */
   public class Item {
     public String id;
@@ -94,6 +95,9 @@ public with sharing class ResumeSnapshotService {
     public String titleFamily;
     public String value;
     public String solution;
+    public String problem;
+    public String part;
+    public String decision;
     public List<String> tags = new List<String>();
     public Integer priority;
     public Boolean verified;
@@ -288,6 +292,9 @@ public with sharing class ResumeSnapshotService {
         Public_Key__c,
         Business_Value__c,
         Solution__c,
+        Context_Line__c,
+        My_Part__c,
+        Decision_Line__c,
         Requirement_Tags__c,
         Selection_Priority__c,
         Is_Verified__c,
@@ -300,6 +307,9 @@ public with sharing class ResumeSnapshotService {
       Item item = toItem(project, TYPE_PROJECT, project.Name);
       item.value = blankToNull(project.Business_Value__c);
       item.solution = blankToNull(project.Solution__c);
+      item.problem = blankToNull(project.Context_Line__c);
+      item.part = blankToNull(project.My_Part__c);
+      item.decision = blankToNull(project.Decision_Line__c);
       items.add(item);
     }
   }
@@ -417,6 +427,9 @@ public with sharing class ResumeSnapshotService {
       if (item.itemType == TYPE_PROJECT) {
         entry.put('value', item.value);
         entry.put('solution', item.solution);
+        entry.put('problem', item.problem);
+        entry.put('part', item.part);
+        entry.put('decision', item.decision);
       }
       entry.put('tags', item.tags);
       entry.put('priority', item.priority);
