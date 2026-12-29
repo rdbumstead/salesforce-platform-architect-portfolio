@@ -304,9 +304,15 @@ const SERVED_DIRS = [path.join(WEB_DIR, 'dist'), path.join(WEB_DIR, 'public')];
 export const SNAPSHOT_ITEM_TYPES = ['headline', 'summary', 'bullet', 'skill', 'project', 'certification'];
 const TOP_KEYS = ['version', 'generatedAt', 'owner', 'roles', 'items'];
 const ROLE_KEYS = ['id', 'employer', 'title', 'start', 'end', 'current'];
-const ITEM_KEYS = ['id', 'type', 'roleId', 'text', 'titleFamily', 'value', 'solution', 'tags', 'priority', 'verified', 'visibility'];
-/** Keys only some item types carry: roleId on bullets, titleFamily on headlines and summaries, value and solution on projects. */
-const TYPE_KEYS = { roleId: ['bullet'], titleFamily: ['headline', 'summary'], value: ['project'], solution: ['project'] };
+const ITEM_KEYS = ['id', 'type', 'roleId', 'text', 'titleFamily', 'value', 'solution', 'problem', 'part', 'decision', 'tags', 'priority', 'verified', 'visibility'];
+/** The text a project carries, each key null when its field is blank. */
+const PROJECT_KEYS = ['value', 'solution', 'problem', 'part', 'decision'];
+/** Keys only some item types carry: roleId on bullets, titleFamily on headlines and summaries, and the project text on projects. */
+const TYPE_KEYS = {
+  roleId: ['bullet'],
+  titleFamily: ['headline', 'summary'],
+  ...Object.fromEntries(PROJECT_KEYS.map((key) => [key, ['project']]))
+};
 
 /** The keys an item of this type carries, in contract order. */
 export function itemKeys(type) {
@@ -322,7 +328,7 @@ function ordered(source, keys) {
  * The export leaves out null fields, so a role with no end date and an item with no role come
  * back without the key. This puts each object in the contract's key order, with a missing
  * value as null. roleId stays on bullets only, titleFamily on headlines and summaries only, and
- * value and solution on projects only.
+ * the project text on projects only. An org that does not send a project key yet reads as null.
  */
 export function normalizeSnapshot(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
@@ -367,7 +373,7 @@ function checkItems(items, roleIds, problems) {
     if (!SNAPSHOT_ITEM_TYPES.includes(item.type)) problems.push(`${where}.type must be one of ${SNAPSHOT_ITEM_TYPES.join(', ')}`);
     if (item.type === 'bullet' && !roleIds.has(item.roleId)) problems.push(`${where} is a bullet of a role the snapshot does not hold`);
     if (item.type !== 'bullet' && 'roleId' in item) problems.push(`${where} is not a bullet but names a role`);
-    for (const key of ['titleFamily', 'value', 'solution']) {
+    for (const key of ['titleFamily', ...PROJECT_KEYS]) {
       const carries = TYPE_KEYS[key].includes(item.type);
       if (!carries && key in item) problems.push(`${where} is a ${item.type} and must not carry ${key}`);
       if (carries && !(key in item)) problems.push(`${where} is a ${item.type} and must carry ${key}, text or null`);

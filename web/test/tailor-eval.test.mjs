@@ -95,8 +95,9 @@ test('snapshot items: unique readable ids, valid types, roles on bullets only, k
     } else assert.equal(item.roleId, undefined, `${item.id} has no role`);
     if (item.type === 'headline' || item.type === 'summary') keys.push('titleFamily');
     if (item.type === 'project') {
-      keys.push('value', 'solution');
-      for (const key of ['value', 'solution']) assert.ok(item[key] === null || (typeof item[key] === 'string' && !DASH_OR_SEMICOLON.test(item[key])), `${item.id} ${key}`);
+      const texts = ['value', 'solution', 'problem', 'part', 'decision'];
+      keys.push(...texts);
+      for (const key of texts) assert.ok(item[key] === null || (typeof item[key] === 'string' && !DASH_OR_SEMICOLON.test(item[key])), `${item.id} ${key}`);
     }
     assert.deepEqual(Object.keys(item).sort(), keys.sort());
     assert.ok(typeof item.text === 'string' && item.text.trim(), item.id);
