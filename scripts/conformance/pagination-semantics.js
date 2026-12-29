@@ -38,7 +38,7 @@ function methodBody(source, signature) {
       if (depth === 0) {
         return {
           text: source.slice(open, i + 1),
-          line: source.slice(0, start).split("\n").length
+          line: source.slice(0, open).split("\n").length
         };
       }
     }
@@ -77,9 +77,10 @@ function run() {
     };
   }
 
-  const line = body.text.split("\n").find((l) => l.includes("X-Has-More"));
+  const lines = body.text.split("\n");
+  const index = lines.findIndex((l) => l.includes("X-Has-More"));
 
-  if (!line) {
+  if (index === -1) {
     return {
       findings,
       notes: [
@@ -88,7 +89,8 @@ function run() {
     };
   }
 
-  const expression = line.trim();
+  const expression = lines[index].trim();
+  const lineNumber = body.line + index;
   const wording = specWording();
   const declared = wording
     ? `${SAPI} header ${wording.key} says "${wording.description}"`
@@ -112,7 +114,7 @@ function run() {
       what: "X-Has-More is true on a last page that is exactly full",
       severity: "functional",
       declared,
-      actual: `${CONTEXT}:${body.line} sets it with ${expression}`,
+      actual: `${CONTEXT}:${lineNumber} sets it with ${expression}`,
       why: "A caller whose final page is exactly the page size is told more records exist, asks again and gets an empty array."
     });
   } else if (seesOffsetAndTotal) {
@@ -125,7 +127,7 @@ function run() {
       what: "X-Has-More is computed in a way this check does not recognise",
       severity: "cosmetic",
       declared,
-      actual: `${CONTEXT}:${body.line} sets it with ${expression}`,
+      actual: `${CONTEXT}:${lineNumber} sets it with ${expression}`,
       why: "The expression is neither the known defect nor the corrected form, so somebody should read it and then update this check."
     });
   }
