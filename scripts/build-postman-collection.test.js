@@ -319,6 +319,23 @@ test("the collection README says it sends version 2", () => {
   assert.match(build("a").info.description.content, /version 2/);
 });
 
+test("every version header in the committed collection says v2, the token request included", () => {
+  const values = [];
+  const collect = (node) => {
+    if (Array.isArray(node)) {
+      node.forEach(collect);
+    } else if (node && typeof node === "object") {
+      if (node.key === "X-API-Version") {
+        values.push(node.value);
+      }
+      Object.values(node).forEach(collect);
+    }
+  };
+  collect(JSON.parse(fs.readFileSync(OUTPUT_FILE, "utf8")));
+  assert.ok(values.length > 0, "the collection should carry the header");
+  assert.deepStrictEqual([...new Set(values)], ["v2"]);
+});
+
 test("the committed collection shows no Salesforce Id in an example", () => {
   const text = fs.readFileSync(OUTPUT_FILE, "utf8");
   assert.doesNotMatch(text, /[0-9a-z]{3}5e0{5}[0-9A-Za-z]{8}/);

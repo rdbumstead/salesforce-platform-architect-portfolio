@@ -367,9 +367,15 @@ function tokenItem(converted, tokenUrl) {
   request.name = TOKEN_REQUEST_NAME;
   request.method = "POST";
   request.auth = { type: "noauth" };
-  request.header = guidHeaders(request.header).filter(
-    (header) => header.key !== "Authorization"
-  );
+  // The spec declares no default version, because a missing header means version 1. So the
+  // converter has only a placeholder for the value, and this puts the version in its place.
+  request.header = guidHeaders(request.header)
+    .filter((header) => header.key !== "Authorization")
+    .map((header) =>
+      header.key === "X-API-Version"
+        ? { ...header, value: API_VERSION }
+        : header
+    );
   if (!request.header.some((header) => header.key === "Content-Type")) {
     request.header.push({ key: "Content-Type", value: "application/json" });
   }

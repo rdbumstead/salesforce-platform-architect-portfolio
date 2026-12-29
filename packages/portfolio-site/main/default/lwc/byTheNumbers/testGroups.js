@@ -32,7 +32,7 @@ export const APEX_GROUPS = [
   },
   {
     name: "Rate limits, tokens and request rules",
-    tests: 242
+    tests: 244
   },
   {
     name: "Testimonials, contact form and leads",

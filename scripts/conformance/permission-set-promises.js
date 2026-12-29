@@ -1,10 +1,10 @@
 /**
  * Flags a permission set whose description promises access that its body does not grant.
  *
- * I added this after finding View_Unapproved_Testimonials_PS. Its description says holders
- * bypass the guest restriction rule on testimonials. Its body holds a label and an activation
- * flag and nothing else, so assigning it grants nothing at all. The custom permission the
- * restriction rule tests exists, and only Portfolio_Admin grants it.
+ * I added this after finding View_Unapproved_Testimonials_PS, which I have since deleted. Its
+ * description said holders bypass the guest restriction rule on testimonials. Its body held a
+ * label and an activation flag and nothing else, so assigning it granted nothing at all. Only
+ * Portfolio_Admin grants the custom permission the restriction rule tests.
  *
  * The check treats any child of the PermissionSet root that is not plain metadata as a grant,
  * so a grant type added by a future API version is counted without changing this file. It

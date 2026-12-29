@@ -134,7 +134,8 @@ public with sharing class ApiRequestContext {
   private final RestResponse res;
   private String correlationId;
   private Boolean rejected = false;
-  private Integer pageLimit = defaultPageSize();
+  // Where this page starts, kept by offsetParam() for paginate().
+  private Integer pageOffset = DEFAULT_OFFSET;
   private final Long startedAt = System.currentTimeMillis();
   private Boolean logged = false;
   private String servedVersion = SUPPORTED_VERSION;
@@ -605,7 +606,6 @@ public with sharing class ApiRequestContext {
       error(400, 'BAD_REQUEST', ApiMessages.limitInvalid(maxSize));
       return null;
     }
-    pageLimit = value;
     return value;
   }
 
@@ -622,6 +622,7 @@ public with sharing class ApiRequestContext {
       error(400, 'BAD_REQUEST', ApiMessages.offsetInvalid(MAX_OFFSET));
       return null;
     }
+    pageOffset = value;
     return value;
   }
 
@@ -648,13 +649,18 @@ public with sharing class ApiRequestContext {
   }
 
   /**
-   * @description Emits X-Total-Count and X-Has-More. X-Has-More is true when a full page was returned.
+   * @description Emits X-Total-Count and X-Has-More. X-Has-More is true when records remain
+   *              past this page, so a last page that is exactly full reads false. Call
+   *              offsetParam() first, because the offset it reads is where this page starts.
    * @param totalCount Total matching records.
    * @param returnedCount Records in this page.
    */
   public void paginate(Integer totalCount, Integer returnedCount) {
     header('X-Total-Count', String.valueOf(totalCount));
-    header('X-Has-More', String.valueOf(returnedCount == pageLimit));
+    header(
+      'X-Has-More',
+      String.valueOf(pageOffset + returnedCount < totalCount)
+    );
   }
 
   /**

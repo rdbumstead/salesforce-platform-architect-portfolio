@@ -15,7 +15,7 @@ I want the URL to name the resource and the header to name the version, as ADR-0
 
 ## Decision
 
-**The API is called at versionless URLs (`/services/apexrest/papi/projects`). The old `/v1/` URLs keep working as aliases, answer the same way with either version header, and retire on a date I set. One router class per API reaches the existing handlers, so the 23 handler classes did not change.**
+**The API is called at versionless URLs (`/services/apexrest/papi/projects`). The old `/v1/` URLs keep working as aliases, answer the same way with either version header, and retire on a date I set. One router class per API reaches the existing handlers, so the 22 handler classes did not change.**
 
 - **Why the version left the URL.** The header already selects the contract. A URL segment that says `v1` while the header says `v2` is two version switches that disagree. This follows ADR-026 and does not reverse ADR-039, whose rejection of path versioning still holds: a future v3 is selected by the header and moves no URL.
 - **The routers.** `PAPIRouter` is mapped to `/papi/*` and `SAPIRouter` to `/sapi/*`. Each reads the first route segment after the API root and calls the static method of the existing handler for the verb, for example `PAPIProjects.getProjects()`. The handler runs `ApiRequestContext.begin()` itself, so headers, the version rules, the rate limit, shaping and the log line are the same as before. The routers hold a route table and nothing else. `ApiRouting` holds the two answers a router gives itself.
@@ -60,8 +60,8 @@ The v2 specs moved to 2.1.0 with versionless server URLs and a note that the old
 
 | Option                                      | Why not                                                                                                                   |
 | :------------------------------------------ | :------------------------------------------------------------------------------------------------------------------------ |
-| Remap the 23 classes to versionless URLs    | The old URLs would break at once. A class has one `urlMapping`, so it cannot serve both spellings.                        |
-| A copy of every class under a new URL       | 23 duplicated classes to keep in step with the originals.                                                                 |
+| Remap the 22 classes to versionless URLs    | The old URLs would break at once. A class has one `urlMapping`, so it cannot serve both spellings.                        |
+| A copy of every class under a new URL       | 22 duplicated classes to keep in step with the originals.                                                                 |
 | A router that also owns the `/v1/` URLs     | The existing classes already own them, and a more specific mapping wins, so the old URLs cost nothing to keep.            |
 | An HTTP redirect from `/v1/` to the new URL | A redirect on a Bearer token call is dropped by some clients, and a POST would become a GET.                              |
 | `successor-version` for the new URL         | ADR-039 uses it for the v2 reference. One relation with two targets is ambiguous.                                         |

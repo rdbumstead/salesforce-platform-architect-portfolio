@@ -229,7 +229,7 @@ const STEPS = [
     ],
     commands: [
       { ci: "node --test scripts/check-conformance.test.js" },
-      { ci: "node scripts/check-conformance.js" }
+      { ci: "node scripts/check-conformance.js --check" }
     ]
   },
   {
