@@ -2,8 +2,9 @@
  * Checks a generated cover letter. Every failure carries the offending text.
  *
  * Errors: an em dash, an en dash used as a dash, a semicolon, a banned phrase, "distressed",
- * "troubled" or "failing", a body outside 300 to 400 words, a body that is not exactly five
- * paragraphs, a blocklisted term, a letter that never names the current employer, any invisible
+ * "troubled" or "failing", a body outside 250 to 400 words (150 to 400 when the selected evidence
+ * holds fewer than 250), a body that is not exactly five paragraphs, wording from the letter's own
+ * instructions, a blocklisted term, a letter that never names the current employer, any invisible
  * character, and a word that mixes Latin letters with Cyrillic or Greek ones. In visitor mode a
  * [VERIFY] marker is an error too, because visitors see nothing unverified. Owner mode is the
  * default.
@@ -12,6 +13,10 @@
  * hyphen standing in for a dash, and a selection with fewer than three requirements that have evidence. With
  * fewer than three the letter keeps five paragraphs and the opener and close carry more, so the
  * thin evidence is reported and does not fail the letter.
+ *
+ * The length has two numbers. TARGET_WORDS is what the prompt and the retry ask for. WORD_RANGE is
+ * what a letter fails on. It is wider, because a model rarely hits a count exactly and a sound
+ * letter of 290 words should not be thrown away.
  *
  * How the rules read the text:
  * - Every rule reads a cleaned copy: each character in NFKC form, curly quotes as straight ones,
@@ -53,7 +58,19 @@ import {
   termMatcher
 } from "./text.js";
 
-export const WORD_RANGE = [300, 400];
+export const WORD_RANGE = [250, 400];
+/**
+ * The least a letter may hold when its selected evidence has fewer words than WORD_RANGE asks for.
+ * A letter longer than everything it may say can only get there by padding or inventing.
+ */
+export const THIN_LEAST_WORDS = 150;
+
+/** The fewest words a letter written from this evidence may have. */
+export function leastWords(evidenceText) {
+  const count = countWords(evidenceText);
+  return count > 0 && count < WORD_RANGE[0] ? THIN_LEAST_WORDS : WORD_RANGE[0];
+}
+export const TARGET_WORDS = [300, 350];
 export const PARAGRAPHS = 5;
 export const MIN_EVIDENCED_REQUIREMENTS = 3;
 export const LETTER_MODES = ["visitor", "owner"];
@@ -71,6 +88,13 @@ export const BANNED_PHRASES = [
 ];
 
 export const BANNED_WORDS = ["distressed", "troubled", "failing"];
+
+/** Wording that belongs to the letter's instructions and never to a letter. */
+export const PROMPT_TALK = [
+  /\b(?:the|this|my) (?:selected )?evidence (?:supports?|shows?|states?|says?|holds?|provides?|gives?)\b/iu,
+  /\bselected evidence\b/iu,
+  /\bselector analysis\b/iu
+];
 
 /** Words too common to show what a banned word refers to. */
 const FILLER_WORDS = new Set([
@@ -266,6 +290,17 @@ function checkPhrases(text, errors, show, evidence = "") {
       }
     }
   );
+  PROMPT_TALK.forEach((pattern) => {
+    every(pattern, text).forEach((match) =>
+      errors.push(
+        issue(
+          "letter.prompt_talk",
+          "The letter talks about its own instructions",
+          show(match.index, match[0].length)
+        )
+      )
+    );
+  });
   BANNED_WORDS.forEach((word) => {
     every(termMatcher(word), text).forEach((match) => {
       if (quotesEvidence(text, match, evidence)) return;
@@ -308,6 +343,19 @@ function quotesEvidence(text, match, evidence) {
     right ? `${word} ${right}` : null
   ].filter(Boolean);
   return pairs.some((pair) => evidence.includes(` ${pair} `));
+}
+
+/** The punctuation and wording errors of one piece of text, such as a single sentence. */
+export function wordingErrors(text, evidence = "") {
+  const errors = [];
+  const show = (index, length) => around(text, index, length);
+  const lower = ` ${normalise(evidence)
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  // A spaced hyphen is only a warning for a whole letter. One sentence is easy to replace.
+  checkPunctuation(text, errors, errors, show);
+  checkPhrases(text, errors, show, lower);
+  return errors;
 }
 
 function blocklistTerms(blocklist, errors) {
@@ -387,20 +435,21 @@ export function validateLetter(
 
   checkPunctuation(letter, errors, warnings, show);
   // The selected evidence as lower case words, so a banned word quoted from it can pass.
-  const evidence = ` ${normalise(
-    selectedEvidenceTexts(selection, snapshot).join(" ")
-  )
+  const evidenceText = selectedEvidenceTexts(selection, snapshot).join(" ");
+  const evidence = ` ${normalise(evidenceText)
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, " ")} `;
   checkPhrases(letter, errors, show, evidence);
 
   const body = letterBody(letter);
-  const wordCount = body.reduce((sum, block) => sum + countWords(block), 0);
-  if (wordCount < WORD_RANGE[0] || wordCount > WORD_RANGE[1]) {
+  const paragraphWords = body.map((block) => countWords(block));
+  const wordCount = paragraphWords.reduce((sum, count) => sum + count, 0);
+  const least = leastWords(evidenceText);
+  if (wordCount < least || wordCount > WORD_RANGE[1]) {
     errors.push(
       issue(
         "letter.word_count",
-        `The letter must run ${WORD_RANGE[0]} to ${WORD_RANGE[1]} words`,
+        `The letter must run ${least} to ${WORD_RANGE[1]} words`,
         `${wordCount} words`
       )
     );
@@ -491,6 +540,7 @@ export function validateLetter(
   return finish(errors, warnings, {
     wordCount,
     paragraphCount: body.length,
+    paragraphWords,
     verifyItems
   });
 }

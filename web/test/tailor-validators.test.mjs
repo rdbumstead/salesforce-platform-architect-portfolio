@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as tailor from '../functions/_lib/tailor/index.js';
+import { leastWords } from '../functions/_lib/tailor/validate-letter.js';
 import { validateSelection, validateLetter, validateResume, checkGrounding, parseBlocklist, selectedEvidenceTexts, groundingAllowList, findNumbers, BANNED_PHRASES } from '../functions/_lib/tailor/index.js';
 
 /*
@@ -260,6 +261,11 @@ test('selection: a gap names no evidence, and a strong or partial match names so
   assert.deepEqual(offending(validateSelection(strong, SNAPSHOT, { mode: 'owner' }), 'selection.missing_evidence'), ['AI-assisted coding tools']);
   const partial = { ...base, top_requirements: [...base.top_requirements.slice(0, 2), { requirement: 'Integration', match: 'partial', evidence_ids: [], note: '' }, base.top_requirements[3]] };
   assert.deepEqual(offending(validateSelection(partial, SNAPSHOT, { mode: 'owner' }), 'selection.missing_evidence'), ['Integration']);
+  // A visitor sees strong matches only, so a partial one with no evidence costs nothing there.
+  const seen = validateSelection(partial, SNAPSHOT, { mode: 'visitor' });
+  assert.equal(seen.ok, true);
+  assert.ok(!seen.selection.top_requirements.some((entry) => entry.requirement === 'Integration'));
+  assert.deepEqual(offending(validateSelection(strong, SNAPSHOT, { mode: 'visitor' }), 'selection.missing_evidence'), ['AI-assisted coding tools']);
 });
 
 test('selection: evidence ids must exist in the snapshot', () => {
@@ -343,7 +349,7 @@ test('letter: the sound letter passes with five paragraphs inside the word range
   assert.deepEqual(result.errors, []);
   assert.equal(result.ok, true);
   assert.equal(result.paragraphCount, 5);
-  assert.ok(result.wordCount >= 300 && result.wordCount <= 400, `${result.wordCount} words`);
+  assert.ok(result.wordCount >= 250 && result.wordCount <= 400, `${result.wordCount} words`);
 });
 
 test('letter: an em dash fails with the text around it', () => {
@@ -407,10 +413,36 @@ test('letter: a banned word quoted from the selected evidence passes, a fresh us
   assert.equal(offending(validateLetter(letterWith(3, 'Its breaker stops calls to a failing provider.'), letterOptions()), 'letter.banned_word').length, 1);
 });
 
-test('letter: fewer than 300 words fails with the count', () => {
+/** The sample evidence is thin, so these add enough words to it for the full minimum to apply. */
+function richOptions() {
+  const snapshot = JSON.parse(JSON.stringify(SNAPSHOT));
+  snapshot.items.find((item) => item.id === 'q-toolkit').text += ` ${Array(260).fill('detail').join(' ')}`;
+  return letterOptions({ snapshot });
+}
+
+test('letter: fewer than 250 words fails with the count', () => {
   const short = ['Dear Hiring Team,', ...BODY.map((paragraph) => paragraph.split(' ').slice(0, 40).join(' ')), 'Sincerely,\nJordan Example'].join('\n\n');
-  const result = validateLetter(short, letterOptions());
+  const result = validateLetter(short, richOptions());
   assert.deepEqual(offending(result, 'letter.word_count'), ['200 words']);
+});
+
+test('letter: 250 words passes, 249 fails, and the words are counted per paragraph', () => {
+  const words = (count) => Array(count).fill('word').join(' ');
+  const letter = (last) => ['Dear Hiring Team,', ...Array(4).fill(words(50)), words(last)].join('\n\n');
+  const enough = validateLetter(letter(50), richOptions());
+  assert.deepEqual(offending(enough, 'letter.word_count'), []);
+  assert.deepEqual(enough.paragraphWords, [50, 50, 50, 50, 50]);
+  assert.deepEqual(offending(validateLetter(letter(49), richOptions()), 'letter.word_count'), ['249 words']);
+});
+
+test('letter: with less evidence than 250 words the least is 150, and 149 still fails', () => {
+  const letter = (count) => ['Dear Hiring Team,', ...Array(4).fill(Array(30).fill('word').join(' ')), Array(count - 120).fill('word').join(' ')].join('\n\n');
+  assert.deepEqual(offending(validateLetter(letter(150), letterOptions()), 'letter.word_count'), []);
+  assert.deepEqual(offending(validateLetter(letter(149), letterOptions()), 'letter.word_count'), ['149 words']);
+  assert.equal(leastWords(Array(249).fill('word').join(' ')), 150);
+  assert.equal(leastWords(Array(250).fill('word').join(' ')), 250);
+  // No evidence at all is a fault somewhere else, so it gets no shorter letter.
+  assert.equal(leastWords(''), 250);
 });
 
 test('letter: more than 400 words fails with the count', () => {
@@ -571,6 +603,35 @@ test('grounding: a planted tool name fails, mid sentence and at a sentence start
     assert.ok(names.length >= 1, sentence);
     assert.match(names[0].message, new RegExp(planted), sentence);
   }
+});
+
+test('grounding: a linking word that opens a sentence is not a name, a planted tool there still is', () => {
+  const evidence = ['I build Apex services for a college'];
+  for (const opener of ['Furthermore,', 'Moreover,', 'Whether planned or not,', 'Additional work followed and']) assert.deepEqual(checkGrounding(`${opener} I build Apex services.`, evidence).errors, [], opener);
+  for (const planted of ['Kubernetes runs it.', 'Marketing Cloud runs it.']) assert.equal(checkGrounding(planted, evidence).errors.length, 1, planted);
+});
+
+test('letter: wording from its own instructions fails, ordinary use of the word passes', () => {
+  const found = (sentence) => offending(validateLetter(letterWith(3, sentence), letterOptions()), 'letter.prompt_talk').length;
+  assert.equal(found('My focus stays on what the evidence supports.'), 1);
+  assert.equal(found('My selected evidence covers this.'), 1);
+  assert.equal(found('Each run leaves its own delivery evidence behind.'), 0);
+});
+
+test('grounding: a result the evidence does not state fails, one it states passes', () => {
+  const evidence = ['I built an intake form that saves staff an hour a week'];
+  const found = (letter) => checkGrounding(letter, evidence).errors.filter((error) => error.code === 'grounding.result');
+  assert.deepEqual(found('I built an intake form, and it saved staff an hour a week.'), []);
+  assert.deepEqual(found('I built an intake form for staff.'), []);
+  for (const claim of ['Users praised the form.', 'The form reduced errors.', 'The form improved daily work.', 'Staff got faster answers.', 'It supported company growth.', 'It took countless hours away.'])
+    assert.equal(found(claim).length, 1, claim);
+});
+
+test('grounding: a sentence may open with the "ies" plural of an evidence word, and with no other new name', () => {
+  const evidence = ['The hub captures every inquiry once'];
+  assert.deepEqual(checkGrounding('Inquiries reach the hub.', evidence).errors, []);
+  assert.deepEqual(checkGrounding('Queries reach the hub.', evidence).errors.map((error) => error.offending), ['Queries']);
+  assert.deepEqual(checkGrounding('The hub runs Inquiries Cloud.', evidence).errors.map((error) => error.code), ['grounding.name']);
 });
 
 test('grounding: known words joined into a name they never form is a warning', () => {

@@ -3,18 +3,18 @@
  *
  *   { name, model, complete({ kind, system, user, context, signal }) }
  *
- * and complete resolves to { text, usage: { inputTokens, outputTokens } }. kind is "selector" or
- * "letter". context carries the parsed inputs, which only the fake provider reads.
+ * and complete resolves to { text, usage: { inputTokens, outputTokens } }. kind is "selector",
+ * "letter" or "check". context carries the parsed inputs, which only the fake provider reads.
  *
  * Each real provider reads its key from an environment variable and refuses to start without
  * it. Claude can take a saved `ant` sign-in instead of a key. Nothing here is called by a test with a real key or a real network: tests pass their own
  * fetch.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { buildFakeLetter, buildFakeSelection } from './fake.mjs';
+import { buildFakeCheck, buildFakeLetter, buildFakeSelection, buildFakeSourcedLetter } from './fake.mjs';
 
 export const ENV_NAMES = {
-  gemini: { key: 'TAILOR_EVAL_GEMINI_KEY', model: 'TAILOR_EVAL_GEMINI_MODEL', thinking: 'TAILOR_EVAL_GEMINI_THINKING_BUDGET' },
+  gemini: { key: 'TAILOR_EVAL_GEMINI_KEY', model: 'TAILOR_EVAL_GEMINI_MODEL', thinking: 'TAILOR_EVAL_GEMINI_THINKING_BUDGET', level: 'TAILOR_EVAL_GEMINI_THINKING_LEVEL' },
   'workers-ai': { account: 'TAILOR_EVAL_CF_ACCOUNT_ID', key: 'TAILOR_EVAL_CF_TOKEN', model: 'TAILOR_EVAL_CF_MODEL' },
   paid: { url: 'TAILOR_EVAL_PAID_URL', key: 'TAILOR_EVAL_PAID_KEY', model: 'TAILOR_EVAL_PAID_MODEL' },
   claude: {
@@ -30,6 +30,9 @@ export const DEFAULT_MODELS = {
   'workers-ai': '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
   claude: 'claude-opus-5-5'
 };
+
+/** The thinking levels Gemini 3 and later take. A Flash-Lite model uses minimal when none is sent. */
+export const GEMINI_THINKING_LEVELS = ['minimal', 'low', 'medium', 'high'];
 
 export const PROVIDER_NAMES = ['fake', 'gemini', 'workers-ai', 'paid', 'claude'];
 
@@ -72,11 +75,18 @@ export function geminiProvider({ env = process.env, fetch: fetchImpl = globalThi
   // Unset leaves the model's own default, which can spend most of the site's wait on thinking.
   const rawBudget = String(env[names.thinking] ?? '').trim();
   if (rawBudget && !/^\d+$/.test(rawBudget)) throw new Error(`${names.thinking} must be a whole number of tokens.`);
-  const thinkingConfig = rawBudget ? { thinkingConfig: { thinkingBudget: Number(rawBudget) } } : {};
+  // Gemini 3 and later take a level instead of a budget and refuse a request that sends both.
+  const level = String(env[names.level] ?? '').trim().toLowerCase();
+  if (level && !GEMINI_THINKING_LEVELS.includes(level)) throw new Error(`${names.level} must be one of ${GEMINI_THINKING_LEVELS.join(', ')}.`);
+  if (level && rawBudget) throw new Error(`Set ${names.level} or ${names.thinking}, not both.`);
+  const thinking = level ? { thinkingLevel: level } : rawBudget ? { thinkingBudget: Number(rawBudget) } : null;
+  const thinkingConfig = thinking ? { thinkingConfig: thinking } : {};
   return {
     name: 'gemini',
     model,
-    async complete({ kind, system, user, signal }) {
+    async complete({ kind, system, user, context, signal }) {
+      // Every answer is JSON except the letter in owner mode, which is plain text.
+      const json = kind !== 'letter' || context?.mode === 'visitor';
       const data = await postJson(
         fetchImpl,
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -84,7 +94,7 @@ export function geminiProvider({ env = process.env, fetch: fetchImpl = globalThi
         {
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: user }] }],
-          generationConfig: { temperature, ...thinkingConfig, ...(kind === 'selector' ? { responseMimeType: 'application/json' } : {}) }
+          generationConfig: { temperature, ...thinkingConfig, ...(json ? { responseMimeType: 'application/json' } : {}) }
         },
         signal
       );
@@ -247,7 +257,12 @@ export function fakeProvider({ latencyMs = 0, script, usage = { inputTokens: 100
       if (latencyMs) await new Promise((resolve) => setTimeout(resolve, latencyMs));
       const scripted = script ? script({ kind, attempt: attempts[kind], context }) : undefined;
       if (scripted !== undefined) return { text: scripted, usage: { ...usage } };
-      const text = kind === 'selector' ? JSON.stringify(buildFakeSelection(context)) : buildFakeLetter(context);
+      const answers = {
+        selector: () => JSON.stringify(buildFakeSelection(context)),
+        check: () => buildFakeCheck(context),
+        letter: () => (context.mode === 'visitor' ? buildFakeSourcedLetter(context) : buildFakeLetter(context))
+      };
+      const text = answers[kind]();
       return { text, usage: { ...usage } };
     },
     reset() {

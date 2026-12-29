@@ -5,10 +5,10 @@
  *
  * Why it wraps a whole run and not one call: a validator failure is only known after the
  * validators have read the answer, and runOne already spends its one retry on the selector and
- * its one regeneration on the letter. So the router runs runOne for a route, reads the record,
+ * its two rewrites on the letter. So the router runs runOne for a route, reads the record,
  * and only then decides whether to fall through. A router that sat behind the provider
  * interface would see each call on its own and could not fall through on a letter that fails
- * after its retry. The router still takes providers that have the usual shape
+ * after its rewrites. The router still takes providers that have the usual shape
  * { name, model, complete({ kind, system, user, context, signal }) }.
  *
  * The local template: the site's last step is LocalTemplateService, an Apex class that reads
@@ -227,6 +227,7 @@ function watch(provider) {
     provider: {
       name: provider.name,
       model: provider.model,
+      finished: provider.finished,
       async complete(call) {
         try {
           return await provider.complete(call);
@@ -262,6 +263,8 @@ export function templateProvider(options = {}) {
   return {
     name: TEMPLATE_ROUTE,
     model: "local-template",
+    // Its letter needs no source check, because every sentence in it is fixed or quoted.
+    finished: true,
     async complete({ kind, context }) {
       const usage = { inputTokens: 0, outputTokens: 0 };
       if (kind === "selector")

@@ -799,7 +799,7 @@
       "type": "project",
       "text": "Platform Architect Portfolio",
       "value": "Gives a reviewer one place to see the APIs, the front end and the delivery pipeline working together, so the claims on the resume can be checked against running work instead of taken on trust.",
-      "solution": "Salesforce APIs serve a public front end on Cloudflare Pages. Every pull request is validated in a fresh scratch org before it can merge, and a GitHub Actions pipeline deploys the result automatically. A Delivery page gathers the latest pipeline results, so the state of the build is visible on the site itself without anyone writing a status report by hand.",
+      "solution": "This site is its own delivery evidence. Salesforce code changes are validated in a fresh scratch org with the local Apex tests and static analysis, and every merge that changes the app deploys to production through GitHub Actions and runs the local tests. Each production deploy publishes a governance event that is stored as a pipeline run record. The Delivery page shows the latest run per workflow, the Jira roadmap and the recent commits, read from caches that scheduled jobs refresh.",
       "problem": null,
       "part": null,
       "decision": null,

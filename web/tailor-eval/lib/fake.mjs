@@ -19,6 +19,20 @@ const FILLER = [
   'Thank you for reading, and for considering me.'
 ];
 
+/** The visitor letter's sentences: each record's own words, with its id as the source. */
+export function buildFakeSourcedLetter({ posting, records }) {
+  const facts = records.filter((record) => !record.current && record.quotes.length);
+  const body = [0, 1, 2].map((index) => (facts[index] ? [{ text: facts[index].quotes[0], from: facts[index].id }] : []));
+  const opener = [{ text: `I am applying for the ${posting.title} role at ${posting.company}.`, from: 'none' }, { text: records[0].quotes[0], from: records[0].id }];
+  const close = [{ text: 'I would welcome a conversation about the role.', from: 'none' }, { text: 'Thank you for reading.', from: 'none' }];
+  return JSON.stringify({ paragraphs: [opener, ...body, close] });
+}
+
+/** Accepts every sentence, since the fake letter only quotes records. */
+export function buildFakeCheck({ list }) {
+  return JSON.stringify({ results: list.map(({ n }) => ({ n, supported: true })) });
+}
+
 /** context: { posting, snapshot, selection, evidenceTexts }, the texts the letter may draw on. */
 export function buildFakeLetter({ posting, snapshot, selection, evidenceTexts }) {
   const current = currentRole(snapshot);

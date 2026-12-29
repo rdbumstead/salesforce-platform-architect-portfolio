@@ -1,0 +1,466 @@
+// The visitor letter built from sentences that each name their record. No network and no model.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildSourcedLetter,
+  CHECK_PROMPT,
+  checkMessage,
+  doubtedSentences,
+  letterRecords,
+  parseSourcedLetter,
+  sentenceProblems,
+  sentencesToCheck
+} from "../functions/_lib/tailor/sourced-letter.js";
+import { countWords } from "../functions/_lib/tailor/text.js";
+
+const view = {
+  owner: { name: "Sample Person", currentEmployer: "Sample Works" },
+  roles: [
+    {
+      id: "role-now",
+      title: "Platform Lead",
+      employer: "Sample Works",
+      start: "2023-01-01",
+      current: true
+    },
+    {
+      id: "role-then",
+      title: "Release Engineer",
+      employer: "Older Shop",
+      start: "2019-01-01"
+    }
+  ],
+  items: [
+    {
+      id: "p-hub",
+      type: "project",
+      text: "Partner Hub",
+      value:
+        "Designed so that partners get one front door and leadership can report on every partner.",
+      solution:
+        "Every inquiry is captured once from a web form and routed by industry. Dashboards report from the same records."
+    },
+    {
+      id: "p-grant",
+      type: "project",
+      text: "Grant Desk",
+      value: "Ten staff users tested the build before launch.",
+      solution:
+        "Chose donated licences over a paid edition. Advised against a second system."
+    },
+    {
+      id: "b-now",
+      type: "bullet",
+      roleId: "role-now",
+      text: "Helped two teams move their releases to one pipeline"
+    },
+    {
+      id: "b-then",
+      type: "bullet",
+      roleId: "role-then",
+      text: "Wrote the release checklist for 4 products"
+    },
+    { id: "s-apex", type: "skill", text: "Apex" },
+    { id: "s-git", type: "skill", text: "Git" }
+  ]
+};
+const selection = {
+  roles: [
+    { role_id: "role-now", include: true, bullet_ids: ["b-now"] },
+    { role_id: "role-then", include: true, bullet_ids: ["b-then"] }
+  ],
+  project_ids: ["p-hub", "p-grant"],
+  skill_ids: ["s-apex", "s-git"],
+  top_requirements: []
+};
+const evidence = view.items.flatMap((item) =>
+  [item.text, item.value, item.solution].filter(Boolean)
+);
+const records = letterRecords(selection, view, evidence);
+const idOf = (part) => records.find((record) => record.text.includes(part)).id;
+const HUB = idOf("Partner Hub");
+const GRANT = idOf("Grant Desk");
+const NOW = idOf("Helped two teams");
+const THEN = idOf("release checklist");
+const SKILLS = idOf("Skills:");
+const posting = {
+  company: "Hiring Place",
+  title: "Release Manager",
+  text: "Release Manager at Hiring Place. You run releases for several product teams and write clear checklists. FlowForge experience is a plus."
+};
+const context = { records, posting, blocklist: ["Hidden Client"] };
+const problems = (from, text) => sentenceProblems({ from, text }, context);
+const draftOf = (...body) => [
+  [{ text: "I am applying for the Release Manager role.", from: "none" }],
+  ...body,
+  ...Array.from({ length: 3 - body.length }, () => []),
+  [{ text: "Thank you for your time.", from: "none" }]
+];
+const build = (draft, extra = {}) =>
+  buildSourcedLetter({ draft, ...context, least: 150, ...extra });
+
+test("a true sentence passes for a project, a bullet, the skills, the posting and a courtesy", () => {
+  assert.deepEqual(
+    problems(
+      HUB,
+      "In the Partner Hub, every inquiry is captured once from a web form."
+    ),
+    []
+  );
+  assert.deepEqual(
+    problems(GRANT, "I chose donated licences over a paid edition."),
+    []
+  );
+  assert.deepEqual(
+    problems(NOW, "I helped two teams move their releases to one pipeline."),
+    []
+  );
+  assert.deepEqual(problems(SKILLS, "I have skills in Apex and Git."), []);
+  assert.deepEqual(
+    problems("job", "The role runs releases for several product teams."),
+    []
+  );
+  assert.deepEqual(
+    problems("none", "I would be glad to talk about the role."),
+    []
+  );
+});
+
+test("each kind of claim the record does not hold is refused with its own code", () => {
+  const cases = [
+    ["sentence.source", "R99", "I helped two teams."],
+    ["sentence.source", "", "I helped two teams."],
+    ["sentence.empty", HUB, ""],
+    ["sentence.unfinished", NOW, "I helped two teams move their releases"],
+    [
+      "sentence.markup",
+      NOW,
+      "I helped two teams move [VERIFY] their releases."
+    ],
+    ["sentence.wording", NOW, "I helped two teams; they moved their releases."],
+    [
+      "sentence.blocklisted",
+      NOW,
+      "I helped two teams at Hidden Client move their releases."
+    ],
+    [
+      "sentence.scope",
+      NOW,
+      "I led two teams to move their releases to one pipeline."
+    ],
+    [
+      "sentence.scope",
+      GRANT,
+      "I advised against a second system because the build was tested."
+    ],
+    ["sentence.deed", HUB, "I captured every inquiry once from a web form."],
+    ["sentence.deed", HUB, "We captured every inquiry once from a web form."],
+    ["sentence.deed", GRANT, "I worked with ten staff users before launch."],
+    [
+      "sentence.intended",
+      HUB,
+      "Partners get one front door and leadership can report on every partner."
+    ],
+    [
+      "sentence.unsupported",
+      NOW,
+      "I helped two teams cut outage costs through careful planning sessions."
+    ],
+    ["grounding.number", THEN, "I wrote the release checklist for 9 products."],
+    [
+      "grounding.name",
+      THEN,
+      "I wrote the release checklist for FlowForge products."
+    ],
+    [
+      "sentence.claim",
+      "none",
+      "Thank you for reading about my deep experience."
+    ],
+    ["sentence.claim", "none", "Your team deserves a strong leader."],
+    ["sentence.claim", "job", "The role matches my work on releases."],
+    ["sentence.claim", "job", "Run releases for several product teams."],
+    ["grounding.name", "job", "The role asks for FlowForge experience."]
+  ];
+  for (const [code, from, text] of cases)
+    assert.ok(
+      problems(from, text).includes(code),
+      `${code}: ${text} gave ${problems(from, text)}`
+    );
+});
+
+test("a posting sentence says what one line of the posting asks for, no more and no stronger", () => {
+  const asked = {
+    company: "Hiring Place",
+    title: "Release Manager",
+    text: [
+      "Hiring Place needs a Release Manager.",
+      "- Run releases for several product teams.",
+      "- Work with our integration team on the warehouse system.",
+      "- Release experience, with the release certification or the plan to earn it.",
+      "- Three or more years of release work, ideally with product teams.",
+      "- Git certifications are a plus.",
+      "- Travel is not needed."
+    ].join("\n")
+  };
+  const found = (text) =>
+    sentenceProblems({ from: "job", text }, { ...context, posting: asked });
+  for (const text of [
+    "You need someone who runs releases for several product teams.",
+    "You need release experience, with the release certification or the plan to earn it.",
+    "The role asks for years of release work, ideally with product teams."
+  ])
+    assert.deepEqual(found(text), [], text);
+  for (const text of [
+    "The role requires Git certifications.",
+    "You need release experience and the certification.",
+    "The role requires release experience and certification.",
+    "You need integration experience.",
+    "You need a third highlight.",
+    "You need a third highlight for the product teams.",
+    "The role requires years of release work with product teams.",
+    "The role needs travel.",
+    "You need Git certifications are a plus.",
+    "You need a plus of Git certifications."
+  ])
+    assert.ok(
+      found(text).includes("sentence.asked"),
+      `${text} gave ${found(text)}`
+    );
+});
+
+test("a sentence may not say the work is in use, or that the current role is over, unless the record does", () => {
+  for (const text of [
+    "The Partner Hub is used by partners and captures every inquiry from a web form.",
+    "The Partner Hub is in production and routes every inquiry by industry.",
+    "In the Partner Hub, partners use one front door."
+  ])
+    assert.ok(problems(HUB, text).includes("sentence.scope"), text);
+  const current = records.find((record) => record.current).id;
+  assert.deepEqual(
+    problems(current, "I work as Platform Lead at Sample Works."),
+    []
+  );
+  for (const text of [
+    "I worked as Platform Lead at Sample Works.",
+    "I am the Platform Lead at Sample Works."
+  ])
+    assert.ok(problems(current, text).includes("sentence.current"), text);
+});
+
+test("a line from a job I still hold does not say that job is over, though its work may be past", () => {
+  assert.deepEqual(
+    problems(NOW, "At Sample Works, I helped two teams move their releases."),
+    []
+  );
+  for (const text of [
+    "I worked as Platform Lead at Sample Works.",
+    "I served as Platform Lead at Sample Works.",
+    "In my past role at Sample Works, I helped two teams move their releases."
+  ])
+    assert.ok(problems(NOW, text).includes("sentence.current"), text);
+  assert.ok(
+    !problems(THEN, "I worked as Release Engineer at Older Shop.").includes(
+      "sentence.current"
+    )
+  );
+});
+
+test("one of my records says nothing about the job, and work does not act by itself", () => {
+  for (const [from, text] of [
+    [HUB, "The role involves the Partner Hub."],
+    [HUB, "In this position, every inquiry is captured once from a web form."],
+    [NOW, "My work as Platform Lead at Sample Works led two teams."]
+  ])
+    assert.ok(problems(from, text).includes("sentence.claim"), text);
+  const current = records.find((record) => record.current).id;
+  assert.ok(
+    !problems(
+      current,
+      "I hold the role of Platform Lead at Sample Works."
+    ).includes("sentence.claim")
+  );
+});
+
+test("a sentence that starts with Skills is not taken for a name", () => {
+  assert.deepEqual(
+    problems(SKILLS, "Skills on my resume include Apex and Git."),
+    []
+  );
+});
+
+test("a fact from another record is refused, though the letter's evidence holds it", () => {
+  assert.notDeepEqual(
+    problems(
+      HUB,
+      "In the Partner Hub, ten staff users tested the build before launch."
+    ),
+    []
+  );
+  assert.deepEqual(
+    problems(
+      GRANT,
+      "In the Grant Desk, ten staff users tested the build before launch."
+    ),
+    []
+  );
+});
+
+test("a refused sentence is replaced by its own record's words, and the letter says who worded what", () => {
+  const wrong = "I captured every inquiry once from a web form.";
+  const built = build(draftOf([{ text: wrong, from: HUB }]));
+  assert.ok(!built.text.includes(wrong));
+  assert.ok(
+    built.text.includes(
+      "very inquiry is captured once from a web form and routed by industry."
+    )
+  );
+  assert.deepEqual(
+    built.rejected.map((entry) => [entry.text, entry.paragraph]),
+    [[wrong, 2]]
+  );
+  const stood = built.sentences.find((entry) =>
+    /inquiry is captured/u.test(entry.text)
+  );
+  assert.equal(stood.by, "record");
+  assert.equal(stood.from, HUB);
+});
+
+test("a sentence that does not say which project or which job it is about gets the name, or is refused", () => {
+  const named = build(
+    draftOf([
+      { text: "I chose donated licences over a paid edition.", from: GRANT }
+    ])
+  );
+  assert.ok(
+    named.text.includes("On my Grant Desk project, I chose donated licences")
+  );
+  const back = build(
+    draftOf([{ text: "It is captured once from a web form.", from: HUB }])
+  );
+  assert.ok(back.rejected[0].problems.includes("sentence.which_project"));
+  const older = build(
+    draftOf([
+      { text: "I wrote the release checklist for 4 products.", from: THEN }
+    ])
+  );
+  assert.ok(
+    older.text.includes(
+      "As Release Engineer at Older Shop, I wrote the release checklist"
+    )
+  );
+});
+
+test("a fact is told once, and the skills get one sentence", () => {
+  const same = {
+    text: "In the Partner Hub, dashboards report from the same records.",
+    from: HUB
+  };
+  const built = build(
+    draftOf(
+      [same, same],
+      [
+        { text: "My skills include Apex.", from: SKILLS },
+        { text: "My skills include Git.", from: SKILLS }
+      ]
+    )
+  );
+  assert.equal(
+    built.text.split("ashboards report from the same records").length,
+    2
+  );
+  assert.equal(
+    built.sentences.filter((entry) => entry.from === SKILLS).length,
+    1
+  );
+});
+
+test("with no draft the letter is five paragraphs of the records' own words", () => {
+  const built = build(null);
+  assert.equal(built.text.split("\n\n").length, 5);
+  assert.ok(built.sentences.every((entry) => entry.by === "record"));
+  assert.match(
+    built.text,
+    /^I am applying for the Release Manager role at Hiring Place\. I work as Platform Lead at Sample Works\./u
+  );
+  assert.match(built.text, /Thank you for reading\.$/u);
+  assert.ok(countWords(built.text) <= 380);
+});
+
+test("the draft must be five lists, and a field that is not text can never pass", () => {
+  assert.equal(parseSourcedLetter("Dear team, hello."), null);
+  assert.equal(parseSourcedLetter('{"paragraphs":[[],[]]}'), null);
+  assert.equal(parseSourcedLetter('{"paragraphs":[[],[],"x",[],[]]}'), null);
+  const odd = parseSourcedLetter(
+    '```json\n{"paragraphs":[[{"text":{"a":1},"from":"none"}],[],[],[],[]]}\n```'
+  );
+  assert.deepEqual(odd[0], [{ text: "", from: "none" }]);
+  assert.deepEqual(problems("none", odd[0][0].text), ["sentence.empty"]);
+});
+
+test("only the model's sentences about me go to the check, each with its one record", () => {
+  const text = "In the Partner Hub, dashboards report from the same records.";
+  const list = sentencesToCheck(build(draftOf([{ text, from: HUB }])), records);
+  assert.deepEqual(list, [
+    {
+      n: 1,
+      facts: records.find((record) => record.id === HUB).text,
+      sentence: text
+    }
+  ]);
+  assert.deepEqual(JSON.parse(checkMessage(list)), list);
+  assert.match(CHECK_PROMPT, /When you are not sure, it is not supported/u);
+});
+
+test("a doubted sentence is replaced, and an answer that cannot be read accepts nothing", () => {
+  const list = [
+    { n: 1, sentence: "One." },
+    { n: 2, sentence: "Two." }
+  ];
+  const answer = (results) => [
+    ...doubtedSentences(JSON.stringify({ results }), list)
+  ];
+  assert.deepEqual(
+    answer([
+      { n: 1, supported: true },
+      { n: 2, supported: true }
+    ]),
+    []
+  );
+  assert.deepEqual(
+    answer([
+      { n: 1, supported: true },
+      { n: 2, supported: false }
+    ]),
+    ["Two."]
+  );
+  assert.deepEqual(answer([{ n: 1, supported: true }]), ["Two."]);
+  assert.deepEqual(
+    answer([
+      { n: 1, supported: "true" },
+      { n: 2, supported: true }
+    ]),
+    ["One."]
+  );
+  assert.deepEqual(
+    answer([
+      { n: 1, supported: true },
+      { n: 1, supported: false },
+      { n: 2, supported: true }
+    ]),
+    ["One."]
+  );
+  assert.deepEqual(
+    [...doubtedSentences("I accept them all.", list)],
+    ["One.", "Two."]
+  );
+
+  const text = "In the Partner Hub, dashboards report from the same records.";
+  const built = build(draftOf([{ text, from: HUB }]), {
+    doubted: new Set([text])
+  });
+  assert.deepEqual(built.rejected[0].problems, ["sentence.doubted"]);
+  assert.ok(
+    !built.sentences.some((entry) => entry.by === "model" && entry.from === HUB)
+  );
+});

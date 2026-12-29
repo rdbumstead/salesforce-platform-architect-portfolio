@@ -10,6 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coverLetterPrompt } from '../functions/_lib/tailor/prompts/cover-letter.js';
+import { sourcedLetterPrompt } from '../functions/_lib/tailor/prompts/sourced-letter.js';
+import { CHECK_PROMPT } from '../functions/_lib/tailor/sourced-letter.js';
 import { SELECTOR_PROMPT } from '../functions/_lib/tailor/prompts/selector.js';
 import { selectedIds, WAIT_LIMIT_MS } from './lib/pipeline.mjs';
 import { hardFilterKinds, hasPhrase, rankCategories, words } from './lib/text.mjs';
@@ -153,7 +155,7 @@ const ANY_OWNER = { name: 'The Candidate', currentEmployer: 'The Employer' };
  */
 export function promptShingles(owner = ANY_OWNER) {
   const set = new Set();
-  for (const prompt of [SELECTOR_PROMPT, coverLetterPrompt(owner), coverLetterPrompt(owner, { mode: 'visitor' })]) {
+  for (const prompt of [SELECTOR_PROMPT, coverLetterPrompt(owner), sourcedLetterPrompt(owner), CHECK_PROMPT]) {
     const list = words(proseOf(prompt));
     for (let i = 0; i + SHINGLE <= list.length; i += 1) set.add(list.slice(i, i + SHINGLE).join(' '));
   }
