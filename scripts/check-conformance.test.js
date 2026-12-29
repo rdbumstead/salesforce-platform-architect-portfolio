@@ -116,6 +116,37 @@ test("a self closing tag counts once and does not unbalance the depth", () => {
   ]);
 });
 
+test("the X-Has-More statement is read whole when the formatter splits it", () => {
+  const split = `{
+    header('X-Total-Count', String.valueOf(totalCount));
+    header(
+      'X-Has-More',
+      String.valueOf(pageOffset + returnedCount < totalCount)
+    );
+  }`;
+  const statement = pagination.headerStatement(split);
+  assert.strictEqual(
+    statement.expression,
+    "header( 'X-Has-More', String.valueOf(pageOffset + returnedCount < totalCount) );"
+  );
+  assert.strictEqual(statement.lineOffset, 3);
+  assert.strictEqual(pagination.classify(statement.expression), "remaining");
+  assert.strictEqual(pagination.headerStatement("{ }"), null);
+});
+
+test("X-Has-More set from a full page is still recognised as the defect", () => {
+  assert.strictEqual(
+    pagination.classify(
+      "header('X-Has-More', String.valueOf(returnedCount == pageLimit));"
+    ),
+    "fullness"
+  );
+  assert.strictEqual(
+    pagination.classify("header('X-Has-More', 'true');"),
+    "unknown"
+  );
+});
+
 test("a grant inside a comment does not count as a grant", () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <!-- <PermissionSet> as it was before -->

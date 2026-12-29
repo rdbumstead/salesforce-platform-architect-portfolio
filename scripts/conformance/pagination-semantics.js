@@ -1,14 +1,14 @@
 /**
  * Guards one defect in how X-Has-More is computed.
  *
- * The spec says the header means more records exist beyond the current offset. The code sets
- * it from whether the page came back full, so a last page that happens to be exactly the page
- * size reports that more records exist. A client then asks for the next page and gets an
- * empty array. The fix is to compare offset plus returned against the total.
+ * The spec says the header means more records exist beyond the current offset. The code used
+ * to set it from whether the page came back full, so a last page that was exactly the page
+ * size reported that more records exist. A client then asked for the next page and got an
+ * empty array. It now compares offset plus returned against the total.
  *
  * This is a narrow check rather than a general one. It exists so the defect cannot come back
- * quietly once it is fixed, and it reads the spec's own wording rather than a copy of it, so
- * a change to the contract shows up here instead of being assumed.
+ * quietly, and it reads the spec's own wording rather than a copy of it, so a change to the
+ * contract shows up here instead of being assumed.
  */
 const fs = require("fs");
 const path = require("path");
@@ -61,6 +61,36 @@ function specWording() {
   return null;
 }
 
+/**
+ * Says which form the expression takes: "fullness" is the known defect, "remaining" is the
+ * corrected form that sees the total and where the page started, and "unknown" is neither.
+ */
+function classify(expression) {
+  if (/returnedCount\s*==\s*pageLimit/.test(expression)) {
+    return "fullness";
+  }
+  return /totalCount/.test(expression) && /offset/i.test(expression)
+    ? "remaining"
+    : "unknown";
+}
+
+/** The whole statement that sets the header on one line, however the formatter split it. */
+function headerStatement(text) {
+  const at = text.indexOf("X-Has-More");
+  if (at === -1) {
+    return null;
+  }
+  const from = Math.max(text.lastIndexOf(";", at), text.lastIndexOf("{", at));
+  const to = text.indexOf(";", at);
+  return {
+    expression: text
+      .slice(from + 1, to === -1 ? text.length : to + 1)
+      .replace(/\s+/g, " ")
+      .trim(),
+    lineOffset: text.slice(0, at).split("\n").length - 1
+  };
+}
+
 function run() {
   const findings = [];
   const notes = [];
@@ -77,10 +107,9 @@ function run() {
     };
   }
 
-  const lines = body.text.split("\n");
-  const index = lines.findIndex((l) => l.includes("X-Has-More"));
+  const statement = headerStatement(body.text);
 
-  if (index === -1) {
+  if (!statement) {
     return {
       findings,
       notes: [
@@ -89,8 +118,8 @@ function run() {
     };
   }
 
-  const expression = lines[index].trim();
-  const lineNumber = body.line + index;
+  const { expression } = statement;
+  const lineNumber = body.line + statement.lineOffset;
   const wording = specWording();
   const declared = wording
     ? `${SAPI} header ${wording.key} says "${wording.description}"`
@@ -102,13 +131,9 @@ function run() {
     );
   }
 
-  // The known defect: the header is set from page fullness alone.
-  const fromFullness = /returnedCount\s*==\s*pageLimit/.test(expression);
-  // The corrected form has to see the total and where this page started.
-  const seesOffsetAndTotal =
-    /totalCount/.test(expression) && /offset/i.test(expression);
+  const form = classify(expression);
 
-  if (fromFullness) {
+  if (form === "fullness") {
     findings.push({
       id: "has-more-from-page-fullness",
       what: "X-Has-More is true on a last page that is exactly full",
@@ -117,7 +142,7 @@ function run() {
       actual: `${CONTEXT}:${lineNumber} sets it with ${expression}`,
       why: "A caller whose final page is exactly the page size is told more records exist, asks again and gets an empty array."
     });
-  } else if (seesOffsetAndTotal) {
+  } else if (form === "remaining") {
     notes.push(
       `X-Has-More is computed from the total and the offset, which matches the contract. Expression: ${expression}`
     );
@@ -138,5 +163,8 @@ function run() {
 module.exports = {
   id: "pagination-semantics",
   title: "How X-Has-More is computed against what the spec says it means",
-  run
+  run,
+  // Exported for the gate's own tests.
+  classify,
+  headerStatement
 };

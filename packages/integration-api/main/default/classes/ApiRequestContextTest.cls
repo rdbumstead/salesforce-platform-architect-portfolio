@@ -556,8 +556,49 @@ private class ApiRequestContextTest {
     Assert.areEqual(
       'true',
       responseHeader('X-Has-More'),
-      'Full page means more'
+      'Three rows remain past this page'
     );
+  }
+
+  @IsTest
+  static void paginateLastPageExactlyFull() {
+    Test.startTest();
+    String onlyPage = hasMoreFor('2', null, 2, 2);
+    String lastPage = hasMoreFor('2', '2', 4, 2);
+    Test.stopTest();
+
+    Assert.areEqual('false', onlyPage, 'One full page holds every row');
+    Assert.areEqual('false', lastPage, 'Nothing follows a full last page');
+  }
+
+  @IsTest
+  static void paginateCountsFromTheOffset() {
+    Test.startTest();
+    String middlePage = hasMoreFor('2', '2', 5, 2);
+    String emptyPage = hasMoreFor('2', '10', 5, 0);
+    Test.stopTest();
+
+    Assert.areEqual('true', middlePage, 'One row remains past this page');
+    Assert.areEqual('false', emptyPage, 'Nothing follows a page past the end');
+  }
+
+  private static String hasMoreFor(
+    String limitText,
+    String offsetText,
+    Integer totalCount,
+    Integer returnedCount
+  ) {
+    Map<String, String> params = new Map<String, String>{
+      'limit' => limitText
+    };
+    if (offsetText != null) {
+      params.put('offset', offsetText);
+    }
+    ApiRequestContext ctx = contextWithParams(params);
+    ctx.limitParam();
+    ctx.offsetParam();
+    ctx.paginate(totalCount, returnedCount);
+    return responseHeader('X-Has-More');
   }
 
   @IsTest

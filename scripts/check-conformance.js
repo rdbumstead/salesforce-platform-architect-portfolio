@@ -9,8 +9,8 @@
  * from files and prints where each side came from, so a finding can be checked without
  * trusting this script.
  *
- * The plain run exits 0 on purpose. Known findings should be fixed before --check goes into
- * a pipeline, so that a red result always means something new.
+ * The plain run exits 0 on purpose, for reading. The pull request check runs --check, so a red
+ * result there always means something new has drifted.
  */
 const CHECKS = [
   require("./conformance/spec-defaults"),
