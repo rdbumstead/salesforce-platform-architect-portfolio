@@ -2,7 +2,8 @@
  * @description       : Tests for ResumeSnapshotService. Builds its own small resume graph with
  *                      invented names, reads the snapshot as a build user set up the way
  *                      production's is, and checks the contract, each failure path, the primary
- *                      role rules, a bulk read over 200 records and that the site guest can read
+ *                      role rules, a bulk read over 200 records, that the read only user the main
+ *                      site build reads as gets the same snapshot, and that the site guest can read
  *                      neither the snapshot nor the new fields, except the skill priority the
  *                      Skills page tiers need.
  * @author            : Ryan Bumstead
@@ -92,13 +93,17 @@ private class ResumeSnapshotServiceTest {
           Business_Value__c = 'Cut the  wait for an invented' +
             String.fromCharArray(new List<Integer>{ 10 }) +
             'team.',
-          Solution__c = 'An invented   solution.'
+          Solution__c = 'An invented   solution.',
+          Context_Line__c = 'An invented   problem.',
+          My_Part__c = 'I built  the invented part.',
+          Decision_Line__c = 'One invented   decision.'
         ),
         new Project__c(
           Name = 'Invented Bare Project',
           Sort_Order__c = 4,
           Status__c = 'Active Development',
-          Business_Value__c = '   '
+          Business_Value__c = '   ',
+          Decision_Line__c = '   '
         ),
         new Project__c(Name = 'Unlisted Blank Project', Sort_Order__c = 2),
         new Project__c(
@@ -341,6 +346,35 @@ private class ResumeSnapshotServiceTest {
     );
   }
 
+  @isTest
+  static void shouldReadTheSameSnapshotWhenReadByTheReadOnlyUser() {
+    // The main site build reads the snapshot as this user, under a read PERMIT.
+    User reader = SiteExportTestSupport.createPreviewUser();
+    String expected;
+    System.runAs(buildUser()) {
+      expected = SiteExportTestSupport.resultText(
+        CALL,
+        SiteExportTestSupport.get(CALL, null)
+      );
+    }
+    String actual;
+    Test.startTest();
+    System.runAs(reader) {
+      actual = SiteExportTestSupport.resultText(
+        CALL,
+        SiteExportTestSupport.get(CALL, null)
+      );
+    }
+    Test.stopTest();
+    String expectedMasked = SiteExportTestSupport.masked(expected);
+    String actualMasked = SiteExportTestSupport.masked(actual);
+    Assert.isTrue(
+      expectedMasked == actualMasked,
+      'The read only user reads what the build user reads. ' +
+      SiteExportTestSupport.firstDifference(expectedMasked, actualMasked)
+    );
+  }
+
   private static ResumeSnapshotService.Item itemWithText(
     ResumeSnapshotService.Snapshot snapshot,
     String text
@@ -372,6 +406,46 @@ private class ResumeSnapshotServiceTest {
       project.solution,
       'The solution, spacing collapsed'
     );
+  }
+
+  @isTest
+  static void shouldCarryTheProjectStoryLinesOnOneLine() {
+    Test.startTest();
+    ResumeSnapshotService.Snapshot snapshot = buildAsBuildUser();
+    Test.stopTest();
+    ResumeSnapshotService.Item project = itemWithText(
+      snapshot,
+      'Invented Project'
+    );
+    Assert.areEqual(
+      'An invented problem.',
+      project.problem,
+      'The problem comes from the context line, spacing collapsed'
+    );
+    Assert.areEqual(
+      'I built the invented part.',
+      project.part,
+      'My part, spacing collapsed'
+    );
+    Assert.areEqual(
+      'One invented decision.',
+      project.decision,
+      'The decision, spacing collapsed'
+    );
+  }
+
+  @isTest
+  static void shouldLeaveTheProjectStoryLinesNullWhenBlank() {
+    Test.startTest();
+    ResumeSnapshotService.Snapshot snapshot = buildAsBuildUser();
+    Test.stopTest();
+    ResumeSnapshotService.Item bare = itemWithText(
+      snapshot,
+      'Invented Bare Project'
+    );
+    Assert.isNull(bare.problem, 'A missing context line is null');
+    Assert.isNull(bare.part, 'A missing part is null');
+    Assert.isNull(bare.decision, 'A blank decision is null');
   }
 
   @isTest
@@ -427,6 +501,13 @@ private class ResumeSnapshotServiceTest {
         item.containsKey('value') && item.containsKey('solution'),
         'value and solution on projects only: ' + item.get('id')
       );
+      for (String key : new List<String>{ 'problem', 'part', 'decision' }) {
+        Assert.areEqual(
+          itemType == 'project',
+          item.containsKey(key),
+          key + ' on projects only: ' + item.get('id')
+        );
+      }
       checked++;
     }
     Assert.isTrue(checked > 0, 'Items were checked');

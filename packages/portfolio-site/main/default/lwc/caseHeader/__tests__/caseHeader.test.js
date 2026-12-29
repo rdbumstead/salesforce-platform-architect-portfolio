@@ -767,6 +767,10 @@ describe("caseHeader.css", () => {
     expect(css.match(/min-height:\s*44px/g).length).toBeGreaterThanOrEqual(4);
     expect(css).toMatch(/\.toc-pill:focus-visible/);
     expect(css).toMatch(/\.toc-toggle:focus-visible/);
+    // Its edge has to show on the dark page, or the control reads as bold text.
+    expect(css).toMatch(
+      /\.toc-toggle \{[^}]*border: 1px solid var\(--pf-muted\)/
+    );
   });
 
   it("shows the toggle and hides the closed list only on a phone", () => {

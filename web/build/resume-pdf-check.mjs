@@ -280,6 +280,10 @@ export function lineAnchors(line, section, shortCertName) {
   if (/: https?:\/\//i.test(text)) {
     anchors.push(text.slice(0, text.search(/: https?:\/\//i)));
   }
+  // The PDF shows an email address or a phone number alone, without the plain text's label.
+  if (line.kind === 'meta' && /^(Email|Phone): /.test(text)) {
+    anchors.push(text.slice(text.indexOf(': ') + 2));
+  }
   if (line.kind === 'entry') {
     anchors.push(text.split(' | ')[0].split(', ')[0]);
   }
@@ -549,7 +553,9 @@ export function checkFields(model, items, layout, employerLabel, pageWidth) {
   roles.forEach((role, index) => {
     const found = parsed.experience[index] || {};
     // A role under an employer heading has no employer line of its own, unless its label differs.
-    const label = role.showEmployer ? employerLabel(role.employer, role.isPartTime) : '';
+    // A title that already says part time leaves the tag off its employer, as the page does.
+    const taggedPartTime = role.isPartTime && !/part[\s-]?time/i.test(role.title);
+    const label = role.showEmployer ? employerLabel(role.employer, taggedPartTime) : '';
     // A role with no employer has no second line, so every row under it is its title.
     const titleRows = label ? found.titleRows || [] : [found.heading || '', ...(found.rows || [])];
     expectField(`role ${index + 1} title`, role.title, titleRows.join(' '));

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Resume_Heading__c</fullName>
+    <description
+  >The project's heading on the resume when it should differ from the project name, such as a shorter name or one with a tag in brackets. Read by ResumeController.getResume. Blank prints the project name.</description>
+    <externalId>false</externalId>
+    <inlineHelpText
+  >The heading over this project's bullets on the resume, for example: GlassOps (Open Source). Leave blank to use the project name.</inlineHelpText>
+    <label>Resume Heading</label>
+    <length>80</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

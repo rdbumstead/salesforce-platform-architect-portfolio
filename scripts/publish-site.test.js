@@ -216,7 +216,9 @@ test("the scratch rehearsal runs the same text as production for every step and 
     "event",
     "docs-cache",
     "code-cache",
-    "agent"
+    "agent",
+    // The scratch org's own step. Production has none, so it is not compared below.
+    "guest"
   ]);
   for (const name of ["publish", "reserve", "drawings"])
     assert.strictEqual(scratch[name], prod[name], name);

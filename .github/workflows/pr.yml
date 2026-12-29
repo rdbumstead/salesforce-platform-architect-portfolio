@@ -11,7 +11,7 @@ on:
       - "scripts/**"
       - ".github/workflows/pr.yml"
       - ".github/glassops/pr.yaml"
-      - ".github/glassops/scratch.yaml"
+      - ".github/glassops/pr-fallback.yaml"
       - ".github/glassops/ci-scratch.yaml"
       - ".github/glassops/ops-trial.yaml"
 
@@ -27,11 +27,11 @@ permissions:
   contents: read
 
 env:
-  # GlassOps v1.10.0-rc.3, pinned by digest. deploy.yml and drill.yml use the same
+  # GlassOps v1.11.0, pinned by digest. deploy.yml and drill.yml use the same
   # image, so the PR check, the gate and the deploy never mix images.
-  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb
+  GLASSOPS_IMAGE: ghcr.io/glassops-platform/glassops:1.11.0@sha256:33a2bb81054f17ba05e2734dfb00a1e4fc03363a25a58a16f5730f9399ed01d7
   # The same release with Java and the Code Analyzer added. Only the quality check's scan uses it.
-  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.10.0-rc.3@sha256:7ab689ed25b74ea7ef27d49a59a47cb8c7c8c7c39ae6eb9de12fc59dcdfad698
+  GLASSOPS_ANALYZER_IMAGE: ghcr.io/glassops-platform/glassops-analyzer:1.11.0@sha256:0259cc8ec0d433e0b300565d9b49cd6e2ca58f00f23c8400b1bf8ef2830b37ba
   GLASSOPS_CONFIG: .github/glassops/pr.yaml
 
 jobs:
@@ -76,6 +76,7 @@ jobs:
       - name: Site Publish, Event and Cache Scripts
         run: |
           node --test scripts/publish-site.test.js
+          node --test scripts/assign-guest-permset.test.js
           node --test scripts/publish-event.test.js
           node --test scripts/refresh-cache.test.js
           node --test scripts/sign-retry.test.js
@@ -127,6 +128,21 @@ jobs:
         run: |
           node --test scripts/check-internal-refs.test.js
           node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md
+
+      # Compares statements I wrote down against the code they describe: a default declared in an
+      # API spec against the constant the Apex uses, a permission set description against what its
+      # body grants, how X-Has-More is computed against what the spec says it means, and counts
+      # stated in ADRs against what the repository holds. Both sides of every finding are read
+      # from files and printed with their locations, so a finding can be checked without trusting
+      # the gate. The gate's own tests run first and do fail the PR.
+      #
+      # The report itself does not fail the PR yet, because three known findings are still open.
+      # Once they are fixed, add --check to the second command so that a red result always means
+      # something new has drifted.
+      - name: Check Statements Against The Code
+        run: |
+          node --test scripts/check-conformance.test.js
+          node scripts/check-conformance.js
 
       # Fails the PR when the guides, ADRs, README.md or STATUS.md use a build status word other
       # than Live, In progress and Designed, or an ADR has no Decision and Build lines. The
@@ -183,120 +199,149 @@ jobs:
 
   scratch-org-test:
     runs-on: ubuntu-latest
-    # The longest recent run took 39 minutes, and the sf waits inside add up to more than an
+    # The longest recent run took 39 minutes, and the waits inside add up to more than an
     # hour, so the cap leaves room for a slow scratch org.
     timeout-minutes: 120
+    env:
+      # The scratch org's create, plan, gate and deploy keep their results here, so the
+      # production validate below never reads or reports them.
+      SCRATCH_RESULTS: .glassops/results/scratch
+      # The scratch deploy's PERMIT has its own file, so it never reaches the report of the
+      # production validate or the operations trial.
+      SCRATCH_PERMIT: .glassops/permit-scratch.json
+      # One name for the create and the delete, so a signup that never got as far as a
+      # recorded org can still be found on the Dev Hub and deleted.
+      SCRATCH_NAME: glassops-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+      # env create writes the scratch org's login to the temp folder, and every GlassOps
+      # command here runs in its own container. So the temp folder is one on the runner that
+      # every container mounts. It stays outside the project, because sf skips anything under a
+      # dot folder in a project, and the org's settings deploy from the temp folder too. The
+      # login file is readable by root only, and the folder goes with the runner.
+      GLASSOPS_TMPDIR: /glassops-tmp
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
-        with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          is_dev_hub: "true"
-          install_delta: "true"
-          alias: "portfolio"
-
-      # The setup action deletes its JWT key file when its login step ends, but the CLI
-      # needs the Dev Hub key again to log in to a new scratch org after signup. Without
-      # it the create fails after the org exists. Log in to the Dev Hub again with a key
-      # file that lives until the last step of this job.
-      - name: Restore Dev Hub Key
+      # Production is the Dev Hub and serves the public site. env create reads the hub's limits
+      # once, before it creates anything (the reserve in ci-scratch.yaml). It stops with nothing
+      # created when less than 40% of the daily API requests are left or no scratch org is left
+      # today or at once, so the public site keeps the rest. That fails the job. Rerun the check
+      # once requests free up. Limits that cannot be read fail it too. Any other failed create
+      # switches the job to fallback mode. The org comes from the AI definition, because the
+      # Agentforce cover letter code and its prompt template do not deploy to an org without the
+      # generative AI features.
+      - name: Create Scratch Org (GlassOps)
+        id: create_org
         env:
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
+          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
         run: |
-          KEY_FILE="$RUNNER_TEMP/devhub.key"
-          printf '%s\n' "$SFDX_JWT_KEY" > "$KEY_FILE"
-          chmod 600 "$KEY_FILE"
-          sf org login jwt --client-id "$SFDX_CLIENT_ID" --jwt-key-file "$KEY_FILE" --username "$SFDX_USERNAME" --instance-url https://login.salesforce.com --alias portfolio --set-default-dev-hub --json \
-            | jq '{status, orgId: .result.orgId, message}'
+          # The guard's expected org Id comes from a secret, never from a login result, or the
+          # guard would compare the org with itself.
+          if [ -z "$SF_PORTFOLIO_ORG_ID" ]; then
+             echo "::error::The SF_PORTFOLIO_ORG_ID secret is not set, so GlassOps cannot check that it reached the Dev Hub."
+             exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/glassops-tmp"
+          echo "CREATE_ATTEMPTED=1" >> "$GITHUB_ENV"
 
-      # The AI definition, because the Agentforce cover letter code and its prompt template do not
-      # deploy to an org without the generative AI features.
-      # Production is the Dev Hub and serves the public site. Stop before creating a scratch org
-      # when less than 40% of its daily API requests are left or no scratch org is left today,
-      # so the public site keeps the rest. Rerun the check once requests free up.
-      - name: Check the API Reserve
-        id: reserve
-        run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "PR validation"
-
-      # Starts the GlassOps image pull in the background while the scratch org is built, so the
-      # first docker run finds the image already on the runner. The image is pinned by digest,
-      # so the pull fetches exactly what docker run would. It changes nothing a later step
-      # reads. A docker run that starts before the pull ends, or after a pull that failed,
-      # pulls the image itself, so no step waits for this one and none depends on it.
-      - name: Pull the GlassOps Image in the Background
-        run: |
-          nohup docker pull --quiet "$GLASSOPS_IMAGE" > "$RUNNER_TEMP/glassops-pull.log" 2>&1 &
-          echo "Pull of the GlassOps image started in the background."
-
-      - name: Create Scratch Org
-        id: create_org
-        run: |
-          echo "CREATE_STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV
           set +e
-          sf org create scratch --target-dev-hub portfolio --definition-file config/project-scratch-def-ai.json --alias ci-org --duration-days 1 --set-default --no-ancestors --wait 30 --json > scratch_info.json
-          EXIT_CODE=$?
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID \
+            -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
+            env create --target ci-scratch --name "$SCRATCH_NAME" --config .github/glassops/ci-scratch.yaml --results-dir "$SCRATCH_RESULTS" --ci local
+          CREATE_EXIT=$?
           set -e
-          echo "CREATE_FINISHED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_ENV
 
-          ORG_ID=$(jq -r '.result.orgId // empty' scratch_info.json 2>/dev/null || true)
-          if [ $EXIT_CODE -eq 0 ] && [ -n "$ORG_ID" ]; then
-             echo "Scratch Org created: $ORG_ID"
-             echo "SCRATCH_ORG_ID=$ORG_ID" >> $GITHUB_ENV
-             echo "ORG_TYPE=scratch" >> $GITHUB_ENV
+          RESULT="$SCRATCH_RESULTS/env-create.json"
+          jq -r '"Dev Hub reserve: API requests \(.facts["env.reserve.api_remaining"] // "not read") of \(.facts["env.reserve.api_max"] // "?") left with \(.facts["env.reserve.api_reserve"] // "?") kept back, scratch orgs today \(.facts["env.reserve.scratch_daily_remaining"] // "?") of \(.facts["env.reserve.scratch_daily_max"] // "?"), at once \(.facts["env.reserve.scratch_active_remaining"] // "?") of \(.facts["env.reserve.scratch_active_max"] // "?")"' "$RESULT" 2>/dev/null \
+            || echo "env create wrote no result."
+          # The count at the start, for the reading at the end of the job.
+          REMAINING=$(jq -r '.facts["env.reserve.api_remaining"] // empty' "$RESULT" 2>/dev/null || true)
+          if [[ "$REMAINING" =~ ^[0-9]+$ ]]; then echo "remaining=$REMAINING" >> "$GITHUB_OUTPUT"; fi
+          RESERVE=$(jq -r '[.checks[]? | select((.name // .rule // "") | test("(^|[.])reserve$"))][0] | (.status // .outcome // "")' "$RESULT" 2>/dev/null || true)
+
+          ORG_ID=$(jq -r '.facts["env.id"] // empty' "$RESULT" 2>/dev/null || true)
+
+          if [ $CREATE_EXIT -eq 0 ] && [ -n "$ORG_ID" ]; then
+             echo "Scratch org created: $ORG_ID"
+             echo "ORG_TYPE=scratch" >> "$GITHUB_ENV"
+          elif [ $CREATE_EXIT -eq 0 ]; then
+             echo "::error::env create passed but named no scratch org, so there is nothing to deploy to."
+             exit 1
+          elif [ "$RESERVE" = "fail" ]; then
+             echo "::error::The Dev Hub reserve is reached, so no scratch org was created. Rerun the check once requests or scratch orgs free up."
+             exit 1
+          elif [ "$RESERVE" != "pass" ] && [ -z "$REMAINING" ]; then
+             # Nothing shows that the reserve was checked, so nothing else may call production.
+             echo "::error::The Dev Hub's limits were not read (env create exit $CREATE_EXIT), so this job stops here. The login, the guard or the read failed."
+             exit 1
           else
-             echo "Scratch Org creation failed (exit $EXIT_CODE). Switching to Fallback Mode."
-             jq -r '"  \(.name // "UnknownError"): \(.message // "no message")"' scratch_info.json 2>/dev/null || head -c 2000 scratch_info.json
-             echo "ORG_TYPE=fallback" >> $GITHUB_ENV
+             echo "::warning::The scratch org could not be created (env create exit $CREATE_EXIT). Switching to fallback mode."
+             jq -r '.checks[]? | select((.status // .outcome) != "pass") | "  \(.name // .rule // "check"): \(.status // .outcome // "") \(.detail // "")"' "$RESULT" 2>/dev/null || true
+             echo "ORG_TYPE=fallback" >> "$GITHUB_ENV"
           fi
 
+      # No Salesforce secret reaches these containers. Each command logs in to the scratch org
+      # with the login env create wrote, and the ephemeral tier makes the guard refuse any org
+      # that is not a scratch org.
       - name: Deploy & Test (Scratch Mode - FULL)
         if: env.ORG_TYPE == 'scratch'
-        env:
-          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
-          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
         run: |
-          # An org from the AI definition creates its own sfdc_aiplanner_service_permset at signup,
-          # which source tracking reports as a conflict with ours. The org is thrown away after this
-          # run, so the source version simply wins.
-          sf project deploy start --source-dir packages --target-org ci-org --ignore-conflicts --wait 30
+          D=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR")
+          M=(-v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+
+          # Plans the whole source, gates it and deploys it. A scratch target gets an automatic
+          # PERMIT once the guard has seen a scratch org, with no policy rule and no approval,
+          # and deploy still refuses to run without one. The key is a throwaway made here, so
+          # nothing this job signs can pass production. An org from the AI definition makes its
+          # own sfdc_aiplanner_service_permset at signup, which source tracking reports as a
+          # conflict with ours. GlassOps deploys to a scratch org with conflicts ignored, so the
+          # source version wins. The deploy runs no tests (ci-scratch.yaml), because the guest
+          # user needs its permission set first.
+          GLASSOPS_PERMIT_KEY=$(openssl rand -base64 32)
+          echo "::add-mask::$GLASSOPS_PERMIT_KEY"
+          export GLASSOPS_PERMIT_KEY
+          set +e
+          "${D[@]}" "${M[@]}" plan --target ci-scratch --config .github/glassops/ci-scratch.yaml --results-dir "$SCRATCH_RESULTS" --ci local
+          PLAN_EXIT=$?
+          GATE_EXIT=none
+          DEPLOY_EXIT=none
+          if [ $PLAN_EXIT -eq 0 ]; then
+            "${D[@]}" -e GLASSOPS_PERMIT_KEY "${M[@]}" gate --target ci-scratch --permit "$SCRATCH_PERMIT" --config .github/glassops/ci-scratch.yaml --results-dir "$SCRATCH_RESULTS" --ci local
+            GATE_EXIT=$?
+          fi
+          if [ "$GATE_EXIT" = "0" ]; then
+            "${D[@]}" -e GLASSOPS_PERMIT_KEY "${M[@]}" deploy --target ci-scratch --permit "$SCRATCH_PERMIT" --wait 30m --config .github/glassops/ci-scratch.yaml --results-dir "$SCRATCH_RESULTS" --ci local
+            DEPLOY_EXIT=$?
+          fi
+          set -e
+          unset GLASSOPS_PERMIT_KEY
+          jq -r '"Scratch org deploy: status \(.status), deploy \(.facts["salesforce.deploy_id"] // "none"), components \(.facts["salesforce.components_total"] // "not reported"), test level \(.facts["deploy.test_level"] // "default")"' "$SCRATCH_RESULTS/deploy.json" 2>/dev/null \
+            || echo "glassops deploy wrote no result."
+          jq -r '.checks[]? | select((.name // "") | startswith("problem.")) | "problem: \(.detail // "")"' "$SCRATCH_RESULTS/deploy.json" 2>/dev/null || true
+          if [ "$DEPLOY_EXIT" != "0" ]; then
+            echo "::error::The scratch org deploy did not pass (plan exit $PLAN_EXIT, gate exit $GATE_EXIT, deploy exit $DEPLOY_EXIT: 1 a refusal or a failed deploy, 2 a login, guard, PERMIT or tool error)."
+            exit 1
+          fi
 
           # Production's site guest already holds Portfolio_Guest. Give the scratch guest the same,
           # so guest test classes running in parallel never race to assign it themselves.
-          GUEST_ID=$(sf data query --target-org ci-org --query "SELECT GuestUserId FROM Site WHERE Name = 'Portfolio1'" --json | jq -r '.result.records[0].GuestUserId // empty')
-          GUEST_USERNAME=$(sf data query --target-org ci-org --query "SELECT Username FROM User WHERE Id = '$GUEST_ID'" --json | jq -r '.result.records[0].Username // empty')
-          if [ -z "$GUEST_USERNAME" ]; then
-            echo "No guest user found for the Portfolio1 site."
-            exit 1
-          fi
-          sf org assign permset --name Portfolio_Guest --on-behalf-of "$GUEST_USERNAME" --target-org ci-org --json | jq '{status, successes: .result.successes, failures: .result.failures}'
-
-          # Every local test runs through glassops test. The org is a GlassOps target
-          # (.github/glassops/ci-scratch.yaml) that logs in by JWT with the Dev Hub's connected
-          # app, the same way sf logged in to it after the create. Its ephemeral tier makes the
-          # guard refuse any org that is not a scratch org. GlassOps fails the step on any failed
-          # test, on org wide coverage under 90%, or when coverage is not reported.
-          ORG_JSON=$(sf org display --target-org ci-org --json)
-          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
-          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
-          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
-          unset ORG_JSON
-          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_USERNAME" ] || [ -z "$CI_ORG_INSTANCE_URL" ]; then
-            echo "::error::Could not read the scratch org's Id, username or instance URL, so its tests cannot run."
-            exit 1
-          fi
-          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL
-
           set +e
-          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+          "${D[@]}" "${M[@]}" run guest --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/guest --ci local
+          GUEST_EXIT=$?
+          set -e
+          if [ $GUEST_EXIT -ne 0 ]; then
+            echo "::error::The scratch guest did not get its permission set (glassops run guest exit $GUEST_EXIT: 1 the script failed, 2 GlassOps refused the step or could not log in)."
+            exit 1
+          fi
+
+          # Every local test runs through glassops test. GlassOps fails the step on any failed
+          # test, on org wide coverage under 90%, or when coverage is not reported.
+          set +e
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local
           TEST_EXIT=$?
@@ -317,7 +362,7 @@ jobs:
           # prod.yaml). It proves the script, the GlassOps login and the token revoke before
           # the merge. The ephemeral tier needs no PERMIT, so the binding is proven in production.
           set +e
-          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             run publish --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/publish --ci local
           PUBLISH_EXIT=$?
@@ -342,7 +387,7 @@ jobs:
           export REFRESH_CACHE_REHEARSAL=1
           for STEP in reserve drawings event docs-cache code-cache; do
             set +e
-            docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+            docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
               -e EVENT_STATUS -e EVENT_RUN_ID -e EVENT_RUN_URL -e EVENT_SHA -e REFRESH_CACHE_REHEARSAL \
               -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
               run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/$STEP" --ci local
@@ -363,7 +408,7 @@ jobs:
           # because the org tracks source. The git settings trust the mounted checkout for the
           # script's own git calls, as the production step does.
           set +e
-          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             run agent --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/agent --ci local
@@ -386,20 +431,7 @@ jobs:
       # tests beside the caches once this has passed on three separate runs.
       - name: Overlap Trial, Apex Tests Beside the Cache Refreshes
         if: env.ORG_TYPE == 'scratch' && contains(github.event.pull_request.labels.*.name, 'deploy:overlap-trial')
-        env:
-          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
-          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
         run: |
-          ORG_JSON=$(sf org display --target-org ci-org --json)
-          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
-          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
-          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
-          unset ORG_JSON
-          if [ -z "$CI_ORG_ID" ] || [ -z "$CI_ORG_USERNAME" ] || [ -z "$CI_ORG_INSTANCE_URL" ]; then
-            echo "::error::Could not read the scratch org's Id, username or instance URL, so the trial cannot run."
-            exit 1
-          fi
-          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL
           export REFRESH_CACHE_REHEARSAL=1
           T="$RUNNER_TEMP/overlap"
           mkdir -p "$T"
@@ -415,7 +447,7 @@ jobs:
           cp .glassops/results/test.json "$T/baseline-test.json"
           echo "Baseline: $BASE_RAN tests from the sequential run."
 
-          docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+          docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
             test --target ci-scratch --config .github/glassops/ci-scratch.yaml --level RunLocalTests --wait 30m --ci local \
             > "$T/test.log" 2>&1 &
@@ -427,7 +459,7 @@ jobs:
             ROUND=$((ROUND + 1))
             for STEP in docs-cache code-cache; do
               set +e
-              docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
+              docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" \
                 -e REFRESH_CACHE_REHEARSAL \
                 -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE" \
                 run "$STEP" --config .github/glassops/ci-scratch.yaml --results-dir ".glassops/results/overlap-$STEP-$ROUND" --ci local \
@@ -476,13 +508,13 @@ jobs:
       # again after the merge, so a test outside the relevant set is still caught. A component,
       # or a relevant test, that fails only in production stops the PR before the merge.
       # GlassOps validates check only by construction and exits 2 if production reports anything
-      # else. There is no gate here, so no PERMIT and no PERMIT key. In fallback mode the
-      # fallback step runs this check with every local test, because there it is the only test
-      # run the PR gets, so this step runs in scratch mode only. The container runs as root, so
+      # else. There is no gate here, so no PERMIT and no PERMIT key. In fallback mode no scratch
+      # org ran the tests, so this check is the only test run the PR gets, and it runs with
+      # every local test (.github/glassops/pr-fallback.yaml). The container runs as root, so
       # .glassops/ is root owned. Later steps never write to it.
       - name: Validate Delta Against Production (GlassOps, Check Only)
         id: prod_validate
-        if: env.ORG_TYPE == 'scratch'
+        if: env.ORG_TYPE == 'scratch' || env.ORG_TYPE == 'fallback'
         env:
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
@@ -496,18 +528,23 @@ jobs:
              echo "::error::The SF_PORTFOLIO_ORG_ID secret is not set, so GlassOps cannot check that it reached production."
              exit 1
           fi
+          CONFIG="$GLASSOPS_CONFIG"
+          if [ "$ORG_TYPE" = "fallback" ]; then
+             CONFIG=.github/glassops/pr-fallback.yaml
+             echo "Fallback mode: validating the delta against production with every local test."
+          fi
           G=(docker run --rm -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
              -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
 
           set +e
-          "${G[@]}" plan --config "$GLASSOPS_CONFIG" --from "origin/$BASE_REF" --to HEAD --ci local
+          "${G[@]}" plan --config "$CONFIG" --from "origin/$BASE_REF" --to HEAD --ci local
           PLAN_EXIT=$?
           VALIDATE_EXIT=none
           if [ $PLAN_EXIT -eq 0 ]; then
-             "${G[@]}" validate --target prod --config "$GLASSOPS_CONFIG" --ci local
+             "${G[@]}" validate --target prod --config "$CONFIG" --ci local
              VALIDATE_EXIT=$?
           fi
-          "${G[@]}" report --config "$GLASSOPS_CONFIG" --ci local --summary .glassops/summary.md > /dev/null
+          "${G[@]}" report --config "$CONFIG" --ci local --summary .glassops/summary.md > /dev/null
           set -e
           [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
 
@@ -532,8 +569,10 @@ jobs:
           fi
 
       # The operations trial for GlassOps v1.4 (.github/glassops/ops-trial.yaml). The site
-      # publish is an operation whose site name is a param, bound in the PERMIT at the gate. A
-      # pull request is not the default branch, so each gate must sign a deny and the op must
+      # publish is an operation whose site name is a param, bound in the PERMIT at the gate. The
+      # config reads the same scratch org under the tier trial, because the gate refuses an
+      # operation on an ephemeral tier.
+      # A pull request is not the default branch, so each gate must sign a deny and the op must
       # refuse to run on it. A value outside the enum must be refused with no PERMIT. The step
       # prints what each PERMIT recorded and fails when any outcome differs. It signs with a
       # throwaway key made here, so nothing it writes can pass production, and it runs after the
@@ -541,22 +580,16 @@ jobs:
       - name: GlassOps Operations Trial (v1.4)
         if: env.ORG_TYPE == 'scratch'
         env:
-          SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
-          SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          ORG_JSON=$(sf org display --target-org ci-org --json)
-          CI_ORG_ID=$(echo "$ORG_JSON" | jq -r '.result.id // empty')
-          CI_ORG_USERNAME=$(echo "$ORG_JSON" | jq -r '.result.username // empty')
-          CI_ORG_INSTANCE_URL=$(echo "$ORG_JSON" | jq -r '.result.instanceUrl // empty')
-          unset ORG_JSON
           GLASSOPS_PERMIT_KEY=$(openssl rand -base64 32)
-          export CI_ORG_ID CI_ORG_USERNAME CI_ORG_INSTANCE_URL GLASSOPS_PERMIT_KEY
+          echo "::add-mask::$GLASSOPS_PERMIT_KEY"
+          export GLASSOPS_PERMIT_KEY
 
           echo "GitHub reports: event $GITHUB_EVENT_NAME, ref $GITHUB_REF, ref name $GITHUB_REF_NAME, head ref ${GITHUB_HEAD_REF:-none}, default branch $(jq -r '.repository.default_branch // "none"' "$GITHUB_EVENT_PATH")"
           echo "Tracked files modified before the gate: $(git status --porcelain --untracked-files=no | wc -l)"
 
-          G=(docker run --rm -e CI_ORG_ID -e CI_ORG_USERNAME -e CI_ORG_INSTANCE_URL -e SFDX_CLIENT_ID -e SFDX_JWT_KEY -e GLASSOPS_PERMIT_KEY
+          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e GLASSOPS_PERMIT_KEY
              -e GITHUB_ACTIONS -e GITHUB_REPOSITORY -e GITHUB_RUN_ID -e GITHUB_ACTOR -e GITHUB_TRIGGERING_ACTOR -e GITHUB_TOKEN
              -e GITHUB_REF -e GITHUB_REF_NAME -e GITHUB_HEAD_REF -e GITHUB_BASE_REF -e GITHUB_EVENT_NAME -e GITHUB_SHA
              -e GITHUB_API_URL -e GITHUB_SERVER_URL -e GITHUB_EVENT_PATH=/github/event.json
@@ -585,7 +618,7 @@ jobs:
           "${G[@]}" gate --ops publish-site --param site=Portfolio "${C[@]}" --results-dir .glassops/results/trial-param
           expect "gate --param site=Portfolio denies off the default branch" 1 $?
           show .glassops/results/trial-param
-          "${G[@]}" permit verify --target ci-trial "${C[@]}" --results-dir .glassops/results/trial-param
+          "${G[@]}" permit verify --target ci-scratch "${C[@]}" --results-dir .glassops/results/trial-param
           expect "permit verify does not hold a deny" 1 $?
           jq -r '.checks[]? | "  \(.name): \(.status) \(.detail // "")"' .glassops/results/trial-param/permit-verify.json 2>/dev/null || true
           "${G[@]}" op publish-site "${C[@]}" --results-dir .glassops/results/trial-param
@@ -608,166 +641,67 @@ jobs:
           set -e
           exit $FAIL
 
-      - name: Deploy & Test (Fallback Mode - DELTA)
-        if: env.ORG_TYPE == 'fallback'
-        run: |
-          mkdir -p changed
-          sf sgd source delta --to "HEAD" --from "origin/${{ github.base_ref }}" --output changed --source packages --generate-delta --ignore .forceignore
-
-          if [ -s changed/package/package.xml ] && grep -q "<types>" changed/package/package.xml; then
-             echo "Validating Delta changes against Production..."
-             sf project deploy start --target-org portfolio --manifest changed/package/package.xml --dry-run --test-level RunLocalTests --wait 30
-          else
-             echo "No metadata changes detected. Skipping validation."
-          fi
-
-      - name: Provide Instant Access (If Label Applied)
+      # With the debug:keep-org label the org stays for its one day. This page is public, so
+      # the summary names the org and never prints a login.
+      - name: Keep the Scratch Org (If Label Applied)
         if: env.ORG_TYPE == 'scratch' && contains(github.event.pull_request.labels.*.name, 'debug:keep-org')
         run: |
-          cat scratch_info.json | jq -r .result.authFields.sfdxAuthUrl > auth_url.txt
-          AUTH_URL=$(cat auth_url.txt)
+          ORG_ID=$(jq -r '.facts["env.id"] // "unknown"' "$SCRATCH_RESULTS/env-create.json")
+          EXPIRES=$(jq -r '.facts["env.expires_at"] // "one day after this run"' "$SCRATCH_RESULTS/env-create.json")
+          {
+            echo "### Scratch org kept"
+            echo "The \`debug:keep-org\` label is on, so this run did not delete its scratch org."
+            echo ""
+            echo "- Org Id: \`$ORG_ID\`"
+            echo "- Name on the Dev Hub: \`$SCRATCH_NAME\`"
+            echo "- Expires: $EXPIRES"
+            echo ""
+            echo "No login is printed here, because this page is public. I log in with my own key. The org's username is \`SignupUsername\` on its \`ScratchOrgInfo\` record in the Dev Hub."
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          echo "### UAT Environment Ready" >> $GITHUB_STEP_SUMMARY
-          echo "> **Status:** Org preserved for 24 hours." >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`bash" >> $GITHUB_STEP_SUMMARY
-          echo "echo '${AUTH_URL}' > uat_auth.txt" >> $GITHUB_STEP_SUMMARY
-          echo "sf org login sfdx-url -f uat_auth.txt --set-alias pr-${{ github.event.number }}-uat" >> $GITHUB_STEP_SUMMARY
-          echo "sf org open -o pr-${{ github.event.number }}-uat" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-
-      # Runs whenever a create was attempted, so a signup whose create command failed
-      # afterwards is still removed. Without an org Id from the CLI, the org is found on
-      # the Dev Hub: a 1 day Active signup created while this job's create was running.
+      # Runs whenever a create was attempted. The first delete reads the org env create
+      # recorded. The second finds it on the Dev Hub by name, for a signup that a failed or
+      # cancelled create left with no record. Deleting an org that is already gone passes.
       - name: Delete Scratch Org
-        if: always() && env.CREATE_STARTED != '' && !contains(github.event.pull_request.labels.*.name, 'debug:keep-org')
-        run: |
-          if [ -n "$SCRATCH_ORG_ID" ] && sf org delete scratch --target-org ci-org --no-prompt; then
-             exit 0
-          fi
-
-          WINDOW_END=${CREATE_FINISHED:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
-          ORPHANS=$(sf data query --target-org portfolio --json \
-            --query "SELECT ScratchOrg FROM ScratchOrgInfo WHERE CreatedDate >= $CREATE_STARTED AND CreatedDate <= $WINDOW_END AND DurationDays = 1 AND Status = 'Active'" \
-            | jq -r '.result.records[].ScratchOrg // empty')
-          if [ -z "$ORPHANS" ]; then
-             echo "No scratch org from this run is left on the Dev Hub."
-             exit 0
-          fi
-          for ORG in $ORPHANS; do
-             echo "Deleting scratch org $ORG through the Dev Hub."
-             sf data delete record --target-org portfolio --sobject ActiveScratchOrg --where "ScratchOrg='$ORG'" \
-               || echo "::warning::Could not delete scratch org $ORG. It expires in 1 day."
-          done
-
-      # Reads production's API count again, while the Dev Hub login still holds, so the job
-      # summary shows what this run used since the reserve check. It only reports and never fails
-      # the job (SPAP-215).
-      - name: Read the API Count at the End
-        if: always() && steps.reserve.outputs.remaining != ''
-        continue-on-error: true
-        env:
-          SINCE: ${{ steps.reserve.outputs.remaining }}
-        run: node scripts/api-reading.js --target-org portfolio --label "PR validation" --since "$SINCE"
-
-      - name: Remove Dev Hub Key
-        if: always()
-        run: rm -f "$RUNNER_TEMP/devhub.key"
-
-  # GlassOps running the whole scratch org pipeline beside scratch-org-test, on pull requests
-  # labelled glassops:shadow only. It was the trial of 1.2.0 before that release, and now runs
-  # the same image as the rest of the workflow. Each run creates a scratch org from the Dev
-  # Hub, which is production and allows 6 a day and 3 at once, so it runs only where I ask for
-  # the comparison. It validates the whole source check only with every local test, prints one
-  # line to compare with scratch-org-test, and deletes its org. It never blocks the PR:
-  # continue-on-error, and pr-status does not wait for it.
-  glassops-scratch-shadow:
-    if: >-
-      contains(github.event.pull_request.labels.*.name, 'glassops:shadow') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'glassops:shadow')
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    # env create polls for up to 15 minutes and the validate took 545 s in the trial run.
-    timeout-minutes: 60
-    concurrency:
-      group: glassops-shadow-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    env:
-      SHADOW_IMAGE: ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb
-      SHADOW_CONFIG: .github/glassops/scratch.yaml
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup Salesforce & Tools
-        uses: rdbumstead/setup-salesforce-action@2350a9f826299c19dcbb80c3bcea965ca52ddc04 # v2.2.0
-        with:
-          node_version: "26"
-          jwt_key: ${{ secrets.SFDX_JWT_KEY }}
-          client_id: ${{ secrets.SFDX_CLIENT_ID }}
-          username: ${{ secrets.SFDX_USERNAME }}
-          is_dev_hub: "true"
-          alias: "portfolio"
-
-      # The same reserve check as scratch-org-test, so the shadow never takes the public site's
-      # share of production's API requests or the last scratch org of the day.
-      - name: Check the API Reserve
-        id: reserve
-        run: node scripts/api-reserve.js --target-org portfolio --need-scratch-org --label "GlassOps shadow"
-
-      # One container runs the whole pipeline, so the scratch login that env create writes to the
-      # container's temp folder is there for validate and env delete. run exits with the worst
-      # step's code.
-      - name: GlassOps Shadow (Scratch Org, Check Only)
+        if: always() && env.CREATE_ATTEMPTED == '1' && !contains(github.event.pull_request.labels.*.name, 'debug:keep-org')
         env:
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
           SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
         run: |
-          STARTED=$(date +%s)
-          set +e
-          docker run --rm -e SF_PORTFOLIO_ORG_ID -e SFDX_USERNAME -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
-            -v "$GITHUB_WORKSPACE:/work" -w /work "$SHADOW_IMAGE" \
-            run shadow --config "$SHADOW_CONFIG" --ci local
-          RUN_EXIT=$?
-          set -e
-          WALL=$(( $(date +%s) - STARTED ))
-          [ -f .glassops/summary.md ] && cat .glassops/summary.md >> $GITHUB_STEP_SUMMARY
+          G=(docker run --rm -e TMPDIR="$GLASSOPS_TMPDIR" -v "$RUNNER_TEMP/glassops-tmp:$GLASSOPS_TMPDIR" -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SF_PORTFOLIO_ORG_ID
+             -v "$GITHUB_WORKSPACE:/work" -w /work "$GLASSOPS_IMAGE")
+          "${G[@]}" env delete --target ci-scratch --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/delete --ci local \
+            || echo "::warning::Could not delete the recorded scratch org. It expires in 1 day."
+          "${G[@]}" env delete --target ci-scratch --name "$SCRATCH_NAME" --config .github/glassops/ci-scratch.yaml --results-dir .glassops/results/delete-by-name --ci local \
+            || echo "::warning::Could not look for a scratch org named $SCRATCH_NAME on the Dev Hub. One left behind expires in 1 day."
 
-          # One line to compare with scratch-org-test.
-          if [ -f .glassops/results/validate.json ]; then
-             jq -r --arg wall "$WALL" '"GlassOps shadow: status \(.status), tests \(.facts["salesforce.tests_total"] // 0), failed \(.facts["salesforce.tests_failed"] // 0), components \(.facts["salesforce.components_total"] // 0), test level \(.facts["validate.test_level"] // "default"), wall \($wall) s"' .glassops/results/validate.json \
-               | tee -a $GITHUB_STEP_SUMMARY
-          else
-             echo "GlassOps shadow: no validate result, run exit $RUN_EXIT, wall $WALL s" | tee -a $GITHUB_STEP_SUMMARY
-          fi
-          if [ -f .glassops/results/run.json ]; then
-             jq -r '.facts["run.steps"][]? | "step \(.name // .step // .command // "?"): \(.duration // "?")"' .glassops/results/run.json
-          fi
-          exit $RUN_EXIT
-
-      # A new push cancels this run, which can stop the container before its own env delete.
-      # env create writes the org's Id to .glassops/env/ephemeral/env.json in the workspace, so
-      # this deletes it through the Dev Hub. Deleting an org that is already gone passes.
-      - name: Delete a Leftover Shadow Org
-        if: always() && hashFiles('.glassops/env/ephemeral/env.json') != ''
+      # Reads production's API count again, so the job summary shows what this run used since
+      # env create read it. It only reports and never fails the job (SPAP-215). GlassOps runs a
+      # command on a Dev Hub only under a PERMIT, which a pull request cannot get, so this one
+      # reading logs in with the Salesforce CLI inside the pinned image. The key file lives in
+      # the container and goes with it.
+      - name: Read the API Count at the End
+        if: always() && steps.create_org.outputs.remaining != ''
+        continue-on-error: true
         env:
           SFDX_JWT_KEY: ${{ secrets.SFDX_JWT_KEY }}
           SFDX_CLIENT_ID: ${{ secrets.SFDX_CLIENT_ID }}
           SFDX_USERNAME: ${{ secrets.SFDX_USERNAME }}
-          SF_PORTFOLIO_ORG_ID: ${{ secrets.SF_PORTFOLIO_ORG_ID }}
+          SINCE: ${{ steps.create_org.outputs.remaining }}
         run: |
-          docker run --rm -e SF_PORTFOLIO_ORG_ID -e SFDX_USERNAME -e SFDX_CLIENT_ID -e SFDX_JWT_KEY \
-            -v "$GITHUB_WORKSPACE:/work" -w /work "$SHADOW_IMAGE" \
-            env delete --config "$SHADOW_CONFIG" --ci local \
-            || echo "::warning::Could not delete the shadow scratch org. It expires in 1 day."
-
-      # The same end reading as scratch-org-test. It only reports (SPAP-215).
-      - name: Read the API Count at the End
-        if: always() && steps.reserve.outputs.remaining != ''
-        continue-on-error: true
-        env:
-          SINCE: ${{ steps.reserve.outputs.remaining }}
-        run: node scripts/api-reading.js --target-org portfolio --label "GlassOps shadow" --since "$SINCE"
+          # Without pipefail a reading that failed would look like one that passed.
+          set -o pipefail
+          docker run --rm -e SFDX_JWT_KEY -e SFDX_CLIENT_ID -e SFDX_USERNAME -e SINCE \
+            -v "$GITHUB_WORKSPACE:/work:ro" -w /work --entrypoint sh "$GLASSOPS_IMAGE" -c '
+              set -e
+              umask 077
+              printf "%s\n" "$SFDX_JWT_KEY" > /tmp/devhub.key
+              sf org login jwt --client-id "$SFDX_CLIENT_ID" --jwt-key-file /tmp/devhub.key --username "$SFDX_USERNAME" --instance-url https://login.salesforce.com --alias portfolio > /dev/null 2>&1 \
+                || { echo "The login for the end reading failed." >&2; exit 1; }
+              node scripts/api-reading.js --target-org portfolio --label "PR validation" --since "$SINCE"
+            ' | tee -a "$GITHUB_STEP_SUMMARY"
 
   pr-status:
     if: always()
@@ -783,8 +717,8 @@ jobs:
           FAILED=false
 
           # A label event skips the quality job on purpose, since it changes no code. That skip is
-          # not a failure, or every glassops:shadow label would mark the pull request red. The
-          # quality job of the push before the label still stands.
+          # not a failure, or every label would mark the pull request red. The quality job of the
+          # push before the label still stands.
           if [ "${{ needs.quality-check.result }}" = "success" ]; then
              echo "**Quality Gates**: Passed" >> $GITHUB_STEP_SUMMARY
           elif [ "${{ needs.quality-check.result }}" = "skipped" ] && [ "${{ github.event.action }}" = "labeled" ]; then

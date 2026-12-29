@@ -1,23 +1,47 @@
-# GlassOps config for the Apex test run and the publish check in pr.yml's scratch-org-test
-# job. The job creates the scratch org with sf and deploys to it, then hands GlassOps the
-# org's Id, username and instance URL. GlassOps logs in by JWT with the Dev Hub's connected
-# app, which its scratch orgs trust, runs every local test, and fails the step on a failed
-# test or org wide coverage under 90%. The ephemeral tier makes the guard refuse any org that
-# is not a scratch org. Values are $VAR names only. GlassOps reads them from the environment
-# of the container.
+# GlassOps config for pr.yml's scratch-org-test job. GlassOps runs the whole job: it checks the
+# Dev Hub's reserve, creates the scratch org, deploys the whole source to it, runs every local
+# test, runs the production exec steps against it and deletes it. Nothing in the job logs in
+# with the Salesforce CLI on the runner.
+#
+# The Dev Hub is production, which also serves the public site. env create reads its limits
+# once and creates nothing when less than 40% of the daily API requests are left, or when no
+# scratch org is left today or at once, so the public site keeps the rest.
+#
+# env create writes the org's Id to .glassops/env/ci-scratch/env.json and its login to a file
+# in the temp folder. Each command runs in its own container, so pr.yml points TMPDIR at a
+# folder that every container mounts. That folder is outside the project, because sf skips
+# files under a dot folder in a project and the org's settings deploy from there. The
+# ephemeral tier makes the guard refuse any org that is not a scratch org. Values are $VAR
+# names only. GlassOps reads them from the environment of the container.
 version: 1
 provider: salesforce
 targets:
-  ci-scratch:
-    id: $CI_ORG_ID
-    tier: ephemeral
+  devhub:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: devhub
     auth:
       method: jwt
-      username: $CI_ORG_USERNAME
+      username: $SFDX_USERNAME
       client_id: $SFDX_CLIENT_ID
       key: $SFDX_JWT_KEY
-      # The scratch org's own host. The default login.salesforce.com cannot log in to it.
-      instance_url: $CI_ORG_INSTANCE_URL
+  # The scratch org from env create. A new org is empty, so the plan is the whole source.
+  ci-scratch:
+    tier: ephemeral
+    plan: { scope: full }
+environments:
+  ci-scratch:
+    devhub: devhub
+    ttl_days: 1
+    prefix: glassops-pr
+    # The AI definition, because the Agentforce cover letter code and its prompt template do
+    # not deploy to an org without the generative AI features.
+    definition: config/project-scratch-def-ai.json
+    reserve:
+      api_requests: 0.4
+salesforce:
+  # The deploy runs no tests. glassops test runs every local test after it, once the site's
+  # guest user holds its permission set.
+  test_level: { ephemeral: NoTestRun }
 test:
   coverage:
     org_min: 90
@@ -61,4 +85,10 @@ pipelines:
   agent:
     - step: exec
       run: node scripts/release-agent.js --without-agent-user --ignore-conflicts
+      target: ci-scratch
+  # Not a production step. Production's site guest already holds Portfolio_Guest. pr.yml runs
+  # this after the deploy and before the tests, so the scratch guest holds it too.
+  guest:
+    - step: exec
+      run: node scripts/assign-guest-permset.js
       target: ci-scratch

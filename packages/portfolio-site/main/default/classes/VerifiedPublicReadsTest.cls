@@ -128,6 +128,7 @@ private class VerifiedPublicReadsTest {
     assertRead(provider, 'ResumeController_Highlights', roleBinds());
     assertRead(provider, 'ResumeController_Skills', noBinds());
     assertRead(provider, 'ResumeController_Certifications', noBinds());
+    assertRead(provider, 'ResumeController_Projects', noBinds());
     Test.stopTest();
   }
 
@@ -320,6 +321,8 @@ private class VerifiedPublicReadsTest {
       Status__c = LIVE,
       Is_Featured__c = true,
       Home_Sort__c = sortOrder,
+      Resume_Sort__c = sortOrder,
+      Resume_Text__c = mark + ' resume line.',
       Sort_Order__c = sortOrder,
       Pillar__c = 'A',
       Challenge__c = mark + ' challenge.',

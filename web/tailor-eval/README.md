@@ -123,6 +123,9 @@ The builder writes a snapshot built from any reads or overlay other than the com
       "titleFamily": "headlines and summaries only: engineer, architect, consultant or admin, optional",
       "value": "projects only: what the project changed, optional",
       "solution": "projects only: how it works, optional",
+      "problem": "projects only: the situation in one line, optional",
+      "part": "projects only: what I did myself in one line, optional",
+      "decision": "projects only: the call I made in one line, optional",
       "tags": [],
       "priority": 2,
       "verified": false
@@ -133,7 +136,7 @@ The builder writes a snapshot built from any reads or overlay other than the com
 
 - `roles` maps every role in the reads to a readable id. A role is matched by its employer and title, never by its position. The reads also carry each role's record id, but that id belongs to one org and differs between the fixture and the real org, so the overlay does not use it.
 - The builder makes the ids of read items itself: `headline-site-title` and `summary-site` from the header, `<roleId>-highlight-<n>` for highlights, `skill-<name>` and `cert-<name>`. Highlights carry no key of their own in the reads, so `<n>` is the highlight's place within its role, and it moves if the highlights are reordered. `readItems` sets tags and priority on these ids. An id left out gets no tags and priority 2.
-- Every headline and summary in the snapshot carries `titleFamily`, and every project carries `value` and `solution`, each null when the overlay leaves it out. The same keys come from `ResumeSnapshotService` in the org. A snapshot built before these keys existed is refused on load, so rebuild it.
+- Every headline and summary in the snapshot carries `titleFamily`, and every project carries `value`, `solution`, `problem`, `part` and `decision`, each null when the overlay leaves it out. The same keys come from `ResumeSnapshotService` in the org. A snapshot built before these keys existed is refused on load, so rebuild it.
 - `items` are the added items. Each must say `verified: false`, and the builder marks it unverified whatever it says. Only public items belong here. Private items never go in a file in the checkout.
 - "The current role" is the role marked current whose employer is the owner's current employer. When the reads mark one role current, it is that one. When they mark more, `currentRoleId` names it. Either way the builder takes the owner's current employer from that role.
 

@@ -1,9 +1,11 @@
 /**
  * @description       : Builds the portfolio facts that ground a cover letter on the Gemini path.
  *                      Returns compact JSON of
- *                      featured projects (name, challenge, solution, business value, skills)
- *                      and experience highlights (role, employer, text), ranked by keywords
- *                      from the job title and description. It never selects Email, Phone or any
+ *                      projects (name, challenge, solution, business value, skills)
+ *                      and experience highlights (role, employer, current, text), ranked by
+ *                      keywords from the job title and description. Every verified project in a
+ *                      live status can be chosen, and a featured one wins a tie. It never
+ *                      selects Email, Phone or any
  *                      Owner field, and it strips anything shaped like an email address or a
  *                      phone number from the free text, because the prompt is sent to the model
  *                      and shown to the visitor. The output stays under MAX_CHARS (about 2,000
@@ -30,7 +32,8 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   private static final String HIGHLIGHTS_QUERY = 'PortfolioGroundingService_Highlights';
   /** Upper bound on the returned JSON, about 2,000 tokens. */
   public static final Integer MAX_CHARS = 8000;
-  public static final Integer MAX_PROJECTS = 5;
+  /** Three full projects leave room for the highlights, which are dropped first at the cap. */
+  public static final Integer MAX_PROJECTS = 3;
   public static final Integer MAX_HIGHLIGHTS = 8;
   /** Each free text value is cut to this length. */
   public static final Integer MAX_TEXT_CHARS = 600;
@@ -159,7 +162,7 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   }
 
   /**
-   * @description One featured project.
+   * @description One project.
    */
   public class ProjectFact {
     public String name;
@@ -170,11 +173,13 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   }
 
   /**
-   * @description One experience highlight with its role.
+   * @description One experience highlight with its role. current is true for a role I hold
+   *              now, so the letter can write about it in the present tense.
    */
   public class HighlightFact {
     public String role;
     public String employer;
+    public Boolean current;
     public String text;
   }
 
@@ -232,7 +237,7 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   }
 
   private static List<ProjectFact> selectProjects(Set<String> keywords) {
-    List<Project__c> projects = SELECTOR.featuredProjects();
+    List<Project__c> projects = SELECTOR.liveProjects();
     Map<Id, List<String>> skillsByProject = skillsFor(
       new Map<Id, Project__c>(projects).keySet()
     );
@@ -379,6 +384,7 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
       HighlightFact fact = new HighlightFact();
       fact.role = clean(highlight.Experience__r?.Name);
       fact.employer = clean(highlight.Experience__r?.Employer__r?.Name);
+      fact.current = highlight.Experience__r?.Is_Current_Role__c == true;
       fact.text = clean(highlight.Description__c);
       String searchable = highlight.Description__c + ' ' + fact.role;
       Integer points = score(searchable, keywords);
@@ -484,7 +490,7 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
    *              caller cleans the free text before anything leaves this class.
    */
   private without sharing class Selector {
-    List<Project__c> featuredProjects() {
+    List<Project__c> liveProjects() {
       return (List<Project__c>) QueryDefinitions.run(
         PROJECTS_QUERY,
         projectBinds(),
@@ -510,9 +516,9 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   }
 
   /**
-   * @description The featured project read as code: featured projects in a live status,
-   *              in system mode. Query_Definition.PortfolioGroundingService_Projects ships
-   *              equal to it.
+   * @description The project read as code: verified projects in a live status, featured ones
+   *              first, in system mode. Query_Definition.PortfolioGroundingService_Projects
+   *              ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
   @TestVisible
@@ -521,11 +527,8 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
         'Project__c',
         'Id, Name, Challenge__c, Solution__c, Business_Value__c'
       )
-      .filter(
-        'Is_Featured__c = TRUE AND Is_Verified__c = TRUE AND ' +
-        'Status__c IN :liveStatuses'
-      )
-      .orderBy('Sort_Order__c ASC NULLS LAST, Name ASC')
+      .filter('Is_Verified__c = TRUE AND Status__c IN :liveStatuses')
+      .orderBy('Is_Featured__c DESC, Sort_Order__c ASC NULLS LAST, Name ASC')
       .rowLimit(CANDIDATE_PROJECTS)
       .mode(QueryDefinitions.Mode.SYSTEM_MODE)
       .binds(projectBinds());
@@ -567,7 +570,7 @@ public with sharing class PortfolioGroundingService implements QueryDefinitions.
   private static QueryDefinitions.QueryDefault highlightsDefault() {
     return new QueryDefinitions.QueryDefault(
         'Experience_Highlight__c',
-        'Description__c, Persona_Tag__c, Experience__r.Name, Experience__r.Employer__r.Name'
+        'Description__c, Persona_Tag__c, Experience__r.Name, Experience__r.Employer__r.Name, Experience__r.Is_Current_Role__c'
       )
       .filter('Is_Verified__c = TRUE')
       .orderBy(

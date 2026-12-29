@@ -37,6 +37,8 @@
     "refs:check": "node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md",
     "specs:sync": "node scripts/sync-specs.js",
     "specs:check": "node scripts/sync-specs.js --check",
+    "conformance": "node scripts/check-conformance.js",
+    "conformance:check": "node scripts/check-conformance.js --check",
     "docs:verify": "npm run docs:api && git diff --exit-code docs/api/oas/ && echo \"SUCCESS: API Documentation is synchronized.\"",
     "web:install": "npm ci --prefix web",
     "web:build": "npm run build --prefix web",

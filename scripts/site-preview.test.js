@@ -207,7 +207,7 @@ test("the read request is checked by main's script before the gate", () => {
 
 /** The GlassOps release that signs read results. The read and the check that reads it agree. */
 const SIGNED_READ_IMAGE =
-  "ghcr.io/glassops-platform/glassops:1.10.0-rc.3@sha256:edaffbfbc7fe3141a726c0e7cf3d25e81865713cbadf908c11fd71f67ce3bfeb";
+  "ghcr.io/glassops-platform/glassops:1.11.0@sha256:33a2bb81054f17ba05e2734dfb00a1e4fc03363a25a58a16f5730f9399ed01d7";
 
 test("the GlassOps image is pinned by digest, the same in the read and in the check", () => {
   const pinned =
@@ -439,13 +439,208 @@ test("read PERMITs are signed with Sigstore under the preview workflow on main",
   assert.strictEqual(permit.repository, REPO);
 });
 
-test("a pull request run of site.yml never signs in and never deploys from the build job", () => {
-  const login = steps(site, "build").find((s) =>
-    /setup-salesforce-action/.test(s.uses || "")
+const MAIN_CONFIG_FILE = ".github/glassops/site-main-read.yaml";
+const mainConfig = yaml.load(read(MAIN_CONFIG_FILE));
+const MAIN_IDENTITY = `https://github.com/${REPO}/.github/workflows/site.yml@refs/heads/main`;
+
+test("main reads production as the preview's read only login, with no API reserve stop", () => {
+  const prod = mainConfig.targets.prod;
+  assert.strictEqual(prod.auth, undefined);
+  const { reserve, ...login } = config.targets.prod.logins["site-build"];
+  assert.strictEqual(reserve.api_requests, 0.4);
+  assert.deepStrictEqual(prod.logins["site-build"], login);
+  assert.deepStrictEqual(
+    prod.logins.inspector,
+    config.targets.prod.logins.inspector
   );
-  assert.match(login.if, /github\.event_name != 'pull_request'/);
+  const { permit, reads } = mainConfig.policy;
+  assert.strictEqual(permit.signing, "sigstore");
+  assert.strictEqual(permit.identity, MAIN_IDENTITY);
+  assert.strictEqual(reads.identity, MAIN_IDENTITY);
+  assert.strictEqual(permit.repository, REPO);
+  assert.deepStrictEqual(Object.keys(mainConfig.operations), ["site-export"]);
+  const op = mainConfig.operations["site-export"];
+  assert.strictEqual(op.login, "site-build");
+  assert.strictEqual(op.read, true);
+  assert.strictEqual(op.writes, undefined);
+  assert.strictEqual(op.schedule_ok, true);
+  assert.deepStrictEqual(op.run, [
+    "node",
+    "web/build/read-main.mjs",
+    "{reads}",
+    "{output}/results.json"
+  ]);
+  assert.deepStrictEqual(op.params, {
+    reads: { data: true, max_bytes: 262144, format: "json" }
+  });
+  assert.ok(fs.existsSync(path.join(ROOT, op.run[1])));
+});
+
+test("only the read job of site.yml signs in to read production, and never for a pull request", () => {
+  const plan = site.jobs["read-plan"];
+  assert.match(plan.if, /github\.event_name != 'pull_request'/);
+  assert.match(plan.if, /needs\.order\.outputs\.defer != 'true'/);
+  assert.strictEqual(plan.environment, undefined);
+  assert.strictEqual(plan.permissions, undefined);
+  const secretsOf = (job) => [
+    ...new Set(JSON.stringify(job).match(/secrets\.[A-Z_]+/g) || [])
+  ];
+  assert.deepStrictEqual(secretsOf(plan), ["secrets.SFDX_SITE_BUILD_USERNAME"]);
+  assert.strictEqual(
+    plan.env.HAS_BUILD_USER,
+    "${{ secrets.SFDX_SITE_BUILD_USERNAME != '' }}"
+  );
+
+  const job = site.jobs.read;
+  assert.strictEqual(job.if, "needs.read-plan.outputs.source == 'read'");
+  assert.deepStrictEqual(job.environment, {
+    name: "site-preview-read",
+    deployment: false
+  });
+  assert.deepStrictEqual(job.permissions, {
+    contents: "read",
+    actions: "read",
+    "id-token": "write"
+  });
+  assert.strictEqual(job.env.READ_CONFIG, MAIN_CONFIG_FILE);
+  assert.deepStrictEqual(secretsOf(job).sort(), [
+    "secrets.SF_PORTFOLIO_ORG_ID",
+    "secrets.SF_PREVIEW_INSPECT_AUTH_URL",
+    "secrets.SF_PREVIEW_READ_AUTH_URL"
+  ]);
+  // It stays on the run's own commit and installs nothing.
+  assert.doesNotMatch(
+    JSON.stringify(job),
+    /use-commit\.mjs|npm (?:ci|install)/
+  );
+  const run = step(site, "read", "GlassOps gate, read and evidence").run;
+  assert.match(
+    run,
+    /gate --read site-export --default-branch --param "reads=\$READS_FILE" --config "\$READ_CONFIG"/
+  );
+  assert.match(run, /op site-export --config "\$READ_CONFIG"/);
+  assert.match(run, /-v "\$GITHUB_EVENT_PATH:\$GITHUB_EVENT_PATH:ro"/);
+  for (const [name, body] of Object.entries(site.jobs)) {
+    if (name === "read") continue;
+    assert.doesNotMatch(
+      JSON.stringify(body),
+      /setup-salesforce-action|SF_PREVIEW_|sf org login/,
+      name
+    );
+  }
+});
+
+test("the build uses a production read only after its signature and its run are checked", () => {
+  const job = site.jobs.build;
+  assert.deepStrictEqual(job.needs, ["order", "read-plan", "read"]);
+  assert.match(job.if, /!cancelled\(\)/);
+  assert.match(job.if, /needs\.order\.result == 'success'/);
+  assert.match(job.if, /needs\.read\.result == 'success'/);
+  assert.match(
+    job.if,
+    /needs\.read-plan\.result == 'success' && needs\.read-plan\.outputs\.source == 'fixtures'/
+  );
+  assert.strictEqual(
+    job.env.HAS_PRODUCTION_READ,
+    "${{ needs.read.result == 'success' }}"
+  );
+  assert.doesNotMatch(
+    JSON.stringify(job),
+    /secrets\.SF|SF_TARGET_ORG|--export/
+  );
+  const names = job.steps.map((s) => s.name);
+  const order = [
+    "Download the production read",
+    "Verify the signed read",
+    "Place the production data",
+    "Build from the production read"
+  ].map((name) => {
+    assert.strictEqual(
+      step(site, "build", name).if,
+      "env.HAS_PRODUCTION_READ == 'true' && github.event_name != 'pull_request'",
+      name
+    );
+    return names.indexOf(name);
+  });
+  assert.deepStrictEqual(
+    order,
+    [...order].sort((a, b) => a - b)
+  );
+  const verify = step(site, "build", "Verify the signed read").run;
+  assert.match(
+    verify,
+    /git show "\$GITHUB_SHA:\.github\/glassops\/site-main-read\.yaml"/
+  );
+  assert.match(
+    verify,
+    /evidence verify-results [\s\S]*--permit [^\n]*--default-branch/
+  );
+  assert.match(
+    step(site, "build", "Place the production data").run,
+    /node build\/main-data\.mjs place --read/
+  );
+  assert.match(
+    step(site, "build", "Build from the production read").run,
+    /node build\/build\.mjs --read --prerender/
+  );
+  // A sample build on main is never deployed.
+  assert.match(
+    step(site, "build", "Check the Pages project").run,
+    /\[ "\$BRANCH" = "main" \] && \[ "\$HAS_PRODUCTION_READ" != "true" \]/
+  );
+});
+
+test("no job is skipped just because an earlier job in its chain was", () => {
+  // GitHub adds success() to a condition with no status check, and that is false when any job
+  // before it, at any distance, was skipped. A pull request always skips read-plan and read.
+  const before = (name) => {
+    const seen = new Set();
+    const walk = (at) =>
+      [].concat(site.jobs[at].needs || []).forEach((need) => {
+        if (seen.has(need)) return;
+        seen.add(need);
+        walk(need);
+      });
+    walk(name);
+    return seen;
+  };
+  const after = Object.keys(site.jobs).filter((name) =>
+    before(name).has("read")
+  );
+  assert.deepStrictEqual(after.sort(), [
+    "build",
+    "lighthouse",
+    "page-checks",
+    "preview",
+    "report",
+    "smoke"
+  ]);
+  for (const name of after) {
+    assert.match(site.jobs[name].if, /!cancelled\(\)|always\(\)/, name);
+  }
+  // The preview still waits for everything it waited for.
+  for (const need of site.jobs.preview.needs) {
+    assert.ok(
+      site.jobs.preview.if.includes(`needs.${need}.result == 'success'`),
+      need
+    );
+  }
+});
+
+test("a commit from before the signed read holds the build, and a failed read is a Failure", () => {
+  const decide = step(site, "read-plan", "source").run;
+  assert.match(decide, /! -f web\/build\/main-read-plan\.mjs/);
+  assert.match(decide, /! -f web\/build\/main-data\.mjs/);
+  assert.match(decide, /source=held/);
+  const report = site.jobs.report;
+  assert.deepStrictEqual(report.needs, ["read-plan", "read", "build", "smoke"]);
+  assert.match(report.env.STATUS, /needs\.read-plan\.result == 'failure'/);
+  assert.match(report.env.STATUS, /needs\.read\.result == 'failure'/);
+});
+
+test("a pull request run of site.yml never signs in and never deploys from the build job", () => {
   [
-    "Build from Salesforce",
+    "Build from the production read",
     "Check the Pages project",
     "Deploy to Cloudflare Pages"
   ].forEach((name) =>

@@ -1,0 +1,19 @@
+# GlassOps config for the fallback in pr.yml's scratch-org-test job, used only when the scratch
+# org could not be created. It is pr.yaml with every local test: it validates the PR's delta
+# against production, check only, and never deploys. In fallback mode this is the only test
+# run the PR gets, so it runs them all where pr.yaml runs the relevant ones. There is no gate
+# here, so no PERMIT and no policy. Values are $VAR names only. GlassOps reads them from the
+# environment of each step.
+version: 1
+provider: salesforce
+targets:
+  prod:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: prod
+    auth:
+      method: jwt
+      username: $SFDX_USERNAME
+      client_id: $SFDX_CLIENT_ID
+      key: $SFDX_JWT_KEY
+salesforce:
+  test_level: { prod: RunLocalTests }

@@ -75,19 +75,20 @@ export function collectReads(reads) {
  * categories, when given, is the list of known tag ids.
  */
 /** Keys only some item types carry, with null when the record has no value. */
-export const TYPE_KEYS = { titleFamily: ['headline', 'summary'], value: ['project'], solution: ['project'] };
+const PROJECT_KEYS = ['value', 'solution', 'problem', 'part', 'decision'];
+export const TYPE_KEYS = { titleFamily: ['headline', 'summary'], ...Object.fromEntries(PROJECT_KEYS.map((key) => [key, ['project']])) };
 
 const textOrNull = (value) => (typeof value === 'string' && value.trim() ? value.trim().split(/\s+/).join(' ') : null);
 
 /** An item in contract key order, with the keys its type carries. */
-function shapeItem({ id, type, roleId, text, titleFamily, value, solution, tags, priority, verified, visibility }) {
+function shapeItem({ id, type, roleId, text, titleFamily, tags, priority, verified, visibility, ...rest }) {
   return {
     id,
     type,
     ...(type === 'bullet' ? { roleId } : {}),
     text,
     ...(TYPE_KEYS.titleFamily.includes(type) ? { titleFamily: textOrNull(titleFamily) } : {}),
-    ...(type === 'project' ? { value: textOrNull(value), solution: textOrNull(solution) } : {}),
+    ...(type === 'project' ? Object.fromEntries(PROJECT_KEYS.map((key) => [key, textOrNull(rest[key])])) : {}),
     tags,
     priority,
     verified,

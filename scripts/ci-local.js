@@ -103,6 +103,7 @@ const STEPS = [
     name: "Site publish, event and cache scripts",
     paths: [
       "scripts/publish-site*",
+      "scripts/assign-guest-permset*",
       "scripts/publish-event*",
       "scripts/refresh-cache*",
       "scripts/refresh-*-cache.apex",
@@ -130,6 +131,7 @@ const STEPS = [
     ],
     commands: [
       { ci: "node --test scripts/publish-site.test.js" },
+      { ci: "node --test scripts/assign-guest-permset.test.js" },
       { ci: "node --test scripts/publish-event.test.js" },
       { ci: "node --test scripts/refresh-cache.test.js" },
       { ci: "node --test scripts/sign-retry.test.js" },
@@ -165,6 +167,7 @@ const STEPS = [
       ".github/workflows/site-preview.yml",
       ".github/workflows/site.yml",
       ".github/glassops/site-read.yaml",
+      ".github/glassops/site-main-read.yaml",
       "web/package.json"
     ],
     commands: [{ ci: "node --test scripts/site-preview.test.js" }]
@@ -211,6 +214,22 @@ const STEPS = [
       {
         ci: "node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md"
       }
+    ]
+  },
+  {
+    name: "Statements against the code they describe",
+    paths: [
+      "docs/adr/**",
+      "packages/integration-api/specs/**",
+      "packages/integration-api/main/default/classes/ApiRequestContext.cls",
+      "packages/portfolio-site/main/default/permissionsets/**",
+      "packages/portfolio-site/main/default/customMetadata/**",
+      "scripts/check-conformance*",
+      "scripts/conformance/**"
+    ],
+    commands: [
+      { ci: "node --test scripts/check-conformance.test.js" },
+      { ci: "node scripts/check-conformance.js" }
     ]
   },
   {

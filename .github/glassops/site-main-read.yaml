@@ -1,0 +1,69 @@
+# GlassOps config for the production read of the main site build (the read job in site.yml). A
+# push to main, the schedule, a run by hand and Deploy to Production's call all read production
+# only through this file. The read PERMIT binds it by hash, and the job always runs the copy at
+# the run's own commit on main, even when the build uses an older one. Values are $VAR names
+# only. GlassOps reads them from the environment of each step.
+#
+# The logins are the ones a pull request preview reads with (site-read.yaml), because the site
+# build user can create two objects and so is not read only:
+#   site-build  the read only user. GlassOps proves it read only from the org before it signs a
+#               PERMIT, and again just before the read runs.
+#   inspector   a second user that holds View Setup. GlassOps uses it only for its own queries
+#               about site-build. No operation may use it.
+#
+# There is no API reserve here on purpose. A preview can wait or take sample data, but a build
+# that stops after a deploy would leave the live site behind production.
+#
+# scripts/site-preview.test.js checks this file against site.yml and site-read.yaml.
+version: 1
+provider: salesforce
+targets:
+  prod:
+    id: $SF_PORTFOLIO_ORG_ID
+    tier: prod
+    branch: main
+    logins:
+      site-build:
+        method: sfdx-url
+        url: $SF_PREVIEW_READ_AUTH_URL
+        read_only:
+          inspector: inspector
+          # The only class this user may run, the allowlisted export (/site/export). Every other
+          # class, page or flow the user can run makes the PERMIT a deny.
+          apex: [SiteExportResource]
+          pages: []
+          flows: []
+          allow_write: []
+      inspector:
+        method: sfdx-url
+        url: $SF_PREVIEW_INSPECT_AUTH_URL
+policy:
+  # Read PERMITs are signed with Sigstore only, keyless, under the identity of site.yml on main,
+  # whatever started it. No PERMIT key exists for this file.
+  permit:
+    signing: sigstore
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/site.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+    repository: rdbumstead/salesforce-platform-architect-portfolio
+  reads:
+    ttl: 10m
+    identity: https://github.com/rdbumstead/salesforce-platform-architect-portfolio/.github/workflows/site.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+operations:
+  # The read itself. The run list is fixed here and the only value is the request file, a data
+  # param the PERMIT binds by SHA-256. {output} is the read's own output folder,
+  # op.site-export.out under the results folder, and the signed statement covers what is in it.
+  # The script drops every resume item that is not verified and public before it writes.
+  site-export:
+    target: prod
+    login: site-build
+    read: true
+    # A read for the default branch needs this. The reviewed config on main is the approval.
+    schedule_ok: true
+    run:
+      - node
+      - web/build/read-main.mjs
+      - "{reads}"
+      - "{output}/results.json"
+    params:
+      reads: { data: true, max_bytes: 262144, format: json }

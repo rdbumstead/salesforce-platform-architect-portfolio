@@ -174,32 +174,32 @@ test("the sf read has a time limit of a minute", () => {
 });
 
 // The wiring. Each end reading only reports, so it must never fail its job or its step.
-test("both PR jobs read the count again at their end, after their reserve check", () => {
+test("the scratch org job reads the count again at its end, from what the create read", () => {
   const pr = read(".github/workflows/pr.yml");
   const steps = pr.split("- name: Read the API Count at the End").slice(1);
-  assert.strictEqual(steps.length, 2, "pr.yml has two end readings");
-  for (const step of steps) {
-    const block = step.slice(0, step.indexOf("\n\n"));
-    assert.match(
-      block,
-      /if: always\(\) && steps\.reserve\.outputs\.remaining != ''/
-    );
-    assert.match(block, /continue-on-error: true/);
-    assert.match(
-      block,
-      /SINCE: \$\{\{ steps\.reserve\.outputs\.remaining \}\}/
-    );
-    assert.match(
-      block,
-      /run: node scripts\/api-reading\.js --target-org portfolio --label "[^"]+" --since "\$SINCE"/
-    );
-  }
-  assert.strictEqual(pr.match(/id: reserve\n/g).length, 2);
-  const scratch = pr.indexOf("Read the API Count at the End");
-  assert.ok(
-    scratch < pr.indexOf("- name: Remove Dev Hub Key"),
-    "the scratch job reads before its Dev Hub key is removed"
+  assert.strictEqual(steps.length, 1, "pr.yml has one end reading");
+  const block = steps[0].slice(0, steps[0].indexOf("\n\n"));
+  assert.match(
+    block,
+    /if: always\(\) && steps\.create_org\.outputs\.remaining != ''/
   );
+  assert.match(block, /continue-on-error: true/);
+  assert.match(
+    block,
+    /SINCE: \$\{\{ steps\.create_org\.outputs\.remaining \}\}/
+  );
+  assert.match(
+    block,
+    /node scripts\/api-reading\.js --target-org portfolio --label "[^"]+" --since "\$SINCE"/
+  );
+  // The login lives and dies in the container, and the workspace is mounted read only.
+  assert.match(block, /docker run --rm /);
+  assert.match(block, /-v "\$GITHUB_WORKSPACE:\/work:ro"/);
+  assert.match(block, /> \/tmp\/devhub\.key\n/);
+  // env create reads the reserve, and the step writes the count this reading starts from.
+  assert.strictEqual(pr.match(/id: create_org\n/g).length, 1);
+  assert.match(pr, /env\.reserve\.api_remaining/);
+  assert.match(pr, /echo "remaining=\$REMAINING" >> "\$GITHUB_OUTPUT"/);
 });
 
 test("the publish and event scripts read the count after their own exit code is set", () => {
