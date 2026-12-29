@@ -217,6 +217,22 @@ const STEPS = [
     ]
   },
   {
+    name: "Statements against the code they describe",
+    paths: [
+      "docs/adr/**",
+      "packages/integration-api/specs/**",
+      "packages/integration-api/main/default/classes/ApiRequestContext.cls",
+      "packages/portfolio-site/main/default/permissionsets/**",
+      "packages/portfolio-site/main/default/customMetadata/**",
+      "scripts/check-conformance*",
+      "scripts/conformance/**"
+    ],
+    commands: [
+      { ci: "node --test scripts/check-conformance.test.js" },
+      { ci: "node scripts/check-conformance.js" }
+    ]
+  },
+  {
     name: "Build status words",
     paths: [
       "docs/**/*.md",

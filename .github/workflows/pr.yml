@@ -129,6 +129,21 @@ jobs:
           node --test scripts/check-internal-refs.test.js
           node scripts/check-internal-refs.js packages docs data web scripts README.md STATUS.md
 
+      # Compares statements I wrote down against the code they describe: a default declared in an
+      # API spec against the constant the Apex uses, a permission set description against what its
+      # body grants, how X-Has-More is computed against what the spec says it means, and counts
+      # stated in ADRs against what the repository holds. Both sides of every finding are read
+      # from files and printed with their locations, so a finding can be checked without trusting
+      # the gate. The gate's own tests run first and do fail the PR.
+      #
+      # The report itself does not fail the PR yet, because three known findings are still open.
+      # Once they are fixed, add --check to the second command so that a red result always means
+      # something new has drifted.
+      - name: Check Statements Against The Code
+        run: |
+          node --test scripts/check-conformance.test.js
+          node scripts/check-conformance.js
+
       # Fails the PR when the guides, ADRs, README.md or STATUS.md use a build status word other
       # than Live, In progress and Designed, or an ADR has no Decision and Build lines. The
       # generated API pages in docs/api are not read. The gate's own tests run first.

@@ -150,10 +150,13 @@ export function phoneText(value) {
   return text.replace(/\D/g, "").length >= PHONE_MIN_DIGITS ? text : "";
 }
 
+/** The header links that go to my own site, by their label in c/profileLinks. */
+const OWN_PAGES = ["Portfolio", "Contact"];
+
 /**
  * The links under my title: the email address, the phone number when this copy has one, then
- * the profile links. atsText is the link's line in the plain text. An email or phone link opens
- * in place, and a web page in a new tab.
+ * the profile links. atsText is the link's line in the plain text. A link to another site opens
+ * in a new tab. An email, a phone number or a page of my own site opens in place.
  */
 function contactRow(header, typedPhone) {
   const email = EMAIL_ADDRESS.toLowerCase();
@@ -174,8 +177,9 @@ function contactRow(header, typedPhone) {
       row.push({
         ...link,
         atsText: `${link.label}: ${link.url}`,
-        target: "_blank",
-        rel: "noopener noreferrer"
+        ...(OWN_PAGES.includes(link.label)
+          ? {}
+          : { target: "_blank", rel: "noopener noreferrer" })
       })
     );
   return row.map((link) => ({ ...link, key: link.label }));
@@ -489,8 +493,8 @@ function skillsOnOneLine(category, skills) {
 /**
  * The skill groups the resume prints, the same for the preview, the PDF and the ATS text. The
  * read already holds the skills for the focus, with the categories in my category
- * order and each category's skills by proficiency. Every category prints, each cut to the
- * strongest skills that fit on its line. A group left with no skills is dropped.
+ * order and each category's skills by my priority and then proficiency. Every category prints,
+ * each cut to the first skills that fit on its line. A group left with no skills is dropped.
  */
 function shownSkillGroups(groups) {
   return (groups || [])
@@ -521,7 +525,10 @@ function shownProjects(projects) {
         highlights: (project.highlights || [])
           .map(clean)
           .filter(Boolean)
-          .map((text, bullet) => ({ key: `project-${index}-h${bullet}`, text }))
+          .map((text, bullet) => ({
+            key: `project-${index}-h${bullet}`,
+            text
+          }))
       };
     })
     .filter((project) => project.name && project.highlights.length > 0);

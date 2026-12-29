@@ -56,6 +56,7 @@ const TEXT_PAGE_CSS = [
   ".text-page{max-width:46rem;margin:0 auto;padding:1rem 1rem 2rem}",
   ".text-page a{color:var(--pf-accent);text-decoration:underline;text-underline-offset:.15em}",
   ".text-page a:focus-visible{outline:2px solid var(--pf-focus);outline-offset:2px}",
+  ".text-page .assistive{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}",
   ".text-page .skip{position:absolute;left:-999px;top:0}",
   ".text-page .skip:focus{position:static;display:inline-block;margin-bottom:.5rem}",
   ".text-page ul{margin:0;padding-left:1.25rem}",
@@ -81,6 +82,17 @@ const TEXT_PAGE_CSS = [
   ".text-page footer{margin-top:2.5rem;border-top:1px solid var(--pf-border);padding-top:1rem;font-size:.875rem;color:var(--pf-muted)}",
   ".text-page footer p{margin:0 0 .25rem}"
 ].join("");
+
+/**
+ * A link to another site, which opens in a new tab and says so to a screen reader. A page of my
+ * own site, an email or a phone link opens in place.
+ */
+function linkHtml(url, label) {
+  const href = escapeHtml(url);
+  const leaves = /^https?:/i.test(url) && new URL(url).origin !== SITE_ORIGIN;
+  if (!leaves) return `<a href="${href}">${escapeHtml(label)}</a>`;
+  return `<a href="${href}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}<span class="assistive">, opens in a new tab</span></a>`;
+}
 
 /**
  * The earlier roles line. Each separator stays with the entry after it, joined by a no break
@@ -127,7 +139,7 @@ function sectionsHtml(model) {
     } else if (entry.isProjects) {
       model.projects.forEach((project) => {
         const name = project.url
-          ? `<a href="${escapeHtml(project.url)}">${escapeHtml(project.name)}</a>`
+          ? linkHtml(project.url, project.name)
           : escapeHtml(project.name);
         parts.push(
           `<div class="role"><p class="role-head"><strong class="role-title">${name}</strong></p>` +
@@ -161,7 +173,7 @@ function sectionsHtml(model) {
       );
       if (model.hasVerificationLink) {
         parts.push(
-          `<p><a href="${escapeHtml(model.verificationUrl)}">${escapeHtml(model.verifyLabel)}</a></p>`
+          `<p>${linkHtml(model.verificationUrl, model.verifyLabel)}</p>`
         );
       }
       if (model.hasRetiredCertifications) {
@@ -205,10 +217,7 @@ export function textPageHtml({ route, model, head = [], styles }) {
   const contact =
     model.header && model.header.links.length
       ? list(
-          model.header.links.map(
-            (link) =>
-              `<a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a>`
-          ),
+          model.header.links.map((link) => linkHtml(link.url, link.label)),
           "plain contact"
         )
       : "";

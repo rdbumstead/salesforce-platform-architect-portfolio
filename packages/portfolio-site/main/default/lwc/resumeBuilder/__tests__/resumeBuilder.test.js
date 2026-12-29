@@ -346,11 +346,21 @@ describe("c-resume-builder", () => {
       const element = createComponent();
       getResume.emit(RESUME);
       await flushPromises();
-      const [email, profile] = queryAll(element, ".resume-links a");
+      const row = queryAll(element, ".resume-links a");
+      const [email, profile] = row;
       expect(email.href).toBe(`mailto:${EMAIL}`);
       // A mail link opens the mail app in place, and a profile opens a new tab.
       expect(email.target).toBe("");
       expect(profile.target).toBe("_blank");
+      // My own pages open in place.
+      const own = row.filter(
+        (a) => new URL(a.href).origin === "https://ryanbumstead.com"
+      );
+      expect(own.map((a) => a.textContent)).toEqual(["Portfolio", "Contact"]);
+      own.forEach((a) => {
+        expect(a.target).toBe("");
+        expect(a.hasAttribute("rel")).toBe(false);
+      });
       expect(linkTexts(element)).toContain("Contact");
     });
 
