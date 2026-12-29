@@ -5,7 +5,7 @@
  * the whole letter could not see it, because the words were often somewhere in the evidence. Here
  * the model returns sentences and each one names its source:
  *
- * - A record id, such as R3. The sentence is checked against that one record and nothing else, so
+ * - The id of a record. The sentence is checked against that one record and nothing else, so
  *   a fact from another project fails.
  * - "job". The sentence is about the posting and says nothing about me. Its words must all be in
  *   one line of the posting, and a wish in that line may not become a demand. It may name the
