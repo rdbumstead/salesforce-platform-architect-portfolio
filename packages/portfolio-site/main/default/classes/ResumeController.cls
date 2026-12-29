@@ -727,7 +727,9 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description The resume's skill read as code, in system mode.
+   * @description The resume's skill read as code, in system mode. Within a category the skills
+   *              I lead with come first, by Selection_Priority__c, then the highest rated. The
+   *              page cuts each category to one line, so this order decides what prints.
    *              Query_Definition.ResumeController_Skills ships equal to it.
    * @return QueryDefinitions.QueryDefault The default.
    */
@@ -739,7 +741,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
       )
       .filter('Is_Verified__c = TRUE')
       .orderBy(
-        'Category_Order__c ASC, Proficiency__c DESC NULLS LAST, Name ASC'
+        'Category_Order__c ASC, Selection_Priority__c ASC NULLS LAST, Proficiency__c DESC NULLS LAST, Name ASC'
       )
       .mode(QueryDefinitions.Mode.SYSTEM_MODE);
   }
@@ -963,7 +965,7 @@ public with sharing class ResumeController implements QueryDefinitions.Provider 
   }
 
   /**
-   * @description Skills in one category, strongest first.
+   * @description Skills in one category, the ones I lead with first, then the highest rated.
    */
   public class SkillGroup {
     @AuraEnabled

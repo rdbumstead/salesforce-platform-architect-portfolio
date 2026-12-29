@@ -178,6 +178,27 @@ private class ResumeControllerTest {
   }
 
   @isTest
+  static void getResumeSkillPriorityComesBeforeProficiency() {
+    Skill__c apexSkill = [SELECT Id FROM Skill__c WHERE Name = 'Apex' LIMIT 1];
+    Skill__c soqlSkill = [SELECT Id FROM Skill__c WHERE Name = 'SOQL' LIMIT 1];
+    apexSkill.Proficiency__c = 5;
+    apexSkill.Selection_Priority__c = '2';
+    soqlSkill.Proficiency__c = 3;
+    soqlSkill.Selection_Priority__c = '1';
+    update new List<Skill__c>{ apexSkill, soqlSkill };
+
+    Test.startTest();
+    ResumeController.ResumeData resume = ResumeController.getResume(null);
+    Test.stopTest();
+
+    Assert.areEqual(
+      new List<String>{ 'SOQL Queries', 'Apex' },
+      resume.skillGroups[0].skills,
+      'A skill I lead with prints before a higher rated one'
+    );
+  }
+
+  @isTest
   static void getResumeCredentialsNewestFirst() {
     Test.startTest();
     ResumeController.ResumeData resume = ResumeController.getResume(null);

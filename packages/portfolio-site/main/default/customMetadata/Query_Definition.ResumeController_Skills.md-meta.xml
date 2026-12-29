@@ -24,7 +24,7 @@
         <field>Order_By__c</field>
         <value
       xsi:type="xsd:string"
-    >Category_Order__c ASC, Proficiency__c DESC NULLS LAST, Name ASC</value>
+    >Category_Order__c ASC, Selection_Priority__c ASC NULLS LAST, Proficiency__c DESC NULLS LAST, Name ASC</value>
     </values>
     <values>
         <field>Row_Limit__c</field>

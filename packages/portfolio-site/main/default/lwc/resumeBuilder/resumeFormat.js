@@ -489,8 +489,8 @@ function skillsOnOneLine(category, skills) {
 /**
  * The skill groups the resume prints, the same for the preview, the PDF and the ATS text. The
  * read already holds the skills for the focus, with the categories in my category
- * order and each category's skills by proficiency. Every category prints, each cut to the
- * strongest skills that fit on its line. A group left with no skills is dropped.
+ * order and each category's skills by my priority and then proficiency. Every category prints,
+ * each cut to the first skills that fit on its line. A group left with no skills is dropped.
  */
 function shownSkillGroups(groups) {
   return (groups || [])
