@@ -36,19 +36,22 @@ const PROMISE =
 /**
  * Collects the names of the root element's direct children, tracking depth so that a nested
  * tag such as the <object> inside <objectPermissions> is not mistaken for a child of the root.
+ * A comment or processing instruction is matched whole and skipped, so a tag inside one never
+ * counts.
  */
 function rootChildren(xml) {
-  const body = xml
-    .replace(/<\?[\s\S]*?\?>/g, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-  const tag = /<(\/)?([A-Za-z_][\w.\-]*)([^>]*?)(\/)?>/g;
+  const tag =
+    /<!--[\s\S]*?-->|<\?[\s\S]*?\?>|<(\/)?([A-Za-z_][\w.\-]*)([^>]*?)(\/)?>/g;
   const children = [];
   let depth = 0;
   let match;
 
-  while ((match = tag.exec(body)) !== null) {
-    const closing = Boolean(match[1]);
+  while ((match = tag.exec(xml)) !== null) {
     const name = match[2];
+    if (!name) {
+      continue;
+    }
+    const closing = Boolean(match[1]);
     const selfClosing = Boolean(match[4]);
 
     if (selfClosing) {

@@ -116,6 +116,24 @@ test("a self closing tag counts once and does not unbalance the depth", () => {
   ]);
 });
 
+test("a grant inside a comment does not count as a grant", () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!-- <PermissionSet> as it was before -->
+<PermissionSet>
+    <label>Example</label>
+    <!--
+    <customPermissions>
+        <name>Thing</name>
+    </customPermissions>
+    -->
+    <hasActivationRequired>false</hasActivationRequired>
+</PermissionSet>`;
+  assert.deepStrictEqual(permissionSets.rootChildren(xml), [
+    "label",
+    "hasActivationRequired"
+  ]);
+});
+
 test("stated counts are read as digits and as words", () => {
   assert.strictEqual(adrCounts.toNumber("23"), 23);
   assert.strictEqual(adrCounts.toNumber("Four"), 4);
