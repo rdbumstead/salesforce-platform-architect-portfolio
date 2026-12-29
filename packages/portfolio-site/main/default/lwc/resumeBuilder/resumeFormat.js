@@ -150,6 +150,15 @@ export function phoneText(value) {
   return text.replace(/\D/g, "").length >= PHONE_MIN_DIGITS ? text : "";
 }
 
+/** True when both addresses are pages of one site. An address that cannot be read is not. */
+function sameSite(url, siteUrl) {
+  try {
+    return new URL(url).origin === new URL(siteUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
 /** The header links that go to my own site, by their label in c/profileLinks. */
 const OWN_PAGES = ["Portfolio", "Contact"];
 
@@ -510,9 +519,10 @@ function shownSkillGroups(groups) {
 
 /**
  * The projects the resume prints, in the read's order. The heading carries the link, and only
- * an http or https value becomes one. A project with no heading or no bullet is dropped.
+ * an http or https value becomes one. A page of my own site opens in place, and any other in a
+ * new tab. A project with no heading or no bullet is dropped.
  */
-function shownProjects(projects) {
+function shownProjects(projects, portfolioUrl) {
   return (projects || [])
     .map((project, index) => {
       const url = verificationUrl(project.url);
@@ -521,6 +531,9 @@ function shownProjects(projects) {
         key: `project-${index}`,
         name,
         url,
+        ...(url && !sameSite(url, portfolioUrl)
+          ? { target: "_blank", rel: "noopener noreferrer" }
+          : {}),
         atsLine: [name, url].filter(Boolean).join(" | "),
         highlights: (project.highlights || [])
           .map(clean)
@@ -603,7 +616,10 @@ export function buildViewModel(resume, options) {
       }))
     : [];
 
-  const projects = shownProjects(resume.projects);
+  const projects = shownProjects(
+    resume.projects,
+    resume.header && resume.header.portfolioUrl
+  );
   const certificationGroups = certificationBlock(resume.certifications);
   const certificationCount =
     certificationGroups.current.length + certificationGroups.retired.length;

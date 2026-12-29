@@ -1021,6 +1021,32 @@ describe("c-resume-builder", () => {
       expect(query(element, ".print-summary").textContent).toContain(
         "3 projects"
       );
+
+      // A page of my own site opens in place, and a longer host that starts the same does not.
+      getResume.emit({
+        ...PROJECTS,
+        projects: [
+          {
+            name: "Mine",
+            highlights: ["A."],
+            url: "https://ryanbumstead.com/glassops"
+          },
+          {
+            name: "Not mine",
+            highlights: ["B."],
+            url: "https://ryanbumstead.com.example.com/x"
+          }
+        ]
+      });
+      await flushPromises();
+      const [mine, other] = queryAll(element, ".project-link");
+      expect(mine.href).toBe("https://ryanbumstead.com/glassops");
+      expect(mine.hasAttribute("target")).toBe(false);
+      expect(mine.hasAttribute("rel")).toBe(false);
+      expect(mine.textContent.trim()).toBe("Mine");
+      expect(other.target).toBe("_blank");
+      expect(other.rel).toBe("noopener noreferrer");
+      expect(other.textContent).toContain("(opens in a new tab)");
     });
 
     it("gives the ATS text and the PDF the same projects, with a clickable heading", () => {

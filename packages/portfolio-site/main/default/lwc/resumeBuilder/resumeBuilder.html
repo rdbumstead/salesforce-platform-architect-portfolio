@@ -226,9 +226,12 @@
                             lwc:if={project.url}
                             class="project-link"
                             href={project.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            >{project.name}<span class="slds-assistive-text">
+                            target={project.target}
+                            rel={project.rel}
+                            >{project.name}<span
+                              lwc:if={project.target}
+                              class="slds-assistive-text"
+                            >
                               (opens in a new tab)</span
                             ></a
                           >
