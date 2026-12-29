@@ -173,12 +173,13 @@ test("a link to another site opens a new tab, and email and my own pages open in
   );
   const html = textPageHtml({ route, model, head: [], styles: "/a.css" });
   const links = [...html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>/g)];
-  const leaves = (href) => /^https?:/.test(href) && !href.startsWith("https://ryanbumstead.com");
+  const mine = (href) => new URL(href, "https://ryanbumstead.com").origin === "https://ryanbumstead.com";
+  const leaves = (href) => /^https?:/.test(href) && !mine(href);
   const web = links.filter(([, href]) => leaves(href));
   assert.ok(web.some(([, href]) => href === "https://example.com/verify"));
   web.forEach(([tag]) => assert.match(tag, /target="_blank" rel="noopener noreferrer"/));
   const others = links.filter(([, href]) => !leaves(href));
-  assert.ok(others.some(([, href]) => href.startsWith("https://ryanbumstead.com")));
+  assert.ok(others.some(([, href]) => href === "https://ryanbumstead.com/contact"));
   assert.ok(others.some(([, href]) => href.startsWith("mailto:")));
   others.forEach(([tag]) => assert.doesNotMatch(tag, /target=/));
 });

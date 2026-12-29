@@ -353,8 +353,8 @@ describe("c-resume-builder", () => {
       expect(email.target).toBe("");
       expect(profile.target).toBe("_blank");
       // My own pages open in place.
-      const own = row.filter((a) =>
-        a.href.startsWith("https://ryanbumstead.com")
+      const own = row.filter(
+        (a) => new URL(a.href).origin === "https://ryanbumstead.com"
       );
       expect(own.map((a) => a.textContent)).toEqual(["Portfolio", "Contact"]);
       own.forEach((a) => {
