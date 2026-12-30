@@ -119,7 +119,8 @@ export function letterInputs(posting, view) {
     buildRuleSelection({
       posting,
       snapshot: view,
-      categories: carriedCategories(view)
+      categories: carriedCategories(view),
+      closeOnly: true
     }),
     view
   );

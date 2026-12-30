@@ -16,6 +16,16 @@ export function sourcedLetterMessage(posting, selection, records) {
   const wanted = (selection.top_requirements || [])
     .filter((entry) => entry?.match === "strong")
     .map((entry) => entry.requirement);
+  // The projects come best fit first. One that answers a main need of the job leads the letter.
+  const evidence = new Set(
+    (selection.top_requirements || []).flatMap(
+      (entry) => entry?.evidence_ids || []
+    )
+  );
+  const best = (selection.project_ids || [])[0];
+  const lead = evidence.has(best)
+    ? records.find((record) => record.itemId === best)
+    : null;
   return [
     "RECORDS",
     ...records.map((record) => `${record.id}: ${record.text}`),
@@ -25,6 +35,13 @@ export function sourcedLetterMessage(posting, selection, records) {
       ? wanted.map((text) => `- ${text}`)
       : ["- Nothing closely. Use the records nearest to the role."]),
     "",
+    ...(lead
+      ? [
+          "CLOSEST PROJECT",
+          `${lead.id} is the project closest to this job. Paragraph 2 or 3 is about it.`,
+          ""
+        ]
+      : []),
     postingBlock(posting)
   ].join("\n");
 }
@@ -69,20 +86,20 @@ A checker reads each sentence against its source and throws out what the record 
 
 HOW TO WRITE
 - Say what the work means in plain words. Never use more than five words in a row from a record, apart from names.
-- For a project, start from the problem it answers, then what ${firstName} did and decided, and use what it does only to make that clear. The words before a colon, such as "My part", are labels and never go in the letter.
+- A paragraph about a project has to tell the problem it answers or a decision ${firstName} made and why. Start from the problem, then what ${firstName} did and decided, and use what it does only to make that clear. A paragraph that only lists features is wrong. The words before a colon, such as "My part", are labels and never go in the letter.
 - You may join facts from the same record in one sentence. Leave out every detail that does not help the point.
 - Keep names, numbers and skills spelled as in the record. Write numbers and years in digits.
 - Vary how sentences and paragraphs start. Never start two paragraphs the same way.
 - State the job title at ${employer} once, in the opener. After that write "At ${employer}" or just "I".
 - Keep work from a job with that job, and never put it in a paragraph about a project.
 - Name only the skills this job asks for, inside a sentence about the work when the record allows it. Never list them all.
-- Use each fact once. When a record says little, write one sentence about it and use a second record from the same job. Never fill the gap with an effect you guessed, such as fewer errors, better consistency or happier teams.
+- Use each fact once. When a record says little, write one sentence about it and use a second record from the same job. Never fill the gap with an effect you guessed, such as fewer errors, better consistency or happier teams, and never end a sentence with what it is good for, such as "for better insight".
 - Never write "I would welcome the opportunity" or "aligns with".
 - 10 to 35 words in a sentence. No em dashes, semicolons, brackets or lists.
 
 STRUCTURE
 Exactly five paragraphs, each a list. Every entry in a list is one single sentence with its own "from". 260 to 330 words in all.
-1. Opener, 2 or 3 sentences: the role applied for ("none", starting "I am applying"), then the current role at ${employer} from its record.
+1. Opener, 2 or 3 sentences: the role applied for ("none", starting "I am applying"), then the current role at ${employer} from its record, with the work there that is closest to this job when a record has it.
 2 to 4. One point in each, the strongest first. The first sentence joins the need and the work, from the record's id, such as "You need releases people can trust, and at Older Shop I wrote the checklist every release had to pass." Then 3 sentences explain how it worked and what it was for, using only what the record says. Each paragraph stays with one job or one project.
 5. Close, 2 sentences: an offer to talk, then thanks, both "none".
 

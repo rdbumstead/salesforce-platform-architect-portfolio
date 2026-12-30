@@ -175,6 +175,34 @@ test('a project that fits the posting comes before one with a higher priority', 
   assert.deepEqual(pick('Systems Lead', 'A nonprofit that runs an adult literacy program.'), ['literacy'], 'a project with no fit is left out');
 });
 
+test('a project about what the job needs comes before one that touches many things', () => {
+  const project = (id, text, tags, priority) => ({ id, type: 'project', text, tags, priority, verified: true, visibility: 'public', value: 'Example value.' });
+  const items = [
+    project('broad', 'Work Experience API', ['integration', 'governance', 'security', 'backend'], 1),
+    project('focused', 'Release tool', ['ci-cd', 'governance'], 2)
+  ];
+  const categories = readJson('../tailor-eval/categories.json').categories;
+  const posting = { title: 'DevOps Engineer', text: 'Own DevOps, the release pipeline and governance standards. Experience with API integration and security.' };
+  const pick = buildRuleSelection({ posting, snapshot: { ...FIXTURE, items: [...FIXTURE.items.filter((item) => item.type !== 'project'), ...items] }, categories });
+  assert.deepEqual(pick.project_ids, ['focused', 'broad']);
+});
+
+test('a letter gets only the bullets of my current job that fit the posting', () => {
+  const role = FIXTURE.roles.find((entry) => entry.current && entry.employer === FIXTURE.owner.currentEmployer);
+  const bullet = (id, tags) => ({ id, type: 'bullet', roleId: role.id, text: `Example ${id}`, tags, priority: 1, verified: true, visibility: 'public' });
+  const snapshot = { ...FIXTURE, items: [...FIXTURE.items.filter((item) => item.type !== 'bullet'), bullet('release', ['ci-cd', 'higher-ed']), bullet('forms', ['integration', 'omnistudio']), bullet('campus', ['higher-ed']), bullet('other', ['backend'])] };
+  const categories = readJson('../tailor-eval/categories.json').categories;
+  const pick = (text, closeOnly) => {
+    const selection = buildRuleSelection({ posting: { title: 'Lead', text }, snapshot, categories, closeOnly });
+    return selection.roles.find((entry) => entry.role_id === role.id).bullet_ids;
+  };
+  const devops = 'Own the CI/CD pipeline and every release. Some integration work.';
+  assert.deepEqual(pick(devops, true), ['release'], 'a product the posting never names is not for that job');
+  assert.deepEqual(pick(`${devops} OmniStudio is a plus.`, true), ['release', 'forms']);
+  assert.equal(pick('Data load and ETL.', true).length, 1, 'my current job is never left with nothing');
+  assert.equal(pick(devops, false).length, 4, 'a resume still gets its four bullets');
+});
+
 test('a missing snapshot falls back to the recorded sample', async () => {
   const { response, body } = await refusedLetter({ load: async () => null });
   assert.equal(response.status, 503);
