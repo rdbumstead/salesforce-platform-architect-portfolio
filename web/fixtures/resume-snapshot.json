@@ -535,7 +535,7 @@
       "id": "home-case-b",
       "type": "project",
       "text": "Home case study B",
-      "value": "Ten staff users on donated licences, with staff testing the build in user acceptance before production.",
+      "value": "Ten staff users have donated licences, and staff tested the build in user acceptance before production.",
       "solution": "Advised against Education Cloud, which is built and priced for large institutions. Chose donated Sales and Service licences with free NPSP and Program Management over Nonprofit Cloud, for a cheaper path past ten seats. Left donations where they already ran.",
       "problem": null,
       "part": null,
