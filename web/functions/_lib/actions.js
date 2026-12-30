@@ -21,13 +21,14 @@ export const BUSY_RETRY_SECONDS = 900;
 /**
  * The soft answer when the API budget stops a call. A feature with a recorded copy (the
  * sample letter, the recorded API Lab calls, the saved footer readings) says fallback
- * "recorded", and the browser then shows that copy. A form gets the message only.
+ * "recorded", and the browser then shows that copy. A form gets the message only. A caller that
+ * stops for another reason gives its own message, so the budget is never blamed for it.
  */
-export function busy(fallback) {
+export function busy(fallback, message = MESSAGES.BUSY) {
   return json(
     {
       error: "UNAVAILABLE",
-      message: MESSAGES.BUSY,
+      message,
       ...(fallback ? { fallback: "recorded" } : {})
     },
     503,
