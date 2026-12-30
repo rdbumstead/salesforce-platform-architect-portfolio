@@ -2,8 +2,8 @@
  * Checks a generated cover letter. Every failure carries the offending text.
  *
  * Errors: an em dash, an en dash used as a dash, a semicolon, a banned phrase, "distressed",
- * "troubled" or "failing", a body outside 250 to 400 words (150 to 400 when the selected evidence
- * holds fewer than 250), a body that is not exactly five paragraphs, wording from the letter's own
+ * "troubled" or "failing", a body outside 250 to 400 words (at least 200 in visitor mode, and 150
+ * when the selected evidence holds fewer than 250), a body that is not exactly five paragraphs, wording from the letter's own
  * instructions, a blocklisted term, a letter that never names the current employer, any invisible
  * character, and a word that mixes Latin letters with Cyrillic or Greek ones. In visitor mode a
  * [VERIFY] marker is an error too, because visitors see nothing unverified. Owner mode is the
@@ -64,11 +64,17 @@ export const WORD_RANGE = [250, 400];
  * A letter longer than everything it may say can only get there by padding or inventing.
  */
 export const THIN_LEAST_WORDS = 150;
+/**
+ * The least for a letter a visitor sees. A sentence that fails its check is left out of it, and a
+ * shorter letter that makes its points is better than one filled up with record text.
+ */
+export const VISITOR_LEAST_WORDS = 200;
 
 /** The fewest words a letter written from this evidence may have. */
-export function leastWords(evidenceText) {
+export function leastWords(evidenceText, mode = "owner") {
   const count = countWords(evidenceText);
-  return count > 0 && count < WORD_RANGE[0] ? THIN_LEAST_WORDS : WORD_RANGE[0];
+  if (count > 0 && count < WORD_RANGE[0]) return THIN_LEAST_WORDS;
+  return mode === "visitor" ? VISITOR_LEAST_WORDS : WORD_RANGE[0];
 }
 export const TARGET_WORDS = [300, 350];
 export const PARAGRAPHS = 5;
@@ -444,7 +450,7 @@ export function validateLetter(
   const body = letterBody(letter);
   const paragraphWords = body.map((block) => countWords(block));
   const wordCount = paragraphWords.reduce((sum, count) => sum + count, 0);
-  const least = leastWords(evidenceText);
+  const least = leastWords(evidenceText, mode);
   if (wordCount < least || wordCount > WORD_RANGE[1]) {
     errors.push(
       issue(

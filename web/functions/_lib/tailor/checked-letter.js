@@ -1,8 +1,8 @@
 /**
  * The cover letter a visitor gets when a model can be asked. The model writes sentences that each
  * name a record, sourced-letter.js checks every sentence against that one record, and a second
- * short call doubts what the code let through. A sentence that fails is replaced with the record's
- * own words or left out.
+ * short call doubts what the code let through. A sentence that fails is left out, and the record's
+ * own words stand in only where a paragraph would hold no fact.
  *
  * The caller picks the records with letterInputs (edge-letter.js), so this letter and the template
  * letter draw on the same evidence for a posting.
@@ -69,7 +69,7 @@ export async function writeCheckedLetter({
     records,
     posting,
     blocklist,
-    least: leastWords(evidenceTexts.join(" "))
+    least: leastWords(evidenceTexts.join(" "), "visitor")
   };
   let built = buildSourcedLetter(shared);
   const list = sentencesToCheck(built, records);

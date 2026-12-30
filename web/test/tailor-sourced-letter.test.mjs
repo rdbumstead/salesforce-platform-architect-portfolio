@@ -11,6 +11,7 @@ import {
   sentenceProblems,
   sentencesToCheck
 } from "../functions/_lib/tailor/sourced-letter.js";
+import { selectedEvidenceTexts } from "../functions/_lib/tailor/grounding.js";
 import { countWords } from "../functions/_lib/tailor/text.js";
 
 const view = {
@@ -295,7 +296,7 @@ test("a bullet about my current job may be said in the first person, and only wh
   );
   assert.match(
     guides.letter(),
-    /As Platform Lead at Sample Works, I guide discovery and architecture/
+    /I work as Platform Lead at Sample Works\.\n\nAt Sample Works, I guide discovery and architecture/
   );
   const both = only({
     type: "bullet",
@@ -603,4 +604,153 @@ test("a doubted sentence is replaced, and an answer that cannot be read accepts 
   assert.ok(
     !built.sentences.some((entry) => entry.by === "model" && entry.from === HUB)
   );
+});
+
+test("a sentence may say what the job needs in its own words, and that part is not taken as my work", () => {
+  const text =
+    "You need someone managing releases, and at Older Shop I wrote the checklist used for 4 products.";
+  assert.deepEqual(problems(THEN, text), []);
+  // The same words said about me are a claim, and so is an opening that speaks of me.
+  assert.ok(
+    problems(THEN, "At Older Shop I managed releases for 4 products.").includes(
+      "sentence.scope"
+    )
+  );
+  assert.ok(
+    problems(
+      THEN,
+      "I managed what your team needs, and at Older Shop I wrote the checklist for 4 products."
+    ).includes("sentence.scope")
+  );
+});
+
+test("a project's record holds the problem, my part and the decision, and I may say I made it", () => {
+  const item = {
+    type: "project",
+    text: "Gate Tool",
+    value: "Creates a signed permit for each change.",
+    problem: "Nobody could show who had approved a release.",
+    part: "Wrote the tool and its policy rules.",
+    decision: "Kept it out of any one vendor's pipeline."
+  };
+  const mine = { ...view, items: [{ id: "x", ...item }] };
+  const pick = { roles: [], project_ids: ["x"], skill_ids: [] };
+  const evidence = selectedEvidenceTexts(pick, mine);
+  for (const text of [item.problem, item.part, item.decision])
+    assert.ok(evidence.includes(text), text);
+  const list = letterRecords(pick, mine, evidence);
+  const record = list.find((entry) => entry.kind === "project");
+  assert.match(record.text, /The problem: Nobody could show who/);
+  assert.ok(!record.quotes.some((quote) => quote.includes("Nobody")));
+  const found = (text) =>
+    sentenceProblems({ from: record.id, text }, { ...context, records: list });
+  assert.deepEqual(
+    found(
+      "I built the Gate Tool because nobody could show who approved a release."
+    ).filter((code) => code !== "sentence.scope"),
+    []
+  );
+  assert.ok(
+    found(
+      "With the Gate Tool I created a signed permit for each change."
+    ).includes("sentence.deed")
+  );
+});
+
+test("a guessed ending is cut off, and an ending the record holds stays", () => {
+  const said = "At Older Shop, I wrote the release checklist for 4 products";
+  const letter = (text) =>
+    buildSourcedLetter({
+      ...context,
+      least: 0,
+      draft: draftOf([{ text, from: THEN }])
+    }).text;
+  for (const guess of [
+    ", making releases safer.",
+    ", which supports both operational and technical needs.",
+    ", helping the team work faster."
+  ]) {
+    const text = letter(said + guess);
+    assert.ok(text.includes(`${said}.`), guess);
+    assert.ok(!text.includes(guess), guess);
+  }
+  const helped = only({
+    type: "bullet",
+    roleId: "role-now",
+    text: "Wrote the release guide, helping two teams share one pipeline"
+  });
+  const kept = buildSourcedLetter({
+    ...context,
+    records: [helped.record],
+    least: 0,
+    draft: draftOf([
+      {
+        text: "At Sample Works, I wrote the release guide, helping two teams share one pipeline.",
+        from: helped.record.id
+      }
+    ])
+  }).text;
+  assert.match(kept, /helping two teams share one pipeline\./);
+});
+
+test("claims a model added to true records are refused", () => {
+  for (const text of [
+    "At Older Shop, I built the release checklist from the ground up for 4 products.",
+    "My experience covers the release checklist for 4 products.",
+    "This background supports the release checklist you want for 4 products.",
+    "This meant the 4 products had a clear release checklist.",
+    "The challenge was to write a release checklist for 4 products."
+  ])
+    assert.ok(problems(THEN, text).length > 0, text);
+});
+
+test("one entry with several sentences is checked sentence by sentence", () => {
+  const draft = parseSourcedLetter(
+    JSON.stringify({
+      paragraphs: [
+        [],
+        [{ text: "I wrote it. It was for 4 products.", from: "R1" }],
+        [],
+        [],
+        []
+      ]
+    })
+  );
+  assert.deepEqual(
+    draft[1].map((entry) => entry.text),
+    ["I wrote it.", "It was for 4 products."]
+  );
+});
+
+test("a line about a job leaves a project's paragraph, and a refused line is not swapped for record text", () => {
+  const letter = buildSourcedLetter({
+    ...context,
+    least: 0,
+    draft: [
+      [],
+      [
+        {
+          text: "At Sample Works, I helped two teams move their releases to one pipeline.",
+          from: NOW
+        }
+      ],
+      [
+        {
+          text: "On the Partner Hub, every inquiry is captured once from a web form.",
+          from: HUB
+        },
+        { text: "I led nine teams through the Partner Hub.", from: HUB }
+      ],
+      [
+        {
+          text: "On the Grant Desk, ten staff users tested the build before launch.",
+          from: GRANT
+        }
+      ],
+      []
+    ]
+  });
+  assert.ok(!letter.text.includes("nine teams"));
+  assert.ok(!letter.text.includes("Dashboards report"));
+  assert.equal(letter.text.split("Platform Lead").length - 1, 1);
 });
