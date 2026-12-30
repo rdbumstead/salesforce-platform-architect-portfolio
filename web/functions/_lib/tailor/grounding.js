@@ -211,7 +211,8 @@ function found(term, text) {
 
 /**
  * The text of everything the selection put on the resume or named as evidence, for the check.
- * A selected project brings its value and solution text too, since a letter may quote them. A
+ * A selected project brings its value, solution, problem, part and decision text too, since a
+ * letter may tell them. A
  * bullet brings the job it is from, since a letter has to say which job that was.
  */
 export function selectedEvidenceTexts(selection, snapshot) {
@@ -234,7 +235,14 @@ export function selectedEvidenceTexts(selection, snapshot) {
   const chosen = [...new Set(ids)].map((id) => items.get(id)).filter(Boolean);
   const texts = chosen.flatMap((item) =>
     item.type === "project"
-      ? [item.text, item.value, item.solution]
+      ? [
+          item.text,
+          item.value,
+          item.solution,
+          item.problem,
+          item.part,
+          item.decision
+        ]
       : [item.text]
   );
   const roleIds = new Set([

@@ -417,7 +417,7 @@ The system is segmented into six distinct logical capabilities, each demonstrati
 
 The page posts to the `cover-letter` function. A `recorded` switch shows a labelled sample letter and calls nothing.
 
-**The letter on the live site is checked before anyone reads it.** The function picks my public, verified records for the posting by fixed rules, and a model writes sentences that each name one record. Code checks each sentence against that record, and a second short model call doubts what the code let through. A sentence that fails is replaced with the record's own words or left out ([ADR-043](../adr/043-provider-router-for-tailored-letters.md#the-visitor-letter)).
+**The letter on the live site is checked before anyone reads it.** The function picks my public, verified records for the posting by fixed rules, and a model writes sentences that each name one record. Code checks each sentence against that record, and a second short model call doubts what the code let through. A sentence that fails is left out, and the record's own words stand in only where a paragraph would hold no fact ([ADR-043](../adr/043-provider-router-for-tailored-letters.md#the-visitor-letter)).
 
 - **Salesforce runs the model and nothing else.** Both calls go to the `letter-step` action (`SiteLetterStep`), which runs the prompt through `ContentGenerationController.dispatch`: Agentforce first, then Gemini. Each step has its own limit of 10 a minute, shared by every visitor. Only a draft counts as a letter.
 - **The prompt is free text, so the action is closed.** It needs the `Site_Edge_Actions` permission, which only the edge user holds, and the class checks it a second time. It is not a path of the public API.
