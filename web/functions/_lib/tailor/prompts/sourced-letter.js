@@ -100,7 +100,7 @@ HOW TO WRITE
 STRUCTURE
 Exactly five paragraphs, each a list. Every entry in a list is one single sentence with its own "from". 260 to 330 words in all.
 1. Opener, 2 or 3 sentences: the role applied for ("none", starting "I am applying"), then the current role at ${employer} from its record, with the work there that is closest to this job when a record has it.
-2 to 4. One point in each, the strongest first. The first sentence joins the need and the work, from the record's id, such as "You need releases people can trust, and at Older Shop I wrote the checklist every release had to pass." Then 3 sentences explain how it worked and what it was for, using only what the record says. Each paragraph stays with one job or one project.
+2 to 4. One point in each, the strongest first. The first sentence joins the need and the work, from the record's id, in this shape: "You need [a need this posting names, in its words], and at [employer] I [the work that answers it]." or "[The need] matters in this role, and on [project] I [the work that answers it]." Fill every blank from the posting and the record, so the sentence fits this job and no other. Then 3 sentences explain how it worked and what it was for, using only what the record says. Each paragraph stays with one job or one project.
 5. Close, 2 sentences: an offer to talk, then thanks, both "none".
 
 OUTPUT

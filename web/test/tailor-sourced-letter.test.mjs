@@ -12,7 +12,10 @@ import {
   sentencesToCheck
 } from "../functions/_lib/tailor/sourced-letter.js";
 import { selectedEvidenceTexts } from "../functions/_lib/tailor/grounding.js";
-import { sourcedLetterMessage } from "../functions/_lib/tailor/prompts/sourced-letter.js";
+import {
+  sourcedLetterMessage,
+  sourcedLetterPrompt
+} from "../functions/_lib/tailor/prompts/sourced-letter.js";
 import { countWords } from "../functions/_lib/tailor/text.js";
 
 const view = {
@@ -839,5 +842,20 @@ test("the prompt points at the project closest to the job", () => {
       "CLOSEST PROJECT"
     ),
     "a project that answers no main need is not pushed"
+  );
+});
+
+test("the prompt holds no finished sentence that a letter could copy", () => {
+  const prompt = sourcedLetterPrompt({
+    name: "Sample Person",
+    currentEmployer: "Sample Works"
+  });
+  const quoted = [...prompt.matchAll(/"([^"]+)"/g)].map(([, text]) => text);
+  assert.ok(quoted.length > 5, "the quoted phrases were found");
+  // A sentence shape is fine, since its blanks in square brackets hold nothing to copy.
+  const words = quoted.map((text) => text.replace(/\[[^\]]+\]/g, ""));
+  assert.deepEqual(
+    words.filter((text) => countWords(text) > 8),
+    []
   );
 });
