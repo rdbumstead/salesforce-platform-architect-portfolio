@@ -17,7 +17,7 @@ import { MESSAGES } from '../functions/_lib/http.js';
 import { BUSY_RETRY_SECONDS } from '../functions/_lib/actions.js';
 import { onRequest as contact } from '../functions/api/contact.js';
 import { onRequest as testimonial } from '../functions/api/testimonial.js';
-import { createHandler as coverLetterHandler, onRequest as coverLetter } from '../functions/api/cover-letter.js';
+import { createHandler as coverLetterHandler } from '../functions/api/cover-letter.js';
 import { onRequest as labInvoke } from '../functions/api/lab/invoke.js';
 import { onRequest as labToken } from '../functions/api/lab/token.js';
 import { onRequest as glassBox } from '../functions/api/live/glass-box.js';
