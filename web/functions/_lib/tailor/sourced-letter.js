@@ -612,13 +612,20 @@ function tooManyUnknown(text, source) {
   return unknown.length > Math.max(3, Math.floor(contentKeys(text).size / 2));
 }
 
+/** One word that may stand beside the verb and change nothing, as in "I also worked as". */
+const ASIDE = String.raw`(?:(?:also|once|then|first|later|\p{L}+ly) )?`;
+
 /** Said of my current role, these would make it a past one, or the only one of its title. */
-const NOT_CURRENT =
-  /\bI (?:worked|served|was|held|had)\b|\b(?:as|am) the\b|\b(?:former|formerly|previous|previously|until)\b/iu;
+const NOT_CURRENT = new RegExp(
+  String.raw`\bI ${ASIDE}(?:worked|served|was|held|had)\b|\b(?:as|am) the\b|\b(?:former|formerly|previous|previously|until)\b`,
+  "iu"
+);
 
 /** The same for a line from any job I still hold, where past work is fine and a past job is not. */
-const JOB_OVER =
-  /\bI (?:worked|served) as\b|\bI (?:was|used to be) (?:an?|the)\b|\bmy (?:past|former|previous|last|old) (?:role|job|position)\b/iu;
+const JOB_OVER = new RegExp(
+  String.raw`\bI ${ASIDE}(?:worked|served) as\b|\bI ${ASIDE}(?:was|used to be) ${ASIDE}(?:an?|the)\b|\bmy (?:past|former|previous|last|old) (?:role|job|position)\b`,
+  "iu"
+);
 
 /** One of my records says nothing about the job I am applying for. */
 const TELLS_THE_JOB =
