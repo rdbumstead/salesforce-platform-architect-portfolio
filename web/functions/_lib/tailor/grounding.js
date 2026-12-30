@@ -211,7 +211,8 @@ function found(term, text) {
 
 /**
  * The text of everything the selection put on the resume or named as evidence, for the check.
- * A selected project brings its value and solution text too, since a letter may quote them.
+ * A selected project brings its value and solution text too, since a letter may quote them. A
+ * bullet brings the job it is from, since a letter has to say which job that was.
  */
 export function selectedEvidenceTexts(selection, snapshot) {
   if (!selection || !snapshot || !Array.isArray(snapshot.items)) return [];
@@ -230,16 +231,20 @@ export function selectedEvidenceTexts(selection, snapshot) {
       (entry) => (entry && entry.evidence_ids) || []
     )
   ];
-  const texts = [...new Set(ids)]
-    .map((id) => items.get(id))
-    .filter(Boolean)
-    .flatMap((item) =>
-      item.type === "project"
-        ? [item.text, item.value, item.solution]
-        : [item.text]
-    );
-  included.forEach((entry) => {
-    const role = roles.get(entry.role_id);
+  const chosen = [...new Set(ids)].map((id) => items.get(id)).filter(Boolean);
+  const texts = chosen.flatMap((item) =>
+    item.type === "project"
+      ? [item.text, item.value, item.solution]
+      : [item.text]
+  );
+  const roleIds = new Set([
+    ...included.map((entry) => entry.role_id),
+    ...chosen
+      .filter((item) => item.type === "bullet")
+      .map((item) => item.roleId)
+  ]);
+  roleIds.forEach((id) => {
+    const role = roles.get(id);
     if (role)
       texts.push(
         [role.employer, role.title, role.start, role.end]

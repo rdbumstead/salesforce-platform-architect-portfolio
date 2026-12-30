@@ -162,6 +162,19 @@ test('a category joins once a public, verified record is tagged with it', () => 
   assert.ok(!ids(tagged({ verified: false })).includes('data-360'), 'an unverified record does not count');
 });
 
+test('a project that fits the posting comes before one with a higher priority', () => {
+  const project = (id, text, tags, priority) => ({ id, type: 'project', text, tags, priority, verified: true, visibility: 'public', value: 'Example value.' });
+  const items = [
+    project('generic', 'Sample letter writer', ['integration'], 1),
+    project('release-tool', 'Release tool', ['ci-cd', 'governance'], 2),
+    project('literacy', 'Literacy program for a nonprofit', ['admin'], 3)
+  ];
+  const categories = readJson('../tailor-eval/categories.json').categories;
+  const pick = (title, text) => buildRuleSelection({ posting: { title, text }, snapshot: { ...FIXTURE, items: [...FIXTURE.items.filter((item) => item.type !== 'project'), ...items] }, categories }).project_ids;
+  assert.deepEqual(pick('DevOps Lead', 'Own the CI/CD pipeline, every deployment and the release governance. Some integration work.'), ['release-tool', 'generic']);
+  assert.deepEqual(pick('Systems Lead', 'A nonprofit that runs an adult literacy program.'), ['literacy'], 'a project with no fit is left out');
+});
+
 test('a missing snapshot falls back to the recorded sample', async () => {
   const { response, body } = await refusedLetter({ load: async () => null });
   assert.equal(response.status, 503);
@@ -266,7 +279,7 @@ test('a request id that does not look like an id is left out of the line', async
   assert.deepEqual(lines, [{ route: LOG_ROUTE, error: FAILURES.noSnapshot, status: 503 }]);
 });
 
-test('the stopped path with no letter logs the stop and the reason no letter was written, and answers as before', async () => {
+test('with no snapshot the org is not asked, one line says why, and the answer is as before', async () => {
   fresh();
   const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
   try {
@@ -275,9 +288,8 @@ test('the stopped path with no letter logs the stop and the reason no letter was
     const { value: response, lines } = await captured(() => createHandler({ load: async () => null })({ request, env: ENV }));
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
-    const tail = lines.slice(-2);
-    assert.deepEqual(tail, [
-      { route: 'cover-letter', error: 'STOPPED_REFUSED', status: 503, requestId: REQUEST_ID },
+    assert.equal(org.seen.length, 0, 'no model call is spent on a letter that cannot be checked');
+    assert.deepEqual(lines, [
       { route: 'cover-letter', error: FAILURES.noSnapshot, status: 503, requestId: REQUEST_ID }
     ]);
     for (const line of lines) assertPlainLine(line);
@@ -323,7 +335,7 @@ test('a snapshot whose roles are not a list makes the template throw, and that i
   assert.deepEqual(lines, [{ route: LOG_ROUTE, error: FAILURES.failed, status: 503, requestId: REQUEST_ID }]);
 });
 
-test('the stopped path with a letter step that throws still answers 503 with the recorded fallback', async () => {
+test('a letter step that throws still answers 503 with the recorded fallback', async () => {
   fresh();
   const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
   try {
@@ -335,7 +347,7 @@ test('the stopped path with a letter step that throws still answers 503 with the
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
     assert.deepEqual(lines.slice(-2), [
-      { route: 'cover-letter', error: 'STOPPED_REFUSED', status: 503, requestId: REQUEST_ID },
+      { route: 'cover-letter', error: 'CHECKED_LETTER_FAILED', status: 503, requestId: REQUEST_ID },
       { route: 'cover-letter', error: FAILURES.failed, status: 503, requestId: REQUEST_ID }
     ]);
     for (const line of lines) assertPlainLine(line);

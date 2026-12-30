@@ -5,9 +5,9 @@
  *
  * The rules: rank the requirement categories by how many of their label and keywords occur in
  * the posting's title and text, keep the top three, and pick for each the two evidence items
- * tagged with it, highest priority first. Skills and projects are those tagged with a top
- * category, matched items before the rest, then by priority. Only the current role carries
- * bullets. The same posting and snapshot always give the same selection.
+ * tagged with it, highest priority first. Skills are those tagged with a top category, by
+ * priority. Projects are ranked by how well they fit the posting, and priority only breaks a tie
+ * (rankProjects). Only the current role carries bullets. The same posting and snapshot always give the same selection.
  *
  * viewForMode is the one filter for what a mode may read. Visitor mode keeps public and verified
  * items only, and the edge letter builds from that view, so an unverified item never reaches a
@@ -15,6 +15,7 @@
  */
 
 import { currentRole } from "./snapshot.js";
+import { LIMITS } from "./validate-selection.js";
 
 export const VIEW_MODES = ["owner", "visitor"];
 
@@ -99,16 +100,45 @@ function byPriority(a, b) {
   return a.priority - b.priority;
 }
 
+/** A shorter word in a project's name, such as "for" or "an", says nothing about its subject. */
+const NAME_WORD_CHARS = 5;
+
+/**
+ * The projects that fit a posting, best first. The fit is the hits of every category a project is
+ * tagged with, plus one for each word of its name the posting also uses. A project with no fit is
+ * left out. Priority breaks a tie and nothing more, or the same few projects would go into every
+ * letter whatever the job is.
+ */
+export function rankProjects(projects, text, ranked) {
+  const hits = new Map(ranked.map((entry) => [entry.id, entry.hits]));
+  const fit = (project) => {
+    const words = new Set(
+      project.text
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((word) => word.length >= NAME_WORD_CHARS)
+    );
+    return (
+      project.tags.reduce((sum, tag) => sum + (hits.get(tag) || 0), 0) +
+      [...words].filter((word) => hasPhrase(text, word)).length
+    );
+  };
+  return projects
+    .map((project) => ({ project, fit: fit(project) }))
+    .filter((entry) => entry.fit > 0)
+    .sort((a, b) => b.fit - a.fit || byPriority(a.project, b.project))
+    .map((entry) => entry.project);
+}
+
 /**
  * The selection, in the selector's answer shape.
  * @param {object} context posting { title, text }, snapshot (the mode's view), categories
  */
 export function buildRuleSelection({ posting, snapshot, categories }) {
   const items = snapshot.items;
-  const ranked = rankCategories(
-    `${posting.title}\n${posting.text}`,
-    categories
-  ).slice(0, 3);
+  const text = `${posting.title}\n${posting.text}`;
+  const matched = rankCategories(text, categories);
+  const ranked = matched.slice(0, 3);
   const family = titleFamily(posting.title);
   const headline =
     items.find((item) => item.id === `headline-${family}`) ||
@@ -159,7 +189,11 @@ export function buildRuleSelection({ posting, snapshot, categories }) {
       )
     );
   const skills = tagged("skill").slice(0, 5);
-  const projects = tagged("project").slice(0, 2);
+  const projects = rankProjects(
+    items.filter((item) => item.type === "project"),
+    text,
+    matched
+  ).slice(0, LIMITS.projects[1]);
   const flags = Object.entries(HARD_FILTER_WORDS)
     .filter(
       ([kind, list]) =>

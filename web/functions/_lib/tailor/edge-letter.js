@@ -1,7 +1,8 @@
 /**
- * The cover letter the site writes at the edge when the org cannot be asked. That
- * happens in two cases: the org refused a call for its daily API cap, or the visitor
- * ceiling in budget.js stopped it. It is the template letter from template.js, built from a rule built selection
+ * The cover letter the site writes at the edge when no model letter can be used. That
+ * happens when the org refused a call for its daily API cap, when the visitor ceiling in
+ * budget.js stopped it, when no model answered, or when the model's letter did not pass the
+ * checks. It is the template letter from template.js, built from a rule built selection
  * (select.js) over the visitor view of the resume snapshot, and checked by the same validators
  * a model letter meets (validateLetter with the blocklist, and checkGrounding). No model, no network and no org call.
  *
@@ -99,12 +100,22 @@ export function carriedCategories(view, categories = CATEGORIES) {
   return categories.filter((category) => carried.has(category.id));
 }
 
-/**
- * The letter itself: the selection, the template and the two checks. Returns { content } when
- * the letter passes, or { code } naming the check it failed.
- */
-function writeLetter({ posting, view, env, checks }) {
-  const picked = templateSelection(
+/** The posting as both edge letters read it, from the fields the function's build gave. */
+export function postingFrom(fields = {}) {
+  return {
+    company: plainName(text(fields.companyName, 200)),
+    title: plainName(text(fields.jobTitle, 200)),
+    text: text(fields.jobDescription, MAX_JOB_TEXT_CHARS)
+  };
+}
+
+/** What a letter for this posting may draw on: the rule built selection and its texts. */
+export function letterInputs(posting, view) {
+  // validateSelection is not run here. It checks a selection for the resume, and refuses the
+  // empty headline and summary ids a view with no verified headline gives. The letter checks
+  // below are the ones that guard what a visitor reads, and the view already holds only public,
+  // verified items.
+  const selection = templateSelection(
     buildRuleSelection({
       posting,
       snapshot: view,
@@ -112,19 +123,21 @@ function writeLetter({ posting, view, env, checks }) {
     }),
     view
   );
-  // validateSelection is not run here. It checks a selection for the resume, and refuses the
-  // empty headline and summary ids a view with no verified headline gives. The letter checks
-  // below are the ones that guard what a visitor reads, and the view already holds only public,
-  // verified items.
-  const selection = picked;
-  const evidenceTexts = selectedEvidenceTexts(selection, view);
-  const content = buildTemplateLetter({
-    posting: { company: posting.company, title: posting.title },
+  return { selection, evidenceTexts: selectedEvidenceTexts(selection, view) };
+}
+
+/** The code of the check a finished letter fails, or null when it passes both. */
+export function letterFailure(
+  content,
+  {
+    posting,
     view,
     selection,
-    mode: MODE,
-    evidenceTexts
-  });
+    evidenceTexts,
+    env = {},
+    checks = { validateLetter, checkGrounding }
+  }
+) {
   const letterCheck = checks.validateLetter(content, {
     selection,
     snapshot: view,
@@ -138,22 +151,47 @@ function writeLetter({ posting, view, env, checks }) {
       title: posting.title
     })
   });
-  if (!letterCheck.ok) return { code: FAILURES.check };
-  if (!grounding.ok) return { code: FAILURES.grounding };
-  return { content };
+  if (!letterCheck.ok) return FAILURES.check;
+  return grounding.ok ? null : FAILURES.grounding;
+}
+
+/**
+ * The letter itself: the selection, the template and the two checks. Returns { content } when
+ * the letter passes, or { code } naming the check it failed.
+ */
+function writeLetter({ posting, view, env, checks }) {
+  const { selection, evidenceTexts } = letterInputs(posting, view);
+  const content = buildTemplateLetter({
+    posting: { company: posting.company, title: posting.title },
+    view,
+    selection,
+    mode: MODE,
+    evidenceTexts
+  });
+  const code = letterFailure(content, {
+    posting,
+    view,
+    selection,
+    evidenceTexts,
+    env,
+    checks
+  });
+  return code ? { code } : { content };
 }
 
 /**
  * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
  *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
- *   visitors), requestId, now, and checks, the two letter checks, which a test may replace to
- *   reach a path the real checks rarely take
+ *   visitors), asked (the attempts already made, when a model was asked and gave no letter to use,
+ *   shown in place of the reason), requestId, now, and checks, the two letter checks, which a test
+ *   may replace to reach a path the real checks rarely take
  */
 export function edgeTemplateLetter({
   fields = {},
   snapshot,
   env = {},
   reason = "refused",
+  asked,
   requestId,
   now = () => Date.now(),
   checks = { validateLetter, checkGrounding }
@@ -161,11 +199,7 @@ export function edgeTemplateLetter({
   const started = now();
   if (!snapshot || !Array.isArray(snapshot.items) || !snapshot.owner)
     return noLetter(FAILURES.noSnapshot, requestId);
-  const posting = {
-    company: plainName(text(fields.companyName, 200)),
-    title: plainName(text(fields.jobTitle, 200)),
-    text: text(fields.jobDescription, MAX_JOB_TEXT_CHARS)
-  };
+  const posting = postingFrom(fields);
   let view;
   try {
     view = viewForMode(snapshot, MODE);
@@ -191,12 +225,14 @@ export function edgeTemplateLetter({
     latencyMs: ms,
     generationMs: ms,
     attempts: [
-      {
-        provider: ORG_PROVIDER,
-        outcome: "failed",
-        ms: 0,
-        detail: `${REASONS[reason] || REASONS.refused}, so it was not asked`
-      },
+      ...(asked || [
+        {
+          provider: ORG_PROVIDER,
+          outcome: "failed",
+          ms: 0,
+          detail: `${REASONS[reason] || REASONS.refused}, so it was not asked`
+        }
+      ]),
       {
         provider: LOCAL_PROVIDER,
         outcome: "served",

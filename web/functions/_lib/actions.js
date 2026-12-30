@@ -74,7 +74,9 @@ export function sendResult(outcome) {
  *   the body to forward or an error string, timeoutMs, fallback (bool: the browser has a
  *   recorded copy to show when the API budget stops the call), onStopped(context, forward,
  *   reason) answering for the function itself when the budget stops the call, with a Response,
- *   or null to fall back to the soft answer
+ *   or null to fall back to the soft answer, run({ env, fields, requestId, send }) for a function
+ *   that makes more than one call. It starts only after every check above, and each
+ *   send(action, body, timeoutMs) goes through the visitor ceiling
  */
 export async function handlePost(context, options) {
   const { request, env } = context;
@@ -121,14 +123,23 @@ export async function handlePost(context, options) {
   }
   const forward = options.build ? options.build(fields) : fields;
   if (typeof forward === "string") return failure("BAD_REQUEST", forward);
-  const { outcome, stopped } = await budgetedCall(context, {
-    action: options.action,
-    method: "POST",
-    body: forward,
-    requestId,
-    ipHash: await ipHash(request, env),
-    timeoutMs: options.timeoutMs
-  });
+  const hash = await ipHash(request, env);
+  const send = (action, body, timeoutMs) =>
+    budgetedCall(context, {
+      action,
+      method: "POST",
+      body,
+      requestId,
+      ipHash: hash,
+      timeoutMs
+    });
+  if (typeof options.run === "function")
+    return options.run({ env, fields: forward, requestId, send });
+  const { outcome, stopped } = await send(
+    options.action,
+    forward,
+    options.timeoutMs
+  );
   if (stopped) {
     logFailure({
       route: options.action,

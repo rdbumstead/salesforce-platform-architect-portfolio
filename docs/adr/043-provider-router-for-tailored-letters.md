@@ -3,7 +3,7 @@
 ## Status
 
 - **Decision:** Accepted.
-- **Build:** Designed, and the router is not live. The router, its policies and the JS template merged to `main` in PR 189 on 2026-11-14, and the router runs in the tailoring evaluation kit only. Since PR 192 on 2026-11-15 the site writes the JS template letter at the edge when the org cannot be asked ([edge-letter.js](../../web/functions/_lib/tailor/edge-letter.js)). Every other cover letter on the site still runs the Apex chain in [ADR-015](015-strategy-pattern-for-generative-ai.md).
+- **Build:** Designed, and the router is not live. The router, its policies and the JS template merged to `main` in PR 189 on 2026-11-14, and the router runs in the tailoring evaluation kit only. Since PR 192 on 2026-11-15 the site writes the JS template letter at the edge when the org cannot be asked ([edge-letter.js](../../web/functions/_lib/tailor/edge-letter.js)). Since 2026-12-29 the site also writes and checks the visitor letter below, with Salesforce running the model ([checked-letter.js](../../web/functions/_lib/tailor/checked-letter.js)). The order there is fixed, Agentforce and then Gemini, and the router does not choose it. The rollback site still runs the Apex chain in [ADR-015](015-strategy-pattern-for-generative-ai.md).
 
 Accepted on 2026-11-14. The provider comparison that sets the owner policy order has not run yet, because the Gemini and Claude keys arrive on 2026-11-16 at the earliest.
 
@@ -36,7 +36,7 @@ Asked for a whole letter, a model kept adding claims no record holds. I read 14 
 - **Each sentence names one source.** That is one record, the posting, or nothing for a courtesy such as thanks. The model returns the sentences as JSON.
 - **Code checks each sentence against its one source.** It refuses a name, a number or too many words the record does not hold, a bigger part in the work than the record states, "I" with something the record says a system does, a purpose told as a result, and a project or past job that is not named. A sentence about the posting may say nothing about me, and a courtesy may state no fact.
 - **A second short model call checks what the code let through.** It sees each sentence with its record and says whether the record supports all of it. An answer that cannot be read accepts nothing.
-- **A refused sentence is replaced by the record's own words.** There is no rewrite, so the letter takes two calls. When the model's answer cannot be read twice, the whole letter is made of the records' own words.
+- **A refused sentence is replaced by the record's own words.** There is no rewrite, so the letter takes two calls. In the evaluation kit an answer that cannot be read twice gives a letter made of the records' own words. On the site there is no second try, because the visitor is waiting, and the template letter is served.
 
 The price is style. A letter with many refused sentences reads more like a list of facts. Code compares the beginnings of words, so a sentence can still bend a meaning, and the second call is there for that. Owner mode keeps the whole letter with its [VERIFY] markers, because I read those before I send them.
 
