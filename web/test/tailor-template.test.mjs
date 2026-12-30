@@ -267,12 +267,14 @@ test("a selected project is quoted by its value, then its solution, from the rec
   const { letter } = letterFor(posting1, "owner");
   assert.ok(
     letter.includes(
-      "My Platform Architect Portfolio project gives a reviewer one place to see the APIs"
+      "My Governed document pipeline project lets AI help draft a document"
     ),
     letter
   );
   assert.ok(
-    letter.includes("How it works: This site is its own delivery evidence."),
+    letter.includes(
+      "How it works: A model selects content from approved records only."
+    ),
     letter
   );
   assert.ok(!letter.includes("..."), "a solution is cut at a sentence");

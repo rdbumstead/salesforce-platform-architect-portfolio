@@ -46,6 +46,8 @@ export const SOURCE_JOB = "job";
 export const SOURCE_NONE = "none";
 const MAX_SENTENCE_WORDS = 45;
 const MAX_SKILLS = 6;
+/** A reason counts as told when no more than this share of its words is missing. */
+const WHY_SHARE = 0.4;
 /** The letter is cut back to this, a little under the most the letter check allows. */
 const MOST_WORDS = 380;
 
@@ -141,6 +143,27 @@ function bulletSentence(text, role, sameRole) {
   return sentenceOf(`From my records${where ? ` as ${where}` : ""}: ${text}`);
 }
 
+/** Ordinary first words of my project texts that no other list holds. */
+const ORDINARY_STARTS = new Set([
+  "access",
+  "anyone",
+  "calls",
+  "dashboards",
+  "deploy",
+  "evaluators",
+  "most",
+  "nothing",
+  "parents",
+  "partners",
+  "rate",
+  "requests",
+  "reviewers",
+  "service",
+  "several",
+  "staff",
+  "verify"
+]);
+
 /** The first word in lower case when it is an ordinary one, so a name is never lowered. */
 function lowerStart(text) {
   const [first = ""] = text.split(" ");
@@ -148,6 +171,7 @@ function lowerStart(text) {
   const ordinary =
     /^\p{Lu}\p{Ll}*$/u.test(first) &&
     (OPENERS.has(first.toLowerCase()) ||
+      ORDINARY_STARTS.has(first.toLowerCase()) ||
       Object.hasOwn(SPELLED, first.toLowerCase()) ||
       /(?:ed|ing)$/u.test(first));
   return ordinary ? first.toLowerCase() + text.slice(first.length) : text;
@@ -243,7 +267,15 @@ export function letterRecords(selection, view, evidenceTexts) {
           `What it does: ${facts.join(" ")}`
         ].join(" "),
         facts,
-        { name, facts: [...story.flatMap(([, told]) => told), ...facts] }
+        {
+          name,
+          itemId: item.id,
+          problem: isBlank(item.problem) ? "" : oneLine(item.problem),
+          story: [item.problem, item.decision]
+            .filter((text) => !isBlank(text))
+            .flatMap(splitSentences),
+          facts: [...story.flatMap(([, told]) => told), ...facts]
+        }
       );
     } else if (item.type === "bullet") {
       // The role is named even when only this one bullet of it was picked. Without it, work from
@@ -383,12 +415,16 @@ const TELLS_AN_EFFECT =
 const ADDED_ENDING =
   /, (?:thereby |thus |while )?(?:which (?:also )?)?(helping|making|ensuring|improving|reducing|supporting|enabling|allowing|giving|applying|shaping|strengthening|demonstrating|showing|meant|included|supported|helped|supports?|helps?|improves?|makes?|requires?|shows?|demonstrates?)\b[^.!?]*(?=[.!?]$)/iu;
 
+/** An ending that says what a thing is good for, such as "for up-to-date operational insight". */
+const GOOD_FOR =
+  /,? (?:for|to (?:give|provide|support|enable|ensure|improve|increase|maximi[sz]e)) (?:[\p{L}-]+ ){0,5}(insights?|visibility|efficiency|clarity|transparency|reliability|consistency|confidence|productivity|quality|excellence|success|agility|oversight)(?:(?: and| or|,) [\p{L}-]+){0,2}(?=[.!?]$)/iu;
+
 /**
  * The sentence without an ending its record does not support. What comes before it is still true,
  * so only the guess goes. A short remainder is left alone and judged as it is.
  */
 function withoutGuess(text, record) {
-  const found = record && ADDED_ENDING.exec(text);
+  const found = record && (ADDED_ENDING.exec(text) || GOOD_FOR.exec(text));
   if (!found || found.index === 0) return text;
   const root = rootOf(found[1].toLowerCase());
   const words = record.text.toLowerCase().match(/\p{L}+/gu) || [];
@@ -808,6 +844,13 @@ function namesProject(text, record) {
   const letters = words.filter((word) => word.length === 1);
   if (/\b\p{Lu}$/u.test(record.name)) return false;
   const found = words.filter((word) => termMatcher(word).test(text));
+  // "A generated cover letter" is not the Cover Letter Generator. Without a capital the words are
+  // ordinary ones, unless the whole name is there.
+  const asName = found.some(
+    (word) => /\p{Lu}/u.test(word) && text.includes(word)
+  );
+  if (!asName && !words.every((word) => text.includes(word.toLowerCase())))
+    return false;
   return (
     letters.every((letter) => found.includes(letter)) &&
     found.length * 2 >= words.length &&
@@ -866,6 +909,38 @@ function keepJobsTogether(paragraphs, byId) {
       );
     }
   });
+}
+
+/**
+ * Gives each project its reason. A paragraph that only says what a project does leaves out why it
+ * matters, so my own sentences about the problem go right after the project is named.
+ */
+function tellWhy(paragraphs, records) {
+  for (const record of records) {
+    if (!record.problem || ABOUT_THE_PAGE.test(record.problem)) continue;
+    const list = paragraphs.find((entries) =>
+      entries.some((entry) => entry.from === record.id)
+    );
+    if (!list) continue;
+    const said = paragraphs
+      .flat()
+      .filter((entry) => entry.from === record.id)
+      .map((entry) => entry.text)
+      .join(" ");
+    const told =
+      /\bproblem\b/iu.test(said) ||
+      record.story.some(
+        (text) =>
+          unknownWords(text, said).length <= contentKeys(text).size * WHY_SHARE
+      );
+    if (told) continue;
+    const at = list.findIndex((entry) => entry.from === record.id);
+    list.splice(at + 1, 0, {
+      text: record.problem,
+      from: record.id,
+      by: "record"
+    });
+  }
 }
 
 /** Says a job's title once. After that the employer is enough, or nothing right after that job. */
@@ -1098,12 +1173,13 @@ export function buildSourcedLetter({
         !all().some((entry) => entry.from === record.id) &&
         nextQuote(record) !== null
     );
-  const grow = (paragraph) => {
+  const grow = (paragraph, sameRecord = false) => {
     const here = [...new Set(paragraphs[paragraph].map((entry) => entry.from))]
       .map((id) => byId.get(id))
       .filter((record) => record && !record.current);
     const record =
-      here.find((entry) => nextQuote(entry) !== null) || unusedRecord();
+      here.find((entry) => nextQuote(entry) !== null) ||
+      (sameRecord ? null : unusedRecord());
     if (!record) return false;
     addQuote(paragraph, record, nextQuote(record));
     return true;
@@ -1124,7 +1200,14 @@ export function buildSourcedLetter({
         countWords(paragraphs[a].map((entry) => entry.text).join(" ")) -
         countWords(paragraphs[b].map((entry) => entry.text).join(" "))
     );
-  while (total() < least) if (!bodyBySize().some(grow)) break;
+  tellWhy(paragraphs.slice(1, -1), records);
+  // More about work the letter already covers comes before a record it had no use for.
+  while (total() < least)
+    if (
+      !bodyBySize().some((index) => grow(index, true)) &&
+      !bodyBySize().some((index) => grow(index))
+    )
+      break;
   keepJobsTogether(paragraphs, byId);
   nameJobsOnce(paragraphs, byId);
 

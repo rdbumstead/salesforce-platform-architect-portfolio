@@ -40,6 +40,8 @@ Asked for a whole letter, a model kept adding claims no record holds. I read 14 
 
 The first version on the live site read like a list. In 15 test letters, 170 of the 187 sentences the model wrote about me were close copies of a record, because the prompt asked for one fact in each sentence and the code allowed few other words. On 2026-12-29 I changed three things. Each paragraph now makes one point that joins what the job needs to how I did it. A project's problem, my part and my decision are in its record, so the model can say what the work was for. And the model may use its own words, with the second call judging the meaning.
 
+The next letter I tried, for a DevOps job, left out GlassOps, the project closest to it. The same day I changed what the model gets. A project's tag matches are divided by the square root of its number of tags, so a project about one thing the job needs comes before one that touches many. A letter only gets the bullets of my current job that fit the posting, and never one about a product the posting does not name. The prompt points at the closest project. A project paragraph that gives no reason gets my own sentences about the problem from the record, and an ending such as "for better insight" is cut off.
+
 The price is length. A letter with many refused sentences is shorter, so a visitor's letter may run from 200 words. Code compares the beginnings of words, so a sentence can still bend a meaning, and the second call is there for that. Owner mode keeps the whole letter with its [VERIFY] markers, because I read those before I send them.
 
 ## The template

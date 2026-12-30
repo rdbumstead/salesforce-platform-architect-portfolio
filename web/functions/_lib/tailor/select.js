@@ -102,11 +102,42 @@ function byPriority(a, b) {
 
 /** A shorter word in a project's name, such as "for" or "an", says nothing about its subject. */
 const NAME_WORD_CHARS = 5;
+/** Longer words that nearly every posting uses, so a match on one says nothing either. */
+const COMMON_NAME_WORDS = new Set([
+  "design",
+  "education",
+  "experience",
+  "platform",
+  "program",
+  "project",
+  "provider",
+  "reference"
+]);
 
 /**
- * The projects that fit a posting, best first. The fit is the hits of every category a project is
- * tagged with, plus one for each word of its name the posting also uses. A project with no fit is
- * left out. Priority breaks a tie and nothing more, or the same few projects would go into every
+ * How closely an item's tags match what the posting asks for. The hits are divided by the square
+ * root of the number of tags, so an item about one thing the job needs comes before an item that
+ * touches many things.
+ */
+function closeness(item, hits) {
+  const tags = item.tags || [];
+  if (!tags.length) return 0;
+  const sum = tags.reduce((total, tag) => total + (hits.get(tag) || 0), 0);
+  return sum / Math.sqrt(tags.length);
+}
+
+/** How close a second item has to be, against the closest one for the same requirement. */
+const SECOND_BEST = 0.6;
+
+/** Categories that are one product. Work on a product the posting never names is not for that job. */
+const PRODUCTS = new Set(["omnistudio", "experience-cloud", "data-360"]);
+const namesOtherProduct = (item, hits) =>
+  item.type === "bullet" &&
+  item.tags.some((tag) => PRODUCTS.has(tag) && !hits.has(tag));
+
+/**
+ * The projects that fit a posting, best first. The fit is how closely its tags match, plus one for
+ * each telling word of its name the posting also uses. A project with no fit is left out. Priority breaks a tie and nothing more, or the same few projects would go into every
  * letter whatever the job is.
  */
 export function rankProjects(projects, text, ranked) {
@@ -116,10 +147,13 @@ export function rankProjects(projects, text, ranked) {
       project.text
         .toLowerCase()
         .split(/[^a-z0-9]+/)
-        .filter((word) => word.length >= NAME_WORD_CHARS)
+        .filter(
+          (word) =>
+            word.length >= NAME_WORD_CHARS && !COMMON_NAME_WORDS.has(word)
+        )
     );
     return (
-      project.tags.reduce((sum, tag) => sum + (hits.get(tag) || 0), 0) +
+      closeness(project, hits) +
       [...words].filter((word) => hasPhrase(text, word)).length
     );
   };
@@ -132,13 +166,21 @@ export function rankProjects(projects, text, ranked) {
 
 /**
  * The selection, in the selector's answer shape.
- * @param {object} context posting { title, text }, snapshot (the mode's view), categories
+ * @param {object} context posting { title, text }, snapshot (the mode's view), categories, and
+ *   closeOnly, which keeps only the current role's bullets that fit the posting. A resume needs
+ *   at least four of them, and a letter is better with one that fits than with four that do not.
  */
-export function buildRuleSelection({ posting, snapshot, categories }) {
+export function buildRuleSelection({
+  posting,
+  snapshot,
+  categories,
+  closeOnly = false
+}) {
   const items = snapshot.items;
   const text = `${posting.title}\n${posting.text}`;
   const matched = rankCategories(text, categories);
   const ranked = matched.slice(0, 3);
+  const hits = new Map(matched.map((entry) => [entry.id, entry.hits]));
   const family = titleFamily(posting.title);
   const headline =
     items.find((item) => item.id === `headline-${family}`) ||
@@ -154,24 +196,45 @@ export function buildRuleSelection({ posting, snapshot, categories }) {
   // Only the current role, the one at the owner's current employer, carries the 4 to 6
   // bullets. Any other role marked current is included with none.
   const mainRole = currentRole(snapshot).role;
-  const bulletsFor = (role) =>
-    mainRole && role.id === mainRole.id
-      ? scored(
-          items.filter(
-            (item) => item.type === "bullet" && item.roleId === role.id
-          )
-        ).slice(0, 4)
-      : [];
+  const fits = (item) =>
+    item.tags.some((tag) => topIds.has(tag)) && !namesOtherProduct(item, hits);
+  const bulletsFor = (role) => {
+    if (!mainRole || role.id !== mainRole.id) return [];
+    const all = scored(
+      items.filter((item) => item.type === "bullet" && item.roleId === role.id)
+    );
+    if (!closeOnly) return all.slice(0, 4);
+    const close = all.filter(fits);
+    return (close.length ? close : all.slice(0, 1)).slice(0, 4);
+  };
+  // A skill is only a name, so it stands behind work that shows the same thing.
+  const isWork = (item) => item.type === "bullet" || item.type === "project";
+  const closest = (a, b) =>
+    Number(isWork(b)) - Number(isWork(a)) ||
+    closeness(b, hits) - closeness(a, hits) ||
+    byPriority(a, b);
   const requirements = ranked.map((entry) => {
-    const evidence = items
+    const tagged = items
       .filter(
         (item) =>
           item.type !== "headline" &&
           item.type !== "summary" &&
-          item.tags.includes(entry.id)
+          item.tags.includes(entry.id) &&
+          !namesOtherProduct(item, hits)
       )
-      .sort(byPriority)
-      .slice(0, 2);
+      .sort(closest);
+    // A lesser bullet is used only when nothing better shows the same thing.
+    const better = tagged.filter(
+      (item) => isWork(item) && (item.type === "project" || item.priority === 1)
+    );
+    const [first, second] = better.length ? better : tagged;
+    // The second one has to be nearly as close, or it only fills space.
+    const evidence = [first, second].filter(
+      (item, index) =>
+        item &&
+        (index === 0 ||
+          closeness(item, hits) >= closeness(first, hits) * SECOND_BEST)
+    );
     const label =
       categories.find((category) => category.id === entry.id)?.label ||
       entry.id;

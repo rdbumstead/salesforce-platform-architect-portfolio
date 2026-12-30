@@ -12,6 +12,7 @@ import {
   sentencesToCheck
 } from "../functions/_lib/tailor/sourced-letter.js";
 import { selectedEvidenceTexts } from "../functions/_lib/tailor/grounding.js";
+import { sourcedLetterMessage } from "../functions/_lib/tailor/prompts/sourced-letter.js";
 import { countWords } from "../functions/_lib/tailor/text.js";
 
 const view = {
@@ -753,4 +754,90 @@ test("a line about a job leaves a project's paragraph, and a refused line is not
   assert.ok(!letter.text.includes("nine teams"));
   assert.ok(!letter.text.includes("Dashboards report"));
   assert.equal(letter.text.split("Platform Lead").length - 1, 1);
+});
+
+test("a paragraph about a project says why the project exists", () => {
+  const problem =
+    "Partners wrote to four inboxes and nobody saw the whole relationship.";
+  const items = view.items.map((item) =>
+    item.id === "p-hub"
+      ? { ...item, problem, decision: "One front door on the standard object." }
+      : item
+  );
+  const told = letterRecords(selection, { ...view, items }, evidence);
+  const hub = told.find((record) => record.name === "Partner Hub").id;
+  const write = (...texts) =>
+    buildSourcedLetter({
+      draft: draftOf(texts.map((text) => ({ from: hub, text }))),
+      ...context,
+      records: told,
+      least: 0
+    }).text;
+  const feature =
+    "In the Partner Hub, every inquiry is captured once from a web form.";
+  assert.ok(write(feature).includes(`${feature} ${problem}`));
+  const own =
+    "On the Partner Hub, partners wrote to four inboxes and nobody saw the whole relationship.";
+  assert.equal(write(own, feature).split("four inboxes").length, 2);
+});
+
+test("an ending that says what the work is good for is cut off", () => {
+  const write = (text) =>
+    build(draftOf([{ from: HUB, text }]), { least: 0 }).text;
+  const fact = "In the Partner Hub, dashboards report from the same records";
+  for (const ending of [
+    "for up-to-date operational insight",
+    "to provide better visibility",
+    "for clarity and trust"
+  ]) {
+    assert.ok(write(`${fact} ${ending}.`).includes(`${fact}.`), ending);
+    assert.ok(!write(`${fact} ${ending}.`).includes(ending), ending);
+  }
+});
+
+test("ordinary words that a project's name also holds do not name the project", () => {
+  const items = [
+    {
+      id: "p-writer",
+      type: "project",
+      text: "Test Lab Cover Letter Generator",
+      value: "The letter draws only on stored facts.",
+      problem: "A reader of a generated cover letter cannot tell what is true."
+    }
+  ];
+  const list = letterRecords(
+    { roles: [], project_ids: ["p-writer"], skill_ids: [] },
+    { ...view, items },
+    [items[0].text, items[0].value]
+  );
+  const { id } = list.find((record) => record.kind === "project");
+  const { text } = buildSourcedLetter({
+    draft: draftOf([{ from: id, text: items[0].problem }]),
+    ...context,
+    records: list,
+    least: 0
+  });
+  assert.match(text, /On my Test Lab Cover Letter Generator project, a reader/);
+});
+
+test("the prompt points at the project closest to the job", () => {
+  const close = {
+    ...selection,
+    top_requirements: [
+      { requirement: "Releases", match: "strong", evidence_ids: ["p-hub"] }
+    ]
+  };
+  const list = letterRecords(close, view, evidence);
+  const id = list.find((record) => record.name === "Partner Hub").id;
+  assert.ok(
+    sourcedLetterMessage(posting, close, list).includes(
+      `${id} is the project closest to this job.`
+    )
+  );
+  assert.ok(
+    !sourcedLetterMessage(posting, selection, records).includes(
+      "CLOSEST PROJECT"
+    ),
+    "a project that answers no main need is not pushed"
+  );
 });
