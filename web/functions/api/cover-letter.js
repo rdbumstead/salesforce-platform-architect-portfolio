@@ -1,5 +1,5 @@
 import { busy, handlePost, sendResult } from "../_lib/actions.js";
-import { json } from "../_lib/http.js";
+import { json, MESSAGES } from "../_lib/http.js";
 import { logFailure } from "../_lib/log.js";
 import {
   CHECKED_FAILURES,
@@ -247,7 +247,8 @@ export function createHandler({
       asked: asked?.length ? asked : undefined,
       requestId
     });
-    return template ? reply(template) : busy(true);
+    if (template) return reply(template);
+    return busy(true, written.stopped ? MESSAGES.BUSY : MESSAGES.NO_LETTER);
   };
   return (context) =>
     handlePost(context, {

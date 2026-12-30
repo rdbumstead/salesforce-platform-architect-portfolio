@@ -548,6 +548,15 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
+      # A secret the live site needs can be missing with nothing else to show it, as when the
+      # cover letter lost its blocklist on 2026-12-29. It reads names only, never a value.
+      - name: Check that the live site has its secrets
+        if: env.HAS_PAGES_TOKEN == 'true' && steps.project.outputs.ready == 'true' && github.event_name != 'pull_request'
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: node build/check-pages-secrets.mjs
+
       # A deploy that waited in the queue can be older than the live site, and publishing it would
       # bring the old version back, as on 2026-12-23. This reads the live site's commit and holds
       # the deploy step back only when that commit is newer than this one. Production builds run

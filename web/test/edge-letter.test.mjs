@@ -178,13 +178,14 @@ test('a project that fits the posting comes before one with a higher priority', 
 test('a missing snapshot falls back to the recorded sample', async () => {
   const { response, body } = await refusedLetter({ load: async () => null });
   assert.equal(response.status, 503);
-  assert.deepEqual(body, { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
+  assert.deepEqual(body, { error: 'UNAVAILABLE', message: MESSAGES.NO_LETTER, fallback: 'recorded' });
 });
 
 test('a letter that fails a check falls back to the recorded sample', async () => {
   // With no SITE_DENYLIST the blocklist check fails, so the letter is never served.
   const { body } = await refusedLetter({ env: { ...ENV, SITE_DENYLIST: '' } });
   assert.equal(body.fallback, 'recorded');
+  assert.equal(body.message, MESSAGES.BUSY, 'the org refused for its daily cap, so that is the reason given');
   // A snapshot with no verified evidence writes a letter too short to pass.
   const thin = { ...FIXTURE, items: FIXTURE.items.filter((item) => item.verified !== true) };
   assert.equal(edgeTemplateLetter({ fields: FIELDS, snapshot: thin, env: ENV }), null);
@@ -287,7 +288,7 @@ test('with no snapshot the org is not asked, one line says why, and the answer i
     request.headers.set('X-Request-Id', REQUEST_ID);
     const { value: response, lines } = await captured(() => createHandler({ load: async () => null })({ request, env: ENV }));
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
+    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.NO_LETTER, fallback: 'recorded' });
     assert.equal(org.seen.length, 0, 'no model call is spent on a letter that cannot be checked');
     assert.deepEqual(lines, [
       { route: 'cover-letter', error: FAILURES.noSnapshot, status: 503, requestId: REQUEST_ID }
@@ -345,7 +346,7 @@ test('a letter step that throws still answers 503 with the recorded fallback', a
       createHandler({ load: async () => ({ ...SNAPSHOT, roles: 'not a list' }) })({ request, env: ENV })
     );
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
+    assert.deepEqual(await response.json(), { error: 'UNAVAILABLE', message: MESSAGES.NO_LETTER, fallback: 'recorded' });
     assert.deepEqual(lines.slice(-2), [
       { route: 'cover-letter', error: 'CHECKED_LETTER_FAILED', status: 503, requestId: REQUEST_ID },
       { route: 'cover-letter', error: FAILURES.failed, status: 503, requestId: REQUEST_ID }

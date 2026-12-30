@@ -1,4 +1,5 @@
 import test from 'node:test';
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {
   budgetState,
@@ -16,7 +17,7 @@ import { MESSAGES } from '../functions/_lib/http.js';
 import { BUSY_RETRY_SECONDS } from '../functions/_lib/actions.js';
 import { onRequest as contact } from '../functions/api/contact.js';
 import { onRequest as testimonial } from '../functions/api/testimonial.js';
-import { onRequest as coverLetter } from '../functions/api/cover-letter.js';
+import { createHandler as coverLetterHandler } from '../functions/api/cover-letter.js';
 import { onRequest as labInvoke } from '../functions/api/lab/invoke.js';
 import { onRequest as labToken } from '../functions/api/lab/token.js';
 import { onRequest as glassBox } from '../functions/api/live/glass-box.js';
@@ -172,7 +173,12 @@ test('the cover letter, lab invoke and live reads point the browser at the recor
   fresh();
   const org = fakeOrg(() => Response.json(REFUSED, { status: 403 }));
   try {
-    const letter = await coverLetter({ request: post('/api/cover-letter', { ...LETTER, turnstileToken: 't' }), env: ENV });
+    // A fixed snapshot, because the bundled one is there only after a site build.
+    const snapshot = JSON.parse(fs.readFileSync(new URL('../fixtures/resume-snapshot.json', import.meta.url), 'utf8'));
+    const letter = await coverLetterHandler({ load: async () => snapshot })({
+      request: post('/api/cover-letter', { ...LETTER, turnstileToken: 't' }),
+      env: ENV
+    });
     assert.equal(letter.status, 503);
     assert.deepEqual(await letter.json(), { error: 'UNAVAILABLE', message: MESSAGES.BUSY, fallback: 'recorded' });
     const lab = await labInvoke({ request: post('/api/lab/invoke', { path: LAB_PATHS[0] }), env: ENV });

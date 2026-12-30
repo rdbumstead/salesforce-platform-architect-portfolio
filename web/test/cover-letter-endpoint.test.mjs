@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { resetBudget } from '../functions/_lib/budget.js';
 import { resetTokenCache } from '../functions/_lib/salesforce.js';
 import { COVER_LETTER_TIMEOUT_MS, createHandler, LETTER_STEP_ACTION } from '../functions/api/cover-letter.js';
+import { MESSAGES } from '../functions/_lib/http.js';
 import { letterInputs, LOCAL_PROVIDER, postingFrom } from '../functions/_lib/tailor/edge-letter.js';
 import { viewForMode } from '../functions/_lib/tailor/select.js';
 import { letterRecords } from '../functions/_lib/tailor/sourced-letter.js';
@@ -162,4 +163,10 @@ test('with too little time left the check is not started', async () => {
   assert.equal(sent.length, 1);
   assert.equal(body.result.provider, 'Agentforce');
   assert.ok(!body.result.content.includes(HELD));
+});
+
+test('with no blocklist set the letter is refused, and the answer does not blame the allowance', async () => {
+  const { response, body } = await ask({ steps: { draft: () => served(DRAFT), check: supportAll }, env: { ...ENV, SITE_DENYLIST: '' } });
+  assert.equal(response.status, 503);
+  assert.deepEqual(body, { error: 'UNAVAILABLE', message: MESSAGES.NO_LETTER, fallback: 'recorded' });
 });
