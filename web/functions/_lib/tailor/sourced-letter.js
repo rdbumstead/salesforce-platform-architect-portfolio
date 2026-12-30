@@ -66,6 +66,9 @@ const listOf = (names) =>
 
 /* ---------- records ---------- */
 
+/** Project text about the page it is shown on. In a letter "this card" points at nothing. */
+const ABOUT_THE_PAGE = /\bthis (?:card|page|site|org)\b/iu;
+
 const PAST_VERB =
   /^(?:Led|Built|Ran|Wrote|Chose|Left|Set|Cut|Taught|Grew|Drove|Brought|Made|Won|Held|Kept|Took|Gave|Began|Oversaw|\p{Lu}\p{Ll}*[^e]ed)$/u;
 
@@ -73,6 +76,53 @@ const PAST_VERB =
 const DESCRIBES = new Set(
   "so to by in for on with as at from around through".split(" ")
 );
+
+/**
+ * How a resume bullet about a job I hold now opens, with the form that follows "I". It is a fixed
+ * list, so a plural noun is never read as a verb.
+ */
+const PRESENT_VERBS = new Map(
+  Object.entries({
+    Administers: "administer",
+    Advises: "advise",
+    Architects: "architect",
+    Automates: "automate",
+    Builds: "build",
+    Configures: "configure",
+    Creates: "create",
+    Delivers: "deliver",
+    Designs: "design",
+    Develops: "develop",
+    Guides: "guide",
+    Has: "have",
+    Implements: "implement",
+    Integrates: "integrate",
+    Leads: "lead",
+    Maintains: "maintain",
+    Manages: "manage",
+    Mentors: "mentor",
+    Owns: "own",
+    Provides: "provide",
+    Supports: "support",
+    Trains: "train",
+    Works: "work",
+    Writes: "write"
+  })
+);
+
+/**
+ * A bullet about a job I hold now, with its "I", as in "I design and build applications". Only a
+ * bullet is read this way. In a project's text "Plans the change set" is what the tool does.
+ */
+function presentWithSubject(text) {
+  const [, first, comma, second, rest] =
+    /^(\p{Lu}\p{Ll}+)(,?)(?: and (\p{Ll}+))?(.*)$/su.exec(text) || [];
+  const verb = PRESENT_VERBS.get(first);
+  if (!verb) return null;
+  if (!second) return `I ${verb}${comma}${rest}`;
+  const other = PRESENT_VERBS.get(second[0].toUpperCase() + second.slice(1));
+  return other ? `I ${verb}${comma} and ${other}${rest}` : null;
+}
 
 /** Record text that starts with what I did, such as "Chose donated licences", with its "I". */
 function withSubject(text) {
@@ -84,7 +134,8 @@ function withSubject(text) {
 
 /** A bullet as a sentence that says where it happened, or that it was in the role just named. */
 function bulletSentence(text, role, sameRole) {
-  const said = withSubject(text);
+  const said =
+    withSubject(text) || (role?.current ? presentWithSubject(text) : null);
   const where = role ? `${role.title} at ${role.employer}` : null;
   if (sameRole)
     return sentenceOf(
@@ -169,10 +220,14 @@ export function letterRecords(selection, view, evidenceTexts) {
       const solution = isBlank(item.solution)
         ? []
         : splitSentences(item.solution);
-      const facts = [...value, ...solution].map(sentenceOf);
+      const facts = [...value, ...solution]
+        .filter((fact) => !ABOUT_THE_PAGE.test(fact))
+        .map(sentenceOf);
       add("project", `Project "${name}". ${facts.join(" ")}`, facts, { name });
     } else if (item.type === "bullet") {
-      const role = includedIds.has(item.roleId) ? roles.get(item.roleId) : null;
+      // The role is named even when only this one bullet of it was picked. Without it, work from
+      // an earlier job reads as work in the current one.
+      const role = roles.get(item.roleId) || null;
       const text = oneLine(safeText(item.text));
       add(
         "bullet",
@@ -273,8 +328,11 @@ const SCOPE_WORDS = [
   ]
 ];
 
+/** "As Senior Engineer, I", which reads as the title of a job. */
+const AS_A_TITLE = /\b[Aa]s (?:an? |the )?\p{Lu}/u;
+
 /** What a sentence may say I do without the record using the word. Never for a project. */
-const PLAIN_DEEDS = new Set(["work", "hold", "have", "am", "serve"]);
+const PLAIN_DEEDS = new Set(["work", "hold", "have", "am", "serve", "serv"]);
 
 /** The record's sentences, without the project or role that introduces them. */
 const factsOf = (record) =>
@@ -303,7 +361,10 @@ function unknownDeed(text, record) {
   )
     return true;
   const mine = factsOf(record).filter(
-    (fact) => withSubject(fact) || /\bI\b/u.test(fact)
+    (fact) =>
+      withSubject(fact) ||
+      (record.kind === "bullet" && presentWithSubject(fact)) ||
+      /\bI\b/u.test(fact)
   );
   const roots = new Set(
     (
@@ -560,6 +621,9 @@ export function sentenceProblems(
       WORK_ACTS.test(clean.text)
     )
       problems.push("sentence.claim");
+    // A summary opens with a headline, such as "Senior Engineer with", and that is not a job held.
+    if (record.kind === "summary" && AS_A_TITLE.test(clean.text))
+      problems.push("sentence.claim");
     if (unknownDeed(clean.text, record)) problems.push("sentence.deed");
     if (statesIntent(clean.text, record)) problems.push("sentence.intended");
     if (tooManyUnknown(text, record.text))
@@ -616,6 +680,10 @@ export function sentenceProblems(
 const POINTS_BACK =
   /^(?:it|its|this|that|these|those|they|their|there|the (?:same|project|system|platform|design|solution|setup|work|result)s?)\b/iu;
 
+/** A project's text that says how it was made and leaves out the project itself. */
+const MADE_SO =
+  /^(?:Designed|Built|Created|Planned|Used) (?:so|to|for|by|as)\b/u;
+
 /** Whether a sentence names a project, so a reader can tell which one it is about. */
 function namesProject(text, record) {
   const words = (record.name.match(/[\p{L}\p{N}]+/gu) || []).filter((word) =>
@@ -648,8 +716,11 @@ function quoteText(record, index, previous) {
     );
   if (record.kind !== "project") return quote;
   const said = withSubject(quote);
-  if (previous === record) return said || quote;
   const name = projectName(record.name);
+  // "Designed so that partners get one front door" has no subject, and the project is the subject.
+  if (!said && MADE_SO.test(quote))
+    return `${previous === record ? "It" : `My ${name}`} was ${lowerStart(quote)}`;
+  if (previous === record) return said || quote;
   if (said) return `On my ${name}, ${said}`;
   const sentence = projectSentence(name, quote);
   // projectSentence keeps the capital after "On my Name project, ", so an ordinary word is lowered.

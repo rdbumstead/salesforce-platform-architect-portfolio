@@ -3,8 +3,8 @@
  *                      site's Pages Functions call it with the edge user's client credentials
  *                      token, one action per call, and each action delegates to the controller
  *                      method the Lightning component calls today, so the answer and the
- *                      refusal text are the same. Seven actions: contact, testimonial,
- *                      cover-letter, lab-invoke and lab-token (POST), glass-box and
+ *                      refusal text are the same. Eight actions: contact, testimonial,
+ *                      cover-letter, letter-step, lab-invoke and lab-token (POST), glass-box and
  *                      pipeline-status (GET). Only a user holding the Site_Edge_Actions custom
  *                      permission may call it. The body is checked for shape before any
  *                      controller runs. The visitor's IP hash in X-Client-Ip-Hash is read by
@@ -22,6 +22,7 @@ global with sharing class SiteActionsResource {
   public static final String ACTION_CONTACT = 'contact';
   public static final String ACTION_TESTIMONIAL = 'testimonial';
   public static final String ACTION_COVER_LETTER = 'cover-letter';
+  public static final String ACTION_LETTER_STEP = 'letter-step';
   public static final String ACTION_LAB_INVOKE = 'lab-invoke';
   public static final String ACTION_LAB_TOKEN = 'lab-token';
   public static final String ACTION_GLASS_BOX = 'glass-box';
@@ -39,6 +40,7 @@ global with sharing class SiteActionsResource {
     ACTION_CONTACT,
     ACTION_TESTIMONIAL,
     ACTION_COVER_LETTER,
+    ACTION_LETTER_STEP,
     ACTION_LAB_INVOKE,
     ACTION_LAB_TOKEN
   };
@@ -75,6 +77,10 @@ global with sharing class SiteActionsResource {
     'jobTitle',
     'jobDescription'
   };
+  private static final Set<String> LETTER_STEP_FIELDS = new Set<String>{
+    'step',
+    'prompt'
+  };
   private static final Set<String> LAB_INVOKE_FIELDS = new Set<String>{
     'path',
     'params',
@@ -103,7 +109,7 @@ global with sharing class SiteActionsResource {
   }
 
   /**
-   * @description Runs a POST action: contact, testimonial, cover-letter, lab-invoke or
+   * @description Runs a POST action: contact, testimonial, cover-letter, letter-step, lab-invoke or
    *              lab-token.
    * @example
    * POST /services/apexrest/site/actions/lab-token
@@ -199,6 +205,9 @@ global with sharing class SiteActionsResource {
       when 'cover-letter' {
         return runCoverLetter(body);
       }
+      when 'letter-step' {
+        return runLetterStep(body);
+      }
       when 'lab-invoke' {
         return runLabInvoke(body, req);
       }
@@ -260,6 +269,11 @@ global with sharing class SiteActionsResource {
       text(body, 'jobTitle'),
       text(body, 'jobDescription')
     );
+  }
+
+  private static Object runLetterStep(Map<String, Object> body) {
+    onlyKeys(body, LETTER_STEP_FIELDS);
+    return SiteLetterStep.run(text(body, 'step'), text(body, 'prompt'));
   }
 
   private static Object runLabInvoke(

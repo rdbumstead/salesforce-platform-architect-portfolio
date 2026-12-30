@@ -1,7 +1,7 @@
 /**
  * @description       : Tests for SiteActionsResource. Every action runs as a user on the
  *                      Portfolio API Integration profile holding only Portfolio_Site_Edge, so a
- *                      pass proves that permission set grants all the seven actions need. The
+ *                      pass proves that permission set grants all that these actions need. The
  *                      cover letter tests prove the letter stays on Agentforce through the
  *                      Portfolio_API call (the integration user) and never reaches the in
  *                      process Prompt Template path, which needs Prompt Template User.

@@ -8,7 +8,7 @@ import { callAction, getToken, ipHash, resetTokenCache } from '../functions/_lib
 import { verifyTurnstile } from '../functions/_lib/turnstile.js';
 import { onRequest as contact } from '../functions/api/contact.js';
 import { onRequest as testimonial } from '../functions/api/testimonial.js';
-import { onRequest as coverLetter } from '../functions/api/cover-letter.js';
+import { createHandler as createLetterHandler, onRequest as coverLetter } from '../functions/api/cover-letter.js';
 import { onRequest as labInvoke } from '../functions/api/lab/invoke.js';
 import { onRequest as labToken } from '../functions/api/lab/token.js';
 import { onRequest as glassBox } from '../functions/api/live/glass-box.js';
@@ -264,15 +264,13 @@ test('the testimonial function keeps only the fields of the chosen mode', async 
   }
 });
 
-test('the cover letter function returns the result with provider and attempts', async () => {
+test('the cover letter function refuses a field of the wrong kind before Salesforce', async () => {
   resetTokenCache();
-  const letter = { content: 'Dear', provider: 'Agentforce', attempts: [{ provider: 'Agentforce', outcome: 'Served', ms: 5 }] };
-  const net = fakeNetwork({ actions: { 'cover-letter': () => Response.json({ result: letter }) } });
+  const net = fakeNetwork();
   try {
-    const response = await coverLetter({ request: post(`${PROD}/api/cover-letter`, { companyName: 'C', jobTitle: 'T', jobDescription: 'D', turnstileToken: 'tok' }), env: ENV });
-    assert.deepEqual(await response.json(), { result: letter });
     const bad = await coverLetter({ request: post(`${PROD}/api/cover-letter`, { companyName: 5, turnstileToken: 'tok' }), env: ENV });
     assert.equal(bad.status, 400);
+    assert.ok(!net.seen.some((entry) => entry.url.includes('/site/actions/')));
   } finally {
     net.restore();
   }
@@ -531,11 +529,13 @@ test('the failure log writes one JSON line with exactly route, error, status and
 });
 
 test('failures at the edge are logged and a body with an email and a token never appears in the log', async () => {
+  const snapshot = JSON.parse(fs.readFileSync(new URL('../fixtures/resume-snapshot.json', import.meta.url), 'utf8'));
+  const handler = createLetterHandler({ load: async () => snapshot });
   const body = { ...LETTER_BODY, jobDescription: 'mail me at private.person@example.org', turnstileToken: 'secret-token-value' };
   const cases = [
     ['a refused token', { turnstile: false, actions: {} }, 'TURNSTILE_FAILED'],
-    ['a 403 from the org', { actions: { 'cover-letter': () => Response.json({ message: 'private.person@example.org' }, { status: 403 }) } }, 'UPSTREAM_403'],
-    ['an answer with no result', { actions: { 'cover-letter': () => Response.json({}) } }, 'UPSTREAM_NO_RESULT'],
+    ['a 403 from the org', { actions: { 'letter-step': () => Response.json({ message: 'private.person@example.org' }, { status: 403 }) } }, 'UPSTREAM_403'],
+    ['an answer with no result', { actions: { 'letter-step': () => Response.json({}) } }, 'UPSTREAM_NO_RESULT'],
     ['a network error', { networkError: true }, 'TURNSTILE_UNAVAILABLE']
   ];
   for (const [name, options, expected] of cases) {
@@ -543,13 +543,13 @@ test('failures at the edge are logged and a body with an email and a token never
     const net = fakeNetwork(options);
     try {
       await captureLog(async (lines) => {
-        await coverLetter({ request: post(`${PROD}/api/cover-letter`, body, { 'X-Request-Id': '123e4567-e89b-12d3-a456-426614174000' }), env: ENV });
+        await handler({ request: post(`${PROD}/api/cover-letter`, body, { 'X-Request-Id': '123e4567-e89b-12d3-a456-426614174000' }), env: ENV });
         assert.ok(lines.length >= 1, `${name} is logged`);
         const parsed = lines.map((line) => JSON.parse(line));
         assert.ok(parsed.some((line) => line.error === expected), `${name} logs ${expected}, got ${lines.join(' | ')}`);
         parsed.forEach((line) => {
           assert.ok(Object.keys(line).every((key) => ['route', 'error', 'status', 'requestId'].includes(key)), `${name}: only the four keys`);
-          assert.equal(line.route, 'cover-letter');
+          assert.ok(['cover-letter', 'letter-step'].includes(line.route), `${name}: the route is a plain label`);
         });
         const text = lines.join('\n');
         for (const secret of ['private.person', 'secret-token-value', '203.0.113.9', 'client-secret-value']) assert.ok(!text.includes(secret), `${name}: ${secret} is not in the log`);

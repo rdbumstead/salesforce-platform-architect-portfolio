@@ -248,6 +248,146 @@ test("a sentence may not say the work is in use, or that the current role is ove
     assert.ok(problems(current, text).includes("sentence.current"), text);
 });
 
+/** The one record a view with this item gives, and a check of a sentence against it. */
+function only(item, roleId = "role-now") {
+  const mine = { ...view, items: [{ id: "x", visibility: "public", ...item }] };
+  const pick = {
+    roles: [
+      {
+        role_id: roleId,
+        include: true,
+        bullet_ids: item.type === "bullet" ? ["x"] : []
+      }
+    ],
+    project_ids: item.type === "project" ? ["x"] : [],
+    skill_ids: [],
+    top_requirements: []
+  };
+  const list = letterRecords(pick, mine, [item.text]);
+  const record = list.find((entry) => entry.kind === item.type);
+  return {
+    record,
+    problems: (text) =>
+      sentenceProblems(
+        { from: record.id, text },
+        { ...context, records: list }
+      ),
+    letter: () =>
+      buildSourcedLetter({ ...context, records: list, draft: null, least: 0 })
+        .text
+  };
+}
+
+test("a bullet about my current job may be said in the first person, and only what it says", () => {
+  const guides = only({
+    type: "bullet",
+    roleId: "role-now",
+    text: "Guides discovery and architecture for release work."
+  });
+  assert.deepEqual(
+    guides.problems("I guide discovery and architecture for release work."),
+    []
+  );
+  assert.ok(
+    guides
+      .problems("I managed discovery and architecture for release work.")
+      .includes("sentence.deed")
+  );
+  assert.match(
+    guides.letter(),
+    /As Platform Lead at Sample Works, I guide discovery and architecture/
+  );
+  const both = only({
+    type: "bullet",
+    roleId: "role-now",
+    text: "Designs and builds release tools for product teams."
+  });
+  assert.match(both.letter(), /I design and build release tools/);
+  const noun = only({
+    type: "bullet",
+    roleId: "role-now",
+    text: "Releases for product teams on one pipeline."
+  });
+  assert.doesNotMatch(noun.letter(), /I releases?/);
+});
+
+test("a bullet from an earlier job names that job, even when no other part of the job was picked", () => {
+  const mine = {
+    ...view,
+    items: [
+      {
+        id: "x",
+        type: "bullet",
+        roleId: "role-then",
+        text: "Led releases across two products."
+      }
+    ]
+  };
+  const pick = {
+    roles: [{ role_id: "role-now", include: true, bullet_ids: [] }],
+    project_ids: [],
+    skill_ids: [],
+    top_requirements: [{ match: "strong", evidence_ids: ["x"] }]
+  };
+  const list = letterRecords(pick, mine, ["Led releases across two products."]);
+  const { id } = list.find((record) => record.kind === "bullet");
+  const letter = buildSourcedLetter({
+    ...context,
+    records: list,
+    least: 0,
+    draft: draftOf([{ text: "I led releases across two products.", from: id }])
+  });
+  assert.match(
+    letter.text,
+    /As Release Engineer at Older Shop, I led releases across two products\./
+  );
+});
+
+test("a resume headline is not said as the title of a job", () => {
+  const text = "Senior Release Engineer with years of work on releases.";
+  const list = letterRecords(
+    { ...selection, summary_id: "sum" },
+    { ...view, items: [{ id: "sum", type: "summary", text }] },
+    [text]
+  );
+  const { id } = list.find((record) => record.kind === "summary");
+  const found = (said) =>
+    sentenceProblems({ from: id, text: said }, { ...context, records: list });
+  assert.ok(
+    found(
+      "As Senior Release Engineer, I have years of work on releases."
+    ).includes("sentence.claim")
+  );
+  assert.deepEqual(found("I have years of work on releases."), []);
+});
+
+test("a tool's own work in a project is still not something I did", () => {
+  const tool = only({
+    type: "project",
+    text: "Gate Tool",
+    value: "Creates a signed permit for each change."
+  });
+  assert.ok(
+    tool
+      .problems("I create a signed permit for each change.")
+      .includes("sentence.deed")
+  );
+});
+
+test("project text with no subject gets one, and text about its own page is left out", () => {
+  const hub = only({
+    type: "project",
+    text: "Partner Hub",
+    value:
+      "Designed so that partners get one front door. The count on this card comes from stored runs. This site is its own evidence."
+  });
+  assert.match(
+    hub.letter(),
+    /My Partner Hub project was designed so that partners get one front door\./
+  );
+  assert.doesNotMatch(hub.record.text, /this card|this site/i);
+});
+
 test("a line from a job I still hold does not say that job is over, though its work may be past", () => {
   assert.deepEqual(
     problems(NOW, "At Sample Works, I helped two teams move their releases."),

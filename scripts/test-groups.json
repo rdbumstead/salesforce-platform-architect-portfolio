@@ -70,6 +70,7 @@
         "PortfolioSettingsTest",
         "SiteRedirectControllerTest",
         "SiteActionsResourceTest",
+        "SiteLetterStepTest",
         "SiteExport*",
         "ResumeControllerTest",
         "VerifiedPublicReadsTest",
