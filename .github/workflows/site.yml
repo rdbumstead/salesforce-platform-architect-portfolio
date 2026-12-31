@@ -228,6 +228,11 @@ jobs:
     name: Read production for the build
     needs: [order, read-plan]
     if: needs.read-plan.outputs.source == 'read'
+    # GlassOps revokes the login's session when a read ends, and that can end another read that is
+    # still using it. So every job with this login, here and in site-preview.yml, waits its turn.
+    concurrency:
+      group: site-production-read
+      queue: max
     runs-on: ubuntu-latest
     # The signing wait adds up to 30 minutes to the 15 the read needs.
     timeout-minutes: 45

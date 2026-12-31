@@ -476,6 +476,30 @@ test("main reads production as the preview's read only login, with no API reserv
   assert.ok(fs.existsSync(path.join(ROOT, op.run[1])));
 });
 
+test("every job that signs in with the read login waits in one queue", () => {
+  const folder = path.join(ROOT, ".github/workflows");
+  const readers = [];
+  for (const file of fs.readdirSync(folder)) {
+    if (!/\.ya?ml$/.test(file)) continue;
+    const { jobs } = yaml.load(read(`.github/workflows/${file}`));
+    for (const [name, job] of Object.entries(jobs)) {
+      if (!JSON.stringify(job).includes("secrets.SF_PREVIEW_READ_AUTH_URL"))
+        continue;
+      readers.push(`${file} ${name}`);
+      // queue: max keeps every waiting read. The default keeps one and cancels the rest.
+      assert.deepStrictEqual(
+        job.concurrency,
+        { group: "site-production-read", queue: "max" },
+        `${file} ${name}`
+      );
+    }
+  }
+  assert.deepStrictEqual(readers.sort(), [
+    "site-preview.yml read",
+    "site.yml read"
+  ]);
+});
+
 test("only the read job of site.yml signs in to read production, and never for a pull request", () => {
   const plan = site.jobs["read-plan"];
   assert.match(plan.if, /github\.event_name != 'pull_request'/);
