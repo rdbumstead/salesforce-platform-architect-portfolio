@@ -5,7 +5,7 @@
 - **Decision:** Accepted
 - **Build:** [Live](../../packages/portfolio-site/main/default/lwc/heroBanner), also [caseStudyGrid](../../packages/portfolio-site/main/default/lwc/caseStudyGrid)
 
-Accepted (2026-10-26), amended on 2026-10-26, 2026-10-27 and three times on 2026-10-30 (see the amendment sections, the last of which moves "How this site is built" to the Docs page and makes the tour the primary hero button). Checked against the merged home page: the view's component order, `ProjectCardController.getHomeCaseStudies`, the `Project__c` and `Contact` fields, the proof strip list, the credentials strip, the header and footer, and the head markup. The case study text, the title line and the value sentence are records I load with scripts after the deploy, so until then the cards and the value sentence stay hidden by design.
+Accepted (2026-10-26), amended on 2026-10-26, 2026-10-27, three times on 2026-10-30, twice on 2026-10-31, on 2026-12-17 and on 2026-12-30 (see the amendment sections, the last of which describes the current page). Checked against the merged home page: the view's component order, `ProjectCardController.getHomeCaseStudies`, the `Project__c` and `Contact` fields, the proof strip list, the credentials strip, the header and footer, and the head markup. The case study text, the title line and the value sentence are records I load with scripts after the deploy, so until then the cards and the value sentence stay hidden by design.
 
 ## Context
 
@@ -70,7 +70,7 @@ This changes item 7 and the hero link above. The other items stand.
 - **Item 7, the tour leaves the build section.** "How this site is built" still holds the pillars, the architecture and decision records and the live counts, and it no longer holds a tour. The tour is now the 10 minute tour, an opt in journey across the five pillar pages. It starts from the hero's "Short on time? Take the 10 minute tour" link and from the first row of the header's "How it's built" menu, and runs in a bar under the header (`c-tour-bar`). Each stop has one task and a Show me button that scrolls to the control and focuses it. Stop minutes (A 2, B 3, C 1, D 3 and E 1) are in `c/pillarData`, and the total is computed.
 - **Why 10, not 5.** The five minute tour overran. Two guest walks of the journey on production on 2026-10-27 (GA4 blocked, one letter and one API request per walk) modelled at about 6.9 minutes for a skimmer reading at 300 words a minute and 10.2 minutes for a careful reader at 200. The AI Lab (2.6 to 3.5 minutes) and Solution Architecture (1.8 to 2.7) stops ran longest. Reading speeds, orientation and action times are modelled, and mobile, WebKit and slow connections are not measured. The label now says 10, and the finish line is a measurement of the live journey after the deploy.
 - **What stays.** The tour is opt in only, one session storage key says it is running, and nothing goes in the address. `tour_opened` stays in the event list for past data and is no longer sent. The journey sends `tour_step_viewed`, `tour_exited` and `tour_finished`.
-- **Detail.** [Technical Guide 2.20](../guides/04-Technical-Guide.md#220-the-12-minute-tour-c-tour-bar).
+- **Detail.** [Technical Guide 2.20](../guides/04-Technical-Guide.md#220-the-14-minute-tour-c-tour-bar).
 
 ## Amendment (2026-10-27): Skills and Testimonials return to the header
 
