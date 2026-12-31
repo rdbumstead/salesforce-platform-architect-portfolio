@@ -17,6 +17,7 @@ import {
   figuresPath,
   gateCommands,
   readFigures,
+  lazyHomeRead,
   readsHomeCards,
   withProductionFigures
 } from "../build/check-production-figures.mjs";
@@ -142,6 +143,26 @@ test("a refresh from a local file records a fixed word, never the path", async (
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a home read the build moved to its own file is found, saved and replaced", () => {
+  const html = page({
+    build: { fixture: false, builtAt: "2026-12-31T00:00:00Z", commit: "c" },
+    reads: { Other: [1] },
+    lazy: { [READ_KEY]: "/data/cards.json", More: "/data/more.json" }
+  });
+  assert.equal(lazyHomeRead(html), "/data/cards.json");
+  assert.equal(lazyHomeRead(page(homeRead([{ key: "a" }]))), null);
+  assert.equal(readsHomeCards(html), true);
+  assert.throws(() => figuresFromHtml(html), /no home case study read/);
+  const rows = [{ key: "k", title: "T", extra: "dropped" }];
+  assert.deepEqual(figuresFromHtml(html, { rows }).cards, [
+    { key: "k", title: "T" }
+  ]);
+  const out = withProductionFigures(html, { cards: [{ key: "p1" }] });
+  assert.deepEqual(readOf(out), [{ key: "p1" }]);
+  assert.equal(lazyHomeRead(out), null);
+  assert.ok(out.includes("/data/more.json"), "other files stay listed");
 });
 
 test("readsHomeCards tells a home page from any other page", () => {
