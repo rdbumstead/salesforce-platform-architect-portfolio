@@ -148,6 +148,11 @@ jobs:
     name: Read production under a read PERMIT
     needs: [request]
     if: needs.request.outputs.stop == '' && needs.request.outputs.production == 'true'
+    # The same queue as the read job in site.yml, because both use the same login and the end of
+    # one read can sign the other out. The pull request run waits 30 minutes for this answer.
+    concurrency:
+      group: site-production-read
+      queue: max
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The two logins live only in this environment, which deploys from main alone, so no
