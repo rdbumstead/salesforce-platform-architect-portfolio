@@ -28,5 +28,10 @@
     "playwright": "1.64.0",
     "rollup": "4.67.4",
     "wrangler": "4.156.2"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
   }
 }
