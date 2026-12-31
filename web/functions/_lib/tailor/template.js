@@ -222,8 +222,12 @@ const OBJECT_WORDS = new Set(
   )
 );
 
+/** The one wording for the year I started on Salesforce, used by both edge letters. */
+export const startYearSentence = (year) =>
+  `I have worked on the Salesforce platform since ${year}.`;
+
 /**
- * The sentence that opens a project quote. Value text that starts with a plain verb and its
+ * The sentence that opens a project quote.Value text that starts with a plain verb and its
  * object, such as "Gives a reviewer one place", reads "My Name project gives a reviewer one
  * place". Any other text, such as "Salesforce users see" or "Partners get", reads "On my Name
  * project, " and the text with its capital kept, so a name at the start is never lowered.
@@ -443,7 +447,7 @@ export function buildTemplateLetter({
         : `I currently work at ${employer}.`
     );
   }
-  const year = `I have worked on the Salesforce platform since ${startYear}.`;
+  const year = startYearSentence(startYear);
   if (Number.isInteger(startYear) && grounded(year)) opener.push(year);
   const certs = `I hold ${parts.certifications} current certifications.`;
   if (parts.certifications > 1 && grounded(certs)) opener.push(certs);

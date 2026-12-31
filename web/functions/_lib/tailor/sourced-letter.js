@@ -44,6 +44,8 @@ import { PARAGRAPHS, WORD_RANGE, wordingErrors } from "./validate-letter.js";
 
 export const SOURCE_JOB = "job";
 export const SOURCE_NONE = "none";
+/** The start year sentence, which the code adds from a setting. The model never writes it. */
+export const SOURCE_SETTING = "setting";
 const MAX_SENTENCE_WORDS = 45;
 const MAX_SKILLS = 6;
 /** A reason counts as told when no more than this share of its words is missing. */
@@ -993,7 +995,8 @@ function nameJobsOnce(paragraphs, byId) {
 /**
  * The finished letter from a draft. doubted holds the sentences the model check did not accept.
  * With no usable draft the letter is made of the records' own sentences. least is the fewest words
- * it may have, reached with courtesies when the records run out.
+ * it may have, reached with courtesies when the records run out. since is the sentence that says
+ * when I started on Salesforce, given only when the posting asks for years of experience.
  *
  * Returns { text, sentences }. Each sentence says where it came from and whether the model or a
  * record worded it, so a person can check the letter line by line.
@@ -1004,7 +1007,8 @@ export function buildSourcedLetter({
   posting = {},
   blocklist = [],
   doubted = new Set(),
-  least = WORD_RANGE[0]
+  least = WORD_RANGE[0],
+  since = null
 }) {
   const byId = new Map(records.map((record) => [record.id, record]));
   const used = new Set();
@@ -1169,6 +1173,9 @@ export function buildSourcedLetter({
       by: "record"
     });
   }
+
+  // It closes the opener, after my current job, so the letter says who I am in one place.
+  if (since) opener.push({ text: since, from: SOURCE_SETTING, by: "record" });
 
   // Every body paragraph needs a fact, and the letter grows from records and never from padding.
   const quotable = records.filter(

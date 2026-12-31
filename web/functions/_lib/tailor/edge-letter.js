@@ -27,6 +27,7 @@ import { buildRuleSelection, viewForMode } from "./select.js";
 import {
   buildTemplateLetter,
   MAX_JOB_TEXT_CHARS,
+  startYearSentence,
   templateSelection
 } from "./template.js";
 import { validateLetter } from "./validate-letter.js";
@@ -109,8 +110,34 @@ export function postingFrom(fields = {}) {
   };
 }
 
-/** What a letter for this posting may draw on: the rule built selection and its texts. */
-export function letterInputs(posting, view) {
+/** A count of years, such as "5+ years", "3 to 5 years", "five (5) years" or "several years". */
+const COUNT = String.raw`(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|several|multiple)`;
+const YEARS = new RegExp(
+  String.raw`\b${COUNT}\s*(?:\(\d{1,2}\))?\s*\+?\s*(?:(?:-|${EN_DASH}|to|or)\s*(?:${COUNT}|more)\s*\+?\s*)?(?:plus\s+)?(?:full\s+)?years?\b`,
+  "iu"
+);
+const OF_WORK =
+  /\b(?:experience|expertise|background|working|hands[- ]on|salesforce|crm|administ\p{L}*|develop\p{L}*|architect\p{L}*)\b/iu;
+/** The company's own age asks for nothing, as in "we have 25 years of experience". */
+const COMPANY_AGE =
+  /\b(?:we|company|firm|organization|team) (?:have|has|bring|brings|been)\b|\bour \d|\bin business\b|\byears old\b/iu;
+
+/** Whether the posting asks for years of experience. */
+export function asksForYears(posting) {
+  return String(posting ?? "")
+    .split(/\n|(?<=[.!?])\s+/u)
+    .some(
+      (line) =>
+        YEARS.test(line) && OF_WORK.test(line) && !COMPANY_AGE.test(line)
+    );
+}
+
+/**
+ * What a letter for this posting may draw on: the rule built selection and its texts. since is
+ * the sentence that says when I started on Salesforce. It is there only when the posting asks for
+ * years of experience and the site knows the year, and then it counts as evidence too.
+ */
+export function letterInputs(posting, view, startYear = null) {
   // validateSelection is not run here. It checks a selection for the resume, and refuses the
   // empty headline and summary ids a view with no verified headline gives. The letter checks
   // below are the ones that guard what a visitor reads, and the view already holds only public,
@@ -124,7 +151,16 @@ export function letterInputs(posting, view) {
     }),
     view
   );
-  return { selection, evidenceTexts: selectedEvidenceTexts(selection, view) };
+  const since =
+    Number.isInteger(startYear) && asksForYears(posting.text)
+      ? startYearSentence(startYear)
+      : null;
+  const evidenceTexts = selectedEvidenceTexts(selection, view);
+  return {
+    selection,
+    evidenceTexts: since ? [...evidenceTexts, since] : evidenceTexts,
+    since
+  };
 }
 
 /** The code of the check a finished letter fails, or null when it passes both. */
@@ -160,14 +196,19 @@ export function letterFailure(
  * The letter itself: the selection, the template and the two checks. Returns { content } when
  * the letter passes, or { code } naming the check it failed.
  */
-function writeLetter({ posting, view, env, checks }) {
-  const { selection, evidenceTexts } = letterInputs(posting, view);
+function writeLetter({ posting, view, startYear, env, checks }) {
+  const { selection, evidenceTexts, since } = letterInputs(
+    posting,
+    view,
+    startYear
+  );
   const content = buildTemplateLetter({
     posting: { company: posting.company, title: posting.title },
     view,
     selection,
     mode: MODE,
-    evidenceTexts
+    evidenceTexts,
+    startYear: since ? startYear : null
   });
   const code = letterFailure(content, {
     posting,
@@ -184,8 +225,9 @@ function writeLetter({ posting, view, env, checks }) {
  * @param {object} input fields (companyName, jobTitle, jobDescription as the function's build
  *   gave them), snapshot (the full resume snapshot, or null), env, reason (refused, ceiling or
  *   visitors), asked (the attempts already made, when a model was asked and gave no letter to use,
- *   shown in place of the reason), requestId, now, and checks, the two letter checks, which a test
- *   may replace to reach a path the real checks rarely take
+ *   shown in place of the reason), requestId, startYear (the year I started on Salesforce, or
+ *   null), now, and checks, the two letter checks, which a test may replace to reach a path the
+ *   real checks rarely take
  */
 export function edgeTemplateLetter({
   fields = {},
@@ -194,6 +236,7 @@ export function edgeTemplateLetter({
   reason = "refused",
   asked,
   requestId,
+  startYear = null,
   now = () => Date.now(),
   checks = { validateLetter, checkGrounding }
 }) {
@@ -211,7 +254,7 @@ export function edgeTemplateLetter({
   // error, so the visitor gets the same recorded fallback as every other failed letter.
   let written;
   try {
-    written = writeLetter({ posting, view, env, checks });
+    written = writeLetter({ posting, view, startYear, env, checks });
   } catch {
     return noLetter(FAILURES.failed, requestId);
   }

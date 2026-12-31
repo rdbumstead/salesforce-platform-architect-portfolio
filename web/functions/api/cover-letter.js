@@ -71,6 +71,18 @@ export async function loadSnapshot() {
   }
 }
 
+/** The year I started on Salesforce, which every build writes, or null when there is none. */
+export async function loadStartYear() {
+  try {
+    const module = await import("../_generated/start-year.json", {
+      with: { type: "json" }
+    });
+    return module.default?.salesforceStartYear ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
 /** The posting with email and phone shapes out, since a model reads it. */
 function modelPosting(fields) {
   const posting = postingFrom(fields);
@@ -106,7 +118,15 @@ const NO_ANSWER = {
  * Writes the checked letter with two model calls. It returns the page's result, or { attempts,
  * code } when there is none, or { stopped } or { refused } when the first call was not allowed.
  */
-async function checkedLetter({ env, fields, snapshot, requestId, send, now }) {
+async function checkedLetter({
+  env,
+  fields,
+  snapshot,
+  startYear,
+  requestId,
+  send,
+  now
+}) {
   const started = now();
   const attempts = [];
   const seen = { stopped: null, refused: null, prompt: null, draft: null };
@@ -150,7 +170,7 @@ async function checkedLetter({ env, fields, snapshot, requestId, send, now }) {
 
   const view = viewForMode(snapshot, MODE);
   const posting = modelPosting(fields);
-  const inputs = letterInputs(posting, view);
+  const inputs = letterInputs(posting, view, startYear);
   const letter = await writeCheckedLetter({
     posting,
     view,
@@ -198,10 +218,11 @@ const NOT_USED = {
  */
 export function createHandler({
   load = loadSnapshot,
+  loadYear = loadStartYear,
   now = () => Date.now()
 } = {}) {
   const run = async ({ env, fields, requestId, send }) => {
-    const snapshot = await load();
+    const [snapshot, startYear] = await Promise.all([load(), loadYear()]);
     let written = {};
     if (snapshot) {
       try {
@@ -209,6 +230,7 @@ export function createHandler({
           env,
           fields,
           snapshot,
+          startYear,
           requestId,
           send,
           now
@@ -242,6 +264,7 @@ export function createHandler({
     const template = edgeTemplateLetter({
       fields,
       snapshot,
+      startYear,
       env,
       reason: written.stopped || undefined,
       asked: asked?.length ? asked : undefined,

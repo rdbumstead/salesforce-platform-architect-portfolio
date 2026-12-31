@@ -42,6 +42,7 @@ import { readKey } from '../src/shims/site-data.js';
 import { WEB_DIR } from './site-plugin.mjs';
 import { factsForBuild } from './product-facts.mjs';
 import { writeLabPaths } from './lab-paths.mjs';
+import { writeStartYear } from './start-year.mjs';
 import { copyRecorded } from './recorded.mjs';
 import { prerender } from './prerender.mjs';
 
@@ -277,6 +278,7 @@ export async function build(args = new Set()) {
     styles: pageFiles.styles
   });
   writeLabPaths();
+  writeStartYear(reads);
   copyRecorded(DIST_DIR, undefined, { fixture: Boolean(manifest.fixture) });
   writeHostFiles(copied.lines, isPreviewBuild(args));
   const prerendered = args.has('--prerender') ? await prerender({ distDir: DIST_DIR, routes, log: console.log }) : [];
