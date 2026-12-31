@@ -411,6 +411,37 @@ test("a line from a job I still hold does not say that job is over, though its w
   );
 });
 
+test("a word such as also before the verb does not hide that a job I still hold is said to be over", () => {
+  const current = records.find((record) => record.current).id;
+  for (const text of [
+    "I also worked as Platform Lead at Sample Works.",
+    "I previously served as Platform Lead at Sample Works.",
+    "I once worked as Platform Lead at Sample Works.",
+    "I also was a Platform Lead at Sample Works.",
+    "I was also a Platform Lead at Sample Works."
+  ])
+    for (const from of [NOW, current])
+      assert.ok(problems(from, text).includes("sentence.current"), text);
+  // Past work in the job is still fine, and so is a job that has ended.
+  assert.deepEqual(
+    problems(
+      NOW,
+      "At Sample Works, I also helped two teams move their releases."
+    ),
+    []
+  );
+  assert.deepEqual(
+    problems(current, "I also work as Platform Lead at Sample Works."),
+    []
+  );
+  assert.ok(
+    !problems(
+      THEN,
+      "I also worked as Release Engineer at Older Shop."
+    ).includes("sentence.current")
+  );
+});
+
 test("one of my records says nothing about the job, and work does not act by itself", () => {
   for (const [from, text] of [
     [HUB, "The role involves the Partner Hub."],
