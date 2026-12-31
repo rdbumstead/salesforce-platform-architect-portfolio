@@ -598,7 +598,7 @@ flowchart LR
 
     subgraph ORG["Salesforce org"]
         Records["Portfolio records"]
-        Export["SiteExportResource<br/>27 read only calls"]
+        Export["SiteExportResource<br/>29 read only calls"]
         Actions["SiteActionsResource<br/>7 actions"]
         Controllers["Site controllers"]
         Records --> Controllers
