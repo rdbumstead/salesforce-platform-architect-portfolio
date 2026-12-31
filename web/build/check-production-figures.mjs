@@ -66,8 +66,24 @@ export function siteDataOf(html) {
   return { data: JSON.parse(html.slice(from, to)), from, to };
 }
 
-/** The saved figures from a page: its home read cut to the card fields, and its build stamp. */
-export function figuresFromHtml(html, { source, now = new Date() } = {}) {
+/**
+ * The address of the file that holds the home read, or null when the page holds the read itself.
+ * The build moves a read into its own file once its text is long.
+ */
+export function lazyHomeRead(html) {
+  const { data } = siteDataOf(html);
+  if ((data.reads || data)[READ_KEY]) return null;
+  return (data.lazy && data.lazy[READ_KEY]) || null;
+}
+
+/**
+ * The saved figures from a page: its home read cut to the card fields, and its build stamp.
+ * rows is the home read when the page keeps it in its own file.
+ */
+export function figuresFromHtml(
+  html,
+  { source, now = new Date(), rows: fromFile } = {}
+) {
   const { data } = siteDataOf(html);
   const build = data.build || {};
   if (build.fixture !== false) {
@@ -76,7 +92,7 @@ export function figuresFromHtml(html, { source, now = new Date() } = {}) {
     );
   }
   const reads = data.reads || {};
-  const rows = reads[READ_KEY];
+  const rows = reads[READ_KEY] || fromFile;
   if (!Array.isArray(rows) || rows.length === 0) {
     throw new Error("The page has no home case study read");
   }
@@ -103,10 +119,12 @@ export function withProductionFigures(html, figures) {
   }
   const { data, from, to } = siteDataOf(html);
   const reads = data.reads || data;
-  if (!Array.isArray(reads[READ_KEY])) {
+  if (!Array.isArray(reads[READ_KEY]) && !lazyHomeRead(html)) {
     throw new Error("The page has no home case study read to replace");
   }
+  // The page reads its own data before it fetches a file, so the saved cards are what it draws.
   reads[READ_KEY] = figures.cards.map((card) => ({ ...card }));
+  if (data.lazy) delete data.lazy[READ_KEY];
   return html.slice(0, from) + JSON.stringify(data) + html.slice(to);
 }
 
@@ -114,7 +132,10 @@ export function withProductionFigures(html, figures) {
 export function readsHomeCards(html) {
   try {
     const { data } = siteDataOf(html);
-    return Array.isArray((data.reads || data)[READ_KEY]);
+    return (
+      Array.isArray((data.reads || data)[READ_KEY]) ||
+      Boolean(lazyHomeRead(html))
+    );
   } catch {
     return false;
   }
@@ -206,7 +227,13 @@ export function sourceOf(from) {
 
 export async function refresh({ from = LIVE_HOME, file = FIGURES_FILE } = {}) {
   const html = await readPage(from);
-  const figures = figuresFromHtml(html, { source: sourceOf(from) });
+  const lazy = lazyHomeRead(html);
+  // The address starts at the site root, so a page saved to a file has no such file beside it.
+  const rows =
+    lazy && sourceOf(from) !== LOCAL_SOURCE
+      ? JSON.parse(await readPage(new URL(lazy, from).href))
+      : undefined;
+  const figures = figuresFromHtml(html, { source: sourceOf(from), rows });
   const before = fs.existsSync(file) ? readFigures(file) : null;
   fs.writeFileSync(file, `${JSON.stringify(figures, null, 2)}\n`);
   return { figures, changes: figureChanges(before, figures) };
