@@ -134,10 +134,10 @@ describe("c-pillar-b-story", () => {
     expect(hrefs.some((href) => href.includes("scratch-orgs"))).toBe(false);
   });
 
-  it("links the client's ten Power of Us licences to the public P10 page", () => {
+  it("links the client's ten Power of Us licenses to the public P10 page", () => {
     const element = createComponent();
     const item = q(element, '[data-id="client-licences"]');
-    expect(text(item)).toContain("ten free licences under Power of Us");
+    expect(text(item)).toContain("ten free licenses under Power of Us");
     expect(text(item)).not.toContain("Power of Us (Power of Us");
     const link = item.querySelector("a");
     expect(link.getAttribute("href")).toBe(
@@ -224,7 +224,7 @@ describe("c-pillar-b-story", () => {
     expect(cells).toHaveLength(12);
     cells.forEach((cell) => {
       expect(cell.dataset.label).toMatch(
-        /^(Licence model|Implementation effort|Why|Source)$/
+        /^(License model|Implementation effort|Why|Source)$/
       );
     });
   });
@@ -457,7 +457,7 @@ describe("c-pillar-b-story", () => {
     const line = text(q(element, '[data-id="what-decided"]'));
     expect(line).toContain("What decided it.");
     expect(line).toContain("No criterion was a knock out. All ten are scored");
-    expect(line).toContain("Licence cost at ten users");
+    expect(line).toContain("License cost at ten users");
     expect(line).toContain("Maintenance with no technical resource");
     expect(line).not.toMatch(/[\u2013\u2014;]| - /);
   });

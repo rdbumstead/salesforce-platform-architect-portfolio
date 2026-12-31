@@ -213,16 +213,18 @@
             ></lwc:component>
           </template>
         </div>
-        <div class="tools" data-id="tools">
-          <c-view-source source-key="footer" variant="text"></c-view-source>
-          <template lwc:if={hasAnalyticsEvents}>
-            <c-analytics-events></c-analytics-events>
-          </template>
-          <c-view-source
-            source-key="siteAnalytics"
-            label="Analytics source"
-          ></c-view-source>
-        </div>
+        <template lwc:if={showTools}>
+          <div class="tools" data-id="tools">
+            <c-view-source source-key="footer" variant="text"></c-view-source>
+            <template lwc:if={hasAnalyticsEvents}>
+              <c-analytics-events></c-analytics-events>
+            </template>
+            <c-view-source
+              source-key="siteAnalytics"
+              label="Analytics source"
+            ></c-view-source>
+          </div>
+        </template>
       </div>
 
       <span class="links">

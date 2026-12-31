@@ -1,45 +1,22 @@
 <template>
   <div class="home">
     <section class="hero" aria-labelledby="hero-name">
-      <svg
-        class={artClass}
-        data-id="hero-art"
-        viewBox={artViewBox}
-        preserveAspectRatio="xMidYMid meet"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <template for:each={art.lines} for:item="shape">
-          <path key={shape.key} class="art-grid" d={shape.d}></path>
-        </template>
-        <template for:each={art.links} for:item="shape">
-          <path key={shape.key} class="art-link" d={shape.d}></path>
-        </template>
-        <template for:each={art.nodes} for:item="shape">
-          <circle
-            key={shape.key}
-            class={shape.cls}
-            cx={shape.cx}
-            cy={shape.cy}
-            r={shape.r}
-            style={shape.style}
-          ></circle>
-        </template>
-      </svg>
-      <img
-        class="hero-photo"
-        src={headshotUrl}
-        alt={name}
-        width="132"
-        height="132"
-        fetchpriority="high"
-      />
       <div class="hero-body">
         <div class="hero-id">
-          <p class="hero-meta" data-id="hero-meta">
-            {title}&nbsp;· <span class="nowrap">{location}</span>
-          </p>
-          <h1 id="hero-name" class="hero-name">{name}</h1>
+          <img
+            class="hero-photo"
+            src={headshotUrl}
+            alt={name}
+            width="76"
+            height="76"
+            fetchpriority="high"
+          />
+          <div class="hero-who">
+            <p class="hero-meta" data-id="hero-meta">
+              {title} <span class="nowrap">·&nbsp;{location}</span>
+            </p>
+            <h1 id="hero-name" class="hero-name">{name}</h1>
+          </div>
         </div>
         <div class="hero-line-slot">
           <template lwc:if={heroLine}>
@@ -49,172 +26,40 @@
         <div class="hero-value-slot">
           <p class="hero-value" data-id="hero-value">{valueSentence}</p>
         </div>
-        <template lwc:if={product}>
-          <p class="hero-product" data-id="hero-product">
-            I also build and maintain&#32;<a
-              class="product-link"
-              href={product.pageHref}
-              data-id="hero-product-link"
-              onclick={handleProductClick}
-              >{product.name}</a
-            >, {product.heroText}.
-          </p>
-        </template>
-        <div class="hero-proof" data-id="proof-panel">
-          <template lwc:if={statsText}>
-            <p class="proof-stats" data-id="proof-stats">
-              <span class="proof-line"
-                ><template for:each={statsParts} for:item="part"
-                  ><span key={part.key} class="proof-part"
-                    ><span lwc:if={part.sep} class="proof-sep" data-align-ok
-                      >{part.sep}</span
-                    >{part.text}</span
-                  ></template
-                ></span
-              >
-            </p>
-            <p class="proof-note" data-id="proof-note">
-              {statsNoteLead}&#32;
-              <a class="proof-link" href={deliveryHref} data-id="proof-link"
-                >Delivery shows each run.</a
-              >
-            </p>
+        <ul class="proof" data-id="proof">
+          <template for:each={proofItems} for:item="item">
+            <li key={item.key} class="proof-item">{item.text}</li>
           </template>
-          <div class="proof-actions">
-            <a
-              class="nc-button hero-button tour-link"
-              href={tourHref}
-              data-id="tour-link"
-              onclick={handleTourClick}
-              >{tourLabel} <span aria-hidden="true">→</span></a
-            >
-            <a
-              class="nc-button nc-button_secondary hero-button"
-              href={docsHref}
-              data-id="docs-link"
-              >Read the architecture docs <span aria-hidden="true">→</span></a
-            >
-          </div>
-          <p class="proof-intro" data-id="proof-intro">
-            <span data-id="proof-why">{proofWhy}</span>
-          </p>
+        </ul>
+        <div class="actions">
+          <a
+            class="nc-button hero-button"
+            href={casesHref}
+            data-id="cases-link"
+            onclick={handleCasesClick}
+            >See the case studies</a
+          >
+          <a
+            class="nc-button nc-button_secondary hero-button"
+            href={resumeHref}
+            data-id="resume-link"
+            >Download resume</a
+          >
         </div>
-        <div class="hero-links" data-id="hero-links">
-          <nav class="profile-links" aria-label="Profiles">
-            <template for:each={profileLinks} for:item="link">
-              <a
-                key={link.key}
-                class="profile-link"
-                href={link.href}
-                target={link.target}
-                rel={link.rel}
-                data-key={link.key}
-              >
-                <template lwc:if={link.isGitHub}>
-                  <svg
-                    aria-hidden="true"
-                    width="14"
-                    height="14"
-                    viewBox="0 -1 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"
-                    ></path>
-                  </svg>
-                </template>
-                <template lwc:if={link.isLinkedIn}>
-                  <svg
-                    aria-hidden="true"
-                    width="14"
-                    height="14"
-                    viewBox="0 -2 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"
-                    ></path>
-                    <rect x="2" y="9" width="4" height="12"></rect>
-                    <circle cx="4" cy="4" r="2"></circle>
-                  </svg>
-                </template>
-                <template lwc:if={link.isTrailhead}>
-                  <svg
-                    aria-hidden="true"
-                    width="16.92"
-                    height="14"
-                    viewBox="0 0 29 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.3333"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <g transform="translate(-3.5 -7) scale(1.5)">
-                      <polyline
-                        points="3 20 9 10 13 16 16 12 21 20 3 20"
-                      ></polyline>
-                    </g>
-                  </svg>
-                </template>
-                <template lwc:if={link.isResume}>
-                  <svg
-                    aria-hidden="true"
-                    width="14"
-                    height="14"
-                    viewBox="0 -1 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <path
-                      d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"
-                    ></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                  </svg>
-                </template>
-                <template lwc:if={link.isApi}>
-                  <svg
-                    aria-hidden="true"
-                    width="16.92"
-                    height="14"
-                    viewBox="0 0 29 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.4815"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <g transform="translate(-1.7 -1.3) scale(1.35)">
-                      <polyline points="16 18 22 12 16 6"></polyline>
-                      <polyline points="8 6 2 12 8 18"></polyline>
-                    </g>
-                  </svg>
-                </template>
-                <span class="profile-label">{link.label}</span>
-              </a>
-            </template>
-          </nav>
-          <div class="hero-source">
-            <c-view-source source-key="heroBanner"></c-view-source>
-          </div>
-        </div>
+        <p class="tour">
+          <a
+            class="tour-link"
+            href={tourHref}
+            data-id="tour-link"
+            onclick={handleTourClick}
+            >{tourLabel}</a
+          >
+        </p>
       </div>
+      <c-release-panel
+        class="hero-panel"
+        data-id="release-panel"
+      ></c-release-panel>
     </section>
-    <c-contents-pills
-      class="hero-contents"
-      contents={contents}
-      data-id="hero-contents"
-    ></c-contents-pills>
   </div>
 </template>

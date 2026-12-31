@@ -133,3 +133,15 @@ This changes items 1 and 7 and the hero's button order. The other items stand.
 - **The facts are read, not typed.** The release facts come from GitHub when the site is built. If GitHub cannot be read, the build uses an earlier copy no more than 30 days old and says so on the card.
 - **What went.** The hero's proof sentence that began "Each case study, stat and timeline entry" is gone, because the product line takes its place and the sentence repeated what the case studies show.
 - **Detail.** [Technical Guide 2.12](../guides/04-Technical-Guide.md#212-home-page).
+
+## Amendment (2026-12-30): the short home page returns
+
+- **The decision.** The hero goes back to what this record first asked for: who I am, what I do and one way in. Later amendments each added something useful, and together they made a first screen that asked a reader to choose between too many things.
+- **The rule from now on.** A new home section has to replace an existing one. If nothing on the page is worth giving up for it, it goes on another page.
+- **The hero.** The name, the title line, the value sentence, three lines of proof and two buttons, "See the case studies" and "Download resume". The tour is a text link under them. This reverses the 2026-10-31 later amendment, which removed the case studies button and put the tour button first. The proof panel, the profile links and the contents pills are gone from the hero.
+- **The release panel.** Beside the hero text, `c-release-panel` shows one release GlassOps allowed and one it refused, from real runs. It replaces the picture and the product line, because it shows the control working where the line only named the product.
+- **Three case studies.** The grid shows the first three rows of the home read as cards with a small picture of the result. The More work rows, the Context and Decision folds and the count up are gone from the home page.
+- **GlassOps and how AI is governed.** The product section now says who does what: AI tools, me and GlassOps, with two figures from the governance evidence. The release facts move to the GlassOps page.
+- **The order.** Hero, case studies, GlassOps, testimonials when there are enough of them, work timeline, credentials, contact. `c-pillar-list` leaves the home page. The Work menu, the tour and the Docs page still list the same pages.
+- **Where the tools went.** The View source buttons for the home components sit on the Docs page under "How this site is built", and the footer's tools row is hidden on the home page only.
+- **Detail.** [Technical Guide 2.12](../guides/04-Technical-Guide.md#212-home-page).

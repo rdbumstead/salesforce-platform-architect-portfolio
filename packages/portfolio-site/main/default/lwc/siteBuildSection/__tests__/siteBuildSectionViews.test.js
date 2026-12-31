@@ -44,10 +44,11 @@ describe("where the build section sits", () => {
       "c:heroBanner",
       "c:caseStudyGrid",
       "c:productSection",
-      "c:pillarList",
+      "c:homeTestimonials",
+
       "c:careerLine",
       "c:credentialsBand",
-      "c:homeTestimonials",
+
       "c:contactCall"
     ]);
   });

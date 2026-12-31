@@ -56,6 +56,27 @@
           </li>
         </template>
       </ul>
+      <div class="home-source" data-id="home-source">
+        <p class="home-source-text">Source of the home page:</p>
+        <c-view-source
+          source-key="heroBanner"
+          label="Hero"
+          source-name="Home hero"
+        ></c-view-source>
+        <c-view-source
+          source-key="caseStudyGrid"
+          label="Case studies"
+        ></c-view-source>
+        <c-view-source
+          source-key="careerLine"
+          label="Experience"
+          source-name="Work timeline"
+        ></c-view-source>
+        <c-view-source
+          source-key="credentialsBand"
+          label="Education and certifications"
+        ></c-view-source>
+      </div>
       <template lwc:if={hasComing}>
         <p class="coming-note" data-id="coming-note">{comingText}</p>
       </template>

@@ -4,13 +4,13 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
 >
-    <label>Licence cost at ten users</label>
+    <label>License cost at ten users</label>
     <protected>false</protected>
     <values>
         <field>Description__c</field>
         <value
       xsi:type="xsd:string"
-    >What the platform costs in licences for a small staff of about ten users.</value>
+    >What the platform costs in licenses for a small staff of about ten users.</value>
     </values>
     <values>
         <field>Default_Weight__c</field>

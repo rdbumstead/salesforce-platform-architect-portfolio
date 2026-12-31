@@ -45,4 +45,4 @@ The matrix must be source controlled, deploy to production and to CI's scratch o
 
 - The Apex class and both components (`c/decisionMatrix`, `c/pillarBStory`) live in `portfolio-site`, because Jest only runs there. The package holds the types, their 43 records and the `NL_Assets` static resource.
 - Changing a score or weight is a metadata deploy. I review the scores and weights, clears each `Is_Placeholder__c` and commits the records. Done 2026-10-22: every score reviewed, every flag cleared, starting weights 2 to 10.
-- The cost and effort table on the page is built from public licence facts only, with a source per row (my decision). No client rates or totals appear anywhere.
+- The cost and effort table on the page is built from public license facts only, with a source per row (my decision). No client rates or totals appear anywhere.

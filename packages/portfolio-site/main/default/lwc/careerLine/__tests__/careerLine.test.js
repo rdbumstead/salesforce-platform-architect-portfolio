@@ -777,12 +777,9 @@ describe("c-career-line view source", () => {
     }
   });
 
-  it("renders one View source control with the careerLine key in the heading row", async () => {
+  it("has no View source control, which is on the Docs page", async () => {
     const element = await mount();
-    const row = element.shadowRoot.querySelector(".heading-row");
-    const controls = row.querySelectorAll("c-view-source");
-    expect(controls).toHaveLength(1);
-    expect(controls[0].sourceKey).toBe("careerLine");
+    expect(element.shadowRoot.querySelector("c-view-source")).toBeNull();
   });
 });
 

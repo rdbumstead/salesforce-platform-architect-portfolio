@@ -95,13 +95,14 @@ describe("c-tour-bar", () => {
   describe("the helpers", () => {
     it("names the tour from the stops' minutes and links its first stop", () => {
       expect(TOUR_LABEL).toBe("Take the 14 minute tour");
-      expect(firstStopHref()).toBe("/portfolio/business-architecture");
+      expect(firstStopHref()).toBe("/portfolio/nonprofit-solutions");
       expect(minutesText(1)).toBe("1 minute");
       expect(minutesText(3)).toBe("3 minutes");
     });
 
     it("works out the stop from the route, and no stop for other pages", () => {
-      expect(stopIndexFor("business-architecture")).toBe(0);
+      expect(stopIndexFor("nonprofit-solutions")).toBe(0);
+      expect(stopIndexFor("business-architecture")).toBe(1);
       expect(stopIndexFor("delivery")).toBe(4);
       expect(stopIndexFor("")).toBe(-1);
       expect(stopIndexFor("api-lab/reference")).toBe(-1);
@@ -189,9 +190,11 @@ describe("c-tour-bar", () => {
       const element = render("api-lab");
       const back = byId(element, "tour-back");
       const next = byId(element, "tour-next");
-      expect(back.getAttribute("href")).toBe("/portfolio/nonprofit-solutions");
+      expect(back.getAttribute("href")).toBe(
+        "/portfolio/business-architecture"
+      );
       expect(back.getAttribute("aria-label")).toBe(
-        "Back to Solution Architecture"
+        "Back to Business Architecture"
       );
       expect(text(back)).toBe("Back");
       expect(next.getAttribute("href")).toBe("/portfolio/ai-lab");
@@ -202,12 +205,12 @@ describe("c-tour-bar", () => {
 
     it("has no Back on the first stop, and Finish in place of Next on the last", async () => {
       startTour();
-      const element = render("business-architecture");
+      const element = render("nonprofit-solutions");
       expect(byId(element, "tour-back")).toBeNull();
       expect(text(byId(element, "tour-progress"))).toContain(
-        "Stop 1 of 7, Business Architecture"
+        "Stop 1 of 7, Solution Architecture"
       );
-      expect(text(byId(element, "tour-minutes"))).toBe("2 minutes");
+      expect(text(byId(element, "tour-minutes"))).toBe("3 minutes");
       element.routeUrl = "glassops";
       await flush();
       expect(byId(element, "tour-next")).toBeNull();

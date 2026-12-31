@@ -4,7 +4,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
 >
-    <label>NPSP and PMM, Licence cost at ten users</label>
+    <label>NPSP and PMM, License cost at ten users</label>
     <protected>false</protected>
     <values>
         <field>Option__c</field>
@@ -22,7 +22,7 @@
         <field>Rationale__c</field>
         <value
       xsi:type="xsd:string"
-    >Free packages on the ten donated Sales and Service licences.</value>
+    >Free packages on the ten donated Sales and Service licenses.</value>
     </values>
     <values>
         <field>Evidence__c</field>

@@ -1,46 +1,28 @@
 /**
- * @description       : The home page project showcase, directly under the hero: a heading and a
- *                      short intro, then up to eight projects from
- *                      ProjectCardController.getHomeCaseStudies in two tiers. The first four rows
- *                      are the featured tier: full cards. A featured card whose figureKey has a
- *                      drawing in caseArt.js opens with an art strip across its top: an inline
- *                      SVG drawn from the real case on the site tokens, hidden from assistive
- *                      technology, shorter on a phone. Under the strip comes one line naming
- *                      the pillar the case belongs to, such as "Solution
- *                      Architecture · client work" (from c/pillarData), or "built and run
- *                      myself" for my own projects. A blank client line leaves that part out. A case that belongs to
- *                      no pillar shows the name of its own page or none. Then the title and the client line (ending in "private"
- *                      when c/caseStudyFigure marks the work as private client work), the
- *                      number with its label, my part, one "Context and decision" control that
- *                      opens a native details holding a line each labelled "Context" and
- *                      "Decision" (the card's title is in its summary for a screen reader,
- *                      hidden from sight), and "Read the case study" last, always on a row of
- *                      its own. The full size picture is not on the home page. Each case page
- *                      has it.
- *                      Each card number counts up once through c/countUp, the first time the
- *                      cards scroll into view after a scroll, unless the system asks for reduced
- *                      motion. The real number is in the markup from the start.
- *                      Row five on is "More work": compact rows in the same order as a card,
- *                      the title and the client line, the number, my part and the link, and no
- *                      picture. A line with
- *                      no text is left out, never a placeholder. No status pill is shown. A row
- *                      shows only with a title and a link, and a link is an http or https address
- *                      or a path on this site (isShownCase).
+ * @description       : The home page case studies, directly under the hero: a heading and the
+ *                      first three rows of ProjectCardController.getHomeCaseStudies as cards. The
+ *                      other rows stay on their own pages and in the Work menu. A page the home
+ *                      page tells as a product is left out here.
+ *                      A card reads top to bottom: a picture when its figureKey has one in
+ *                      caseArt.js, whose work it was, the title, the headline with its caption
+ *                      under it, my part and the link. The whole card follows the link. A line
+ *                      with no text is left out, never a placeholder. The line on whose work it
+ *                      was ends in "private" when c/caseStudyFigure marks it as private client
+ *                      work and the line does not already say so.
+ *                      A row shows only with a title and a link, and a link is an http or https
+ *                      address or a path on this site (isShownCase). A link that leaves the site
+ *                      opens a new tab and says so.
  *                      Following a link sends case_study_link_followed with the title, position
- *                      (1 based), total and tier (featured or more). The first time half the
- *                      section is on screen it sends case_studies_seen once, through trackEvent
- *                      and so through the same consent path as every event.
+ *                      (1 based), total and tier. The first time half the section is on screen it
+ *                      sends case_studies_seen once. Both go through trackEvent and so through
+ *                      the same consent path as every event.
  *                      Renders nothing at all before the read returns, when no row can show or
  *                      when it fails, so there is never an empty heading.
  *                      While it shows cards its host element carries the id "case-studies", so
  *                      a link can reach it. revealHeading scrolls to the heading and
  *                      moves focus to it, and an address ending in #case-studies does the same,
  *                      on load or later. Scrolling is smooth unless the system "reduce motion"
- *                      setting is on (c/motionPreference). The width follows
- *                      --portfolio-content-width, with 1024px as the fallback.
- *                      View source and the data chip sit in one tools row: at the heading's end
- *                      from 1024px, the first width where both fit, and under the projects
- *                      below that, so a phone shows the first project close under the heading.
+ *                      setting is on (c/motionPreference).
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -54,24 +36,16 @@ import { toExternalUrl } from "c/externalUrl";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
 import { isPrivateFigure } from "c/caseStudyFigure";
-import { PILLARS } from "c/pillarData";
 import { PRODUCTS } from "c/productData";
 import { onSectionJump, revealSection } from "c/sectionJump";
-import { artFor, ART_VIEWBOX } from "./caseArt";
-import { watchCountUp, figureAt, canCount } from "c/countUp";
+import { artFor } from "./caseArt";
 
 export const ANCHOR_ID = "case-studies";
 const ANCHOR_HASH = `#${ANCHOR_ID}`;
-const MAX_CARDS = 8;
-export const FEATURED_COUNT = 4;
+
+/** How many case studies the home page shows. */
+export const MAX_CARDS = 3;
 export const TIER_FEATURED = "featured";
-export const TIER_MORE = "more";
-
-// Pages that belong to no pillar but have a name of their own on the card's line.
-const OWN_PAGE_NAMES = Object.freeze({ glassops: "The GlassOps story" });
-
-// A client line that marks the work as my own project, not an engagement.
-const OWN_WORK = /personal project|open source/i;
 
 /**
  * The client line with each " · " kept with the word after it, by a no break space, so a
@@ -82,15 +56,15 @@ function glueDots(text) {
 }
 
 /**
- * The client line as shown: private client work ends in " \u00B7 private", and private work
- * with no line of its own reads "Private client work". The picture decides what is private
- * (c/caseStudyFigure), so the stored line never has to say it.
+ * The client line as shown: private client work ends in "private", and private work with no line
+ * of its own reads "Private client work". The picture decides what is private
+ * (c/caseStudyFigure), and a line that already says so is left alone.
  * @param {string|null} line the trimmed Client_Line__c
  * @param {boolean} isPrivate whether the card's figure is private client work
  * @returns {string|null} the text, or null when there is none
  */
 function clientTextOf(line, isPrivate) {
-  if (!isPrivate) return glueDots(line);
+  if (!isPrivate || /\bprivate\b/i.test(line || "")) return glueDots(line);
   return line ? glueDots(`${line} \u00B7 private`) : "Private client work";
 }
 
@@ -152,41 +126,14 @@ function pathOf(value) {
 }
 
 /**
- * The pillar a case's page belongs to: the pillar whose page, or one of whose sub pages, the
- * case links to.
+ * Whether a case's link stays on this site: a path, or an address on my own domain.
  * @param {string} value the stored Live_URL__c
- * @returns {object|undefined} the pillar from c/pillarData, or undefined
+ * @returns {boolean} true for a page of this site
  */
-export function pillarOf(value) {
-  const path = pathOf(value);
-  if (!path) {
-    return undefined;
-  }
-  return PILLARS.find(
-    (pillar) =>
-      pillar.url === path || pillar.subLinks.some((link) => link.url === path)
+function isOwnPage(value) {
+  return /^(?:\/(?!\/)|https?:\/\/(?:www\.)?ryanbumstead\.com(?:[/?#]|$))/i.test(
+    textOrNull(value) || ""
   );
-}
-
-/**
- * The line under a featured card's art strip: "Solution Architecture · client work",
- * or "built and run myself" for my own project. A case with no pillar keeps the name of its own page when it has one.
- * A row with no client line makes no claim about whose work it was, unless its picture marks it
- * as private client work.
- * @param {object} row a ProjectCardController.CaseStudy
- * @returns {string|null} the line, or null when there is nothing to say
- */
-export function pillarLineOf(row) {
-  const line = textOrNull(row.clientLine);
-  let origin = null;
-  if (line && OWN_WORK.test(line)) {
-    origin = "built and run myself";
-  } else if (line || isPrivateFigure(textOrNull(row.figureKey))) {
-    origin = "client work";
-  }
-  const pillar = pillarOf(row.liveUrl);
-  const page = pillar ? pillar.pageLabel : OWN_PAGE_NAMES[pathOf(row.liveUrl)];
-  return [page, origin].filter(Boolean).join(" · ") || null;
 }
 
 /** Pages the home page tells as a product, so the grid does not tell them a second time. */
@@ -214,10 +161,6 @@ export default class CaseStudyGrid extends LightningElement {
   pendingHashReveal = false;
   seenSent = false;
   observer;
-  // The count up of the card numbers: progress from 0 to 1 and whether it is running.
-  countProgress = 1;
-  counting = false;
-  stopCount;
 
   connectedCallback() {
     window.addEventListener("hashchange", this.hashListener);
@@ -234,16 +177,11 @@ export default class CaseStudyGrid extends LightningElement {
       this._offSectionJump = undefined;
     }
     this.stopWatching();
-    if (this.stopCount) {
-      this.stopCount();
-      this.stopCount = undefined;
-    }
   }
 
   renderedCallback() {
     if (this.hasCards) {
       this.watchSeen();
-      this.watchCount();
     } else {
       this.stopWatching();
     }
@@ -251,21 +189,6 @@ export default class CaseStudyGrid extends LightningElement {
       this.pendingHashReveal = false;
       this.revealHeading(isReduced());
     }
-  }
-
-  // Counts every card number up once, the first time the cards scroll into view.
-  watchCount() {
-    if (this.stopCount) {
-      return;
-    }
-    const list = this.template.querySelector('[data-id="cards"]');
-    if (!list) {
-      return;
-    }
-    this.stopCount = watchCountUp(list, (progress, counting) => {
-      this.countProgress = progress;
-      this.counting = counting;
-    });
   }
 
   @wire(getHomeCaseStudies)
@@ -283,10 +206,6 @@ export default class CaseStudyGrid extends LightningElement {
     return this.rows.length > 0;
   }
 
-  get artViewBox() {
-    return ART_VIEWBOX;
-  }
-
   get shownRows() {
     return this.rows.slice(0, MAX_CARDS);
   }
@@ -295,73 +214,29 @@ export default class CaseStudyGrid extends LightningElement {
     return this.shownRows.map((row, index) => this.toCard(row, index));
   }
 
-  get featuredCards() {
-    return this.cards.filter((card) => card.isFeatured);
-  }
-
-  get moreCards() {
-    return this.cards.filter((card) => !card.isFeatured);
-  }
-
-  get hasMore() {
-    return this.moreCards.length > 0;
-  }
-
   toCard(row, index) {
     const metric = textOrNull(row.headlineMetric);
     const label = textOrNull(row.headlineLabel);
     const title = textOrNull(row.title);
-    const isFeatured = index < FEATURED_COUNT;
-    const myPart = textOrNull(row.myPart);
-    const contextLine = textOrNull(row.contextLine);
-    const decisionLine = textOrNull(row.decisionLine);
     const figureKey = textOrNull(row.figureKey);
+    const isExternal = !isOwnPage(row.liveUrl);
     return {
       key: row.key || `case-${index}`,
       title,
       position: index + 1,
-      isFeatured,
-      clientLine: textOrNull(row.clientLine),
       clientText: clientTextOf(
         textOrNull(row.clientLine),
         isPrivateFigure(figureKey)
       ),
       hasHeadline: Boolean(metric && label),
       headlineMetric: metric ? groupLeadingNumber(metric) : null,
-      ...this.countParts(metric ? groupLeadingNumber(metric) : null),
-      // The leading space keeps "$0 software licence cost" apart when read as one line. It is
-      // a no-break space, so the label's first word always shares a line with the number's
-      // last word, and a long number such as "35 production deploys" never stands alone.
-      headlineLabel: label ? String.fromCharCode(160) + label : null,
-      myPart,
-      contextLine,
-      decisionLine,
-      // Context and Decision share one native details, so the lines stay in the page text
-      // while closed. A card with neither line has no control at all.
-      hasDetails: Boolean(contextLine || decisionLine),
-      detailsFor: ` for ${title}`,
-      // The art strip across the card's top and the pillar line under it, on featured cards
-      // only. More work has neither.
-      art: isFeatured ? artFor(figureKey) : null,
-      pillarLine: isFeatured ? pillarLineOf(row) : null,
+      headlineLabel: label,
+      myPart: textOrNull(row.myPart),
+      art: artFor(figureKey),
       href: toCaseHref(row.liveUrl),
-      buttonLabel: `Read the case study: ${title}`
-    };
-  }
-
-  /**
-   * The count up parts of a card number: the class of the real number, hidden while its copy
-   * counts, and the copy for this frame. A number that cannot count, such as "$0", never hides.
-   * @param {string|null} metric the number as shown
-   * @returns {object} metricClass, finalClass, isCounting and liveMetric
-   */
-  countParts(metric) {
-    const isCounting = Boolean(this.counting && canCount(metric));
-    return {
-      metricClass: isCounting ? "metric-number count-cell" : "metric-number",
-      finalClass: isCounting ? "count-final count-hidden" : "count-final",
-      isCounting,
-      liveMetric: isCounting ? figureAt(metric, this.countProgress) : null
+      target: isExternal ? "_blank" : undefined,
+      rel: isExternal ? "noopener noreferrer" : undefined,
+      linkLabel: `Read the case study: ${title}${isExternal ? ", opens in a new tab" : ""}`
     };
   }
 
@@ -389,12 +264,11 @@ export default class CaseStudyGrid extends LightningElement {
   handleLinkClick(event) {
     const { name, position } = event.currentTarget.dataset;
     if (name) {
-      const place = Number(position);
       trackEvent(EVENTS.CASE_STUDY_LINK_FOLLOWED, {
         name,
-        position: place,
+        position: Number(position),
         total: this.shownRows.length,
-        tier: place <= FEATURED_COUNT ? TIER_FEATURED : TIER_MORE
+        tier: TIER_FEATURED
       });
     }
   }
@@ -435,7 +309,7 @@ export default class CaseStudyGrid extends LightningElement {
     this.stopWatching();
     trackEvent(EVENTS.CASE_STUDIES_SEEN, {
       total: this.shownRows.length,
-      featured: Math.min(this.shownRows.length, FEATURED_COUNT)
+      featured: this.shownRows.length
     });
   }
 

@@ -27,6 +27,7 @@
  *                      this component and FooterController), the Analytics events button
  *                      (c-analytics-events, this visit's event list) and a second View source for it
  *                      (source key siteAnalytics: the analytics service and that component).
+ *                      The home page leaves the tools row out, and every other page has it.
  *                      Platform shows once it
  *                      has a line, the last groups once the telemetry from
  *                      FooterController.getSystemSnapshot() has loaded. The snapshot is requested
@@ -71,6 +72,7 @@
  * @Created           : 12/19/2025
  **/
 import { LightningElement, wire } from "lwc";
+import { CurrentPageReference } from "lightning/navigation";
 import basePath from "@salesforce/community/basePath";
 import getLinks from "@salesforce/apex/FooterController.getLinks";
 import getSystemSnapshot from "@salesforce/apex/FooterController.getSystemSnapshot";
@@ -300,7 +302,19 @@ function whenIdleAfterLoad(callback) {
   };
 }
 
+/**
+ * Whether the page on screen is the home page.
+ * @returns {boolean} true at the site's root address
+ */
+function isHomePage() {
+  const trim = (path) => (path || "").replace(/\/+$/, "");
+  return trim(window.location.pathname) === trim(basePath);
+}
+
 export default class Footer extends LightningElement {
+  /** The tools row: this component's source and the visit's analytics events. */
+  showTools = !isHomePage();
+
   gitHubUrl;
   linkedInUrl;
   failedBadges = [];
@@ -329,6 +343,12 @@ export default class Footer extends LightningElement {
   storageOpen = false;
   /** True while Details shows every group's readings at once. */
   allOpen = false;
+
+  /** The footer outlives a page change on the Salesforce site, so the row follows the route. */
+  @wire(CurrentPageReference)
+  wiredPageReference() {
+    this.showTools = !isHomePage();
+  }
 
   @wire(getApprovedTestimonials)
   wiredApproved({ data }) {

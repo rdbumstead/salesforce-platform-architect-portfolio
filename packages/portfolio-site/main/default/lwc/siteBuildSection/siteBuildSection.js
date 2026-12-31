@@ -20,6 +20,8 @@
  *                      hero's counts do ("1,350 Apex tests"). A failed
  *                      or empty read leaves the cards as the static data draws them. The width
  *                      follows --portfolio-content-width, with 1024px as the fallback.
+ *                      Under the cards sit the View source buttons for the home page's parts,
+ *                      which the home page itself does not show.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com

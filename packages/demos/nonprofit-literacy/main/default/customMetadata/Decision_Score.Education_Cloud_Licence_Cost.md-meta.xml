@@ -4,7 +4,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
 >
-    <label>Education Cloud, Licence cost at ten use</label>
+    <label>Education Cloud, License cost at ten use</label>
     <protected>false</protected>
     <values>
         <field>Option__c</field>
@@ -22,7 +22,7 @@
         <field>Rationale__c</field>
         <value
       xsi:type="xsd:string"
-    >A paid Education Cloud licence. The Power of Us bundles are Nonprofit Cloud or Sales and Service, not Education Cloud.</value>
+    >A paid Education Cloud license. The Power of Us bundles are Nonprofit Cloud or Sales and Service, not Education Cloud.</value>
     </values>
     <values>
         <field>Evidence__c</field>

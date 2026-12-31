@@ -32,20 +32,20 @@ jest.mock(
 // Route URLs as each route's urlPrefix in the site bundle. Short SAS names as in the mockup and heroBanner.
 const EXPECTED = [
   [
-    "A",
-    "Business Architecture",
-    "Business Architecture",
-    "/portfolio/business-architecture",
-    false,
-    "Process and data, education provider"
-  ],
-  [
     "B",
     "Solution Architecture",
     "Solution Architecture",
     "/portfolio/nonprofit-solutions",
     false,
     "Platform choice, literacy nonprofit"
+  ],
+  [
+    "A",
+    "Business Architecture",
+    "Business Architecture",
+    "/portfolio/business-architecture",
+    false,
+    "Process and data, education provider"
   ],
   [
     "C",
@@ -82,7 +82,7 @@ const EXPECTED = [
 ];
 
 describe("c/pillarData", () => {
-  it("lists the six pillars A to F in order with their route hrefs", () => {
+  it("lists the six pillars in tour order with their route hrefs", () => {
     expect(PILLARS).toHaveLength(6);
     PILLARS.forEach((pillar, index) => {
       const [letter, pageLabel, sasName, href, inProgress, menuNote] =
@@ -145,8 +145,8 @@ describe("c/pillarData", () => {
 
   it("has all six pillars live and none coming", () => {
     expect(LIVE_PILLARS.map((pillar) => pillar.letter)).toEqual([
-      "A",
       "B",
+      "A",
       "C",
       "D",
       "E",
@@ -233,8 +233,8 @@ describe("c/pillarData", () => {
   it("gives each stop its approved task line, at most 70 characters", () => {
     expect(TOUR_TASK_MAX).toBe(70);
     expect(PILLARS.map((pillar) => pillar.tour)).toEqual([
-      "Open a dashboard image, then find Account in the live data model.",
       "Move one weight in the matrix and watch the ranking change.",
+      "Open a dashboard image, then find Account in the live data model.",
       "Press Execute GET and find X-Request-Id and X-RateLimit-Limit.",
       "Paste a job posting, press Generate, read the letter (about 40 s).",
       "Find In Progress on the Jira board, then the latest commit below.",
@@ -247,7 +247,7 @@ describe("c/pillarData", () => {
 
   it("gives each stop its own minutes and sums them over the live stops", () => {
     expect(PILLARS.map((pillar) => pillar.tourMinutes)).toEqual([
-      2, 3, 1, 3, 1, 2
+      3, 2, 1, 3, 1, 2
     ]);
     expect(TOUR_MINUTES).toBe(14);
     expect(TOUR_MINUTES).toBe(
@@ -268,8 +268,8 @@ describe("c/pillarData", () => {
 
   it("gives every pillar a one word short name for the rail", () => {
     expect(PILLARS.map((pillar) => pillar.shortLabel)).toEqual([
-      "Business",
       "Solution",
+      "Business",
       "API Lab",
       "AI Lab",
       "Delivery",

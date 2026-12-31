@@ -111,12 +111,12 @@ test("a title ending with one word alone is flagged", () => {
   assert.match(found[0].detail, /production org/);
 });
 
-test("a number with its label on a later line is flagged", () => {
+test("a headline with its caption away from it is flagged", () => {
   const measure = { ...clean(), bareNumbers: ["8"] };
   const found = judge(measure, { width: 390 });
   assert.equal(found.length, 1);
   assert.equal(found[0].kind, "bare");
-  assert.match(found[0].detail, /"8" has its label on a later line/);
+  assert.match(found[0].detail, /"8" has its caption away from it/);
   assert.deepEqual(kinds({ ...clean(), bareNumbers: [] }, { width: 390 }), []);
 });
 

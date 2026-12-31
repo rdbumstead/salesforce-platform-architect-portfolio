@@ -92,7 +92,9 @@ function views() {
 describe("pillar names agree across sources", () => {
   it("has a formula label for exactly the five pillar letters", () => {
     const labels = formulaLabels();
-    expect([...labels.keys()].sort()).toEqual(PILLARS.map((p) => p.letter));
+    expect([...labels.keys()].sort()).toEqual(
+      PILLARS.map((p) => p.letter).sort()
+    );
   });
 
   it.each(PILLARS.map((p) => [p.letter, p.sasName]))(

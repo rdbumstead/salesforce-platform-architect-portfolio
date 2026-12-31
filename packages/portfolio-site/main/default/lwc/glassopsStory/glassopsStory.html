@@ -313,6 +313,9 @@
       </ul>
       <ul class="outcome-facts" data-id="outcome-facts">
         <li>{approvalOutcome}</li>
+        <template lwc:if={releaseFacts}>
+          <li data-id="release-facts">{releaseFacts}</li>
+        </template>
       </ul>
       <details class="fold" data-id="outcome-more">
         <summary class="fold-summary" data-id="outcome-more-summary">

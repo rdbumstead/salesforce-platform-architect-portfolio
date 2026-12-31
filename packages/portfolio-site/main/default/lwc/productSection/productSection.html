@@ -1,74 +1,62 @@
 <template>
   <template lwc:if={hasProducts}>
     <section class="products" aria-labelledby="products-heading">
-      <h2
-        id="products-heading"
-        class="section-heading"
-        data-section="products"
-        data-id="products-heading"
-      >
-        {heading}
-      </h2>
-      <p class="intro" data-id="products-intro">{intro}</p>
       <template lwc:if={view}>
-        <article
-          class="feature"
-          data-id="product-feature"
-          data-product={view.key}
-        >
+        <div class="feature" data-id="product-feature" data-product={view.key}>
           <div class="story">
-            <p class="kind">{view.kind}</p>
-            <h3 class="name">{view.name}</h3>
-            <p class="line">{view.line}</p>
-            <template lwc:if={figure}>
-              <p class="figure" data-id="product-figure">
-                <span class="figure-number">{figure}</span>&#32;
-                <span class="figure-label">{figureLabel}</span>
-              </p>
-            </template>
-            <div class="links">
-              <template lwc:if={view.hasPage}>
-                <a
-                  class="nc-button feature-button"
-                  href={view.pageHref}
-                  aria-label={view.pageLabel}
-                  data-id="product-page-link"
-                  data-product={view.key}
-                  onclick={handlePageClick}
-                  >Read how I built it <span aria-hidden="true">→</span></a
-                >
-              </template>
-              <a class="link" href={view.repo} aria-label={view.repoLabel}
-                >View the code</a
-              >
-              <a
-                class="link"
-                href={view.releasesHref}
-                aria-label={view.releasesLabel}
-                >See the releases</a
-              >
-            </div>
-          </div>
-          <div class="record">
-            <template lwc:if={view.hasFacts}>
-              <dl class="facts" data-id="product-facts">
-                <template for:each={view.rows} for:item="row">
-                  <div key={row.key} class="fact">
-                    <dt>{row.label}</dt>
-                    <dd>{row.value}</dd>
+            <h2
+              id="products-heading"
+              class="section-heading"
+              data-section="products"
+              data-id="products-heading"
+            >
+              GlassOps, and how AI is governed
+            </h2>
+            <p class="intro" data-id="products-intro">
+              AI tools write much of the code. I design, review and approve
+              every change, and GlassOps refuses to deploy one without a signed
+              permit.
+            </p>
+            <template lwc:if={hasFigures}>
+              <dl class="figures" data-id="figures">
+                <template for:each={figures} for:item="figure">
+                  <div key={figure.key} class="figure" data-id={figure.key}>
+                    <dt>{figure.label}</dt>
+                    <dd>{figure.value}</dd>
                   </div>
                 </template>
               </dl>
             </template>
-            <p
-              class="basis"
-              data-id="product-basis"
-              data-state={view.factState}
-            >
-              {view.basis}
-            </p>
+            <div class="links">
+              <a
+                class="nc-button feature-button"
+                href={view.pageHref}
+                data-id="product-page-link"
+                data-product={view.key}
+                onclick={handlePageClick}
+                >See how it works</a
+              >
+              <a
+                class="link"
+                href={view.repo}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-id="product-code-link"
+                >GlassOps on GitHub<span class="assistive"
+                  >, opens in a new tab</span
+                ></a
+              >
+            </div>
           </div>
-        </article>
+          <dl class="roles" data-id="roles">
+            <template for:each={roles} for:item="role">
+              <div key={role.who} class="role">
+                <dt>{role.who}</dt>
+                <dd>{role.does}</dd>
+              </div>
+            </template>
+          </dl>
+        </div>
       </template>
       <template lwc:if={hasOthers}>
         <ul class="rows" data-id="product-rows">

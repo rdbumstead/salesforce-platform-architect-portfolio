@@ -10,7 +10,7 @@
         <field>Summary__c</field>
         <value
       xsi:type="xsd:string"
-    >Salesforce Education Cloud, the Industries product for learning institutions, on a paid licence.</value>
+    >Salesforce Education Cloud, the Industries product for learning institutions, on a paid license.</value>
     </values>
     <values>
         <field>Sort_Order__c</field>

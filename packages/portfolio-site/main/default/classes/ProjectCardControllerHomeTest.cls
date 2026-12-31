@@ -208,7 +208,7 @@ private class ProjectCardControllerHomeTest {
     row.Client_Line__c = 'Regional adult literacy nonprofit, freelance';
     row.Case_Tags__c = 'NPSP, Platform selection , ,npsp, Cost';
     row.Case_Metric__c = '$0';
-    row.Case_Metric_Label__c = 'software licence cost for 10 staff users';
+    row.Case_Metric_Label__c = 'software license cost for 10 staff users';
     row.Challenge__c = 'The problem.';
     row.Solution__c = 'The call.';
     row.Business_Value__c = 'The result.';
@@ -237,7 +237,7 @@ private class ProjectCardControllerHomeTest {
     );
     Assert.areEqual('$0', card.headlineMetric, 'Stored number');
     Assert.areEqual(
-      'software licence cost for 10 staff users',
+      'software license cost for 10 staff users',
       card.headlineLabel,
       'Stored label'
     );

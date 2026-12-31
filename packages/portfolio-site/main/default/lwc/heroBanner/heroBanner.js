@@ -1,49 +1,22 @@
 /**
- * @description       : Home page hero, written for a recruiter's first look: the photo, the
- *                      name as the page's h1, the meta line (employer title and location), the
- *                      title line, one outcome sentence, the proof facts (the test counts, two
- *                      buttons and a sentence about the numbers) and the profile links, where
- *                      Resume sits. There are no chips. The project
- *                      showcase (c-case-study-grid) sits directly under the hero.
- *                      Name, meta line, location and photo are static so they paint without
- *                      waiting on Apex. The title line (heroLine) and the outcome sentence
- *                      (valueSentence) come from ResumeController.getHeader, which reads only
- *                      my Contact. The title line shows only when it is set, and nothing
- *                      extra shows when the read fails. The outcome sentence falls back to the
- *                      constant below.
- *                      The profile links are GitHub, LinkedIn and Trailhead from my
- *                      Contact's stored URLs (each only when set and safe, in a new tab), then
- *                      Resume and API docs, with the </> View source button at the end of the
- *                      same row. On a phone the photo sits beside the meta line and the name,
- *                      and the outcome sentence is the hero's larger display line.
- *                      One outcome line sits under the headline: the value sentence from the
- *                      header read, so I tune it in the record, or the WHY_FALLBACK
- *                      constant when it is blank or missing. Under it sit the proof facts with no
- *                      box around them: one monospace line of live test counts from
- *                      ProjectCardController.getBuildCounts (each part left out when its count
- *                      is missing, the whole line left out with no Apex count), then one note
- *                      saying these are this site's own tests and linking Delivery, where each
- *                      run is shown, then the hero's buttons, then the line on why the site is
- *                      built from my org (always shown) followed by how it works (hidden on
- *                      a phone). "Take the 12 minute tour" (the
- *                      minutes from c/pillarData) is the one primary button, on its own row. It
- *                      starts the tour (c/tourBar startTour) and goes straight to its first stop
- *                      as a plain link. If the tour cannot start (storage is blocked) the link
- *                      still opens that page. Under it sits one secondary button to the
- *                      architecture spec, where the guest access section stays reachable.
- *                      The case studies follow the hero directly, and the value sentence points
- *                      at them, so the hero has no button of its own to scroll there.
- *                      The pillars and their case studies live in c-site-build-section.
- *                      Under the hero sits the page's contents pills (c/contentsPills), one
- *                      button per home section, folded behind one "On this page" control on a
- *                      phone. The "What people say" pill shows only while the testimonials
- *                      section does, read from the same TestimonialController.getHomeTestimonials
- *                      the section reads.
- *                      From 900px a grid with a path of nodes (heroArt.js) is the hero's right
- *                      column, beside the text and never under it, softened at its edges and
- *                      hidden from assistive technology. Its nodes glow in turn only while the
- *                      system allows motion (c/motionPreference), and they stay still until the
- *                      page has checked.
+ * @description       : Home page hero. On the left: the photo, the meta line (employer title and
+ *                      location), the name as the page's h1, the title line, one value sentence,
+ *                      a three line proof strip, two buttons and the tour link. On the right from
+ *                      900px, and under the text below that, sits c/releasePanel with one change
+ *                      GlassOps allowed and one it refused.
+ *                      Name, meta line, location and photo are static, so they paint without
+ *                      waiting on Apex. The title line and the value sentence come from
+ *                      ResumeController.getHeader, which reads only my Contact. The title line
+ *                      shows only when it is set. The value sentence falls back to VALUE_FALLBACK
+ *                      when it is blank or the read fails.
+ *                      The proof strip counts my active certifications from
+ *                      ResumeController.getTimeline, the read the certifications section makes, so
+ *                      the count follows the records when one retires. With no count that line is
+ *                      left out.
+ *                      "See the case studies" moves to that section and focuses its heading.
+ *                      "Download resume" opens the resume page, which then makes the PDF.
+ *                      The tour link starts the tour (c/tourBar) and goes to its first stop. If the
+ *                      tour cannot start (storage is blocked) the link still opens that page.
  * @author           : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -53,61 +26,39 @@
 import { LightningElement, wire } from "lwc";
 import basePath from "@salesforce/community/basePath";
 import getHeader from "@salesforce/apex/ResumeController.getHeader";
-import getBuildCounts from "@salesforce/apex/ProjectCardController.getBuildCounts";
-import getStats from "@salesforce/apex/PortfolioStatsController.getStats";
-import getHomeTestimonials from "@salesforce/apex/TestimonialController.getHomeTestimonials";
+import getTimeline from "@salesforce/apex/ResumeController.getTimeline";
 import HEADSHOT from "@salesforce/resourceUrl/Portfolio_Headshot";
 import { TOUR_MINUTES } from "c/pillarData";
-import { FEATURED, PRODUCTS, PRODUCTS_LABEL, productView } from "c/productData";
-import { toExternalUrl } from "c/externalUrl";
 import { startTour, firstStopHref } from "c/tourBar";
-import { trackEvent, EVENTS } from "c/analyticsService";
-import { isReduced, onMotionChange } from "c/motionPreference";
-import { heroArt, HERO_ART_VIEWBOX } from "./heroArt";
+import { jumpTo } from "c/sectionJump";
 
-/**
- * The home page's contents pills under the hero, as Label=section pairs. Each section name is
- * the data-section mark on that section's heading in its own component. The product pill
- * follows the product list.
- */
-export const HOME_CONTENTS = [
-  "Case studies=case-studies",
-  ...(PRODUCTS.length ? [`${PRODUCTS_LABEL}=products`] : []),
-  "Six pillars=pillars",
-  "Experience=experience",
-  "Certifications=certifications",
-  "What people say=testimonials",
-  "Get in touch=contact"
-].join("|");
+/** The value sentence shown when my Contact's own is blank or not yet read. */
+export const VALUE_FALLBACK =
+  "I lead Salesforce work from discovery into build, and create the release controls that keep every change safe, including the ones AI writes.";
 
-/** The section name of the "What people say" pill, which shows only while that section does. */
-export const TESTIMONIALS_SECTION = "testimonials";
+export const PROOF_YEARS = "Nearly a decade on Salesforce";
+export const PROOF_RELEASES =
+  "Owned release management for four higher education engagements";
 
-/**
- * The contents pills for the home page. The "What people say" pill is left out unless the
- * section is on the page, which is when enough testimonials are approved.
- * @param {boolean} hasTestimonials whether the testimonials section shows
- * @returns {string} the Label=section pairs
- */
-export function homeContents(hasTestimonials) {
-  return HOME_CONTENTS.split("|")
-    .filter(
-      (part) => hasTestimonials || part.split("=")[1] !== TESTIMONIALS_SECTION
-    )
-    .join("|");
-}
+/** The case studies section: its data-section name and its anchor on the home page. */
+const CASES_SECTION = "case-studies";
 
-/** Why the site is built from my org. Shown at every width. */
-export const PROOF_WHY =
-  "I built this site from my own Salesforce org so you can check every claim.";
+/** The resume page makes the PDF by itself when its address ends in this. */
+const DOWNLOAD_HASH = "#download";
 
-/** Under the test counts: whose figures they are, and where each run is shown. */
-export const STATS_NOTE_LEAD =
-  "These are this site's own tests, not client results.";
-
-/** The outcome line shown when my Contact's value sentence is blank or not yet read. */
-export const WHY_FALLBACK =
-  "Salesforce for schools and nonprofits should cost less, change safely and show its work. The case studies below show how I do each.";
+const COUNT_WORDS = [
+  "",
+  "One",
+  "Two",
+  "Three",
+  "Four",
+  "Five",
+  "Six",
+  "Seven",
+  "Eight",
+  "Nine",
+  "Ten"
+];
 
 /**
  * Trimmed text, or null when the value is not a non blank string.
@@ -119,59 +70,20 @@ function textOrNull(value) {
 }
 
 /**
- * A count formatted with thousands separators, or null when it is missing or not above zero.
- * @param {*} value a count from the wire
- * @returns {string|null} the formatted count
+ * The certification line of the proof strip, counted as the certifications section counts them.
+ * @param {object} timeline the getTimeline result, which leaves retired certifications out
+ * @returns {string|null} for example "Seven active certifications", or null with none
  */
-function countText(value) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
-    ? Math.trunc(value).toLocaleString("en-US")
-    : null;
-}
-
-/**
- * A coverage percentage as a whole percent, such as "99%", or null when it is missing or not
- * above zero. The test run after a deploy reports org coverage to the whole percent, so no
- * decimal is shown that the source does not have.
- * @param {*} value the coverage from 0 to 100
- * @returns {string|null} the text
- */
-function coverageText(value) {
-  return typeof value === "number" &&
-    Number.isFinite(value) &&
-    value > 0 &&
-    value <= 100
-    ? `${Math.round(value)}%`
-    : null;
-}
-
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec"
-];
-
-/**
- * The UTC day of a timestamp such as "2026-12-11T15:16:01.000Z", written "Dec 11, 2026", or null
- * when the value is missing or not a date.
- * @param {*} value the timestamp from the wire
- * @returns {string|null} the day
- */
-function dayOrNull(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(
-    typeof value === "string" ? value : ""
-  );
-  const month = match ? MONTHS[Number(match[2]) - 1] : null;
-  return month ? `${month} ${Number(match[3])}, ${match[1]}` : null;
+export function certificationProof(timeline) {
+  const list =
+    timeline && Array.isArray(timeline.certifications)
+      ? timeline.certifications
+      : [];
+  const count = list.filter((item) => item && textOrNull(item.name)).length;
+  if (!count) {
+    return null;
+  }
+  return `${COUNT_WORDS[count] || count} active certification${count === 1 ? "" : "s"}`;
 }
 
 /**
@@ -189,80 +101,21 @@ export default class HeroBanner extends LightningElement {
   title = "Senior Solution Consultant at TELUS Digital";
   location = "Greater Toledo, Ohio";
   tourHref = firstStopHref();
-  tourLabel = `Take the ${TOUR_MINUTES} minute tour`;
-  proofWhy = PROOF_WHY;
-  product = FEATURED && FEATURED.heroText ? productView(FEATURED.key) : null;
-  statsNoteLead = STATS_NOTE_LEAD;
-  hasTestimonials = false;
-  art = heroArt();
-  artViewBox = HERO_ART_VIEWBOX;
-  // The nodes glow only once the page knows motion is allowed. They start still.
-  motionOn = false;
-  _offMotion;
+  tourLabel = `Have ${TOUR_MINUTES} minutes? Take the guided tour`;
+  casesHref = toHref(`#${CASES_SECTION}`);
+  resumeHref = toHref(`resume${DOWNLOAD_HASH}`);
   header;
+  timeline;
 
-  connectedCallback() {
-    this.motionOn = !isReduced();
-    this._offMotion = onMotionChange((reduced) => {
-      this.motionOn = !reduced;
-    });
-  }
-
-  disconnectedCallback() {
-    if (this._offMotion) {
-      this._offMotion();
-      this._offMotion = undefined;
-    }
-  }
-
-  // The pills follow the page: "What people say" is there only while its section is.
-  get contents() {
-    return homeContents(this.hasTestimonials);
-  }
-
-  get artClass() {
-    return this.motionOn ? "hero-art hero-art-live" : "hero-art";
-  }
-
-  // Undefined until the build counts read returns. An error keeps the stats line off.
-  counts;
   @wire(getHeader)
   wiredHeader({ data }) {
     // An error or an empty header renders nothing extra: never a placeholder sentence.
     this.header = data || undefined;
   }
 
-  // The day the newest deploy with a test result completed, from the numbers panel's own read.
-  testsDay = null;
-  @wire(getStats)
-  wiredStats({ data }) {
-    this.testsDay = data ? dayOrNull(data.latestTestsAt) : null;
-  }
-
-  // The same cacheable read c-site-build-section makes, so the counts come from one source.
-  @wire(getBuildCounts)
-  wiredBuildCounts({ data }) {
-    this.counts = data || undefined;
-  }
-
-  // The same cacheable read c-home-testimonials makes. It returns nothing until enough
-  // testimonials are approved, and then the section and its pill appear together.
-  @wire(getHomeTestimonials)
-  wiredHomeTestimonials({ data }) {
-    this.hasTestimonials = Array.isArray(data)
-      ? data.some(
-          (item) =>
-            item && typeof item.sentence === "string" && item.sentence.trim()
-        )
-      : false;
-  }
-
-  handleProductClick() {
-    trackEvent(EVENTS.PRODUCT_LINK_FOLLOWED, {
-      product: this.product.key,
-      featured: true,
-      place: "hero"
-    });
+  @wire(getTimeline)
+  wiredTimeline({ data }) {
+    this.timeline = data || undefined;
   }
 
   get heroLine() {
@@ -270,107 +123,26 @@ export default class HeroBanner extends LightningElement {
   }
 
   get valueSentence() {
-    return textOrNull(this.header && this.header.valueSentence) || WHY_FALLBACK;
+    return (
+      textOrNull(this.header && this.header.valueSentence) || VALUE_FALLBACK
+    );
   }
 
-  /** One monospace line of live test stats. Each part drops out when its count is missing. */
-  get statsText() {
-    const parts = this.statsList;
-    return parts ? parts.join(" · ") : null;
+  get proofItems() {
+    return [PROOF_YEARS, certificationProof(this.timeline), PROOF_RELEASES]
+      .filter(Boolean)
+      .map((text, index) => ({ key: `proof-${index}`, text }));
   }
 
   /**
-   * The same stats as parts, for the template. Every part after the first carries its " · "
-   * separator, so a part that wraps to a new line takes its separator with it, where the
-   * panel's clip hides it. A line never ends or starts with a separator.
+   * The link's address moves to the case studies (c/caseStudyGrid). When the address already
+   * ends there, following it again changes nothing, so the section is asked to show itself.
    */
-  get statsParts() {
-    const parts = this.statsList || [];
-    return parts.map((text, index) => ({
-      key: `stat-${index}`,
-      text,
-      sep: index > 0 ? " · " : null
-    }));
-  }
-
-  get statsList() {
-    const apex = countText(this.counts && this.counts.apexPassed);
-    if (!apex) {
-      return null;
+  handleCasesClick(event) {
+    if (window.location.hash === `#${CASES_SECTION}`) {
+      event.preventDefault();
+      jumpTo(CASES_SECTION);
     }
-    const coverage = coverageText(this.counts.coverage);
-    const jest = countText(this.counts.jestPassed);
-    const day = this.testsDay;
-    return [
-      `${apex} Apex tests passing at the last successful deploy${day ? `, ${day}` : ""}`,
-      coverage ? `${coverage} of Apex lines covered` : null,
-      jest ? `${jest} Jest tests passing${day ? " at that deploy" : ""}` : null
-    ].filter(Boolean);
-  }
-
-  get docsHref() {
-    return toHref("docs");
-  }
-
-  get deliveryHref() {
-    return toHref("delivery");
-  }
-
-  get resumeHref() {
-    return toHref("resume");
-  }
-
-  get profileLinks() {
-    const links = [];
-    const gitHubHref = toExternalUrl(this.header && this.header.gitHubUrl);
-    const linkedInHref = toExternalUrl(this.header && this.header.linkedInUrl);
-    const trailheadHref = toExternalUrl(
-      this.header && this.header.trailheadUrl
-    );
-    if (gitHubHref) {
-      links.push({
-        key: "github",
-        label: "GitHub",
-        href: gitHubHref,
-        external: true,
-        isGitHub: true
-      });
-    }
-    if (linkedInHref) {
-      links.push({
-        key: "linkedin",
-        label: "LinkedIn",
-        href: linkedInHref,
-        external: true,
-        isLinkedIn: true
-      });
-    }
-    if (trailheadHref) {
-      links.push({
-        key: "trailhead",
-        label: "Trailhead",
-        href: trailheadHref,
-        external: true,
-        isTrailhead: true
-      });
-    }
-    links.push({
-      key: "resume",
-      label: "Resume",
-      href: this.resumeHref,
-      isResume: true
-    });
-    links.push({
-      key: "api-docs",
-      label: "API docs",
-      href: toHref("api-lab/reference"),
-      isApi: true
-    });
-    return links.map((link) => ({
-      ...link,
-      target: link.external ? "_blank" : undefined,
-      rel: link.external ? "noopener noreferrer" : undefined
-    }));
   }
 
   // Starts the tour. The link's own address, the first stop, is then followed.

@@ -1,14 +1,13 @@
 /**
- * @description       : The products I maintain, between the case studies and
- *                      the pillars, drawn from c/productList. The product the list marks as
- *                      featured gets the full card: its story beside its release record. Every
- *                      other product is a compact row beneath it. One product reads as a single
- *                      feature, and adding another needs no change here. With no products there is
- *                      no section. The version this site deploys with is the published image whose
- *                      digest the deploy workflow pins. The deploy count is the one on the
- *                      product's own record (ProjectCardController.getHomeCaseStudies, a read the
- *                      home page already makes), and it shows only when the org computed it. A
- *                      stored figure was typed by hand, so it is left out.
+ * @description       : The home page section on GlassOps and how AI is governed, between the case
+ *                      studies and my experience. It says who does what: the AI tools, me and
+ *                      GlassOps. Two figures sit under the text, the production deploys that went
+ *                      through GlassOps and the drills it refused on purpose. Both come from
+ *                      GovernanceController.getGovernanceEvidence, the read the GlassOps and
+ *                      Governance pages use, so the pages never disagree. A figure that cannot be
+ *                      read is left out. The product comes from c/productList. Any product
+ *                      the list does not mark as featured is a compact row beneath. With no
+ *                      products there is no section. The release facts sit on the GlassOps page.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -16,50 +15,64 @@
  * @Created           : 12/17/2026
  **/
 import { LightningElement, wire } from "lwc";
-import getHomeCaseStudies from "@salesforce/apex/ProjectCardController.getHomeCaseStudies";
+import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGovernanceEvidence";
 import { FEATURED, OTHERS, PRODUCTS, productView } from "c/productData";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { trackEvent, EVENTS } from "c/analyticsService";
 
-/** What the org calls a figure that was typed in and not counted. */
-export const STORED = "stored";
-
-export const HEADING_ONE = "The product I maintain";
-export const HEADING_MANY = "Products I maintain";
-export const INTRO_MANY =
-  "A case study shows one build. These are the tools I keep releasing.";
+/** Who does what when a change is made with AI tools. */
+export const ROLES = Object.freeze([
+  {
+    who: "AI tools",
+    does: "Draft code, tests and documents inside rules I set."
+  },
+  {
+    who: "Me",
+    does: "Design the change, review it and approve the deploy."
+  },
+  {
+    who: "GlassOps",
+    does: "Checks the change against policy, signs an allow or a deny, and stops when evidence is missing."
+  }
+]);
 
 /**
- * The figure on a product's record, or null when it is missing or was typed by hand.
- * @param {Array} cards the getHomeCaseStudies payload
- * @param {string} page the product's page
- * @returns {{metric: string, label: string}|null} the figure
+ * The two figures from one evidence read. A figure that is missing or zero is left out.
+ * @param {object} evidence the getGovernanceEvidence result
+ * @returns {Array<{key: string, value: string, label: string}>} the figures
  */
-export function computedFigure(cards, page) {
-  const card = (Array.isArray(cards) ? cards : []).find(
-    (item) =>
-      page &&
-      item &&
-      typeof item.liveUrl === "string" &&
-      item.liveUrl.replace(/[?#].*$/, "").endsWith(`/${page}`)
-  );
-  if (!card || !card.headlineMetric || !card.headlineLabel) {
-    return null;
-  }
-  return card.headlineSource && card.headlineSource !== STORED
-    ? { metric: card.headlineMetric, label: card.headlineLabel }
-    : null;
+export function governedFigures(evidence) {
+  const runs = evidence && Array.isArray(evidence.runs) ? evidence.runs : [];
+  return [
+    {
+      key: "governed-deploys",
+      count: evidence ? evidence.governedTotal : 0,
+      label: "governed production deploys since Nov 18, 2026"
+    },
+    {
+      key: "refused-drills",
+      count: runs.filter((run) => run && run.workflow === "drill").length,
+      label: "drills it refused on purpose"
+    }
+  ]
+    .filter(({ count }) => Number.isInteger(count) && count > 0)
+    .map(({ key, count, label }) => ({
+      key,
+      label,
+      value: count.toLocaleString("en-US")
+    }));
 }
 
 export default class ProductSection extends LightningElement {
   hasProducts = PRODUCTS.length > 0;
   view = FEATURED ? productView(FEATURED.key) : null;
   others = OTHERS.map((item) => productView(item.key));
-  found = null;
+  roles = ROLES;
+  figures = [];
 
-  @wire(getHomeCaseStudies)
-  wiredCards({ data }) {
-    this.found = this.view ? computedFigure(data, this.view.page) : null;
+  @wire(getGovernanceEvidence)
+  wiredEvidence({ data }) {
+    this.figures = governedFigures(data);
   }
 
   connectedCallback() {
@@ -85,25 +98,11 @@ export default class ProductSection extends LightningElement {
     });
   }
 
+  get hasFigures() {
+    return this.figures.length > 0;
+  }
+
   get hasOthers() {
     return this.others.length > 0;
-  }
-
-  get heading() {
-    return PRODUCTS.length > 1 ? HEADING_MANY : HEADING_ONE;
-  }
-
-  get intro() {
-    return PRODUCTS.length === 1 && PRODUCTS[0].intro
-      ? PRODUCTS[0].intro
-      : INTRO_MANY;
-  }
-
-  get figure() {
-    return this.found ? this.found.metric : null;
-  }
-
-  get figureLabel() {
-    return this.found ? this.found.label : null;
   }
 }

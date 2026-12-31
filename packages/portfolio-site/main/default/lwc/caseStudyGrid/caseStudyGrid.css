@@ -1,9 +1,5 @@
 @import "c/sectionHeading";
-@import "c/nativeControls";
-/*
- * Home page case studies, on the --pf- site tokens only, in the hero's column and type
- * scale. Every element that sets a background also sets its text colour.
- */
+/* Home page case studies, on the --pf- site tokens only. */
 :host {
   display: block;
   scroll-margin-top: 88px;
@@ -12,484 +8,256 @@
 .case-studies {
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
   font-size: var(--pf-font-body, 16px);
   line-height: var(--pf-line-body, 1.6);
-  overflow-wrap: anywhere;
-}
-
-/* The section carries no side padding. The layout sets the outer gutter. */
-
-/* Every home section has the same top and bottom padding. The heading and the tools row (View
-   source and the data chip) share the first row from 1024px, the first width where both fit.
-   Below that the tools row comes last, under the projects, so the first project sits close
-   under the heading. */
-.section {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0;
-}
-
-/* The hero's View source is one screen up, so a phone shows one. The data source chip stays. */
-@media (max-width: 719px) {
-  .tools c-view-source {
-    display: none;
-  }
-}
-
-.heading {
-  grid-column: 1;
-}
-
-.tools {
-  order: 99;
-  margin-top: var(--pf-space-3);
-}
-
-/* The heading column is max-content because .case-studies breaks words anywhere, which would
-   otherwise let the tools row squeeze the heading to a few letters a line. */
-@media (min-width: 1024px) {
-  .section {
-    grid-template-columns: max-content minmax(0, 1fr);
-  }
-
-  .heading {
-    order: 0;
-  }
-
-  .tools {
-    order: 1;
-    grid-row: 1;
-    grid-column: 2;
-    min-width: 0;
-    margin-top: 0;
-    justify-content: flex-end;
-  }
-
-  .section > :not(.heading):not(.tools) {
-    order: 2;
-    grid-column: 1 / -1;
-  }
-}
-
-/* A short intro in the muted colour. It is one line on a phone. */
-.section-intro {
-  margin: var(--pf-space-1) 0 var(--pf-space-3);
-  color: var(--pf-muted);
-  font-size: 14px;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-@media (min-width: 720px) {
-  .section-intro {
-    margin: var(--pf-space-1) 0 var(--pf-space-3);
-    font-size: var(--pf-font-body, 16px);
-    line-height: var(--pf-line-body, 1.6);
-  }
 }
 
 .cards {
   list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--pf-space-3);
+  gap: var(--pf-space-4);
+  margin: var(--pf-space-4) 0 0;
+  padding: 0;
 }
 
 @media (min-width: 720px) {
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--pf-space-4);
   }
 }
 
-/* A featured card: the art strip, the pillar line and title, the outcome and the lines, then the link. */
+@media (min-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
+
 .card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  overflow: hidden;
   border: 1px solid var(--pf-border);
   border-radius: var(--pf-radius-lg);
-  background: var(--pf-surface);
+  background: var(--pf-bg);
   color: var(--pf-text);
 }
 
-/* The card stacks its art strip over its body, and the body takes the rest of the height, so the
-   links in one row of cards still line up. */
-.card {
-  display: flex;
-  flex-direction: column;
+.card:hover {
+  border-color: var(--pf-accent);
 }
 
-/* A featured card lifts a little when the pointer is on it or focus is inside it, with a soft
-   shadow and a stronger border. Only while the system allows motion. */
 @media (prefers-reduced-motion: no-preference) {
   .card {
     transition:
-      transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
-      box-shadow 0.28s,
-      border-color 0.28s;
+      transform 0.25s,
+      border-color 0.2s;
   }
 
-  .card:hover,
-  .card:has(:focus-visible) {
-    transform: translateY(-4px);
-    border-color: color-mix(in srgb, var(--pf-btn) 45%, var(--pf-border));
-    box-shadow: 0 18px 40px -24px
-      color-mix(in srgb, var(--pf-btn) 80%, transparent);
+  .card:hover {
+    transform: translateY(-3px);
   }
 }
 
-/* The art strip: a drawing of the case across the card's top, on the second panel colour, with
-   the card's rounded corners. It is decoration, hidden from assistive technology, and it is
-   shorter on a phone. */
+/* The picture: a fixed height from 720px, so the text of the cards in a row starts level. */
 .card-art {
-  flex: none;
-  height: 64px;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: var(--pf-space-4) 20px;
   border-bottom: 1px solid var(--pf-border);
-  border-radius: calc(var(--pf-radius-lg) - 1px) calc(var(--pf-radius-lg) - 1px)
-    0 0;
-  background: color-mix(in srgb, var(--pf-border) 30%, var(--pf-surface));
+  background: var(--pf-surface);
   color: var(--pf-text);
+  font-size: 13px;
+  line-height: 1.35;
 }
 
-@media (max-width: 559.98px) {
+@media (min-width: 720px) {
   .card-art {
-    height: 48px;
+    min-height: 180px;
   }
 }
 
-.art {
+.track {
+  position: relative;
   display: block;
-  width: 100%;
-  height: 100%;
-  padding: 4px 0;
-  box-sizing: border-box;
-  font-family: var(--pf-font-sans);
-  font-size: 9.5px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--pf-border);
 }
 
-.art-line {
-  fill: none;
-  stroke: var(--pf-accent);
-  stroke-opacity: 0.6;
-  stroke-width: 1.6;
+.fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  border-radius: 6px;
+  background: var(--pf-muted);
 }
 
-.art-line-ok {
-  stroke: var(--pf-ok);
+.fill-strong {
+  background: var(--pf-btn);
 }
 
-.art-box {
-  fill: var(--pf-surface);
-  stroke: var(--pf-accent);
-  stroke-opacity: 0.7;
-}
-
-.art-box-strong {
-  stroke-opacity: 1;
-  stroke-width: 1.6;
-}
-
-.art-cell {
-  fill: var(--pf-accent);
-}
-
-.art-step {
-  fill: var(--pf-ok);
-  fill-opacity: 0.16;
-  stroke: var(--pf-ok);
-}
-
-.art-tick {
-  fill: none;
-  stroke: var(--pf-ok);
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.art-label {
-  fill: currentColor;
-}
-
-.art-label-strong {
-  font-weight: 700;
-}
-
-.art-muted {
-  fill-opacity: 0.72;
-}
-
-.card-body {
-  display: flex;
-  flex: 1 1 auto;
-  padding: 10px 14px 0;
-  box-sizing: border-box;
-}
-
-.card-text {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-/* The head of a card: the pillar line, the title, then the client line, in one column. */
-.card-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-/* The small accent line over the title that names the pillar, as the mockup's kicker does. */
-.pillar-line {
-  margin: 0;
-  font-size: 12.5px;
-  line-height: 1.3;
+.value {
   font-weight: 600;
-  color: var(--pf-accent);
-  text-wrap: pretty;
-}
-
-/* The number follows the title and client line, with its label on the same line when it fits,
-   so the first two cards keep their number, title and my part on the first screen. */
-.metric {
-  margin: 0;
-}
-
-/* The number and its label are inline, so the label starts on the number's line and wraps
-   under it, and the number never stands alone on a row. */
-.metric-number {
-  margin-inline-end: 4px;
-  font-size: 24px;
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--pf-text);
   font-variant-numeric: tabular-nums;
 }
 
-/* The count up: the real number and its counting copy share one grid cell, so nothing shifts.
-   The copy is drawn only while it counts. */
-.count-cell {
-  display: inline-grid;
+.bar {
+  display: grid;
+  grid-template-columns: 8.6em minmax(0, 1fr) 2.2em;
+  gap: 10px;
+  align-items: center;
 }
 
-.count-final,
-.count-live {
-  grid-area: 1 / 1;
+.bar .value {
+  text-align: end;
 }
 
-.count-final {
-  transition: opacity 0.15s ease;
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
 }
 
-.count-hidden {
-  opacity: 0;
+.range .track {
+  flex: 1 0 100%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .count-final {
-    transition: none;
-  }
-}
-
-.metric-label {
-  font-size: 12.5px;
-  line-height: 1.3;
+.scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
   color: var(--pf-muted);
 }
 
-/* The title of one card in the row, from the card tokens. */
-.card-title {
-  margin: 0;
-  font-size: var(--pf-font-card, 17px);
-  line-height: var(--pf-line-card, 1.3);
-  font-weight: var(--pf-weight-card, 600);
-  color: var(--pf-text);
-  text-wrap: balance;
+.stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.stage {
+  position: relative;
+  padding: 5px 9px;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background: var(--pf-bg);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The short line to the next stage, in the gap between two chips. */
+.stage:not(.stage-last)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: calc(100% + 7px);
+  top: 50%;
+  width: 8px;
+  height: 2px;
+  background: var(--pf-accent);
+}
+
+.stage-last {
+  border-color: var(--pf-btn);
+  background: var(--pf-btn);
+  color: var(--pf-btn-text);
+}
+
+.card-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  padding: var(--pf-space-4) 20px var(--pf-space-2);
 }
 
 .client {
   margin: 0;
-  text-wrap: pretty;
-  font-size: var(--pf-font-meta, 12px);
-  color: var(--pf-muted);
-}
-
-/* A labelled line: the label in the muted colour, the text in the body colour. */
-.line {
-  margin: 0;
   font-size: 13.5px;
   line-height: 1.4;
-  color: var(--pf-body);
-}
-
-.line-label {
-  display: block;
-  font-size: var(--pf-font-meta, 12px);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--pf-muted);
+  text-wrap: pretty;
 }
 
-/* Context and Decision share one native details. The summary is a row of its own, 36px tall
-   with a mouse and 44px on a touch screen, and the link below it is another row, so the two
-   never share a line at any width. */
-.detail {
-  margin: 0;
-}
-
-.detail-summary {
-  display: flex;
-  align-items: center;
-  gap: var(--pf-space-2);
-  min-height: 36px;
-  cursor: pointer;
-  list-style: none;
-  color: var(--pf-accent);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.detail-summary::-webkit-details-marker {
-  display: none;
-}
-
-.detail-summary::after {
-  content: "+";
-  font-weight: 700;
-}
-
-.detail[open] > .detail-summary::after {
-  content: "\2212";
-}
-
-.detail-summary:hover .detail-summary-text {
-  text-decoration: underline;
-}
-
-.detail-summary:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.detail-body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-bottom: var(--pf-space-2);
-}
-
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-.card-action {
-  margin-top: auto;
-}
-
-/* A plain text link, 36px tall with a mouse. The colour is the accent. */
-.card-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pf-space-2);
-  min-height: 36px;
-  color: var(--pf-accent);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-/* Where the main pointer is a finger, the toggle and the link take the site's 44px control
-   height, so they stay easy to tap on a compact card. */
-@media (pointer: coarse) {
-  .detail-summary,
-  .card-link {
-    min-height: var(--pf-control-height, 44px);
-  }
-}
-
-.card-link:hover {
-  text-decoration: underline;
-}
-
-.card-link:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-/* The second tier: compact rows with no picture. */
-.more-heading {
-  margin: var(--pf-space-5, 24px) 0 var(--pf-space-3);
-  font-size: var(--pf-font-panel, 20px);
-  line-height: var(--pf-line-panel, 1.3);
-  font-weight: var(--pf-weight-panel, 700);
-  color: var(--pf-text);
-}
-
-.row {
-  min-width: 0;
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius);
-  background: var(--pf-surface);
-  color: var(--pf-text);
-}
-
-.row-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  height: 100%;
-  padding: 10px 16px 2px;
-  box-sizing: border-box;
-}
-
-.row-metric {
-  margin: 0;
-}
-
-.row-metric .metric-number {
-  font-size: 20px;
-}
-
-.row-title {
-  margin: 0;
-  font-size: var(--pf-font-card, 17px);
-  line-height: var(--pf-line-card, 1.3);
+.card-title {
+  margin: 3px 0 var(--pf-space-3);
+  font-size: var(--pf-font-lead, 18px);
+  line-height: 1.3;
   font-weight: var(--pf-weight-card, 600);
   color: var(--pf-text);
   text-wrap: balance;
 }
 
-.confidential {
-  margin: var(--pf-space-4) 0 0;
-  font-size: var(--pf-font-meta, 12px);
-  line-height: 1.4;
-  color: var(--pf-muted);
+.metric {
+  margin: 0 0 var(--pf-space-3);
 }
 
-/* On the narrowest phones a long number such as "1,737 Apex tests" is smaller, so its
-   label still starts on the same line. */
-@media (max-width: 379.98px) {
-  .metric-number {
-    font-size: 20px;
-  }
+/* The headline has a line of its own, with its caption right under it. */
+.metric-number {
+  display: block;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+
+.metric-label {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.4;
+  color: var(--pf-muted);
+  text-wrap: pretty;
+}
+
+.my-part {
+  margin: 0 0 var(--pf-space-2);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--pf-body);
+}
+
+.card-link,
+.card-link:link,
+.card-link:visited {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  margin-top: auto;
+  color: var(--pf-accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* The link covers the whole card, so a click anywhere on it follows the link. */
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card:hover .card-link {
+  text-decoration: underline;
+}
+
+.card-link:focus-visible {
+  outline: none;
+}
+
+.card:has(.card-link:focus-visible) {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
 }

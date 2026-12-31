@@ -1,207 +1,93 @@
 <template>
   <template lwc:if={hasCards}>
-    <div class="case-studies">
-      <section class="section" aria-labelledby="case-studies-heading">
-        <h2
-          id="case-studies-heading"
-          class="section-heading heading"
-          data-id="case-heading"
-          data-section="case-studies"
-          tabindex="-1"
-        >
-          Case studies
-        </h2>
-        <div class="heading-row tools" data-id="tools">
-          <c-view-source source-key="caseStudyGrid"></c-view-source>
-          <c-data-source
-            source-keys="ProjectCardController_HomeCaseStudies"
-            hide-counts
-            class="card-source"
-          ></c-data-source>
-        </div>
-        <p class="section-intro" data-id="framing">
-          Client work first, then this site and its features.
-        </p>
-        <ul class="cards featured" data-id="cards">
-          <template for:each={featuredCards} for:item="card">
-            <li key={card.key} class="card" data-id="card" data-tier="featured">
-              <template lwc:if={card.art}>
-                <div class="card-art" data-id="card-art" aria-hidden="true">
-                  <svg
-                    class="art"
-                    viewBox={artViewBox}
-                    preserveAspectRatio="xMidYMid meet"
-                    focusable="false"
-                  >
-                    <template for:each={card.art.paths} for:item="shape">
-                      <path
-                        key={shape.key}
-                        class={shape.cls}
-                        d={shape.d}
-                      ></path>
-                    </template>
-                    <template for:each={card.art.rects} for:item="shape">
-                      <rect
-                        key={shape.key}
-                        class={shape.cls}
-                        x={shape.x}
-                        y={shape.y}
-                        width={shape.width}
-                        height={shape.height}
-                        rx={shape.rx}
-                        fill-opacity={shape.opacity}
-                      ></rect>
-                    </template>
-                    <template for:each={card.art.circles} for:item="shape">
-                      <circle
-                        key={shape.key}
-                        class={shape.cls}
-                        cx={shape.cx}
-                        cy={shape.cy}
-                        r={shape.r}
-                      ></circle>
-                    </template>
-                    <template for:each={card.art.texts} for:item="shape">
-                      <text
-                        key={shape.key}
-                        class={shape.cls}
-                        x={shape.x}
-                        y={shape.y}
-                        text-anchor={shape.anchor}
-                      >
-                        {shape.text}
-                      </text>
-                    </template>
-                  </svg>
-                </div>
-              </template>
-              <article class="card-body">
-                <div class="card-text">
-                  <div class="card-head">
-                    <template lwc:if={card.pillarLine}>
-                      <p class="pillar-line" data-id="pillar-line">
-                        {card.pillarLine}
-                      </p>
-                    </template>
-                    <h3 class="card-title">{card.title}</h3>
-                    <template lwc:if={card.clientText}>
-                      <p class="client" data-id="client">{card.clientText}</p>
+    <section class="case-studies" aria-labelledby="case-studies-heading">
+      <h2
+        id="case-studies-heading"
+        class="section-heading"
+        data-id="case-heading"
+        data-section="case-studies"
+        tabindex="-1"
+      >
+        Case studies
+      </h2>
+      <ul class="cards" data-id="cards">
+        <template for:each={cards} for:item="card">
+          <li key={card.key} class="card" data-id="card">
+            <template lwc:if={card.art}>
+              <div
+                class="card-art"
+                data-id="card-art"
+                role="img"
+                aria-label={card.art.label}
+              >
+                <template lwc:if={card.art.isBars}>
+                  <template for:each={card.art.items} for:item="item">
+                    <div key={item.key} class="bar">
+                      <span>{item.name}</span>
+                      <span class="track"
+                        ><span class={item.cls} style={item.style}></span
+                      ></span>
+                      <span class="value">{item.score}</span>
+                    </div>
+                  </template>
+                </template>
+                <template lwc:elseif={card.art.isSteps}>
+                  <div class="stages">
+                    <template for:each={card.art.items} for:item="item">
+                      <span key={item.key} class={item.cls}>{item.name}</span>
                     </template>
                   </div>
-                  <template lwc:if={card.hasHeadline}>
-                    <p class="metric" data-id="metric">
-                      <span class={card.metricClass}
-                        ><span class={card.finalClass}
-                          >{card.headlineMetric}</span
-                        ><template lwc:if={card.isCounting}
-                          ><span class="count-live" aria-hidden="true"
-                            >{card.liveMetric}</span
-                          ></template
-                        ></span
-                      >
-                      <span class="metric-label">{card.headlineLabel}</span>
-                    </p>
+                </template>
+                <template lwc:elseif={card.art.isRanges}>
+                  <template for:each={card.art.items} for:item="item">
+                    <div key={item.key} class="range">
+                      <span>{item.name}</span>
+                      <span class="value">{item.text}</span>
+                      <span class="track"
+                        ><span class={item.cls} style={item.style}></span
+                      ></span>
+                    </div>
                   </template>
-                  <template lwc:if={card.myPart}>
-                    <p class="line my-part" data-id="my-part">
-                      <span class="line-text">{card.myPart}</span>
-                    </p>
-                  </template>
-                  <template lwc:if={card.hasDetails}>
-                    <details class="detail" data-id="card-details">
-                      <summary
-                        class="detail-summary"
-                        data-id="card-details-toggle"
-                      >
-                        <span class="detail-summary-text"
-                          >Context and decision</span
-                        >
-                        <span class="visually-hidden">{card.detailsFor}</span>
-                      </summary>
-                      <div class="detail-body">
-                        <template lwc:if={card.contextLine}>
-                          <p class="line" data-id="context">
-                            <span class="line-label">Context&nbsp;</span>
-                            <span class="line-text">{card.contextLine}</span>
-                          </p>
-                        </template>
-                        <template lwc:if={card.decisionLine}>
-                          <p class="line" data-id="decision">
-                            <span class="line-label">Decision&nbsp;</span>
-                            <span class="line-text">{card.decisionLine}</span>
-                          </p>
-                        </template>
-                      </div>
-                    </details>
-                  </template>
-                  <div class="card-action">
-                    <a
-                      class="card-link"
-                      href={card.href}
-                      aria-label={card.buttonLabel}
-                      data-id="card-button"
-                      data-name={card.title}
-                      data-position={card.position}
-                      onclick={handleLinkClick}
-                      >Read the case study <span aria-hidden="true">→</span></a
-                    >
+                  <div class="scale">
+                    <template for:each={card.art.scale} for:item="mark">
+                      <span key={mark}>{mark}</span>
+                    </template>
                   </div>
-                </div>
-              </article>
-            </li>
-          </template>
-        </ul>
-        <template lwc:if={hasMore}>
-          <h3 class="more-heading" data-id="more-heading">More work</h3>
-          <ul class="cards more" data-id="more-cards">
-            <template for:each={moreCards} for:item="card">
-              <li key={card.key} class="row" data-id="card" data-tier="more">
-                <article class="row-body">
-                  <h4 class="row-title">{card.title}</h4>
-                  <template lwc:if={card.clientText}>
-                    <p class="client" data-id="client">{card.clientText}</p>
-                  </template>
-                  <template lwc:if={card.hasHeadline}>
-                    <p class="row-metric" data-id="metric">
-                      <span class={card.metricClass}
-                        ><span class={card.finalClass}
-                          >{card.headlineMetric}</span
-                        ><template lwc:if={card.isCounting}
-                          ><span class="count-live" aria-hidden="true"
-                            >{card.liveMetric}</span
-                          ></template
-                        ></span
-                      >
-                      <span class="metric-label">{card.headlineLabel}</span>
-                    </p>
-                  </template>
-                  <template lwc:if={card.myPart}>
-                    <p class="line my-part" data-id="my-part">
-                      <span class="line-text">{card.myPart}</span>
-                    </p>
-                  </template>
-                  <div class="card-action">
-                    <a
-                      class="card-link"
-                      href={card.href}
-                      aria-label={card.buttonLabel}
-                      data-id="card-button"
-                      data-name={card.title}
-                      data-position={card.position}
-                      onclick={handleLinkClick}
-                      >Read the case study <span aria-hidden="true">→</span></a
-                    >
-                  </div>
-                </article>
-              </li>
+                </template>
+              </div>
             </template>
-          </ul>
+            <article class="card-text">
+              <template lwc:if={card.clientText}>
+                <p class="client" data-id="client">{card.clientText}</p>
+              </template>
+              <h3 class="card-title">{card.title}</h3>
+              <template lwc:if={card.hasHeadline}>
+                <p class="metric" data-id="metric">
+                  <span class="metric-number">{card.headlineMetric}</span>&#32;
+                  <span class="metric-label">{card.headlineLabel}</span>
+                </p>
+              </template>
+              <template lwc:if={card.myPart}>
+                <p class="my-part" data-id="my-part">
+                  <strong>My part:</strong>&#32;{card.myPart}
+                </p>
+              </template>
+              <a
+                class="card-link"
+                href={card.href}
+                target={card.target}
+                rel={card.rel}
+                aria-label={card.linkLabel}
+                data-id="card-button"
+                data-name={card.title}
+                data-position={card.position}
+                onclick={handleLinkClick}
+                >Read the case study</a
+              >
+            </article>
+          </li>
         </template>
-        <p class="confidential" data-id="confidential">
-          Client names and data stay private, so the pictures show the design
-          only. I'm glad to walk through any of it on a call.
-        </p>
-      </section>
-    </div>
+      </ul>
+    </section>
   </template>
 </template>

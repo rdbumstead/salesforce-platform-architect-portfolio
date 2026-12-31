@@ -31,23 +31,6 @@ function toHref(url) {
 
 const SOURCE = [
   {
-    key: "business-architecture",
-    shortLabel: "Business",
-    letter: "A",
-    pageLabel: "Business Architecture",
-    sasName: "Business Architecture",
-    menuNote: "Process and data, education provider",
-    url: "business-architecture",
-    summary:
-      "How an employer hub for an education provider models a business process and its data.",
-    staticSummary:
-      "How an employer hub for an education provider models a business process and its data. The page is built from records in my org.",
-    tour: "Open a dashboard image, then find Account in the live data model.",
-    tourMinutes: 2,
-    tags: ["Employer Hub", "Data model"],
-    inProgress: false
-  },
-  {
     key: "nonprofit-solutions",
     shortLabel: "Solution",
     letter: "B",
@@ -62,6 +45,23 @@ const SOURCE = [
     tour: "Move one weight in the matrix and watch the ranking change.",
     tourMinutes: 3,
     tags: ["Solution design", "Decision matrix"],
+    inProgress: false
+  },
+  {
+    key: "business-architecture",
+    shortLabel: "Business",
+    letter: "A",
+    pageLabel: "Business Architecture",
+    sasName: "Business Architecture",
+    menuNote: "Process and data, education provider",
+    url: "business-architecture",
+    summary:
+      "How an employer hub for an education provider models a business process and its data.",
+    staticSummary:
+      "How an employer hub for an education provider models a business process and its data. The page is built from records in my org.",
+    tour: "Open a dashboard image, then find Account in the live data model.",
+    tourMinutes: 2,
+    tags: ["Employer Hub", "Data model"],
     inProgress: false
   },
   {
@@ -132,7 +132,8 @@ const SOURCE = [
 ];
 
 /**
- * The six pillars, A to F, in tour order. Each entry is frozen, tags and sub links included.
+ * The six pillars in tour order, which starts with Solution Architecture. The letters are fixed keys, so
+ * they do not follow the order. Each entry is frozen, tags and sub links included.
  * Fields: key, letter, shortLabel, pageLabel, sasName, menuNote, url, href, summary, tour,
  * tourMinutes, tags, inProgress, subLinks, and code where a pillar has a code line to show.
  * shortLabel is the one word name the pillar rail shows on a phone. The letter is a key for the
