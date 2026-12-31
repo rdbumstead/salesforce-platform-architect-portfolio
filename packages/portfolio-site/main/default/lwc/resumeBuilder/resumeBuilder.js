@@ -102,6 +102,9 @@ export function reduceError(error, fallback = NO_ANSWER_MESSAGE) {
   return message;
 }
 
+/** An address ending in this asks for the PDF as soon as the resume has loaded. */
+export const DOWNLOAD_HASH = "#download";
+
 export default class ResumeBuilder extends LightningElement {
   selectedPersona = DEFAULT_PERSONA;
   includeHeader = true;
@@ -127,9 +130,12 @@ export default class ResumeBuilder extends LightningElement {
   fades = 0;
   focusChanged = false;
   motionOn = false;
+  /** True until the PDF asked for by the page's address has been made. */
+  downloadAsked = false;
   _offMotion;
 
   connectedCallback() {
+    this.downloadAsked = window.location.hash === DOWNLOAD_HASH;
     this.motionOn = !isReduced();
     this._offMotion = onMotionChange((reduced) => {
       this.motionOn = !reduced;
@@ -141,6 +147,24 @@ export default class ResumeBuilder extends LightningElement {
       this._offMotion();
       this._offMotion = undefined;
     }
+  }
+
+  /**
+   * The home page's Download resume link ends in #download. The PDF is then made once, as soon
+   * as the resume has loaded, and the hash is dropped so a reload does not make it again.
+   */
+  renderedCallback() {
+    if (!this.downloadAsked || !this.hasContent) {
+      return;
+    }
+    this.downloadAsked = false;
+    const { pathname, search } = window.location;
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${pathname}${search}`
+    );
+    this.handleDownload();
   }
 
   get paperClass() {

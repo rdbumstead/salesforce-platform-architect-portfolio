@@ -10,7 +10,7 @@
         <field>Summary__c</field>
         <value
       xsi:type="xsd:string"
-    >Nonprofit Success Pack with the Program Management Module, and Volunteers for Salesforce (V4S) for tutors. Free packages on Power of Us licences. The client chose this option.</value>
+    >Nonprofit Success Pack with the Program Management Module, and Volunteers for Salesforce (V4S) for tutors. Free packages on Power of Us licenses. The client chose this option.</value>
     </values>
     <values>
         <field>Sort_Order__c</field>

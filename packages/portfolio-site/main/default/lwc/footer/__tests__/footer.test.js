@@ -244,6 +244,8 @@ function all(element, selector) {
 
 describe("c-footer", () => {
   beforeEach(() => {
+    // The home page has no tooling row, so the tests stand on another page.
+    window.history.replaceState(null, "", "/portfolio/docs");
     mockEvents = [];
     mockListeners = [];
     idleCallbacks = [];
@@ -1106,6 +1108,13 @@ describe("c-footer", () => {
     expect(
       q(element, '[data-id="panel"]').querySelector('[data-id="panel-note"]')
     ).not.toBeNull();
+  });
+
+  it("leaves the tooling row out on the home page only", () => {
+    window.history.replaceState(null, "", "/portfolio/");
+    expect(q(createComponent(), '[data-id="tools"]')).toBeNull();
+    window.history.replaceState(null, "", "/portfolio/docs");
+    expect(q(createComponent(), '[data-id="tools"]')).not.toBeNull();
   });
 
   it("offers View source for the footer first on the one tooling row", () => {

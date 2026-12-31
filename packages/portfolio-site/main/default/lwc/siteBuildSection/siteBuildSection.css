@@ -201,6 +201,21 @@
   outline-offset: 2px;
 }
 
+/* The source of each home page part. The home page itself has no source buttons. */
+.home-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-1) var(--pf-space-3);
+  margin-top: var(--pf-space-4);
+}
+
+.home-source-text {
+  margin: 0;
+  font-size: var(--pf-font-caption, 14px);
+  color: var(--pf-body);
+}
+
 .coming-note {
   margin: var(--pf-space-4) 0 0;
   font-size: var(--pf-font-caption, 14px);

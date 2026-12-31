@@ -1,11 +1,10 @@
 @import "c/nativeControls";
 
-/* Home page hero, built on the --pf- site tokens only. Every text size is a type scale token,
-   so the hero has one display line (the title line) and everything else steps down from it. */
+/* Home page hero, on the --pf- site tokens only. */
 .home {
   max-width: var(--portfolio-content-width, 1024px);
   margin: 0 auto;
-  padding: 24px 0 0;
+  padding: var(--pf-space-5) 0 0;
   color: var(--pf-text);
   font-family: var(--pf-font-sans);
   font-size: var(--pf-font-body, 16px);
@@ -14,55 +13,57 @@
 
 /* The hero takes no side padding of its own. The layout sets the outer gutter, so the hero
    lines up with the header brand at every width. */
-
-/* The contents pills sit under the hero's rule. */
-.hero-contents {
-  display: block;
-  margin-top: var(--pf-space-4);
-  padding-bottom: 0;
-}
-
-/* The photo sits beside the text, centred on it from top to bottom. */
 .hero {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--pf-space-6);
   align-items: center;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--pf-border);
+}
+
+/* From 900px the panel sits beside the text, a little narrower than it. */
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(32px, 5vw, 72px);
+  }
+}
+
+.hero-body {
+  min-width: 0;
+}
+
+/* The photo sits beside the meta line and the name at every width. */
+.hero-id {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-space-4);
+  margin-bottom: var(--pf-space-4);
 }
 
 .hero-photo {
+  flex: none;
   display: block;
-  width: 132px;
-  height: 132px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: 1px solid var(--pf-border);
   object-fit: cover;
 }
 
-/* The meta line and the name travel together: beside the photo on a phone, the first lines of
-   the text column from 560px. */
-.hero-id {
+/* The name shrinks with its own column (13% of its width) on the narrowest phones, so it never
+   wraps. */
+.hero-who {
+  flex: 1 1 0;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-space-1);
+  container-type: inline-size;
 }
 
-.hero-body {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-space-3);
-}
-
-/* Pretty wrapping keeps the last word of the location off a line of its own on a phone. */
 .hero-meta {
-  margin: 0;
-  text-wrap: pretty;
-  font-size: var(--pf-font-meta, 13px);
+  margin: 0 0 2px;
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.4;
   color: var(--pf-muted);
+  text-wrap: pretty;
 }
 
 /* The location stays on one line, so it never splits as "Greater / Toledo, Ohio". */
@@ -70,51 +71,23 @@
   white-space: nowrap;
 }
 
-/* The page h1 size, weight and tracking, as c/pageIntro has. The line height stays a little
-   looser than --pf-line-page, so the slots measured below keep their place. */
 .hero-name {
   margin: 0;
-  font-size: var(--pf-font-page, 48px);
-  line-height: 1.1;
+  font-size: min(var(--pf-font-page-sm, 34px), 13cqi);
+  line-height: 1.15;
   font-weight: var(--pf-weight-page, 800);
   letter-spacing: var(--pf-tracking-page, -0.025em);
   color: var(--pf-text);
 }
 
-/* The title line is the hero's one display line: the panel heading size and weight, in the
-   accent colour. It takes the hero column's width and never leaves a word alone. */
-.hero-line {
-  margin: 0;
-  text-wrap: pretty;
-  font-size: var(--pf-font-panel, 20px);
-  line-height: var(--pf-line-panel, 1.3);
-  font-weight: var(--pf-weight-panel, 700);
-  color: var(--pf-accent);
-}
-
 /* The title line and the value sentence arrive with the header read. Their slots hold the
-   height they take once filled, so the profile links and the sections below do not move when
-   the text lands. A floor, never a cap. The heights are the rows the text takes at each width,
-   measured from 320 to 1600 wide in steps of 4 (the line is 26px a row, the sentence 27px a
-   row). Each step below is the width where a row drops out. From the narrowest phones up:
-   the line takes 3 rows under 352, then 2 rows to 671, then 1 row to 899, then 2 rows
-   again to 1151 beside the art, then 1 row. The sentence takes 5 rows under 336, 4 rows to
-   415, 3 rows to 623, then 2 rows to 899, then 3 rows to 1083 beside the art, then 2 rows. */
+   height the text takes, so nothing below moves when it lands. A floor, never a cap. */
 .hero-line-slot {
   min-height: 52px;
+  margin-bottom: var(--pf-space-3);
 }
 
-.hero-value-slot {
-  min-height: 81px;
-}
-
-@media (min-width: 624px) {
-  .hero-value-slot {
-    min-height: 54px;
-  }
-}
-
-@media (min-width: 672px) {
+@media (min-width: 640px) {
   .hero-line-slot {
     min-height: 26px;
   }
@@ -122,383 +95,96 @@
 
 @media (min-width: 900px) {
   .hero-line-slot {
-    min-height: 52px;
-  }
-
-  .hero-value-slot {
-    min-height: 81px;
+    min-height: 65px;
   }
 }
 
-@media (min-width: 1084px) {
+.hero-line {
+  margin: 0;
+  font-size: clamp(20px, 2.1vw, 25px);
+  line-height: 1.3;
+  font-weight: var(--pf-weight-panel, 700);
+  letter-spacing: -0.018em;
+  color: var(--pf-accent);
+  text-wrap: balance;
+}
+
+.hero-value-slot {
+  min-height: 108px;
+  margin-bottom: var(--pf-space-4);
+}
+
+@media (min-width: 640px) {
   .hero-value-slot {
     min-height: 54px;
   }
 }
 
-@media (min-width: 1152px) {
-  .hero-line-slot {
-    min-height: 26px;
-  }
-}
-
-@media (max-width: 415.98px) {
-  .hero-value-slot {
-    min-height: 108px;
-  }
-}
-
-@media (max-width: 351.98px) {
-  .hero-line-slot {
-    min-height: 78px;
-  }
-}
-
-/* The value sentence is the lead under the title line: the lead size at normal weight in the
-   full text colour, so it supports the title line rather than competing with it. */
 .hero-value {
+  max-width: 56ch;
   margin: 0;
   font-size: var(--pf-font-lead, 18px);
   line-height: 1.5;
+  color: var(--pf-body);
   text-wrap: pretty;
-  color: var(--pf-text);
 }
 
-/* The product line is the second thing a visitor reads: body size under the lead, never larger
-   than the title line or the value sentence, so the architect's line stays first. */
-.hero-product {
-  margin: calc(var(--pf-space-1) * -1) 0 0;
-  font-size: var(--pf-font-body, 16px);
+.proof {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  margin: 0 0 var(--pf-space-5);
+  padding: 0;
+  font-size: 15px;
   line-height: 1.5;
-  text-wrap: pretty;
-  color: var(--pf-text);
+  font-weight: 500;
 }
 
-.product-link,
-.product-link:link,
-.product-link:visited {
+/* A short accent rule leads each line, level with its first row. */
+.proof-item {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.proof-item::before {
+  content: "";
+  height: 2px;
+  margin-top: 0.7em;
+  background: var(--pf-accent);
+}
+
+/* The button look, link colours included, comes from c/nativeControls (ADR-037). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-3);
+}
+
+.tour {
+  margin: var(--pf-space-2) 0 0;
+}
+
+.tour-link,
+.tour-link:link,
+.tour-link:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--pf-accent);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.product-link:focus-visible {
+.tour-link:focus-visible {
   outline: 2px solid var(--pf-focus);
   outline-offset: 2px;
 }
 
-/* The button look, link colours included, comes from c/nativeControls (a.nc-button matches
-   :link and :visited itself). These anchors set layout only (ADR-037). */
-.hero-button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pf-space-2);
-}
-
-/* The proof facts sit under the headline with no box of their own: the test counts as one line,
-   then the two buttons, then the sentence that says what the numbers are. */
-.hero-proof {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--pf-space-3);
-  margin-top: 6px;
-}
-
-.proof-intro {
-  margin: 0;
-  font-size: var(--pf-font-caption, 14px);
-  color: var(--pf-muted);
-}
-
-/* Whose figures the test counts are. It sits right under them, in the same muted look as the
-   line below the buttons. */
-.proof-note {
-  margin: calc(var(--pf-space-2) * -1) 0 0;
-  font-size: var(--pf-font-caption, 14px);
-  color: var(--pf-muted);
-}
-
-.proof-link,
-.proof-link:link,
-.proof-link:visited {
-  color: var(--pf-accent);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.proof-link:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
-}
-
-/* Each count stays whole. The line starts 3ch left of the block's edge, and the clip hides
-   that strip, so a separator that wraps to the start of a line is never seen and a line
-   never ends on one. The first count is pushed back to the edge. The counts are caption text
-   in the page font, with figures of one width so the numbers line up. */
-.proof-stats {
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--pf-font-caption, 14px);
-  font-variant-numeric: tabular-nums;
-  color: var(--pf-text);
-}
-
-.proof-line {
-  display: flex;
-  flex-wrap: wrap;
-  margin-inline-start: -3ch;
-}
-
-/* A part is one item of the row. It sits on a line of its own when it does not fit beside the
-   one before, and when it is longer than the whole line, as the Apex part is on a phone, its
-   text wraps inside itself, so the panel's clip never cuts a word off. */
-.proof-part {
-  min-width: 0;
-  white-space: normal;
-}
-
-.proof-part:first-child {
-  margin-inline-start: 3ch;
-}
-
-/* The dot is centred in its 3ch box, because in the page font its spaces are narrower than 3ch. */
-.proof-sep {
-  display: inline-block;
-  width: 3ch;
-  white-space: pre;
-  text-align: center;
-}
-
-.proof-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--pf-space-3);
-}
-
-/* The links row: the profile links, then the </> View source button at the end of the same row.
-   On a phone the button wraps under the links only when the row has no room left. */
-.hero-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0 var(--pf-space-4);
-  margin-top: 4px;
-}
-
-.hero-source {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-}
-
-.hero-source c-view-source {
-  margin-inline-start: 0;
-}
-
-.profile-links {
-  min-height: 44px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-  font-size: var(--pf-font-caption, 14px);
-}
-
-/* Each icon is drawn so its lowest ink sits on the bottom edge of its viewBox, and the box is
-   aligned to the text baseline, so the bottom of every icon meets the bottom of the text. */
-.profile-link {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  box-sizing: border-box;
-  min-height: 44px;
-  padding-block: 11px;
-  color: var(--pf-muted);
-  text-decoration: none;
-}
-
-.profile-link svg {
-  display: block;
-  flex: none;
-}
-
-.profile-label {
-  line-height: 22px;
-}
-
-.profile-link:hover {
-  color: var(--pf-text);
-  text-decoration: underline;
-}
-
-.profile-link:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
-}
-
-/* The art is the hero's right column from 900px, a grid item of its own, so it never sits under
-   any text. Below 900px it is not drawn. It never takes a click. */
-.hero-art {
-  display: none;
-}
-
-.art-grid {
-  fill: none;
-  stroke: var(--pf-border);
-  stroke-width: 1;
-}
-
-.art-link {
-  fill: none;
-  stroke: var(--pf-accent);
-  stroke-opacity: 0.35;
-  stroke-width: 1.5;
-}
-
-.art-node {
-  fill: var(--pf-accent);
-  opacity: 0.5;
-}
-
-.art-node-key {
-  opacity: 0.9;
-}
-
-/* The glow runs only while the component has found that motion is allowed. */
-.hero-art-live .art-node {
-  animation: node-glow 3.4s ease-in-out infinite;
-}
-
-@keyframes node-glow {
-  0%,
-  100% {
-    opacity: 0.25;
-  }
-
-  50% {
-    opacity: 0.95;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-art-live .art-node {
-    animation: none;
-  }
-}
-
-/* From 900px the photo and the text sit on the left and the art is the right column, as tall as
-   the hero. The art fades softly at its edges and stays whole in the middle. */
-@media (min-width: 900px) {
-  .hero {
-    grid-template-columns: 132px minmax(0, 1fr) minmax(12rem, 26%);
-    align-items: stretch;
-  }
-
-  .hero-photo {
-    align-self: start;
-  }
-
-  .hero-body {
-    justify-content: start;
-  }
-
-  .hero-art {
-    display: block;
-    grid-column: 3;
-    grid-row: 1;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    pointer-events: none;
-    -webkit-mask-image: radial-gradient(
-      ellipse 80% 80% at 50% 50%,
-      #000 55%,
-      transparent 100%
-    );
-    mask-image: radial-gradient(
-      ellipse 80% 80% at 50% 50%,
-      #000 55%,
-      transparent 100%
-    );
-  }
-}
-
-/* Under 900px the photo stacks above the name and the proof facts sit under the sentence. */
-@media (max-width: 899.98px) {
-  .hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--pf-space-4);
-  }
-}
-
-/* Phones: the photo sits beside the meta line and the name, small, so the buttons and the case
-   studies heading stay near the top. The text column's wrapper is taken out of the layout, so
-   its children join the hero's own grid: the photo and the name share the first two rows and
-   everything else spans the full width. The five profile links sit on a three column grid, so
-   no link is left alone on a row. */
+/* On a phone the two buttons take the full width, one over the other. */
 @media (max-width: 559.98px) {
-  .profile-links {
-    display: grid;
-    grid-template-columns: repeat(3, max-content);
-    justify-content: start;
-  }
-
-  .home {
-    padding-top: var(--pf-space-5);
-  }
-
-  .hero {
-    grid-template-columns: 80px minmax(0, 1fr);
-    gap: var(--pf-space-3) var(--pf-space-4);
-    padding-bottom: 32px;
-  }
-
-  .hero-body {
-    display: contents;
-  }
-
-  .hero-photo {
-    grid-column: 1;
-    grid-row: 1;
-    align-self: center;
-    width: 80px;
-    height: 80px;
-  }
-
-  .hero-id {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: center;
-  }
-
-  .hero-line-slot,
-  .hero-value-slot,
-  .hero-product,
-  .hero-proof,
-  .hero-links {
-    grid-column: 1 / -1;
-  }
-}
-
-/* The page title's small size under 768px, the same breakpoint c/pageIntro uses. On a phone the
-   name shares its row with the photo, so on the narrowest phones it shrinks with its own column
-   (13% of the column's width) rather than wrap. The title line and the value sentence keep
-   their sizes, which are already small enough for a phone. */
-@media (max-width: 767.98px) {
-  .hero-id {
-    container-type: inline-size;
-  }
-
-  .hero-name {
-    font-size: min(var(--pf-font-page-sm, 34px), 13cqi);
-  }
-}
-
-/* A phone: the links run to two rows (measured at 390 wide). */
-@media (max-width: 420px) {
-  .profile-links {
-    min-height: 88px;
-    align-content: flex-start;
+  .hero-button {
+    flex: 1 1 100%;
   }
 }

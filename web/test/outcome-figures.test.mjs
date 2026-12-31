@@ -37,7 +37,7 @@ const REGISTRY = [
   {
     id: "L6",
     cls: "SOURCE ONLY",
-    why: "a licence fact, and no figure is computed"
+    why: "a license fact, and no figure is computed"
   },
   { id: "L7", cls: "SOURCE ONLY", why: "a working practice" },
   {

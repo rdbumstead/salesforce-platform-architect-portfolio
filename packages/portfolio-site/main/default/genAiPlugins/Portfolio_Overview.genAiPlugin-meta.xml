@@ -29,7 +29,7 @@
     </genAiPluginInstructions>
     <genAiPluginInstructions>
         <description
-    >When the question is about his background in general, also call Get Skills and Certifications and name a few of the skills and certifications it returns.</description>
+    >When the question is about his background in general, also call Get Skills and Certifications and name a few of the skills and certifications it returns. Choose skills from Salesforce platform work, release management and AI, because that is his current work. Never call a skill his key, core or main expertise. Leave MuleSoft out of a general answer, and name it only when the visitor asks about MuleSoft or integration tools.</description>
         <developerName>instruction_2</developerName>
         <masterLabel>instruction_2</masterLabel>
         <sortOrder>2</sortOrder>

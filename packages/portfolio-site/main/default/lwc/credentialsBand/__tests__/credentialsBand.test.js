@@ -357,12 +357,9 @@ describe("c-credentials-band view source", () => {
     }
   });
 
-  it("renders one View source control with the credentialsBand key in the Education heading row", async () => {
+  it("has no View source control, which is on the Docs page", async () => {
     const element = await renderWith();
-    const controls = element.shadowRoot.querySelectorAll("c-view-source");
-    expect(controls).toHaveLength(1);
-    expect(controls[0].sourceKey).toBe("credentialsBand");
-    expect(controls[0].closest("[data-id=education-column]")).not.toBeNull();
+    expect(element.shadowRoot.querySelector("c-view-source")).toBeNull();
   });
 });
 

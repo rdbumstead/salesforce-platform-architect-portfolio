@@ -54,6 +54,7 @@ import {
   outcomeText,
   toolFigures
 } from "c/outcomeFigures";
+import { productView } from "c/productData";
 
 // The approved line, drawn whenever the governed total cannot be read.
 export const GOVERNED_OUTCOME_BASE =
@@ -301,6 +302,20 @@ export function pinSentence(version) {
 }
 
 /**
+ * The newest release, how many final releases there are and when GitHub was read, in one line.
+ * @returns {string} the line, or an empty string when the build has no release facts
+ */
+export function releaseFacts() {
+  const view = productView("glassops");
+  if (!view || !view.hasFacts) {
+    return "";
+  }
+  const value = (key) => view.rows.find((row) => row.key === key).value;
+  const count = value("count");
+  return `The latest release is ${value("version")}, released ${value("date")}, and there ${count === "1" ? "is 1 final release" : `are ${count} final releases`} so far. ${view.basis}`;
+}
+
+/**
  * The newest governed deploy whose read carries the tests of its validation, or null. Those
  * figures come only from the public validation file, so the Salesforce site, whose read carries
  * none, gets null.
@@ -501,6 +516,10 @@ export default class GlassopsStory extends LightningElement {
 
   get pinSentence() {
     return pinSentence(pinnedVersion());
+  }
+
+  get releaseFacts() {
+    return releaseFacts();
   }
 
   get governanceUrl() {

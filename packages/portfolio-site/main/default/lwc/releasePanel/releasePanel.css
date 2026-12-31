@@ -1,0 +1,260 @@
+/* The hero's release panel, on the --pf- site tokens only. */
+:host {
+  display: block;
+  min-width: 0;
+  color: var(--pf-text);
+  font-family: var(--pf-font-sans);
+}
+
+.panel {
+  overflow: hidden;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-lg);
+  background: var(--pf-bg);
+  color: var(--pf-text);
+  box-shadow: var(--pf-shadow);
+}
+
+.intro {
+  padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-3);
+}
+
+.heading {
+  margin: 0 0 var(--pf-space-1);
+  font-size: var(--pf-font-lead, 18px);
+  line-height: 1.3;
+  font-weight: var(--pf-weight-panel, 700);
+  text-wrap: balance;
+}
+
+.intro-text {
+  margin: 0;
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.5;
+  color: var(--pf-body);
+  text-wrap: pretty;
+}
+
+.tabs {
+  display: flex;
+  gap: var(--pf-space-1);
+  padding: 6px;
+  background: var(--pf-surface-2);
+}
+
+.tab {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: var(--pf-space-1) var(--pf-space-2);
+  border: 0;
+  border-radius: var(--pf-radius-sm);
+  background: transparent;
+  color: var(--pf-body);
+  font: inherit;
+  font-size: var(--pf-font-caption, 14px);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.tab[aria-selected="true"] {
+  background: var(--pf-bg);
+  color: var(--pf-text);
+  box-shadow: 0 0 0 1px var(--pf-border);
+}
+
+.tab:focus-visible,
+.page-link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+/* Both runs take the same cell, so the panel is always as tall as the longer one. */
+.runs {
+  display: grid;
+}
+
+.run {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  visibility: hidden;
+}
+
+.run-on {
+  visibility: visible;
+}
+
+.run-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--pf-space-3);
+  margin: 0;
+  padding: var(--pf-space-4) var(--pf-space-4) var(--pf-space-2);
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.5;
+}
+
+.day {
+  color: var(--pf-muted);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 var(--pf-space-4);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: var(--pf-space-3);
+  padding: var(--pf-space-2) 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.step-text {
+  padding-top: 2px;
+}
+
+/* The line from one step's mark to the next. */
+.step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 34px;
+  bottom: -8px;
+  width: 2px;
+  background: var(--pf-border);
+}
+
+.mark {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--pf-muted);
+  border-radius: 50%;
+  background: var(--pf-bg);
+  color: var(--pf-bg);
+}
+
+.mark svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.step-start .mark::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pf-muted);
+}
+
+.step-passed .mark {
+  border-color: var(--pf-ok);
+  background: var(--pf-ok);
+}
+
+.step-refused .mark {
+  border-color: var(--pf-error-text);
+  background: var(--pf-error-text);
+}
+
+.step-stopped .mark {
+  border-style: dashed;
+}
+
+.step-stopped .step-text {
+  color: var(--pf-muted);
+}
+
+.verdict {
+  margin: auto var(--pf-space-4) var(--pf-space-4);
+  padding: var(--pf-space-3);
+  border-radius: var(--pf-radius);
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.verdict-allowed {
+  background: color-mix(in srgb, var(--pf-ok) 10%, var(--pf-bg));
+  color: var(--pf-ok);
+}
+
+.verdict-refused {
+  background: var(--pf-error);
+  color: var(--pf-error-text);
+}
+
+/* The steps mark themselves off one by one, once, then the verdict arrives. The words are
+   readable from the start. */
+@media (prefers-reduced-motion: no-preference) {
+  .run-on .step-passed .mark,
+  .run-on .step-refused .mark {
+    animation: mark-in 0.25s ease-out backwards;
+  }
+
+  .run-on .step:nth-child(1) .mark {
+    animation-delay: 0.35s;
+  }
+
+  .run-on .step:nth-child(2) .mark {
+    animation-delay: 0.77s;
+  }
+
+  .run-on .step:nth-child(3) .mark {
+    animation-delay: 1.19s;
+  }
+
+  .run-on .step:nth-child(4) .mark {
+    animation-delay: 1.61s;
+  }
+
+  .run-on .verdict {
+    animation: verdict-in 0.35s ease-out 1.9s backwards;
+  }
+
+  .run-on .verdict-refused {
+    animation-delay: 1.1s;
+  }
+}
+
+@keyframes mark-in {
+  from {
+    border-color: var(--pf-border);
+    background: var(--pf-bg);
+  }
+}
+
+@keyframes verdict-in {
+  from {
+    transform: translateY(6px);
+    background: var(--pf-surface-2);
+  }
+}
+
+.caption {
+  margin: var(--pf-space-3) 2px 0;
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.5;
+  color: var(--pf-muted);
+}
+
+.page-link,
+.page-link:link,
+.page-link:visited {
+  color: var(--pf-accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

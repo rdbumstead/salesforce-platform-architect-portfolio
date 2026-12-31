@@ -194,7 +194,7 @@ describe("c/graphEngine loadGraphEngine", () => {
 });
 
 describe("D3_Library static resource", () => {
-  it("holds the eleven official builds unchanged, in dependency order, with the licence text", () => {
+  it("holds the eleven official builds unchanged, in dependency order, with the license text", () => {
     const text = readResource();
     const starts = MODULES.map((module) => text.indexOf(module.banner));
     starts.forEach((start) => expect(start).toBeGreaterThan(0));

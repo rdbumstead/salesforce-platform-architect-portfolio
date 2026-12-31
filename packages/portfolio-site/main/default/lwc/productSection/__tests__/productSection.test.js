@@ -1,7 +1,7 @@
 /**
- * @description       : Unit tests for the product section with one product, with a featured product
- *                      and a row, with nothing featured, with no products, and for a fresh, an old
- *                      and a missing read of the release facts.
+ * @description       : Unit tests for the home page's GlassOps section: its words, who does what,
+ *                      the two figures from the governance evidence, its links, and a row for any
+ *                      product that is not featured.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
  * @portfolio         : https://ryanbumstead.com
@@ -62,7 +62,7 @@ function load(list, facts) {
     { virtual: true }
   );
   jest.doMock(
-    "@salesforce/apex/ProjectCardController.getHomeCaseStudies",
+    "@salesforce/apex/GovernanceController.getGovernanceEvidence",
     () => {
       const {
         createApexTestWireAdapter
@@ -74,7 +74,7 @@ function load(list, facts) {
   const { createElement } = require("@lwc/engine-dom");
   const section = require("c/productSection");
   const wire =
-    require("@salesforce/apex/ProjectCardController.getHomeCaseStudies").default;
+    require("@salesforce/apex/GovernanceController.getGovernanceEvidence").default;
   const element = createElement(`c-product-section-${(loads += 1)}`, {
     is: section.default
   });
@@ -89,13 +89,6 @@ function load(list, facts) {
 }
 
 const flush = () => Promise.resolve();
-const card = (headlineSource) => ({
-  liveUrl: "https://ryanbumstead.com/glassops",
-  headlineMetric: "57 production deploys",
-  headlineLabel: "signed and verified",
-  headlineSource
-});
-
 describe("c-product-section", () => {
   afterEach(() => {
     while (document.body.firstChild) {
@@ -103,23 +96,61 @@ describe("c-product-section", () => {
     }
   });
 
-  it("tells one product as a single feature with its release record", () => {
+  it("says how AI is governed and who does what", () => {
     const { all, text } = load([GLASSOPS], FACTS);
-    expect(text("products-heading")).toBe("The product I maintain");
-    expect(text("products-intro")).toBe("The only one.");
-    expect(all("product-feature")).toHaveLength(1);
-    expect(all("product-rows")).toHaveLength(0);
-    expect(
-      all("product-facts")[0].textContent.replace(/\s+/g, " ").trim()
-    ).toBe(
-      "Latest releasev1.7.0ReleasedDec 17, 2026Final releases10This site deploys withv1.6.0"
+    expect(text("products-heading")).toBe("GlassOps, and how AI is governed");
+    expect(text("products-intro")).toBe(
+      "AI tools write much of the code. I design, review and approve every change, and GlassOps refuses to deploy one without a signed permit."
     );
-    expect(text("product-basis")).toBe("Read from GitHub on Dec 17, 2026.");
+    expect(
+      Array.from(all("roles")[0].querySelectorAll("dt")).map(
+        (term) => term.textContent
+      )
+    ).toEqual(["AI tools", "Me", "GlassOps"]);
+    expect(all("product-rows")).toHaveLength(0);
+    expect(all("product-page-link")[0].getAttribute("href")).toBe(
+      "/portfolio/glassops"
+    );
+    const code = all("product-code-link")[0];
+    expect(code.getAttribute("href")).toBe(GLASSOPS.repo);
+    expect(code.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(text("product-code-link")).toBe(
+      "GlassOps on GitHub, opens in a new tab"
+    );
+  });
+
+  it("shows the governed deploys and the refused drills once the evidence is read", async () => {
+    const { all, text, wire } = load([GLASSOPS], FACTS);
+    expect(all("figures")).toHaveLength(0);
+    wire.emit({
+      governedTotal: 1079,
+      runs: [
+        { workflow: "deploy" },
+        { workflow: "drill" },
+        null,
+        { workflow: "drill" }
+      ]
+    });
+    await flush();
+    expect(text("governed-deploys")).toBe(
+      "governed production deploys since Nov 18, 20261,079"
+    );
+    expect(text("refused-drills")).toBe("drills it refused on purpose2");
+  });
+
+  it("leaves out a figure it cannot read", async () => {
+    const { all, wire } = load([GLASSOPS], FACTS);
+    wire.emit({ governedTotal: 4 });
+    await flush();
+    expect(all("governed-deploys")).toHaveLength(1);
+    expect(all("refused-drills")).toHaveLength(0);
+    wire.error();
+    await flush();
+    expect(all("figures")).toHaveLength(0);
   });
 
   it("keeps the featured card and adds a row with name, line, status and links", () => {
     const { all, text } = load([SAMPLE, GLASSOPS], FACTS);
-    expect(text("products-heading")).toBe("Products I maintain");
     expect(all("product-feature")[0].dataset.product).toBe("glassops");
     const rows = all("product-row");
     expect(rows.map((row) => row.dataset.product)).toEqual(["sample"]);
@@ -143,36 +174,10 @@ describe("c-product-section", () => {
     expect(load([], FACTS).all("products-heading")).toHaveLength(0);
   });
 
-  it("dates the facts when the read is old, on the card and on a row", () => {
+  it("dates a row's status when the read is old", () => {
     const { text } = load([GLASSOPS, SAMPLE], { ...FACTS, stale: true });
-    expect(text("product-basis")).toBe(
-      "As of Dec 17, 2026. GitHub could not be read at the last build."
-    );
     expect(text("product-status")).toBe(
       "No release in 90 days as of Dec 17, 2026"
-    );
-  });
-
-  it("names the state on the copy of the site that runs on Salesforce", () => {
-    const { all, text } = load([GLASSOPS, SAMPLE], null);
-    expect(all("product-facts")).toHaveLength(0);
-    expect(all("product-status")).toHaveLength(0);
-    expect(all("product-basis")[0].dataset.state).toBe("org");
-    expect(text("product-basis")).toBe(
-      "This copy of my site runs on Salesforce and does not read GitHub. See the releases for the current version."
-    );
-  });
-
-  it("names the state of a product the last good read did not know", () => {
-    const { all, text } = load([GLASSOPS], {
-      ...FACTS,
-      stale: true,
-      products: {}
-    });
-    expect(all("product-facts")).toHaveLength(0);
-    expect(all("product-basis")[0].dataset.state).toBe("missing");
-    expect(text("product-basis")).toBe(
-      "GitHub could not be read at the last build, so no version is shown yet."
     );
   });
 
@@ -194,18 +199,5 @@ describe("c-product-section", () => {
     ]);
     all("product-row")[0].querySelector(`a[href="${SAMPLE.repo}"]`).click();
     expect(trackEvent).toHaveBeenCalledTimes(2);
-  });
-
-  it("shows the deploy count only when the org counted it", async () => {
-    const { text, wire } = load([GLASSOPS], FACTS);
-    expect(text("product-figure")).toBeNull();
-    wire.emit([card("stored")]);
-    await flush();
-    expect(text("product-figure")).toBeNull();
-    wire.emit([card("GlassOps deploys")]);
-    await flush();
-    expect(text("product-figure")).toBe(
-      "57 production deploys signed and verified"
-    );
   });
 });

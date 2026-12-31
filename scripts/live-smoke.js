@@ -99,6 +99,7 @@ const ROUTES = [
       "c-hero-banner",
       "c-career-line",
       { tag: "c-case-study-grid", mayBeEmpty: true },
+      "c-product-section",
       { tag: "c-home-testimonials", mayBeEmpty: true },
       "c-contact-call"
     ]
@@ -256,8 +257,8 @@ const AXE_SHOWN = 5;
 const TOUR = {
   start: "/",
   stops: [
-    { letter: "A", path: "/business-architecture" },
     { letter: "B", path: "/nonprofit-solutions" },
+    { letter: "A", path: "/business-architecture" },
     { letter: "C", path: "/api-lab" },
     { letter: "D", path: "/ai-lab" },
     { letter: "E", path: "/delivery" },

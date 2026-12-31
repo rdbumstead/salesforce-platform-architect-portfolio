@@ -74,7 +74,7 @@ const OPTIONS = [
 
 // Criterion, label, scores for NPSP and PMM, Education Cloud, Nonprofit Cloud.
 const ROWS = [
-  ["Licence_Cost", "Licence cost at ten users", [5, 2, 2]],
+  ["Licence_Cost", "License cost at ten users", [5, 2, 2]],
   ["Class_Fit", "Fit to classes and attendance", [5, 2, 5]],
   ["Volunteer_Tutors", "Volunteer tutors", [5, 2, 5]],
   ["Outcome_Reporting", "Outcome and compliance reporting", [2, 5, 5]],
@@ -82,7 +82,7 @@ const ROWS = [
   ["Fundraising", "Fundraising", [3, 3, 3]],
   ["Product_Direction", "Product direction", [2, 5, 5]],
   ["Person_Model", "Person model", [3, 3, 3]],
-  ["Unlicensed_Users", "Users without licences", [3, 3, 3]],
+  ["Unlicensed_Users", "Users without licenses", [3, 3, 3]],
   ["Time_To_Value", "Time to value on a small budget", [5, 2, 3]]
 ];
 
@@ -319,7 +319,7 @@ describe("c-decision-matrix", () => {
     const first = q(element, "details.score-details");
     expect(first.querySelector("summary").textContent.trim()).toBe("5");
     expect(first.querySelector(".rationale").textContent).toBe(
-      "PLACEHOLDER: Licence cost at ten users for NPSP and PMM"
+      "PLACEHOLDER: License cost at ten users for NPSP and PMM"
     );
     expect(first.querySelector(".evidence").textContent).toBe(
       "Source: Public source"
@@ -374,7 +374,7 @@ describe("c-decision-matrix", () => {
     const element = await createComponent();
     const text = q(element, '[data-id="sensitivity"]').textContent;
     expect(text).toContain(
-      "Moving the weight of Licence cost at ten users from 5 to 3 would put Nonprofit Cloud ahead of NPSP and PMM."
+      "Moving the weight of License cost at ten users from 5 to 3 would put Nonprofit Cloud ahead of NPSP and PMM."
     );
   });
 

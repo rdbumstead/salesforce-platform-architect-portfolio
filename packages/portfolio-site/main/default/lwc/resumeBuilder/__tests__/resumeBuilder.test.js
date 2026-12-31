@@ -575,6 +575,23 @@ describe("c-resume-builder", () => {
     expect(query(element, ".resume-name")).not.toBeNull();
   });
 
+  it("makes the PDF once when the address ends in #download, then drops the hash", async () => {
+    window.history.replaceState(null, "", "/resume?from=home#download");
+    const element = createComponent();
+    expect(window.location.hash).toBe("#download");
+    getResume.emit(RESUME);
+    await flushPromises();
+    await flushPromises();
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?from=home");
+    expect(jsPdfInstance.save).toHaveBeenCalledTimes(1);
+    getResume.emit({ ...RESUME, persona: "Engineer" });
+    await flushPromises();
+    expect(jsPdfInstance.save).toHaveBeenCalledTimes(1);
+    expect(element).not.toBeNull();
+    window.history.replaceState(null, "", "/");
+  });
+
   it("has one primary button and no light SLDS theme panel", async () => {
     const element = createComponent();
     getResume.emit(RESUME);

@@ -1,6 +1,6 @@
 /**
  * Fails when the home page project showcase breaks its layout rules (R28-11). It runs against
- * the fixture build, with the home read cut or padded to 3, 4, 5 and 8 projects, at 360, 390,
+ * the fixture build, with the home read cut or padded to 3, 4, 5 and 8 projects, of which the page shows the first three, at 360, 390,
  * 768 and 1280 px wide, in light and dark.
  *
  *   node build/check-showcase.mjs [--dist dist] [--counts 3,4,5,8] [--widths 360,390,768,1280]
@@ -21,7 +21,8 @@
  *             and number may sit below the fold, but card 1 must show its top edge and the
  *             titles must arrive within about 1.3 screens (owner, 2026-12-09, R29-D264)
  *   lone      a card or row title ends with one word alone on its last line
- *   bare      a card or row number has its label on a later line, so the number stands alone
+ *   bare      a card's headline has its caption more than MAX_CAPTION_GAP px under it, or over it,
+ *             so the headline stands alone
  *   split     a card or row headline figure (the number itself, not the words after it) is
  *             drawn on more than one line. FIGURE_PATTERNS says which part is the figure
  *   heading   the section heading takes more than one line, or is squeezed to no width
@@ -62,6 +63,8 @@ export const MIN_TAP = 24;
 export const MAX_GAP = 80;
 export const PHONE_WIDTH = 390;
 export const DESKTOP = { width: 1280, height: 800 };
+export const MAX_CARDS = 3;
+export const MAX_CAPTION_GAP = 8;
 export const FOLD_TITLE_LIMIT = Math.round(DESKTOP.height * 1.3);
 const READ_KEY = "ProjectCardController.getHomeCaseStudies";
 
@@ -162,7 +165,7 @@ export function judge(measure, context) {
     );
   }
   for (const number of measure.bareNumbers || []) {
-    add("bare", `"${number}" has its label on a later line`);
+    add("bare", `"${number}" has its caption away from it`);
   }
   for (const number of measure.brokenNumbers || []) {
     add("split", `"${number.text}" is drawn on ${number.lines} lines`);
@@ -202,9 +205,9 @@ export function figureOf(text, patterns = FIGURE_PATTERNS) {
 /**
  * Runs in the page. It has no imports because Playwright serialises the function. It walks the
  * open shadow roots under the showcase host and returns the raw measurements. `patterns` is
- * FIGURE_PATTERNS, passed in by the caller.
+ * FIGURE_PATTERNS and `captionGap` is MAX_CAPTION_GAP, passed in by the caller.
  */
-export function scanShowcase(patterns) {
+export function scanShowcase({ patterns, captionGap } = {}) {
   const host = document.querySelector("c-case-study-grid");
   const empty = {
     scrollWidth: document.documentElement.scrollWidth,
@@ -291,7 +294,8 @@ export function scanShowcase(patterns) {
     const onLast = words.filter((t) => t === lastLine).length;
     if (onLast === 1) loneWordTitles.push(text.trim());
   });
-  // A number whose label starts on a later line stands alone, like an "8" with its words below.
+  // The caption sits on its own line right under the headline. Further away, or over it, the
+  // headline stands alone.
   const bareNumbers = [];
   root.querySelectorAll(".metric, .row-metric").forEach((metric) => {
     const number = metric.querySelector(".metric-number");
@@ -307,8 +311,8 @@ export function scanShowcase(patterns) {
           })()
         : label.getBoundingClientRect();
     if (!labelBox) return;
-    // The label shares the number's line when its first line starts above the number's bottom.
-    if (labelBox.top >= number.getBoundingClientRect().bottom - 2) {
+    const gap = labelBox.top - number.getBoundingClientRect().bottom;
+    if (gap < -2 || gap > captionGap) {
       bareNumbers.push(number.textContent.trim());
     }
   });
@@ -460,12 +464,16 @@ export async function runCheck(options) {
           await page.goto(`${base}/`, { waitUntil: "networkidle" });
           await page.waitForSelector("c-case-study-grid", { timeout: 5000 });
           await page.waitForTimeout(400);
-          const measure = await page.evaluate(scanShowcase, FIGURE_PATTERNS);
+          const measure = await page.evaluate(scanShowcase, {
+            patterns: FIGURE_PATTERNS,
+            captionGap: MAX_CAPTION_GAP
+          });
           const found = judge(measure, { width, fold: true });
-          if (measure.cardCount !== count)
+          const expected = Math.min(count, MAX_CARDS);
+          if (measure.cardCount !== expected)
             found.push({
               kind: "count",
-              detail: `the page drew ${measure.cardCount} cards, not ${count}`
+              detail: `the page drew ${measure.cardCount} cards, not ${expected}`
             });
           found.forEach((finding) =>
             results.push({ count, width, scheme, ...finding })

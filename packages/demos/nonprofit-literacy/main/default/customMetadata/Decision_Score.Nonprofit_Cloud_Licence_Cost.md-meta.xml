@@ -4,7 +4,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
 >
-    <label>Nonprofit Cloud, Licence cost at ten use</label>
+    <label>Nonprofit Cloud, License cost at ten use</label>
     <protected>false</protected>
     <values>
         <field>Option__c</field>
@@ -22,7 +22,7 @@
         <field>Rationale__c</field>
         <value
       xsi:type="xsd:string"
-    >The ten donated Power of Us licences can be Nonprofit Cloud, so the first ten users cost nothing on either path. The difference starts with the eleventh user.</value>
+    >The ten donated Power of Us licenses can be Nonprofit Cloud, so the first ten users cost nothing on either path. The difference starts with the eleventh user.</value>
     </values>
     <values>
         <field>Evidence__c</field>

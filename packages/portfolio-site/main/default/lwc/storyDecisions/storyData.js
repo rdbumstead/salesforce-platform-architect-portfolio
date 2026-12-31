@@ -158,11 +158,11 @@ export const STORIES = Object.freeze({
         key: "platform",
         question: "Which platform should the nonprofit run on?",
         chose:
-          "NPSP, the Nonprofit Success Pack, with PMM, the Program Management Module, on the ten donated licences. The licence cost and the lack of anyone to look after Salesforce decided it, as the matrix above shows.",
+          "NPSP, the Nonprofit Success Pack, with PMM, the Program Management Module, on the ten donated licenses. The license cost and the lack of anyone to look after Salesforce decided it, as the matrix above shows.",
         alternatives: [
           {
             option: "Choose Education Cloud.",
-            why: "It has standard assessment and employment objects, but its academic model is built for credit bearing study and is heavier than adult literacy cohorts. It needs a paid licence that Power of Us does not cover and has no volunteer objects, so it scored 152 of 330."
+            why: "It has standard assessment and employment objects, but its academic model is built for credit bearing study and is heavier than adult literacy cohorts. It needs a paid license that Power of Us does not cover and has no volunteer objects, so it scored 152 of 330."
           },
           {
             option: "Choose Nonprofit Cloud.",

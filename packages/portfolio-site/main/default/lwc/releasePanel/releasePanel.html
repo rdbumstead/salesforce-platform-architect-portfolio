@@ -1,0 +1,92 @@
+<template>
+  <section class="panel" aria-labelledby="release-heading">
+    <div class="intro">
+      <h2 id="release-heading" class="heading">
+        How I keep changes to this site safe
+      </h2>
+      <p class="intro-text" data-id="release-intro">
+        I built GlassOps, a release tool that won't deploy a change without a
+        signed permit, including one AI wrote. Below is one it allowed and one
+        it refused.
+      </p>
+    </div>
+    <div
+      class="tabs"
+      role="tablist"
+      aria-label="GlassOps examples"
+      onkeydown={handleTabKeydown}
+    >
+      <template for:each={runs} for:item="run">
+        <button
+          key={run.key}
+          id={run.tabId}
+          class="tab"
+          type="button"
+          role="tab"
+          aria-selected={run.isOn}
+          aria-controls={run.panelId}
+          tabindex={run.tabIndex}
+          data-key={run.key}
+          onclick={handleTabClick}
+        >
+          {run.tab}
+        </button>
+      </template>
+    </div>
+    <div class="runs">
+      <template for:each={runs} for:item="run">
+        <div
+          key={run.key}
+          id={run.panelId}
+          class={run.panelClass}
+          role="tabpanel"
+          aria-labelledby={run.tabId}
+          data-key={run.key}
+        >
+          <p class="run-head">
+            <strong>{run.what}</strong>&#32;<span class="day">{run.day}</span>
+          </p>
+          <ol class="steps">
+            <template for:each={run.steps} for:item="step">
+              <li key={step.key} class={step.cls} data-id="step">
+                <span class="mark" aria-hidden="true">
+                  <svg
+                    lwc:if={step.isPassed}
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    focusable="false"
+                  >
+                    <path d="M5 13l4.5 4.5L19 7"></path>
+                  </svg>
+                  <svg
+                    lwc:elseif={step.isRefused}
+                    viewBox="0 0 24 24"
+                    width="13"
+                    height="13"
+                    focusable="false"
+                  >
+                    <path d="M6 6l12 12M18 6L6 18"></path>
+                  </svg>
+                </span>
+                <span class="step-text">{step.text}</span>
+              </li>
+            </template>
+          </ol>
+          <p class={run.verdictClass} data-id="verdict">
+            <strong>{run.verdict}</strong>&#32;{run.reason}
+          </p>
+        </div>
+      </template>
+    </div>
+  </section>
+  <p class="caption" data-id="release-caption">
+    One real deploy, one deliberate drill.&#32;<a
+      class="page-link"
+      href={pageHref}
+      data-id="release-link"
+      onclick={handlePageClick}
+      >See how it decides</a
+    >
+  </p>
+</template>

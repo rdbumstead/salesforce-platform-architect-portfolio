@@ -1,6 +1,6 @@
 @import "c/sectionHeading";
 @import "c/nativeControls";
-/* The featured card and the rows under it, on the --pf- site tokens only. The layout owns the
+/* The GlassOps section and any rows under it, on the --pf- site tokens only. The layout owns the
    gap around the section. */
 :host {
   display: block;
@@ -15,125 +15,140 @@
   line-height: var(--pf-line-body, 1.6);
 }
 
-.intro {
-  margin: var(--pf-space-1) 0 var(--pf-space-4);
-  color: var(--pf-muted);
-  text-wrap: pretty;
-}
-
 .feature {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--pf-space-4);
-  padding: var(--pf-space-4);
-  border: 1px solid var(--pf-border);
-  border-radius: var(--pf-radius-lg);
-  background-color: var(--pf-surface);
-  color: var(--pf-text);
-  overflow-wrap: anywhere;
+  gap: var(--pf-space-5);
+  align-items: center;
 }
 
-/* The story and its release record sit side by side once both have room. */
-@media (min-width: 720px) {
+/* The words and the who does what list sit side by side once both have room. */
+@media (min-width: 900px) {
   .feature {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    gap: var(--pf-space-5, 24px);
-    padding: var(--pf-space-5, 24px);
-  }
-
-  .record {
-    padding-inline-start: var(--pf-space-5, 24px);
-    border-inline-start: 1px solid var(--pf-border);
-  }
-}
-
-@media (max-width: 719.98px) {
-  .record {
-    padding-top: var(--pf-space-4);
-    border-top: 1px solid var(--pf-border);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(32px, 5vw, 72px);
   }
 }
 
 .story {
+  min-width: 0;
+}
+
+.intro {
+  margin: var(--pf-space-3) 0 0;
+  font-size: var(--pf-font-lead, 18px);
+  line-height: 1.55;
+  color: var(--pf-body);
+  text-wrap: pretty;
+}
+
+.figures {
   display: flex;
-  flex-direction: column;
-  gap: var(--pf-space-2);
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--pf-space-4) 36px;
+  margin: var(--pf-space-5) 0 0;
 }
 
-.record {
-  min-width: 0;
+/* The number is drawn over its words, which come first in the markup as a list's term does. */
+.figure {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  max-width: 15em;
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--pf-accent);
 }
 
-.kind {
+.figure dt {
+  font-size: var(--pf-font-caption, 14px);
+  line-height: 1.4;
+  color: var(--pf-muted);
+}
+
+.figure dd {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.3;
-  font-weight: 600;
-  color: var(--pf-accent);
-}
-
-.name {
-  margin: 0;
-  font-size: 24px;
+  font-size: 28px;
   line-height: 1.2;
   font-weight: 700;
-  color: var(--pf-text);
-}
-
-.line {
-  margin: 0;
-  text-wrap: pretty;
-}
-
-.figure {
-  margin: 0;
-}
-
-.figure-number {
-  font-size: 20px;
-  line-height: 1.3;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.figure-label {
-  font-size: 13.5px;
-  line-height: 1.4;
-  color: var(--pf-muted);
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pf-space-2) var(--pf-space-4);
+  margin-top: var(--pf-space-5);
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--pf-space-3);
-  margin: 0;
-}
-
-.fact {
-  min-width: 0;
-}
-
-.fact dt {
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--pf-muted);
-}
-
-.fact dd {
-  margin: 0;
-  font-size: 16px;
-  line-height: 1.4;
+.link,
+.link:link,
+.link:visited {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pf-accent);
+  font-size: 14px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  text-decoration: none;
 }
 
-.basis {
-  margin: var(--pf-space-3) 0 0;
-  font-size: 12.5px;
-  line-height: 1.4;
-  color: var(--pf-muted);
-  text-wrap: pretty;
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--pf-focus);
+  outline-offset: 2px;
+}
+
+.roles {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-lg);
+}
+
+.role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px var(--pf-space-4);
+  padding: var(--pf-space-4);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+@media (min-width: 560px) {
+  .role {
+    grid-template-columns: 6.5em minmax(0, 1fr);
+  }
+}
+
+.role + .role {
+  border-top: 1px solid var(--pf-border);
+}
+
+.role:last-child {
+  background: color-mix(in srgb, var(--pf-btn) 7%, var(--pf-bg));
+}
+
+.role dt {
+  font-weight: 700;
+}
+
+.role dd {
+  margin: 0;
+  color: var(--pf-body);
+}
+
+.assistive {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* Every product that is not featured: one compact row each. */
@@ -144,7 +159,7 @@
 }
 
 .feature + .rows {
-  margin-top: var(--pf-space-4);
+  margin-top: var(--pf-space-5);
 }
 
 .row {
@@ -199,39 +214,4 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--pf-space-4);
-}
-
-/* With no facts above it, the line starts level with the story beside it. */
-.basis:first-child {
-  margin-top: 0;
-}
-
-.links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--pf-space-4);
-  margin-top: auto;
-  padding-top: var(--pf-space-2);
-}
-
-.link,
-.link:link,
-.link:visited {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  color: var(--pf-accent);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.link:hover {
-  text-decoration: underline;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--pf-focus);
-  outline-offset: 2px;
 }

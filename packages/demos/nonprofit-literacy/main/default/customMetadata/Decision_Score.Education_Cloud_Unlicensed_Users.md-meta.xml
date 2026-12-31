@@ -4,7 +4,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xmlns:xsd="http://www.w3.org/2001/XMLSchema"
 >
-    <label>Education Cloud, Users without licences</label>
+    <label>Education Cloud, Users without licenses</label>
     <protected>false</protected>
     <values>
         <field>Option__c</field>
@@ -28,7 +28,7 @@
         <field>Evidence__c</field>
         <value
       xsi:type="xsd:string"
-    >Judgment from the engagement, no public source: instructors and students hold no licences, so only staff enter data</value>
+    >Judgment from the engagement, no public source: instructors and students hold no licenses, so only staff enter data</value>
     </values>
     <values>
         <field>Is_Placeholder__c</field>

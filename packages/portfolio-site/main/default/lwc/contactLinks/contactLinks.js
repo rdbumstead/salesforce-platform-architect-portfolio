@@ -28,7 +28,7 @@ export const LOOKING_HEADING = "What I take on";
 
 /** The work I take on, in my own words. */
 export const LOOKING_TEXT =
-  "Open to short Salesforce contracts for schools and nonprofits, remote or around Toledo.";
+  "Happy to talk about Salesforce platform architecture, release governance and AI delivery.";
 
 /** How long a reply takes. */
 export const REPLY_TEXT = "I reply within two working days.";

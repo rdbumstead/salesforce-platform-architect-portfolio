@@ -98,6 +98,17 @@ const MATRIX = {
   ]
 };
 
+describe("clientOf", () => {
+  it("does not say private twice", () => {
+    expect(
+      clientOf({
+        clientLine: "Adult literacy nonprofit · private client",
+        figureKey: "literacy-platform"
+      })
+    ).toBe("Adult literacy nonprofit ·\u00A0private client");
+  });
+});
+
 describe("c-case-header", () => {
   beforeEach(() => {
     [
@@ -303,7 +314,7 @@ describe("c-case-header", () => {
         stat1Value: "1,771",
         stat1Label: "tests",
         stat2Value: "Free",
-        stat2Label: "licence cost"
+        stat2Label: "license cost"
       });
       const list = element.shadowRoot.querySelector('[data-id="stats"]');
       expect(observers[0].observe).toHaveBeenCalledWith(list);
@@ -376,13 +387,13 @@ describe("c-case-header", () => {
       const element = mount({
         heading: "Page",
         stat1Value: "Free",
-        stat1Label: "licence cost",
+        stat1Label: "license cost",
         statSource: "matrix"
       });
       await flush();
       const stats = qa(element, '[data-id="stat"]').map(stat);
       expect(stats).toEqual([
-        "Free licence cost",
+        "Free license cost",
         "74 of 80 Option A at my starting weights, 4 ahead of Option B",
         "3 options scored on 2 criteria"
       ]);
@@ -489,7 +500,10 @@ describe("c-case-header", () => {
 
     it("draws no drills figure when the gate denied none", () => {
       expect(
-        glassopsFigures({ governedTotal: 3, runs: [{ workflow: "deploy" }] })[2]
+        glassopsFigures({
+          governedTotal: 3,
+          runs: [{ workflow: "deploy" }]
+        })[2]
       ).toBeUndefined();
       expect(glassopsFigures({ runs: [] })).toEqual({});
     });

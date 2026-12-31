@@ -561,7 +561,7 @@ export function nameSectionLinks(root) {
 }
 
 /**
- * Rules added after Redoc's own: a link inside Redoc's text, such as the licence link, is
+ * Rules added after Redoc's own: a link inside Redoc's text, such as the license link, is
  * underlined, because colour alone does not mark it (axe link-in-text-block).
  * The :link and :visited forms outrank the site platform's own link rule, specificity
  * 0,2,2, which otherwise takes the underline away.

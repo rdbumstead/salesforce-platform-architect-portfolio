@@ -137,7 +137,8 @@ function glueDots(text) {
 
 /**
  * The client the card records, worded as the home card words it. Work for a private client ends
- * in "private", and private work with no line of its own reads "Private client work".
+ * in "private" unless its line already says so, and private work with no line of its own reads
+ * "Private client work".
  * @param {object} card a getHomeCaseStudies row
  * @returns {string} the text, or an empty string when the card records no client
  */
@@ -146,7 +147,7 @@ export function clientOf(card) {
     return "";
   }
   const line = clean(card.clientLine);
-  if (isPrivateFigure(clean(card.figureKey))) {
+  if (isPrivateFigure(clean(card.figureKey)) && !/\bprivate\b/i.test(line)) {
     return line ? glueDots(`${line} \u00B7 private`) : "Private client work";
   }
   return glueDots(line);

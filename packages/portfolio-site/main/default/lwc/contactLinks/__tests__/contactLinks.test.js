@@ -59,7 +59,7 @@ describe("c-contact-links", () => {
     const text = (id) =>
       element.shadowRoot.querySelector(`[data-id="${id}"]`).textContent.trim();
     expect(text("looking")).toBe(
-      "Open to short Salesforce contracts for schools and nonprofits, remote or around Toledo."
+      "Happy to talk about Salesforce platform architecture, release governance and AI delivery."
     );
     expect(text("reply")).toBe("I reply within two working days.");
     expect(LOOKING_TEXT).toBe(text("looking"));
