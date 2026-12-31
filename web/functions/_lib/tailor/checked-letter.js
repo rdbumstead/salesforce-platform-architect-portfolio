@@ -36,14 +36,15 @@ export const CHECKED_FAILURES = {
 
 /**
  * @param {object} input posting ({ company, title, text }), view (the visitor's items only),
- *   selection and evidenceTexts from letterInputs, blocklist, ask, and passes(content), the letter
- *   checks every edge letter has to meet
+ *   selection, evidenceTexts and since from letterInputs, blocklist, ask, and passes(content), the
+ *   letter checks every edge letter has to meet
  */
 export async function writeCheckedLetter({
   posting,
   view,
   selection,
   evidenceTexts,
+  since,
   blocklist,
   ask,
   passes
@@ -69,6 +70,7 @@ export async function writeCheckedLetter({
     records,
     posting,
     blocklist,
+    since,
     least: leastWords(evidenceTexts.join(" "), "visitor")
   };
   let built = buildSourcedLetter(shared);
