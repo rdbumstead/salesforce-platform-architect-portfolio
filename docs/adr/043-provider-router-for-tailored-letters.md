@@ -52,7 +52,7 @@ The template is a JS port of `LocalTemplateService` in `web/functions/_lib/tailo
 - With fewer than three evidenced requirements it keeps five paragraphs and the validator warns. A gap is never claimed.
 - Length comes from real evidence first. Each paragraph quotes up to two selected bullets or projects, and no item appears twice. Skills are listed in one sentence and never quoted as sentences. Only when the evidence runs out does it add sentences from a short neutral set of five, each at most once, which make no claim about me.
 - A sentence that could carry a name or a number, such as the year I started on Salesforce, goes in only when the grounding check passes it.
-- **Planned, not done:** the snapshot sends a project's business value and solution text, so the template can quote it. Today a project item carries its name only. On the sample snapshot the visitor sees no project, so the template letter there has 216 to 226 words and passes on the thin evidence minimum.
+- **Done in December 2026:** the snapshot sends each project's business value, solution and story lines, and the template quotes them. Before that a project item carried its name only. On the sample snapshot the visitor sees no project, so the template letter there has 216 to 226 words and passes on the thin evidence minimum.
 
 ## The trace
 
@@ -63,7 +63,7 @@ Every run records which route answered and one step per route tried: the route, 
 - Once this reaches the site, a public letter can be written with no call to the org, and the template is the last route when every model fails.
 - Changing the order is a config edit. Adding a provider is one adapter in the same shape.
 - A validator failure costs a whole selector and letter before the next route starts, so a slow first route leaves less time for the rest. The 115 second budget, the floor and the route timeout bound that.
-- Until the site moves to the router there are two templates, the Apex one in the live chain and the JS one here.
+- Until the site moves to the router there are two templates, the Apex one for the rollback site and the API and the JS one here, which the live site uses.
 - With no keys set, every model route is skipped as a missing key and the run reaches the template.
 
 ## Alternatives considered
@@ -78,6 +78,6 @@ Every run records which route answered and one step per route tried: the route, 
 
 ## Related
 
-- [ADR-015](015-strategy-pattern-for-generative-ai.md) is the live chain this sits in front of once it reaches the site.
+- [ADR-015](015-strategy-pattern-for-generative-ai.md) is the provider chain the live site calls for each model step.
 - [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md) is the static front end and the Pages Functions the router would run in.
 - [ADR-009](009-granular-resume-data-model.md) is the data model behind the snapshot the selector and the template read.

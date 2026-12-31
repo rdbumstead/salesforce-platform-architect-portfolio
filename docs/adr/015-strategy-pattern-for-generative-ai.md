@@ -5,7 +5,7 @@
 - **Decision:** Accepted
 - **Build:** [Live](../../packages/portfolio-site/main/default/classes/ContentGenerationController.cls), also [ContentGenerationControllerTest](../../packages/portfolio-site/main/default/classes/ContentGenerationControllerTest.cls)
 
-Accepted. Amended 2026-10-20, three times on 2026-10-21, and twice on 2026-10-26 (see below). The deferral of Agentforce was lifted on 2026-10-26.
+Accepted. Amended 2026-10-20, three times on 2026-10-21, twice on 2026-10-26, on 2026-10-27 and on 2026-12-31 (see below). The deferral of Agentforce was lifted on 2026-10-26.
 
 ## Context
 
@@ -99,3 +99,7 @@ This answers the "Measured" line of the amendment of 2026-10-26. The rest of tha
 - **Production proof call.** On 2026-10-27, after the deploy, one letter was requested on the live AI Lab as a site guest. It was written by Agentforce (`Portfolio_Cover_Letter`) in 418 words, 10 seconds from page load to letter, grounded on the real records, with no client name, email or phone. The route through the `Portfolio_API` Named Credential as the integration user works end to end. A second walk of the live journey the same day wrote two letters of 439 and 398 words.
 - **The length.** Those letters ran over `Cover_Letter_Max_Words` (350), because production's records are fuller than a scratch org's. The Published template adds its own sentence for a `Length` line (write toward the upper number, in three body paragraphs of five sentences), which pushed letters past the maximum. The prompt's length line is now a word limit line that does not start with "Length", states 350 as a hard maximum and fixes a five paragraph shape, so the template needs no new version.
 - **Measured after the change.** In a scratch org loaded with production's grounding records, six letters in a row came back at 277 to 322 words (nine Agentforce calls, 2026-10-27). Production lengths after the deploy that carries the line are not measured yet.
+
+## Amendment (2026-12-31): the live site sends its own prompt
+
+Since 2026-12-29 the live site's letter is written and checked at the edge. The Pages Function picks the records and writes the prompt, and Salesforce runs it through this same chain, Agentforce and then Gemini, with the `letter-step` action (`SiteLetterStep`). The function checks every sentence and writes its own template letter when no model gives a usable one. The Local Template here now serves the rollback site and the API ([ADR-041](041-headless-static-front-end-on-cloudflare-pages.md), [ADR-043](043-provider-router-for-tailored-letters.md)).

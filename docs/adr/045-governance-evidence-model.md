@@ -9,7 +9,7 @@ It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the even
 
 ## Context
 
-- **A permit id alone is thin.** [ADR-044](044-glassops-makes-the-production-deploy.md) made GlassOps the gate for every production deploy with a metadata change. The diagram files and the manual full and destructive modes skip the gate and wait for the same approval. The deploy event carries the PERMIT id. A visitor who wants to check one deploy needs more: who approved it, and which rules the gate ran.
+- **A permit id alone is thin.** [ADR-044](044-glassops-makes-the-production-deploy.md) made GlassOps the gate for every production deploy with a metadata change. The hand run full, destructive and agent modes skip the gate and wait for the same approval. The deploy event carries the PERMIT id. A visitor who wants to check one deploy needs more: who approved it, and which rules the gate ran.
 - **The run log is the wrong place to keep it.** A GitHub run log shows that steps ran, and it ages out. The evidence should live with the deploy record in the org, where the site already reads its pipeline results.
 - **Retention is short.** The event handler keeps only the newest 60 `Pipeline_Run__c` rows per workflow to protect the Developer Edition's data storage. A count taken from the rows would fall as old rows were pruned. Since December 5, 2026 governed deploy rows, the deploy rows with a permit id, are kept apart up to the newest 200, so the evidence behind a governed deploy outlasts the everyday trim.
 - **A control is shown by what it blocks.** A page that lists only passing deploys proves little. The gate saying no is the evidence, and it needs a safe way to be produced and shown.
@@ -43,7 +43,7 @@ It builds on [ADR-044](044-glassops-makes-the-production-deploy.md) and the even
 ## Implications
 
 - **The first production deploy after this carries the new fields.** Earlier deploys have a permit id and no approver or checks, and the page shows each missing value as not recorded and never invents one.
-- **A drill costs a scratch org.** Each drill takes one of the Dev Hub's daily scratch orgs and some of the production API reserve, so the workflow checks the reserve first and deletes the org on every exit.
+- **A drill costs a scratch org.** A drill that needs an org takes one of the Dev Hub's daily scratch orgs. Every drill takes some of the production API reserve, so the workflow checks the reserve first and deletes the org on every exit.
 - **Drill rows are pruned like any other.** They sit in the retention of their own workflow, and the page lists those still held.
 - **The static site shows the list as of its last build,** and the page says so.
 - **A GlassOps change can change the checks.** The rule names on the page are whatever the pinned release writes in the PERMIT.
@@ -59,7 +59,8 @@ Each pull request below is merged to `main`, and each date is its merge in UTC.
 - **PR 240, 2026-12-04.** The Salesforce site publish runs as a governed GlassOps operation (`ops.yml`). A publish is not a deploy, so it adds no row and does not change the total.
 - **PR 252, 2026-12-05.** The gate signs the production PERMIT with Sigstore in place of HMAC (point 9).
 - **PR 255, 2026-12-05.** Every GlassOps workflow moves to `v1.5.0`, and each governed deploy now also publishes `<run>-permit.payload.json` and `<run>-permit.sigstore.json`, the signed payload and its bundle, with `<run>-index.json`, where `<run>` is the run id with the attempt added from the second attempt on. That closes the gap point 9 names: a visitor can now check a Sigstore PERMIT with `cosign verify-blob`, as [Maintenance Guide §3.13](../guides/05-Maintenance-Guide.md#313-operating-the-glassops-production-deploy) sets out. Its Deploy to Production run, 47530986233, was the first to publish them. Runs from before `v1.5.0` have no payload or bundle file.
+- **PR 329, 2026-12-22.** The gate also asks for 90% coverage of each changed Apex class, no Code Analyzer finding at severity 2 or worse and a label for a delete. Two more drills prove the last two, `code-analysis` and `deleted-metadata`.
 
 ## Related
 
-[ADR-019](019-executable-governance-platform-events-for-documentation-logic.md), [ADR-033](033-queries-in-custom-metadata.md), [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md), [ADR-044](044-glassops-makes-the-production-deploy.md), [Technical Guide §2.27](../guides/04-Technical-Guide.md#227-the-governance-page-c-governancestory-and-c-governanceevidence), [Maintenance Guide §3.15](../guides/05-Maintenance-Guide.md#315-running-a-governance-drill).
+[ADR-019](019-executable-governance-platform-events-for-documentation-logic.md), [ADR-033](033-queries-in-custom-metadata.md), [ADR-041](041-headless-static-front-end-on-cloudflare-pages.md), [ADR-044](044-glassops-makes-the-production-deploy.md), [Technical Guide §2.27](../guides/04-Technical-Guide.md#227-the-governance-page-cgovernancestory-and-cgovernanceevidence), [Maintenance Guide §3.15](../guides/05-Maintenance-Guide.md#315-running-a-governance-drill).

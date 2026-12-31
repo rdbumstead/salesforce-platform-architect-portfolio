@@ -50,7 +50,7 @@ This is not a static website. It is a live, observable platform governed by prod
 
 - All data comes from the Salesforce org. The static pages are built from an allowlisted export of Apex controller methods and native Salesforce GraphQL queries, and the features that need a request at view time call Apex through Cloudflare Pages Functions. The Salesforce site reads it on the platform with Apex REST + native Salesforce GraphQL (lightning/uiGraphQLApi)
 - Skill Graph and Project Gallery use the native GraphQL wire adapter. The Roadmap and Changelog read cached Jira and GitHub data through Apex (`DeliveryController`), because the cache is one JSON row per refresh, not one record per item (my decision, 2026-10-21)
-- External services the site depends on: the Gemini API for cover letters (with a local template when it fails), GitHub and Jira for the Delivery page (read by scheduled jobs into caches, never by a visitor), Google Analytics 4 for events on the Salesforce site, and Cloudflare Web Analytics for field Core Web Vitals on the static site. Outside Salesforce the site runs on Cloudflare Pages and its Functions, with no database of its own
+- External services the site depends on: the Gemini API for cover letters when Agentforce does not answer (with a template when both fail), GitHub and Jira for the Delivery page (read by scheduled jobs into caches, never by a visitor), Google Analytics 4 for events on both sites, and Cloudflare Web Analytics for field Core Web Vitals on the static site. Outside Salesforce the site runs on Cloudflare Pages and its Functions, with one small Cloudflare database that holds the Ask bubble's daily counts and open chats
 
 #### Target Enterprise State, Phase 8 (2027 to 2028): Designed
 
@@ -64,12 +64,12 @@ This is not a static website. It is a live, observable platform governed by prod
 
 **In Scope:**
 
-- **Public-facing site** with "12 Minute Tour" guided navigation. It is a static build on Cloudflare Pages since 2026-11-09 ([ADR-041](../adr/041-headless-static-front-end-on-cloudflare-pages.md)), and the Experience Cloud (LWR) site it replaced stays up as the rollback target, with no end date, and sends visitors on to ryanbumstead.com while the `Site_Redirect_Enabled` setting is on.
+- **Public-facing site** with "14 Minute Tour" guided navigation. It is a static build on Cloudflare Pages since 2026-11-09 ([ADR-041](../adr/041-headless-static-front-end-on-cloudflare-pages.md)), and the Experience Cloud (LWR) site it replaced stays up as the rollback target, with no end date, and sends visitors on to ryanbumstead.com while the `Site_Redirect_Enabled` setting is on.
 - **Custom LWC component framework** including a custom API Testing Harness.
-- **Apex REST API implementation** in MuleSoft's API led layers (a System API and a Process API), matching the OpenAPI specifications in the repository (15 SAPI and 8 PAPI paths, version 1.3.0).
+- **Apex REST API implementation** in MuleSoft's API led layers (a System API and a Process API), matching the OpenAPI specifications in the repository (15 SAPI and 8 PAPI paths, version 2.2.0).
 - **Generative AI** grounding and prompt engineering in Apex (`PortfolioGroundingService`, `ContentGenerationController.dispatch`). Agentforce, a Prompt Builder template, is the first provider and ships on.
 - **Client-side document generation** (Resume).
-- **Generative AI Utility:** A "Dynamic Cover Letter Engine" that uses Gemini 2.5 Flash through the Gemini API, with a local template as the last resort, to write personalized application letters based on the visitor's job description and the architect's matching project history (featured projects and experience highlights).
+- **Generative AI Utility:** A "Dynamic Cover Letter Engine" that uses Agentforce, then Gemini 2.5 Flash through the Gemini API, with a template as the last resort, to write personalized application letters based on the visitor's job description and the architect's matching project history (featured projects and experience highlights).
 - **Gamified Social Proof engine** with "Vibe-Gated" submission logic.
 - **Automated CI/CD Pipeline** with Static Analysis, Unit Testing gates, and a results step summary on every PR run ("PR Validation Results" in `pr.yml`).
 - **External API Integration (GitHub):** the portfolio repository's recent commits on the site, read by a scheduled job into a cache.
@@ -100,7 +100,7 @@ To define the "Definition of Done" for this portfolio, the following metrics mus
 
 - All 6 pillars accessible via guided navigation.
 - API tester successfully calls at least 3 endpoints (Experience, Skills, Certifications).
-- The resume downloads as one text based PDF, and a "Copy ATS text" button copies the plain text version (`c-resume-builder`).
+- The resume downloads as one text based PDF, and a "Copy plain text" button copies the plain text version (`c-resume-builder`).
 - The skills page shows the matrix on every device, and its graph view opens on desktop and tablet only.
 - Mobile responsive layout passes manual verification on iOS Safari and Android Chrome.
 
@@ -112,12 +112,12 @@ To define the "Definition of Done" for this portfolio, the following metrics mus
 | **Code Scanning** | N/A | **0 Critical or High violations** (`npm run scan`) |
 | **Accessibility** | Cloudflare site: 100 on all 18 runs of the production audit of 2026-11-12, six routes. Salesforce site: 100 on every run on a scratch copy, a separate result ([Technical Guide §2.11](./04-Technical-Guide.md#211-mobile-performance)). The manual audit of 2026-10-29 found gaps Lighthouse does not score, fixed and re-audited on a scratch copy on 2026-10-30 (SAS Appendix G.6) | **100**, with a screen reader pass by me. A pull request fails when any audited route scores under 100. A score of 100 covers the automated checks only and does not establish WCAG conformance |
 
-- LCP is measured with a Lighthouse mobile audit, three runs per route, medians. The target is 2.5 s. The production audit of 2026-11-12 gave route medians of 2.22 to 2.92 s. Two are under the target, three are within 0.03 s above it, and the home page is 2.92 s. These are lab results and not a Core Web Vitals assessment. On the Experience Cloud site most of the mobile LCP was render delay in the LWR framework's own script, 7.5 to 9.6 s on a scratch copy and 7.57 to 10.62 s on production, and that evidence is kept in the Technical Guide §2.11 as the reason the front end moved.
-- Every Apex test passes and org wide coverage is 90% or more. `pr.yml` runs every local test in a scratch org through `glassops test`, which fails the pull request otherwise. It also validates the pull request check only against production through GlassOps with the relevant tests, the ones Salesforce picks from the change, so a relevant test that fails only in production fails the pull request too.
+- LCP is measured with a Lighthouse mobile audit, three runs per route, medians. The target is 2.5 s. The production audit of 2026-11-12 gave route medians of 2.22 to 2.92 s. After the speed pass of December 2026, the audit of 2026-12-24 had all eight audited pages at 2.16 to 2.49 s, under the target. These are lab results and not a Core Web Vitals assessment. On the Experience Cloud site most of the mobile LCP was render delay in the LWR framework's own script, 7.5 to 9.6 s on a scratch copy and 7.57 to 10.62 s on production, and that evidence is kept in the Technical Guide §2.11 as the reason the front end moved.
+- Every Apex test passes and org wide coverage is 90% or more. `pr.yml` runs every local test in a scratch org through `glassops test`, which fails the pull request otherwise. The production gate also asks for 90% on each Apex class in a change. It also validates the pull request check only against production through GlassOps with the relevant tests, the ones Salesforce picks from the change, so a relevant test that fails only in production fails the pull request too.
 - CI/CD pipeline passing (Green build badge on Repo).
 - No Critical or High violations from Salesforce Code Analyzer (`npm run scan`, `--severity-threshold 2`). The same rules run on every pull request in the GlassOps analyzer image.
 - The network log shows no `D3_Library` request until a graph view is opened.
-- Lighthouse Accessibility score remains 100 with the "Matrix | Graph" view switch present. Since the pull request gate was built, a preview that scores under 100 on any of the six routes fails.
+- Lighthouse Accessibility score remains 100 with the "Matrix | Graph" view switch present. Since the pull request gate was built, a pull request whose built site scores under 100 on any of the eight audited routes fails.
 - Skills graph: a D3.js force layout with pan, zoom and node drag (eleven d3 modules in an 81,482 byte static resource, where the AntV graph library it replaced was 1.57 MB), loaded only when a visitor opens the graph view on desktop or tablet. Phones show the skills matrix and request no graph engine, and the Pillar A ERD shows its object list. A drag or the arrow keys pan the graph at any zoom, and a plain wheel scrolls the page.
 
 **Engagement:**
@@ -172,12 +172,12 @@ The delivery is organized into four parallel tracks:
 **Phase 2: Data & API Layer ([Live](../../packages/integration-api/main/default/classes/SAPIRouter.cls))**
 
 - **Schema Deployment:** ([Live](../../packages/portfolio-site/main/default/objects))
-- **Apex REST Services:** ([Live](../../packages/integration-api/main/default/classes/SAPIRouter.cls)) 15 SAPI and 8 PAPI paths. Contract v2.1.0 is selected by the `X-API-Version: v2` header and returns public keys only. v1 is deprecated for one month and then answers 410 ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md).
+- **Apex REST Services:** ([Live](../../packages/integration-api/main/default/classes/SAPIRouter.cls)) 15 SAPI and 8 PAPI paths. Contract v2.2.0 is selected by the `X-API-Version: v2` header and returns public keys only. v1 was deprecated on 2026-10-30 and has answered 410 since 2026-11-29 ([ADR-039](../adr/039-api-v2-and-the-v1-sunset.md)).
 - **Data Loading:** ([Live](../../data/site)) seed data in `data/site`.
 
 **Phase 3: UI Framework ([Live](../../packages/portfolio-site/main/default/lwc/portfolioThemeLayout))**
 
-- **Theme Layout:** `c-portfolio-theme-layout`, with the header, its "How it's built" menu, the Back to top arrow and the theme toggle.
+- **Theme Layout:** `c-portfolio-theme-layout`, with the header, its "Work" menu, the Back to top arrow and the theme toggle.
 - **Home page:** `c-hero-banner`, then the case studies (`c-case-study-grid`), then GlassOps and how AI is governed (`c-product-section`), the testimonials once enough are approved, the work timeline, the credentials band and the contact call. The "How this site is built" section (`c-site-build-section`, the pillar cards) sits on the Docs page, under the page title and above the document list.
 - **Navigation:** the header and the tour read one pillar list, `c/pillarData`.
 
@@ -191,14 +191,14 @@ The delivery is organized into four parallel tracks:
 - **Data 360 streams:** the CRM connector ingests the portfolio objects. No search index or retriever is built, and grounding on Data 360 is deferred ([ADR-011 amendment, 2026-10-22](../adr/011-context-grounding-strategy-direct-crm-vs-data-360.md#amendment-2026-10-22-deferred)).
 - **Grounding:** in Apex, reading the CRM directly (`PortfolioGroundingService.build`, SAS section 5.4.1).
 - **Prompt Engineering:** and the "Show your work" panel (provider, model, latency, attempts and the prompt that was sent, filled by Apex, not by the model)
-- **AI Generation Service:** one dispatch: Agentforce (a Prompt Builder template, on by default), then Gemini 2.5 Flash through the Gemini API, then the Local Template
+- **AI Generation Service:** one dispatch: Agentforce (a Prompt Builder template, on by default), then Gemini 2.5 Flash through the Gemini API, then the Local Template. On the live site the two models run through `SiteLetterStep`, every sentence is checked, and the site writes its own template letter
 
 **Phase 6: Observability & Launch**
 
 - **System Health "Glass Box Telemetry":** `c-footer` with deferred loading (ADR-014) shows CPU, heap and SOQL use against their limits, AI provider health and AI requests today.
 - **Enterprise Logging:** Nebula Logger is optional. I install it (unlocked package, no namespace) in production by hand and sets 2-day retention (Maintenance Guide). Apex reaches it only through the `PortfolioLog` seam.
 - **Resilience Simulation:** the "Simulate an outage" switch on each Delivery page feed, which returns the cached data marked as simulated (`DeliveryController`).
-- **Analytics Instrumentation:** Cloudflare Web Analytics on the static site for field Core Web Vitals (no cookies or local storage), and Google Analytics 4 (GA4) on the Salesforce site with custom events for API tests, resume downloads and the other events in `c/analyticsService`.
+- **Analytics Instrumentation:** Cloudflare Web Analytics on the static site for field Core Web Vitals (no cookies or local storage), and Google Analytics 4 (GA4) on both sites with custom events for API tests, resume downloads and the other events in `c/analyticsService`.
 - **API Mode Indicator:** the Glass Box footer measures the guest GraphQL path after first paint and shows it as live with its latency, or as unavailable. It is measured on every visit, never a constant label (my decision, 2026-10-21).
 - **Final Polish:** Mobile optimization, Lighthouse audits, and Public DNS configuration. `ryanbumstead.com` is served by Cloudflare Pages since 2026-11-09. The device checks on iOS and Android are still planned.
 
@@ -268,7 +268,7 @@ _The design is in the SAS. Apart from the GraphQL check, which confirms what run
 
 **Phase 4: Innovation**
 
-- **A.6:** Agentforce Service Agent and topic grounding. In source with five topics and three read only actions, active in production since 2026-12-09, and reached only through the Ask bubble (ADR-036, SAS Appendix A.6). The cover letter provider runs a Prompt Builder template.
+- **A.6:** Agentforce Service Agent and topic grounding. In source with five topics and four read only actions, active in production since 2026-12-09, and reached only through the Ask bubble (ADR-036, SAS Appendix A.6). The cover letter provider runs a Prompt Builder template.
 - **Security:** Enable "Lightning Web Security" in Session Settings.
 - **Asset:** the `D3_Library` static resource (`d3-force` and its dependencies, plus `d3-zoom` and `d3-drag`, Public cache). It replaced `G6_Library`.
 - **Dev:** `c-skill-network` shows the matrix and draws the graph view through `c/graphEngine`.
@@ -325,5 +325,5 @@ Before user stories are written, features are evaluated against a "Problem State
 | **SPAP-31** | Recruiter             | See persona-specific bullets     | I see role-relevant accomplishments (Admin vs Architect).                                                                                                     |
 | **SPAP-30** | Recruiter             | Download resumes                 | I can store them in my ATS for compliance.                                                                                                                    |
 | **SPAP-29** | Recruiter             | View a dynamic resume            | I can evaluate relevant experience quickly.                                                                                                                   |
-| **SPAP-28** | Visitor               | Have guided navigation           | I can complete the 5-minute tour efficiently.                                                                                                                 |
+| **SPAP-28** | Visitor               | Have guided navigation           | I can complete the 14 minute tour efficiently.                                                                                                                |
 | **SPAP-27** | Site Visitor          | See a clear hero banner          | I immediately understand the purpose of the portfolio.                                                                                                        |
