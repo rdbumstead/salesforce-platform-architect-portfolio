@@ -10,7 +10,7 @@
  * @portfolio         : https://ryanbumstead.com
  * @trailhead         : https://www.salesforce.com/trailblazer/rbumstead
  * @Created           : 11/02/2026
- * @Test Class        : [SiteExportResourceTest]
+ * @Test Class        : [SiteExportResourceTest, SiteExportListTest]
  **/
 @isTest
 public with sharing class SiteExportTestSupport {
@@ -151,14 +151,26 @@ public with sharing class SiteExportTestSupport {
    * @return the response
    */
   public static RestResponse get(String call, String params) {
+    return send(new Map<String, String>{ 'call' => call, 'params' => params });
+  }
+
+  /**
+   * @description Calls the export with a list of calls, the way the build does.
+   * @param calls the JSON list text
+   * @return the response
+   */
+  public static RestResponse getList(String calls) {
+    return send(new Map<String, String>{ 'calls' => calls });
+  }
+
+  private static RestResponse send(Map<String, String> query) {
     RestRequest req = new RestRequest();
     req.requestURI = '/services/apexrest/site/export';
     req.httpMethod = 'GET';
-    if (call != null) {
-      req.params.put('call', call);
-    }
-    if (params != null) {
-      req.params.put('params', params);
+    for (String name : query.keySet()) {
+      if (query.get(name) != null) {
+        req.params.put(name, query.get(name));
+      }
     }
     RestContext.request = req;
     RestContext.response = new RestResponse();

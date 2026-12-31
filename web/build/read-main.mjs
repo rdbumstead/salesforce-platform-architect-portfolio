@@ -381,7 +381,8 @@ export async function readForMain(
       documents,
       items: snapshot.items.length,
       dropped,
-      droppedRoles
+      droppedRoles,
+      requests: connection.requests || 0
     }
   };
 }
@@ -434,7 +435,7 @@ export async function runMain(
     fs.writeFileSync(resultsFile, JSON.stringify(output));
     // Counts only. The results hold production data and stay out of the log.
     log.log(
-      `Main reads: ${counts.read} read, ${counts.documents} of them documents. Resume snapshot: ${counts.items} items kept, ${counts.dropped} dropped, ${counts.droppedRoles} roles dropped.`
+      `Main reads: ${counts.read} read, ${counts.documents} of them documents. Resume snapshot: ${counts.items} items kept, ${counts.dropped} dropped, ${counts.droppedRoles} roles dropped. API requests: ${counts.requests}.`
     );
     return 0;
   } catch (error) {

@@ -10,11 +10,21 @@ const CONNECTION = { instanceUrl: 'https://example.my.salesforce.com', token: 't
 const KNOWN = { call: 'ProjectCardController.getBuildCounts' };
 const NEW_READ = { call: 'GovernanceController.getGovernanceEvidence' };
 
-function mockExport(t, answers) {
+/** The export behind fetch. An org from before SPAP-264 answers a list with its allowlist. */
+function mockExport(t, answers, { lists = true } = {}) {
   const reply = (body, status = 200) => ({ status, text: async () => JSON.stringify(body) });
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (String(url).endsWith('/limits')) return reply({});
-    const call = new URL(String(url)).searchParams.get('call');
+    const query = new URL(String(url)).searchParams;
+    if (query.has('calls')) {
+      if (!lists) return reply({ calls: {} });
+      const entry = ({ call }) => {
+        const { error, message } = answers[call] || {};
+        return error ? { call, error, message } : { call, result: answers[call] };
+      };
+      return reply({ results: JSON.parse(query.get('calls')).map(entry) });
+    }
+    const call = query.get('call');
     const answer = answers[call];
     if (answer && answer.error) return reply({ call, error: answer.error, message: answer.message }, answer.status || 400);
     return reply({ call, result: answer });
@@ -22,21 +32,25 @@ function mockExport(t, answers) {
   t.mock.method(console, 'log', () => {});
 }
 
-test('a preview uses the sample data for a read the org does not serve yet, and says which', async (t) => {
-  mockExport(t, {
-    [KNOWN.call]: { apexPassed: 1 },
-    [NEW_READ.call]: { error: 'NOT_ALLOWED', message: 'Unknown call.' }
+for (const lists of [true, false]) {
+  const org = lists ? 'an org that serves lists' : 'an org that serves one call at a time';
+  test(`a preview uses the sample data for a read ${org} does not have yet, and says which`, async (t) => {
+    const answers = {
+      [KNOWN.call]: { apexPassed: 1 },
+      [NEW_READ.call]: { error: 'NOT_ALLOWED', message: 'Unknown call.' }
+    };
+    mockExport(t, answers, { lists });
+    const sample = { governedTotal: 7, runs: [] };
+    const usedFallback = [];
+    const results = await runReads({ ...CONNECTION }, [KNOWN, NEW_READ], {
+      fallback: { [keyOf(NEW_READ)]: sample },
+      usedFallback
+    });
+    assert.deepEqual(results[keyOf(KNOWN)], { apexPassed: 1 }, 'a served read still comes from the org');
+    assert.deepEqual(results[keyOf(NEW_READ)], sample, 'the new read takes its sample data');
+    assert.deepEqual(usedFallback, [keyOf(NEW_READ)]);
   });
-  const sample = { governedTotal: 7, runs: [] };
-  const usedFallback = [];
-  const results = await runReads(CONNECTION, [KNOWN, NEW_READ], {
-    fallback: { [keyOf(NEW_READ)]: sample },
-    usedFallback
-  });
-  assert.deepEqual(results[keyOf(KNOWN)], { apexPassed: 1 }, 'a served read still comes from the org');
-  assert.deepEqual(results[keyOf(NEW_READ)], sample, 'the new read takes its sample data');
-  assert.deepEqual(usedFallback, [keyOf(NEW_READ)]);
-});
+}
 
 test('a production build has no fallback, so a read the org does not serve fails the build', async (t) => {
   mockExport(t, { [NEW_READ.call]: { error: 'NOT_ALLOWED', message: 'Unknown call.' } });

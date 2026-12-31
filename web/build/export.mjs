@@ -120,10 +120,12 @@ function cliRequest(connection, url, init = {}) {
 }
 
 async function request(connection, url, init = {}) {
+  connection.requests = (connection.requests || 0) + 1;
   if (connection.viaCli === undefined) {
     const probe = await fetch(`${connection.instanceUrl}/services/data/${API_VERSION}/limits`, {
       headers: { Authorization: `Bearer ${connection.token}` }
     }).catch(() => ({ status: 0 }));
+    connection.requests += 1;
     connection.viaCli = probe.status !== 200;
   }
   if (connection.viaCli) return cliRequest(connection, url, init);
@@ -141,16 +143,102 @@ async function request(connection, url, init = {}) {
   return { status: response.status, body };
 }
 
-/** One allowlisted Apex call through the export. */
-export async function exportCall(connection, call, params) {
-  const query = new URLSearchParams({ call });
-  if (params && Object.keys(params).length) query.set('params', JSON.stringify(params));
-  const { status, body } = await request(connection, `${connection.instanceUrl}/services/apexrest/site/export?${query}`);
-  if (status !== 200 || !body || body.call !== call) {
+/** An answer for one read: its result, or an error that names it. */
+function resultOf({ call, params }, status, body) {
+  if (status !== 200 || !body || body.error || body.call !== call) {
     const reason = body && body.error ? `${body.error}: ${body.message}` : `HTTP ${status}`;
-    throw new Error(`Export of ${call} ${JSON.stringify(params || {})} failed (${reason})`);
+    throw new Error(`Export of ${call} ${JSON.stringify(params)} failed (${reason})`);
   }
   return body.result;
+}
+
+/** Settles one waiting read from its answer. */
+function settle(read, status, body) {
+  try {
+    read.resolve(resultOf(read, status, body));
+  } catch (error) {
+    read.reject(error);
+  }
+}
+
+/** One read in a request of its own. */
+async function sendOne(connection, read) {
+  const query = new URLSearchParams({ call: read.call });
+  if (Object.keys(read.params).length) query.set('params', JSON.stringify(read.params));
+  const { status, body } = await request(connection, `${connection.instanceUrl}/services/apexrest/site/export?${query}`);
+  settle(read, status, body);
+}
+
+/** The longest list one address carries. Windows allows a command of about 8,000 characters. */
+const MAX_LIST_CHARS = 6000;
+
+/** The address for the first reads that fit in one list, and how many it holds. */
+function listAddress(connection, reads) {
+  const asked = [];
+  let query = '';
+  for (const { call, params } of reads) {
+    asked.push(Object.keys(params).length ? { call, params } : { call });
+    const longer = String(new URLSearchParams({ calls: JSON.stringify(asked) }));
+    if (query && longer.length > MAX_LIST_CHARS) {
+      asked.pop();
+      break;
+    }
+    query = longer;
+  }
+  return { url: `${connection.instanceUrl}/services/apexrest/site/export?${query}`, count: asked.length };
+}
+
+/**
+ * Sends the waiting reads as lists. The export answers in order and may stop early to stay inside
+ * its limits, so the reads it did not reach go in the next list. An org without the list answers
+ * with its allowlist, and then each read is sent on its own, a few at a time. A scheduled build
+ * can run before the Apex that serves lists is deployed.
+ */
+async function sendAll(connection, reads) {
+  let waiting = reads;
+  while (waiting.length > 1 && connection.listsCalls !== false) {
+    const { url, count } = listAddress(connection, waiting);
+    const { status, body } = await request(connection, url);
+    if (status === 200 && body && body.calls) {
+      connection.listsCalls = false;
+      break;
+    }
+    const answers = status === 200 && body && Array.isArray(body.results) ? body.results : [];
+    if (!answers.length || answers.length > count) {
+      waiting.forEach((read) => settle(read, status, body && body.error ? body : undefined));
+      return;
+    }
+    answers.forEach((answer, index) => settle(waiting[index], status, answer));
+    waiting = waiting.slice(answers.length);
+  }
+  const queue = [...waiting];
+  async function worker() {
+    while (queue.length) await sendOne(connection, queue.shift());
+  }
+  await Promise.all(Array.from({ length: PARALLEL }, worker));
+}
+
+const waitingReads = new WeakMap();
+
+/**
+ * One allowlisted Apex call through the export. Calls started together share a request, so a
+ * caller that needs many reads starts them all and awaits them, and the org counts few API calls.
+ */
+export function exportCall(connection, call, params) {
+  return new Promise((resolve, reject) => {
+    const read = { call, params: params || {}, resolve, reject };
+    if (waitingReads.has(connection)) {
+      waitingReads.get(connection).push(read);
+      return;
+    }
+    const reads = [read];
+    waitingReads.set(connection, reads);
+    setImmediate(() => {
+      waitingReads.delete(connection);
+      // Rejecting a read that is already settled does nothing, so this reaches only the rest.
+      sendAll(connection, reads).catch((error) => reads.forEach((each) => each.reject(error)));
+    });
+  });
 }
 
 /** The export's own list of the calls it serves. */
@@ -226,7 +314,7 @@ export function keyOf(read) {
 export const NOT_YET_SERVED = /NOT_ALLOWED: Unknown call/;
 
 /**
- * Runs every read once, a few at a time. A preview build may pass `fallback`, sample results by
+ * Runs every read once. They start together, so the export calls share requests. A preview build may pass `fallback`, sample results by
  * read key: a read the org does not serve yet (a pull request that adds one, before it deploys)
  * then takes its sample result, and its key is added to `usedFallback`. Every other failure still
  * fails, a GraphQL read's included, and a production build passes no fallback, so it fails on any
@@ -236,31 +324,28 @@ export const NOT_YET_SERVED = /NOT_ALLOWED: Unknown call/;
 export async function runReads(connection, reads, { fallback, usedFallback = [] } = {}) {
   const unique = new Map();
   reads.forEach((read) => unique.set(keyOf(read), read));
-  const queue = [...unique.entries()];
+  const entries = [...unique.entries()];
   const results = {};
-  const unverified = queue.some(([, read]) => read.call === 'graphql') ? await unverifiedIds(connection) : new Set();
+  const unverified = entries.some(([, read]) => read.call === 'graphql') ? await unverifiedIds(connection) : new Set();
   let dropped = 0;
-  async function worker() {
-    while (queue.length) {
-      const [key, read] = queue.shift();
-      if (read.call === 'graphql') {
-        const response = await graphqlCall(connection, read.query, read.variables);
-        const filtered = dropUnverified(response, unverified);
-        dropped += filtered.dropped;
-        results[key] = filtered.response;
-      } else {
-        try {
-          results[key] = await exportCall(connection, read.call, read.params);
-        } catch (error) {
-          const known = fallback && Object.prototype.hasOwnProperty.call(fallback, key);
-          if (!known || !NOT_YET_SERVED.test(error.message)) throw error;
-          results[key] = fallback[key];
-          usedFallback.push(key);
-        }
-      }
+  async function run([key, read]) {
+    if (read.call === 'graphql') {
+      const response = await graphqlCall(connection, read.query, read.variables);
+      const filtered = dropUnverified(response, unverified);
+      dropped += filtered.dropped;
+      results[key] = filtered.response;
+      return;
+    }
+    try {
+      results[key] = await exportCall(connection, read.call, read.params);
+    } catch (error) {
+      const known = fallback && Object.prototype.hasOwnProperty.call(fallback, key);
+      if (!known || !NOT_YET_SERVED.test(error.message)) throw error;
+      results[key] = fallback[key];
+      usedFallback.push(key);
     }
   }
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await Promise.all(entries.map(run));
   console.log(`Verified filter: ${unverified.size} unverified skills and projects, ${dropped} GraphQL rows dropped`);
   if (usedFallback.length) {
     console.log(`Preview: the org does not serve ${usedFallback.join(', ')} yet, so this preview shows its sample data.`);

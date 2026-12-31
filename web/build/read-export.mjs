@@ -23,7 +23,6 @@ import { MAX_REQUEST_BYTES, mainRules, screenReads, validateChecked, withinDepth
 
 export const RESULTS_FOLDER = 'op.site-export.out';
 export const RESULTS_NAME = 'results.json';
-const PARALLEL = 4;
 const DOCS = { call: 'SourceController.getDocs', params: {} };
 const DOC_KEY = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$/;
 
@@ -43,32 +42,28 @@ export function resultsPathProblem(file, cwd = process.cwd()) {
 }
 
 /**
- * Runs the reads a few at a time. A call the export does not serve yet is listed in notServed,
+ * Starts the reads together, so the export calls share requests. A call the export does not serve yet is listed in notServed,
  * so the preview can take its sample data. Any other failure throws.
  * @returns {Promise<{results: Record<string, any>, notServed: string[]}>}
  */
 export async function runPreviewReads(connection, reads, api = { exportCall, graphqlCall, unverifiedIds }) {
-  const queue = [...reads];
   const results = Object.create(null);
   const notServed = [];
   const unverified = reads.some((read) => read.call === 'graphql') ? await api.unverifiedIds(connection) : new Set();
-  async function worker() {
-    while (queue.length) {
-      const read = queue.shift();
-      const key = keyOf(read);
-      if (read.call === 'graphql') {
-        results[key] = dropUnverified(await api.graphqlCall(connection, read.query, read.variables), unverified).response;
-        continue;
-      }
-      try {
-        results[key] = await api.exportCall(connection, read.call, read.params);
-      } catch (error) {
-        if (!NOT_YET_SERVED.test(error.message)) throw error;
-        notServed.push(key);
-      }
+  async function run(read) {
+    const key = keyOf(read);
+    if (read.call === 'graphql') {
+      results[key] = dropUnverified(await api.graphqlCall(connection, read.query, read.variables), unverified).response;
+      return;
+    }
+    try {
+      results[key] = await api.exportCall(connection, read.call, read.params);
+    } catch (error) {
+      if (!NOT_YET_SERVED.test(error.message)) throw error;
+      notServed.push(key);
     }
   }
-  await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await Promise.all(reads.map(run));
   return { results, notServed: notServed.sort() };
 }
 
@@ -116,7 +111,7 @@ export async function readForPreview(requestText, { connection, rules, api, now 
   return {
     code: 0,
     output: { version: 1, orgId: connection.orgId || null, readAt: now().toISOString(), results, notServed: read.notServed, skipped },
-    counts: { read: Object.keys(results).length, notServed: read.notServed.length, skipped: skipped.length }
+    counts: { read: Object.keys(results).length, notServed: read.notServed.length, skipped: skipped.length, requests: connection.requests || 0 }
   };
 }
 
@@ -146,7 +141,7 @@ async function main(argv) {
   fs.writeFileSync(resultsFile, JSON.stringify(outcome.output));
   // Counts only. The results hold production data and stay out of the log.
   console.log(
-    `Preview reads: ${outcome.counts.read} read, ${outcome.counts.notServed} not served yet, ${outcome.counts.skipped} left out.`
+    `Preview reads: ${outcome.counts.read} read, ${outcome.counts.notServed} not served yet, ${outcome.counts.skipped} left out. API requests: ${outcome.counts.requests}.`
   );
   return 0;
 }
