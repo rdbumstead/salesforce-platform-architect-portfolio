@@ -3,7 +3,9 @@
  *                      that starts below the screen up 14 px into place as it scrolls into view.
  *                      fillOnView(bars) lets each bar whose length is an inline --s scale grow
  *                      from empty as it scrolls into view. componentBlocks(roots) lists the
- *                      components a page placed, for the theme layout to reveal. Every element
+ *                      components a page placed, for the theme layout to reveal.
+ *                      onFirstHeight(elements, filled) says when one that was empty gets its
+ *                      content, so the layout can judge the page again. Every element
  *                      keeps its finished look in the markup and the CSS, and only this script
  *                      sets the start state, so content shows in full where JavaScript or
  *                      IntersectionObserver never runs. Nothing starts when c/motionPreference
@@ -37,6 +39,10 @@ export const REVEAL_THRESHOLD = 0.15;
 const STEPS = [0, 0.01, 0.02, 0.05, 0.1, 0.15, 0.25, 0.5, 0.75, 1];
 
 const NOOP = () => {};
+
+// The elements a running reveal has hidden. Each is hidden once, so looking at a page again never
+// fades out a part the visitor has already seen fade in.
+const hiddenOnce = new WeakSet();
 
 /**
  * Whether the effects can run: a browser with IntersectionObserver and motion not reduced.
@@ -148,7 +154,40 @@ function usable(elements) {
 }
 
 /**
- * Fades each element that starts below the screen up into place as it scrolls into view.
+ * Calls back each time an element that has no height yet gets one, such as a component whose
+ * data arrives late. It runs after layout and before the browser draws, so an element hidden in
+ * the callback is never seen first. Does nothing without ResizeObserver or when motion is reduced.
+ * @param {Iterable<Element>} elements the elements, of which only the empty ones are watched
+ * @param {function(): void} filled called once for each time one or more of them fill
+ * @returns {function(): void} stops watching
+ */
+export function onFirstHeight(elements, filled) {
+  const empty = usable(elements).filter(
+    (element) => element.getBoundingClientRect().height === 0
+  );
+  if (
+    empty.length === 0 ||
+    !canAnimate() ||
+    typeof window.ResizeObserver !== "function"
+  ) {
+    return NOOP;
+  }
+  const observer = new window.ResizeObserver((entries) => {
+    const ready = entries.filter(
+      (entry) => entry.target.getBoundingClientRect().height > 0
+    );
+    ready.forEach((entry) => observer.unobserve(entry.target));
+    if (ready.length > 0) {
+      filled();
+    }
+  });
+  empty.forEach((element) => observer.observe(element));
+  return () => observer.disconnect();
+}
+
+/**
+ * Fades each element that starts below the screen up into place as it scrolls into view. An
+ * element this has already hidden is skipped, so the same list can be handed over again.
  * @param {Iterable<Element>} elements the elements, such as the blocks of a page
  * @returns {function(): void} shows every element still hidden and stops watching
  */
@@ -159,9 +198,10 @@ export function revealOnScroll(elements) {
   }
   const waiting = new Map();
   list.forEach((element) => {
-    if (!startsBelowScreen(element)) {
+    if (hiddenOnce.has(element) || !startsBelowScreen(element)) {
       return;
     }
+    hiddenOnce.add(element);
     const { opacity, transform, transition } = element.style;
     waiting.set(element, { opacity, transform, transition });
     element.style.opacity = "0";
@@ -173,7 +213,8 @@ export function revealOnScroll(elements) {
   if (waiting.size === 0) {
     return NOOP;
   }
-  return watch(waiting, (element, saved, animate) => {
+  const hidden = Array.from(waiting.keys());
+  const stop = watch(waiting, (element, saved, animate) => {
     if (animate) {
       element.style.transition = `opacity ${REVEAL_MS}ms ease, transform ${REVEAL_MS}ms ${REVEAL_EASING}`;
       setTimeout(() => {
@@ -185,6 +226,10 @@ export function revealOnScroll(elements) {
     element.style.opacity = saved.opacity;
     element.style.transform = saved.transform;
   });
+  return () => {
+    stop();
+    hidden.forEach((element) => hiddenOnce.delete(element));
+  };
 }
 
 /**

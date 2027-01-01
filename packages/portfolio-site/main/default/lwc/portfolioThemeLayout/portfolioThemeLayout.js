@@ -77,7 +77,12 @@ import {
 import { startTour, firstStopHref, TOUR_LABEL } from "c/tourBar";
 import { CASES } from "c/caseNext";
 import { PRODUCTS, PRODUCTS_LABEL } from "c/productData";
-import { canAnimate, componentBlocks, revealOnScroll } from "c/revealOnScroll";
+import {
+  canAnimate,
+  componentBlocks,
+  onFirstHeight,
+  revealOnScroll
+} from "c/revealOnScroll";
 
 // The route of the architecture docs page, a header link of its own right after the menu.
 export const DOCS_URL = "docs";
@@ -892,7 +897,9 @@ export default class PortfolioThemeLayout extends LightningElement {
    * Hands the components that are new since the last look to c/revealOnScroll. While the
    * static site still builds the page out of sight (the stage is inert and hidden), or before
    * any component has arrived, it looks again every REVEAL_WAIT_MS, up to REVEAL_WAIT_TRIES
-   * times, so nothing on the first screen is ever hidden.
+   * times, so nothing on the first screen is ever hidden. A component can be empty until its data
+   * arrives, and the ones under it then sit higher than they will. When it fills, the whole page
+   * is judged again.
    */
   revealScan() {
     if (!this._revealSeen || !this.template.host.isConnected) {
@@ -912,7 +919,12 @@ export default class PortfolioThemeLayout extends LightningElement {
     }
     if (fresh.length > 0) {
       fresh.forEach((block) => this._revealSeen.add(block));
-      this._revealStops.push(revealOnScroll(fresh));
+      this._revealStops.push(
+        revealOnScroll(fresh),
+        onFirstHeight(fresh, () => {
+          this._revealStops.push(revealOnScroll(Array.from(this._revealSeen)));
+        })
+      );
     }
   }
 
