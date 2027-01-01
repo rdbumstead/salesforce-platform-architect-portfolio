@@ -19,10 +19,19 @@
             </p>
             <template lwc:if={hasFigures}>
               <dl class="figures" data-id="figures">
-                <template for:each={figures} for:item="figure">
+                <template for:each={shownFigures} for:item="figure">
                   <div key={figure.key} class="figure" data-id={figure.key}>
                     <dt>{figure.label}</dt>
-                    <dd>{figure.value}</dd>
+                    <dd>
+                      <span class={figure.cellClass}
+                        ><span class={figure.finalClass}>{figure.value}</span
+                        ><template lwc:if={figure.isCounting}
+                          ><span class="count-live" aria-hidden="true"
+                            >{figure.live}</span
+                          ></template
+                        ></span
+                      >
+                    </dd>
                   </div>
                 </template>
               </dl>

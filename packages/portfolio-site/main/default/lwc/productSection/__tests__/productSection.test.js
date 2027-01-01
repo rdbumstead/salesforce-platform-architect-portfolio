@@ -138,6 +138,49 @@ describe("c-product-section", () => {
     expect(text("refused-drills")).toBe("drills it refused on purpose2");
   });
 
+  it("counts the figures up when they come into view, then rests on the real ones", async () => {
+    const realObserver = window.IntersectionObserver;
+    const realMatchMedia = window.matchMedia;
+    const frames = [];
+    let seen;
+    window.IntersectionObserver = class {
+      constructor(callback) {
+        seen = callback;
+      }
+
+      observe() {}
+
+      disconnect() {}
+    };
+    window.matchMedia = () => ({ matches: false });
+    window.scrollY = 400;
+    const raf = jest
+      .spyOn(window, "requestAnimationFrame")
+      .mockImplementation((fn) => frames.push(fn));
+    try {
+      const { all, wire } = load([GLASSOPS], FACTS);
+      wire.emit({ governedTotal: 1079, runs: [{ workflow: "drill" }] });
+      await flush();
+      const [deploys] = all("governed-deploys");
+      seen([{ isIntersecting: true }]);
+      await flush();
+      const live = deploys.querySelector(".count-live");
+      expect(live.textContent).toBe("0");
+      expect(live.getAttribute("aria-hidden")).toBe("true");
+      expect(deploys.querySelector(".count-final").textContent).toBe("1,079");
+      frames.shift()(0);
+      frames.shift()(900);
+      await flush();
+      expect(deploys.querySelector(".count-live")).toBeNull();
+      expect(deploys.querySelector("dd").textContent).toBe("1,079");
+    } finally {
+      raf.mockRestore();
+      window.IntersectionObserver = realObserver;
+      window.matchMedia = realMatchMedia;
+      window.scrollY = 0;
+    }
+  });
+
   it("leaves out a figure it cannot read", async () => {
     const { all, wire } = load([GLASSOPS], FACTS);
     wire.emit({ governedTotal: 4 });

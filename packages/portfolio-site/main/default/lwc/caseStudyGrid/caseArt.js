@@ -20,6 +20,9 @@ const SCALE_END = 12;
 
 const share = (value, whole) => `${((value / whole) * 100).toFixed(2)}%`;
 
+// The scale a bar is drawn at. fillOnView of c/revealOnScroll starts it at 0 and brings it back.
+const FULL = "--s: 1";
+
 function bars() {
   const scores = [
     ["NPSP and PMM", 268],
@@ -36,7 +39,7 @@ function bars() {
       name,
       score,
       cls: index === 0 ? "fill fill-strong" : "fill",
-      style: `width: ${share(score, MATRIX_MAX)}`
+      style: `width: ${share(score, MATRIX_MAX)}; ${FULL}`
     }))
   };
 }
@@ -77,7 +80,7 @@ function ranges() {
       name,
       text: `${from} to ${to} s`,
       cls: index === 1 ? "fill fill-strong" : "fill",
-      style: `inset-inline-start: ${share(from, SCALE_END)}; width: ${share(to - from, SCALE_END)}`
+      style: `inset-inline-start: ${share(from, SCALE_END)}; width: ${share(to - from, SCALE_END)}; ${FULL}`
     })),
     scale: [0, SCALE_END / 2, SCALE_END].map((at) => `${at} s`)
   };

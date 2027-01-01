@@ -5,7 +5,7 @@
 - **Decision:** Accepted
 - **Build:** [Live](../../packages/portfolio-site/main/default/lwc/heroBanner), also [caseStudyGrid](../../packages/portfolio-site/main/default/lwc/caseStudyGrid)
 
-Accepted (2026-10-26), amended on 2026-10-26, 2026-10-27, three times on 2026-10-30, twice on 2026-10-31, on 2026-12-17 and on 2026-12-30 (see the amendment sections, the last of which describes the current page). Checked against the merged home page: the view's component order, `ProjectCardController.getHomeCaseStudies`, the `Project__c` and `Contact` fields, the proof strip list, the credentials strip, the header and footer, and the head markup. The case study text, the title line and the value sentence are records I load with scripts after the deploy, so until then the cards and the value sentence stay hidden by design.
+Accepted (2026-10-26), amended on 2026-10-26, 2026-10-27, three times on 2026-10-30, twice on 2026-10-31, on 2026-12-17, on 2026-12-30 and on 2026-12-31 (see the amendment sections, the last two of which describe the current page). Checked against the merged home page: the view's component order, `ProjectCardController.getHomeCaseStudies`, the `Project__c` and `Contact` fields, the proof strip list, the credentials strip, the header and footer, and the head markup. The case study text, the title line and the value sentence are records I load with scripts after the deploy, so until then the cards and the value sentence stay hidden by design.
 
 ## Context
 
@@ -145,3 +145,10 @@ This changes items 1 and 7 and the hero's button order. The other items stand.
 - **The order.** Hero, case studies, GlassOps, testimonials when there are enough of them, work timeline, credentials, contact. `c-pillar-list` leaves the home page. The Work menu, the tour and the Docs page still list the same pages.
 - **Where the tools went.** The View source buttons for the home components sit on the Docs page under "How this site is built", and the footer's tools row is hidden on the home page only.
 - **Detail.** [Technical Guide 2.12](../guides/04-Technical-Guide.md#212-home-page).
+
+## Amendment (2026-12-31): the home page moves like the other pages
+
+- **The decision.** The 2026-12-30 amendment took the count up off the home page. It comes back, for the whole numbers on the case study cards and the two GlassOps figures. The home page should use the same motion as the rest of the site.
+- **Bars and cards.** The bars in the card pictures grow into view, as they do in the decision matrix. A card lifts with a shadow on hover and on keyboard focus.
+- **Late sections.** A section whose data arrives late now fades in like the rest. Before, the layout judged the page while the cards were still empty.
+- **What holds still.** Under reduced motion nothing moves, and every number and bar shows in full.
