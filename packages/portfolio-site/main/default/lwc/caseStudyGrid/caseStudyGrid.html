@@ -62,8 +62,15 @@
               </template>
               <h3 class="card-title">{card.title}</h3>
               <template lwc:if={card.hasHeadline}>
-                <p class="metric" data-id="metric">
-                  <span class="metric-number">{card.headlineMetric}</span>&#32;
+                <p class="metric" data-id="metric" data-key={card.key}>
+                  <span class={card.metricClass}
+                    ><span class={card.finalClass}>{card.headlineMetric}</span
+                    ><template lwc:if={card.isCounting}
+                      ><span class="count-live" aria-hidden="true"
+                        >{card.liveMetric}</span
+                      ></template
+                    ></span
+                  >&#32;
                   <span class="metric-label">{card.headlineLabel}</span>
                 </p>
               </template>

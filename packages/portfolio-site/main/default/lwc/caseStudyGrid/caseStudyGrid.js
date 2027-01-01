@@ -16,6 +16,10 @@
  *                      (1 based), total and tier. The first time half the section is on screen it
  *                      sends case_studies_seen once. Both go through trackEvent and so through
  *                      the same consent path as every event.
+ *                      Each card's number counts up once through c/countUp, and the bars in a
+ *                      picture grow through c/revealOnScroll, when they scroll into view. Both
+ *                      are in the markup in full from the start and hold still under reduced
+ *                      motion.
  *                      Renders nothing at all before the read returns, when no row can show or
  *                      when it fails, so there is never an empty heading.
  *                      While it shows cards its host element carries the id "case-studies", so
@@ -35,6 +39,8 @@ import getHomeCaseStudies from "@salesforce/apex/ProjectCardController.getHomeCa
 import { toExternalUrl } from "c/externalUrl";
 import { trackEvent, EVENTS } from "c/analyticsService";
 import { isReduced } from "c/motionPreference";
+import { watchCountUp, figureAt, canCount } from "c/countUp";
+import { fillOnView } from "c/revealOnScroll";
 import { isPrivateFigure } from "c/caseStudyFigure";
 import { PRODUCTS } from "c/productData";
 import { onSectionJump, revealSection } from "c/sectionJump";
@@ -161,6 +167,12 @@ export default class CaseStudyGrid extends LightningElement {
   pendingHashReveal = false;
   seenSent = false;
   observer;
+  // How far each card's number has counted, by card key, while it counts.
+  counts = {};
+  // The bars already handed to fillOnView, and what stops each count and fill, by card key.
+  filledBars = new WeakSet();
+  stopCounts = new Map();
+  stopFills = [];
 
   connectedCallback() {
     window.addEventListener("hashchange", this.hashListener);
@@ -177,17 +189,54 @@ export default class CaseStudyGrid extends LightningElement {
       this._offSectionJump = undefined;
     }
     this.stopWatching();
+    this.stopCounts.forEach((stop) => stop());
+    this.stopCounts.clear();
+    this.stopFills.forEach((stop) => stop());
+    this.stopFills = [];
   }
 
   renderedCallback() {
     if (this.hasCards) {
       this.watchSeen();
+      this.watchCounts();
+      this.fillBars();
     } else {
       this.stopWatching();
     }
     if (this.pendingHashReveal && this.hasCards) {
       this.pendingHashReveal = false;
       this.revealHeading(isReduced());
+    }
+  }
+
+  // Counts each card's number up once, the first time that number scrolls into view. Each is
+  // watched alone, because the cards stack on a phone.
+  watchCounts() {
+    this.template.querySelectorAll('[data-id="metric"]').forEach((metric) => {
+      const { key } = metric.dataset;
+      if (this.stopCounts.has(key)) {
+        return;
+      }
+      this.stopCounts.set(
+        key,
+        watchCountUp(metric, (progress, counting) => {
+          this.counts = {
+            ...this.counts,
+            [key]: counting ? progress : undefined
+          };
+        })
+      );
+    });
+  }
+
+  // Lets the bars in the pictures grow from empty as they scroll into view, each bar once.
+  fillBars() {
+    const fresh = Array.from(this.template.querySelectorAll(".fill")).filter(
+      (bar) => !this.filledBars.has(bar)
+    );
+    if (fresh.length > 0) {
+      fresh.forEach((bar) => this.filledBars.add(bar));
+      this.stopFills.push(fillOnView(fresh));
     }
   }
 
@@ -220,8 +269,10 @@ export default class CaseStudyGrid extends LightningElement {
     const title = textOrNull(row.title);
     const figureKey = textOrNull(row.figureKey);
     const isExternal = !isOwnPage(row.liveUrl);
+    const key = row.key || `case-${index}`;
+    const shownMetric = metric ? groupLeadingNumber(metric) : null;
     return {
-      key: row.key || `case-${index}`,
+      key,
       title,
       position: index + 1,
       clientText: clientTextOf(
@@ -229,7 +280,8 @@ export default class CaseStudyGrid extends LightningElement {
         isPrivateFigure(figureKey)
       ),
       hasHeadline: Boolean(metric && label),
-      headlineMetric: metric ? groupLeadingNumber(metric) : null,
+      headlineMetric: shownMetric,
+      ...this.countParts(key, shownMetric),
       headlineLabel: label,
       myPart: textOrNull(row.myPart),
       art: artFor(figureKey),
@@ -237,6 +289,23 @@ export default class CaseStudyGrid extends LightningElement {
       target: isExternal ? "_blank" : undefined,
       rel: isExternal ? "noopener noreferrer" : undefined,
       linkLabel: `Read the case study: ${title}${isExternal ? ", opens in a new tab" : ""}`
+    };
+  }
+
+  /**
+   * The count up parts of one card's number: the real number hides while its copy counts.
+   * @param {string} key the card's key
+   * @param {string|null} metric the number as shown
+   * @returns {object} metricClass, finalClass, isCounting and liveMetric
+   */
+  countParts(key, metric) {
+    const progress = this.counts[key];
+    const isCounting = progress !== undefined && canCount(metric);
+    return {
+      metricClass: isCounting ? "metric-number count-cell" : "metric-number",
+      finalClass: isCounting ? "count-final count-hidden" : "count-final",
+      isCounting,
+      liveMetric: isCounting ? figureAt(metric, progress) : null
     };
   }
 

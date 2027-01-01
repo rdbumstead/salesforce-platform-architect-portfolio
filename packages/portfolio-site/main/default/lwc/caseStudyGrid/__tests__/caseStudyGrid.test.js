@@ -2,7 +2,7 @@
  * @description       : Unit tests for caseStudyGrid: the first three rows as cards in order, the
  *                      whose work, title, headline and my part lines, the picture for each figure
  *                      key, links on and off the site, a card with no safe link hidden, the link
- *                      and seen events, nothing at all on an empty or failed read, and the
+ *                      and seen events, the number that counts up and the bars that grow, nothing at all on an empty or failed read, and the
  *                      case-studies anchor with its scroll and focus.
  * @author            : Ryan Bumstead
  * @githubRepo        : https://github.com/rdbumstead
@@ -395,6 +395,7 @@ describe("c-case-study-grid case_studies_seen", () => {
       const observer = {
         callback,
         observe: jest.fn(),
+        unobserve: jest.fn(),
         disconnect: jest.fn()
       };
       observers.push(observer);
@@ -423,7 +424,6 @@ describe("c-case-study-grid case_studies_seen", () => {
     const element = render();
     getHomeCaseStudies.emit(CARDS);
     await flush();
-    expect(observers).toHaveLength(1);
     expect(observers[0].observe).toHaveBeenCalledWith(
       element.shadowRoot.querySelector("section")
     );
@@ -602,5 +602,112 @@ describe("c-case-study-grid cards", () => {
     ]);
     const other = await shown([{ ...CARDS[1], figureKey: "toString" }]);
     expect(other.shadowRoot.querySelector('[data-id="card-art"]')).toBeNull();
+  });
+});
+
+describe("c-case-study-grid motion", () => {
+  const realObserver = window.IntersectionObserver;
+  const realMatchMedia = window.matchMedia;
+  let watched;
+  let frames;
+
+  function motion(reduced) {
+    window.matchMedia = jest.fn((query) => ({
+      matches: reduced && query === "(prefers-reduced-motion: reduce)",
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn()
+    }));
+  }
+
+  /** Reports an element as fully on screen to whatever watches it. */
+  function see(target) {
+    (watched.get(target) || []).forEach((callback) =>
+      callback([{ target, isIntersecting: true, intersectionRatio: 1 }])
+    );
+  }
+
+  beforeEach(() => {
+    watched = new Map();
+    frames = [];
+    window.IntersectionObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+
+      observe(target) {
+        watched.set(target, [...(watched.get(target) || []), this.callback]);
+      }
+
+      unobserve() {}
+
+      disconnect() {}
+    };
+    motion(false);
+    jest.spyOn(window, "requestAnimationFrame").mockImplementation((fn) => {
+      frames.push(fn);
+      return frames.length;
+    });
+    window.scrollY = 400;
+  });
+
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    window.IntersectionObserver = realObserver;
+    window.matchMedia = realMatchMedia;
+    window.scrollY = 0;
+    jest.restoreAllMocks();
+  });
+
+  async function shownCards() {
+    const element = render();
+    getHomeCaseStudies.emit(CARDS);
+    await flush();
+    return cards(element);
+  }
+
+  it("counts one card's number up when that number comes into view, and ends on the real one", async () => {
+    const [first, , third] = await shownCards();
+    const metric = third.querySelector('[data-id="metric"]');
+    see(metric);
+    await flush();
+    const live = metric.querySelector(".count-live");
+    expect(live.textContent).toBe("0 Apex tests");
+    expect(live.getAttribute("aria-hidden")).toBe("true");
+    expect(metric.querySelector(".count-final").textContent).toBe(
+      "1,000 Apex tests"
+    );
+    expect(first.querySelector(".count-live")).toBeNull();
+    frames.shift()(0);
+    frames.shift()(900);
+    await flush();
+    expect(metric.querySelector(".count-live")).toBeNull();
+    expect(metric.querySelector(".count-hidden")).toBeNull();
+  });
+
+  it("grows the bars in a picture once their track comes into view", async () => {
+    const [first] = await shownCards();
+    const bars = Array.from(first.querySelectorAll(".fill"));
+    expect(bars).toHaveLength(3);
+    const shares = () => bars.map((bar) => bar.style.getPropertyValue("--s"));
+    expect(shares()).toEqual(["0", "0", "0"]);
+    bars.forEach((bar) => see(bar.parentElement));
+    while (frames.length) {
+      frames.shift()(0);
+    }
+    expect(shares()).toEqual(["1", "1", "1"]);
+  });
+
+  it("holds still, with every number and bar in full, when motion is reduced", async () => {
+    motion(true);
+    const [first, , third] = await shownCards();
+    const metric = third.querySelector('[data-id="metric"]');
+    see(metric);
+    await flush();
+    expect(metric.querySelector(".count-live")).toBeNull();
+    first
+      .querySelectorAll(".fill")
+      .forEach((bar) => expect(bar.style.getPropertyValue("--s")).toBe("1"));
   });
 });

@@ -1576,6 +1576,46 @@ describe("c-portfolio-theme-layout", () => {
       expect(observed).toEqual([late]);
     });
 
+    it("judges the page again when an empty component fills and pushes the next one down", async () => {
+      setMotion(false);
+      const realResize = window.ResizeObserver;
+      const resized = [];
+      window.ResizeObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+        }
+
+        observe(target) {
+          resized.push({ target, callback: this.callback });
+        }
+
+        unobserve() {}
+
+        disconnect() {}
+      };
+      try {
+        const { section, grid } = page();
+        const next = document.createElement("c-product-section");
+        grid.getBoundingClientRect = () => ({ top: 700, height: 0 });
+        next.getBoundingClientRect = () => ({ top: 760, height: 250 });
+        section.append(next);
+        render([section]);
+        await flush();
+        jest.advanceTimersByTime(REVEAL_WAIT_MS);
+        expect(next.style.opacity).toBe("");
+        grid.getBoundingClientRect = () => ({ top: 700, height: 540 });
+        next.getBoundingClientRect = () => ({ top: 1300, height: 250 });
+        resized
+          .filter(({ target }) => target === grid)
+          .forEach(({ target, callback }) => callback([{ target }]));
+        expect(grid.style.opacity).toBe("");
+        expect(next.style.opacity).toBe("0");
+        expect(observed).toEqual([next]);
+      } finally {
+        window.ResizeObserver = realResize;
+      }
+    });
+
     it("gives up quietly when no component ever arrives", async () => {
       setMotion(false);
       render([]);

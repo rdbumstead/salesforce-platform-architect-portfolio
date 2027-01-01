@@ -5,7 +5,8 @@
  *                      through GlassOps and the drills it refused on purpose. Both come from
  *                      GovernanceController.getGovernanceEvidence, the read the GlassOps and
  *                      Governance pages use, so the pages never disagree. A figure that cannot be
- *                      read is left out. The product comes from c/productList. Any product
+ *                      read is left out. They count up once through c/countUp when they scroll
+ *                      into view, unless the system asks for reduced motion. The product comes from c/productList. Any product
  *                      the list does not mark as featured is a compact row beneath. With no
  *                      products there is no section. The release facts sit on the GlassOps page.
  * @author            : Ryan Bumstead
@@ -19,6 +20,7 @@ import getGovernanceEvidence from "@salesforce/apex/GovernanceController.getGove
 import { FEATURED, OTHERS, PRODUCTS, productView } from "c/productData";
 import { onSectionJump, revealSection } from "c/sectionJump";
 import { trackEvent, EVENTS } from "c/analyticsService";
+import { watchCountUp, figureAt } from "c/countUp";
 
 /** Who does what when a change is made with AI tools. */
 export const ROLES = Object.freeze([
@@ -69,6 +71,10 @@ export default class ProductSection extends LightningElement {
   others = OTHERS.map((item) => productView(item.key));
   roles = ROLES;
   figures = [];
+  // The count up of the figures: progress from 0 to 1 and whether it is running.
+  countProgress = 1;
+  counting = false;
+  stopCount;
 
   @wire(getGovernanceEvidence)
   wiredEvidence({ data }) {
@@ -86,6 +92,22 @@ export default class ProductSection extends LightningElement {
       this._offSectionJump();
       this._offSectionJump = undefined;
     }
+    if (this.stopCount) {
+      this.stopCount();
+      this.stopCount = undefined;
+    }
+  }
+
+  // Counts the figures up once, the first time they scroll into view after a scroll.
+  renderedCallback() {
+    const list = this.template.querySelector('[data-id="figures"]');
+    if (this.stopCount || !list) {
+      return;
+    }
+    this.stopCount = watchCountUp(list, (progress, counting) => {
+      this.countProgress = progress;
+      this.counting = counting;
+    });
   }
 
   /** A click through to a product's page on this site. Links to GitHub are not counted. */
@@ -96,6 +118,17 @@ export default class ProductSection extends LightningElement {
       featured: Boolean(this.view && this.view.key === product),
       place: "section"
     });
+  }
+
+  /** The figures with their count up parts: the real number hides while its copy counts. */
+  get shownFigures() {
+    return this.figures.map((figure) => ({
+      ...figure,
+      cellClass: this.counting ? "count-cell" : "count-plain",
+      finalClass: this.counting ? "count-final count-hidden" : "count-final",
+      isCounting: this.counting,
+      live: this.counting ? figureAt(figure.value, this.countProgress) : null
+    }));
   }
 
   get hasFigures() {

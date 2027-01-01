@@ -16,6 +16,7 @@ import {
   revealOnScroll,
   fillOnView,
   componentBlocks,
+  onFirstHeight,
   enoughInView,
   REVEAL_SHIFT,
   REVEAL_MS
@@ -229,10 +230,84 @@ describe("c/revealOnScroll", () => {
       expect(observers).toHaveLength(0);
     });
 
+    it("hides an element only once, so a second look never fades it out again", () => {
+      const seen = block(SCREEN + 200);
+      const waiting = block(SCREEN + 900);
+      revealOnScroll([seen, waiting]);
+      observers[0].see(seen, 1);
+      revealOnScroll([seen, waiting]);
+      expect(seen.style.opacity).toBe("");
+      expect(waiting.style.opacity).toBe("0");
+      expect(observers).toHaveLength(1);
+      observers[0].see(waiting, 1);
+      expect(waiting.style.opacity).toBe("");
+    });
+
     it("ignores missing and empty input", () => {
       expect(() => revealOnScroll(null)()).not.toThrow();
       expect(() => revealOnScroll([null, {}])()).not.toThrow();
       expect(observers).toHaveLength(0);
+    });
+  });
+
+  describe("onFirstHeight", () => {
+    const realResize = window.ResizeObserver;
+    let resizers;
+
+    beforeEach(() => {
+      resizers = [];
+      window.ResizeObserver = class {
+        constructor(callback) {
+          this.callback = callback;
+          this.observed = new Set();
+          resizers.push(this);
+        }
+
+        observe(element) {
+          this.observed.add(element);
+        }
+
+        unobserve(element) {
+          this.observed.delete(element);
+        }
+
+        disconnect() {
+          this.observed.clear();
+        }
+      };
+    });
+
+    afterEach(() => {
+      window.ResizeObserver = realResize;
+    });
+
+    it("watches only the empty elements and calls back once one has a height", () => {
+      const empty = block(700, 0);
+      const filled = jest.fn();
+      onFirstHeight([block(0), empty], filled);
+      expect([...resizers[0].observed]).toEqual([empty]);
+      resizers[0].callback([{ target: empty }]);
+      expect(filled).not.toHaveBeenCalled();
+      empty.getBoundingClientRect = () => ({ top: 700, height: 500 });
+      resizers[0].callback([{ target: empty }]);
+      expect(filled).toHaveBeenCalledTimes(1);
+      expect(resizers[0].observed.size).toBe(0);
+    });
+
+    it("stops watching when asked", () => {
+      const stop = onFirstHeight([block(700, 0)], jest.fn());
+      stop();
+      expect(resizers[0].observed.size).toBe(0);
+    });
+
+    it("watches nothing when motion is reduced, with nothing empty or without ResizeObserver", () => {
+      onFirstHeight([block(0)], jest.fn())();
+      mockMotion(true);
+      onFirstHeight([block(700, 0)], jest.fn())();
+      mockMotion(false);
+      expect(resizers).toHaveLength(0);
+      window.ResizeObserver = undefined;
+      expect(() => onFirstHeight([block(700, 0)], jest.fn())()).not.toThrow();
     });
   });
 
